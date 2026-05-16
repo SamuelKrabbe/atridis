@@ -1,6 +1,6 @@
 # TCC
 
-    Sistema de otimização para atribuição de disciplinas utilizando OR-Tools.
+    Sistema de otimização para atribuição de disciplinas utilizando CP-SAT do OR-Tools.
 
 ## Descrição do problema
 
@@ -19,4 +19,4 @@
 ## Execute
 
     ```bash
-    python -m src.main
+    python main
