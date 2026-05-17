@@ -10,7 +10,7 @@ def main():
     model: cp_model.CpModel = cp_model.CpModel()
 
     # data.print_sets("professors")
-    data.print_parameters("active")
+    data.print_parameters("weights")
 
 if __name__ == "__main__":
     main()

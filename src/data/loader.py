@@ -7,14 +7,14 @@ class DataLoader:
             )
 
     def __init__(self, base_dir: Path) -> None:
-        raw = base_dir / "data/raw"
+        raw: Path = base_dir / "data/raw"
 
-        self.disciplines = pd.read_csv(raw / "disciplines.csv")
-        self.professors = pd.read_csv(raw / "professors.csv")
-        self.can_teach = pd.read_csv(raw / "can_teach_bin_matrix.csv", index_col=0)
-        self.classes = pd.read_csv(raw / "classes.csv")
-        self.preferences = pd.read_csv(raw / "preferences.csv")
-        self.viable_solution_01 = pd.read_csv(raw / "viable_solution_01.csv")
+        self.disciplines: pd.DataFrame = pd.read_csv(raw / "disciplines.csv")
+        self.professors: pd.DataFrame = pd.read_csv(raw / "professors.csv")
+        self.can_teach: pd.DataFrame = pd.read_csv(raw / "can_teach_bin_matrix.csv", index_col=0)
+        self.classes: pd.DataFrame = pd.read_csv(raw / "classes.csv")
+        self.preferences: pd.DataFrame = pd.read_csv(raw / "preferences.csv")
+        self.viable_solution_01: pd.DataFrame = pd.read_csv(raw / "viable_solution_01.csv")
 
         self._clean_data()
 
