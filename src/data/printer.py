@@ -1,11 +1,15 @@
+from __future__ import annotations
+from typing import TYPE_CHECKING, Callable
+
 from src.data.loader import DataLoader
-from src.data.parameters import Parameters
-from typing import Callable
+
+if TYPE_CHECKING:
+    from src.data import Data
 
 class DataPrinter:
-    def __init__(self, loader: DataLoader, params: Parameters) -> None:
+    def __init__(self, loader: DataLoader, data: Data) -> None:
         self._loader = loader
-        self._params = params
+        self._data = data
 
     def _print(self, header: str, printers: dict[str, Callable], target: str) -> None:
         if target == "all":
@@ -19,12 +23,13 @@ class DataPrinter:
             print(f"Unknown target: {target!r}. Choose from: {list(printers)}")
 
     def print_sets(self, target: str = "all") -> None:
-        params = self._params
+        data: Data = self._data
+
         self._print("\nÍndices e conjuntos:", {
-            "professors": lambda: self._print_mapping("Professores", params.professor_to_id),
-            "disciplines": lambda: self._print_mapping("Disciplinas", params.discipline_to_id),
-            "semesters":   lambda: self._print_mapping("Semestres",   params.semester_to_id),
-            "classes":     lambda: self._print_mapping("Turmas",      params.class_to_id),
+            "professors": lambda: self._print_mapping("Professores", data.professor_to_id),
+            "disciplines": lambda: self._print_mapping("Disciplinas", data.discipline_to_id),
+            "semesters":   lambda: self._print_mapping("Semestres",   data.semester_to_id),
+            "classes":     lambda: self._print_mapping("Turmas",      data.class_to_id),
             }, target)
 
     def print_parameters(self, target: str = "all") -> None:
@@ -43,44 +48,47 @@ class DataPrinter:
             print(f"    {key} -> {val}")
 
     def _print_active(self) -> None:
-        params = self._params
+        data: Data = self._data
         active_str: str
 
         print("\n  Atividade dos professores:")
-        for (p, s), active in params.active.items():
+        for (p, s), active in data.active.items():
             active_str = "Ativo"
             if not active: 
                 active_str: str = "Não Ativo"
-            print(f"    {params.id_to_professor[p]} no {params.id_to_semester[s]} -> {active_str}")
+            print(f"    {data.id_to_professor[p]} no {data.id_to_semester[s]} -> {active_str}")
 
     def _print_semesters(self) -> None:
-        params = self._params
+        data: Data = self._data
+
         print("\n  Semestres das turmas:")
-        for class_id, semester_id in params.classes_semesters.items():
-            print(f"    {params.id_to_class[class_id]} -> {params.id_to_semester[semester_id]}")
+        for class_id, semester_id in data.classes_semesters.items():
+            print(f"    {data.id_to_class[class_id]} -> {data.id_to_semester[semester_id]}")
 
     def _print_disciplines(self) -> None:
-        params = self._params
+        data: Data = self._data
+
         print("\n  Disciplinas das turmas:")
-        for class_id, discipline_id in params.classes_disciplines.items():
-            print(f"    {params.id_to_class[class_id]} -> {params.id_to_discipline[discipline_id]}")
+        for class_id, discipline_id in data.classes_disciplines.items():
+            print(f"    {data.id_to_class[class_id]} -> {data.id_to_discipline[discipline_id]}")
 
     def _print_aptitudes(self) -> None:
-        params = self._params
+        data: Data = self._data
         aptitude_str: str
 
         print("\n  Aptidão dos professores:")
-        for (p, d), aptitude in params.aptitude.items():
+        for (p, d), aptitude in data.aptitude.items():
             aptitude_str = "Atua"
             if not aptitude: 
                 aptitude_str: str = "Não Atua"
-            print(f"    {params.id_to_professor[p]} no {params.id_to_discipline[d]} -> {aptitude_str}")
+            print(f"    {data.id_to_professor[p]} no {data.id_to_discipline[d]} -> {aptitude_str}")
 
     def _print_weights(self) -> None:
         loader: DataLoader = self._loader
-        params: Parameters = self._params
+        data: Data = self._data
+
         print("\n  Pesos das turmas:")
-        for (t, p), weight in params.weights.items():
-            professor: str = params.id_to_professor[p]
+        for (t, p), weight in data.weights.items():
+            professor: str = data.id_to_professor[p]
             semester, class_alias = loader.classes.loc[t, ["Semestre", "Abreviação"]]
-            print(f"    Peso {class_alias} semestre {semester} para {professor} -> {weight}")
+            print(f"    Peso {class_alias} <S{semester}> -> {professor}: {weight}")
