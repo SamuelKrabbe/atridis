@@ -2,6 +2,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Callable
 
 from src.data.loader import DataLoader
+from src.data.constants import Constants
 
 if TYPE_CHECKING:
     from src.data import Data
@@ -34,11 +35,11 @@ class DataPrinter:
 
     def print_parameters(self, target: str = "all") -> None:
         self._print("\nParâmetros:", {
+            "weights":   self._print_weights,
+            "aptitudes":   self._print_aptitudes,
             "active":      self._print_active,
             "semesters":   self._print_semesters,
             "disciplines": self._print_disciplines,
-            "aptitudes":   self._print_aptitudes,
-            "weights":   self._print_weights,
             }, target)
 
     @staticmethod
@@ -81,7 +82,7 @@ class DataPrinter:
             aptitude_str = "Atua"
             if not aptitude: 
                 aptitude_str: str = "Não Atua"
-            print(f"    {data.id_to_professor[p]} no {data.id_to_discipline[d]} -> {aptitude_str}")
+            print(f"    {data.id_to_professor[p]} {aptitude_str} em {data.id_to_discipline[d]}")
 
     def _print_weights(self) -> None:
         loader: DataLoader = self._loader
@@ -90,5 +91,9 @@ class DataPrinter:
         print("\n  Pesos das turmas:")
         for (t, p), weight in data.weights.items():
             professor: str = data.id_to_professor[p]
-            semester, class_alias = loader.classes.loc[t, ["Semestre", "Abreviação"]]
-            print(f"    Peso {class_alias} <S{semester}> -> {professor}: {weight}")
+            semester, discipline_alias, class_num = loader.classes.loc[t, [
+                        Constants.CLASS_SEMESTER, 
+                        Constants.CLASS_DISCIPLINE, 
+                        Constants.CLASS_NUMBER,
+                    ]]
+            print(f"    Peso {discipline_alias}(T{class_num}) <S{semester}> -> {professor}: {weight}")
