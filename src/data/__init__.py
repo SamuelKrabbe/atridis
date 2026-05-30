@@ -238,7 +238,7 @@ class Data:
         semester_id: int
         discipline_id: int
 
-        # Local cache for efficiency
+        # Lookup dictionary for classes' discipline and semester
         class_metadata: dict[int, tuple[str, int]] = {
             class_id: (
                 self.id_to_discipline[self.id_to_class[class_id][1]],
@@ -309,56 +309,92 @@ class Data:
     def _verify_data(self) -> None:
         loader: DataLoader = self._loader
 
-        # All classes have at least one professor with a weight greater than zero.
+        # Lookup dictionary for classes in given semester
+        classes_by_semester: dict[int, list[int]] = defaultdict(list)
+        for class_id, semester_id in self.classes_semesters.items():
+            classes_by_semester[semester_id].append(class_id)
+
+        def weighted_workload(class_ids: list[int], professor_id: int) -> int:
+            return sum(
+                self.discipline_workload[self.classes_disciplines[class_id]]
+                for class_id in class_ids
+                if self.weights.get((class_id, professor_id), 0) > 0
+                )
+
+        # 1 - Total min annual workload <= total disciplines' workload
+        total_min_annual_workload: int = sum(self.min_annual_workload.values())
+
+        total_discipline_num_classes: pd.Series = (
+            loader.disciplines[[
+                f"{Constants.DISCIPLINE_NUMBER_OF_CLASSES} 1",
+                f"{Constants.DISCIPLINE_NUMBER_OF_CLASSES} 2"
+            ]].astype(int)
+        ).sum(axis=1)
+
+        total_discipline_workload: int = (
+            loader.disciplines[Constants.DISCIPLINE_WORKLOAD]
+            .multiply(total_discipline_num_classes)
+            .sum().item()
+        )
+
+        if total_min_annual_workload > total_discipline_workload:
+            print(
+                f"ERROR <1>: Total min annual workload ({total_min_annual_workload}) "
+                f"exceeds total disciplines' workload ({total_discipline_workload})"
+            )
+            _exit(1)
+
+        # 2 - Total disciplines' workload <= total min annual + max excess workload
+        total_max_annual_excess_workload: int = sum(self.max_annual_excess_workload.values())
+        upper_bound = total_min_annual_workload + total_max_annual_excess_workload
+
+        if total_discipline_workload > upper_bound:
+            print(
+                f"ERROR <2>: Total disciplines' workload ({total_discipline_workload}) "
+                f"exceeds total min annual workload ({total_min_annual_workload}) "
+                f"plus max excess workload ({total_max_annual_excess_workload}) "
+                f"= {upper_bound}"
+            )
+            _exit(1)
+
+        # 3 - Every class must have at least one professor with weight > 0
         for class_id in loader.classes.index:
             if not any(
-                self.weights.get((class_id, professor_id), 0) > 0 
-                for professor_id in loader.professors.index
+                self.weights.get((class_id, p_id), 0) > 0
+                for p_id in loader.professors.index
             ):
-                print(f"ERROR: Class {class_id} has not a single professor with a weight greater than zero")
+                print(f"ERROR <3>: Class {class_id} has no professor with weight > 0")
                 _exit(1)
 
-        # For each professor, the professor's minimum annual workload is less than or equal to the 
-        # total disciplines' workload with a weight greater than 0 for the professor
-        total_discipline_workload_weight_greater_than_zero: int
-
+        # For each professor ...
         for professor_id in loader.professors.index:
-            total_discipline_workload_weight_greater_than_zero = 0
+            professor_name = self.id_to_professor[professor_id]
 
-            for class_id in loader.classes.index:
-                if self.weights.get((class_id, professor_id), 0) > 0:
-                    _, discipline_id, _ = self.id_to_class[class_id] 
-                    total_discipline_workload_weight_greater_than_zero += int(
-                            loader.disciplines.loc[discipline_id, Constants.DISCIPLINE_WORKLOAD]
-                            )
-
-            min_annual_workload: int = self.min_annual_workload[professor_id]
-
-            if min_annual_workload > total_discipline_workload_weight_greater_than_zero:
-                print(f"ERROR: The minimum annual workload of professor {self.id_to_professor[professor_id]} ({min_annual_workload}) is greater than the total disciplines' workload with a weight greater than 0 for the professor ({total_discipline_workload_weight_greater_than_zero})")
+            # 4 - min annual workload <= total weighted workload across all classes
+            total_annual = weighted_workload(list(loader.classes.index), professor_id)
+            min_annual: int = self.min_annual_workload[professor_id]
+            if min_annual > total_annual:
+                print(
+                    f"ERROR <4>: Min annual workload of professor {professor_name} "
+                    f"({min_annual}) exceeds total weighted discipline workload ({total_annual})"
+                )
                 _exit(1)
 
-        # For each professor and each semester, the professor's minimum annual workload in the semester 
-        # minus the professor's maximum imbalance is less than or equal to the total disciplines' workload 
-        # in the semester's classes with a weight greater than 0 for the professor
-        for professor_id in loader.professors.index:
-            for semester_id in self.semester_to_id.values():
-                total_discipline_workload_weight_greater_than_zero = 0
-
-                for class_id in loader.classes.index:
-                    _, _, s_id = self.id_to_class[class_id]
-                    if self.weights.get((class_id, professor_id), 0) > 0 and s_id == semester_id:
-                        _, discipline_id, _ = self.id_to_class[class_id] 
-                        total_discipline_workload_weight_greater_than_zero += int(
-                                loader.disciplines.loc[discipline_id, Constants.DISCIPLINE_WORKLOAD]
-                                )
-
-                min_annual_workload: int = self.min_annual_workload[professor_id]
-                max_imbalance: int = self.max_imbalance[professor_id]
-                difference: int = min_annual_workload - max_imbalance
-
-                if difference > total_discipline_workload_weight_greater_than_zero:
-                    print(f"ERROR: The minimum annual workload of professor {self.id_to_professor[professor_id]} ({min_annual_workload}) minus the maximum imbalance for the professor ({max_imbalance}) = {difference} is greater than the total disciplines' workload in the semester's {self.id_to_semester[semester_id]} classes with a weight greater than 0 for the professor ({total_discipline_workload_weight_greater_than_zero})")
+            # 5 - (min semester workload - max imbalance) <= total weighted workload in semester
+            max_imbalance: int = self.max_imbalance[professor_id]
+            for semester_id, class_ids in classes_by_semester.items():
+                if not self.active.get((professor_id, semester_id), 0):
+                    continue
+                total_semester = weighted_workload(class_ids, professor_id)
+                min_semester: int = self.min_semester_workload[professor_id, semester_id]
+                difference: int = min_semester - max_imbalance
+                if difference > total_semester:
+                    semester_name = self.id_to_semester[semester_id]
+                    print(
+                        f"ERROR <5>: Min workload of professor {professor_name} in semester "
+                        f"{semester_name} ({min_semester}) minus max imbalance ({max_imbalance}) "
+                        f"= {difference} exceeds total weighted workload in that semester ({total_semester})"
+                    )
                     _exit(1)
 
     def print_sets(self, target: str = "all") -> None:
