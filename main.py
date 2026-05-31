@@ -15,7 +15,7 @@ def main():
     print("=> TCC Model built")
 
     model.solve()
-    model.print_solution()
+    # model.print_solution()
     model.export_to_csv()
 
 if __name__ == "__main__":
