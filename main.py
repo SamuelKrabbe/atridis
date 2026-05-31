@@ -14,7 +14,6 @@ def main():
     model.build()
     print("TCC Model built")
 
-    print("Solving...\n")
     model.solve()
 
 if __name__ == "__main__":

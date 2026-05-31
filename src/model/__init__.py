@@ -1,9 +1,12 @@
-from ortools.sat.python.cp_model import CpModel, CpSolver, CpSolverStatus, IntVar, OPTIMAL, FEASIBLE
+from ortools.sat.python.cp_model import CpModel, CpSolver, CpSolverStatus, IntVar, OPTIMAL, FEASIBLE, LinearExpr
+import time
+
 from src.data.constants import Constants
 from src.data import Data
 
 class TCCModel:
     PROFESSORS_BLACK_LIST: list[str] = ["SUBST", "VOLUNT", "EXTERNO"]
+    SCALE: int = 100
 
     def __init__(self, data: Data):
         self._data: Data = data
@@ -14,62 +17,96 @@ class TCCModel:
         self._build_variables()
         self._build_constraints()
 
-    def solve(self) -> None:
-        data: Data = self._data
-        model: CpModel = self._model
-        solver: CpSolver = self._solver
+    def solve(self, max_time_in_seconds: float = 120.0, debug: bool = False) -> None:
+        data = self._data
+        model = self._model
+        solver = self._solver
 
-        # Objective 1: Global satisfaction
+        solver.parameters.log_search_progress = debug
+        total_solver_time: float = 0.0
+        start_total_time: float = time.perf_counter()
+
+        def add_current_solution_as_hint() -> None:
+            model.clear_hints()
+            for _, var in self.x.items():
+                model.add_hint(var, solver.value(var))
+
+        def get_remaining_time() -> float:
+            elapsed = time.perf_counter() - start_total_time
+            return max(0.1, max_time_in_seconds - elapsed)
+
+        def solve_stage(label: str) -> CpSolverStatus:
+            nonlocal total_solver_time
+            solver.parameters.max_time_in_seconds = get_remaining_time()
+            print(f"\n=> Solving {label} (Time remaining: {solver.parameters.max_time_in_seconds:.2f}s)")
+            
+            res_status = solver.solve(model)
+            total_solver_time += solver.wall_time
+            return res_status
+
+        # Objective 1: Global Satisfaction
         global_satisfaction = sum(
             self.W[p] for p in data.professors.index
-            if not any(
-                x in data.id_to_professor[p]
-                for x in self.PROFESSORS_BLACK_LIST
-            )
+            if not any(x in data.id_to_professor[p] for x in self.PROFESSORS_BLACK_LIST)
         )
         model.maximize(global_satisfaction)
-        solver.solve(model)
+        status = solve_stage("Objective 1: Global Satisfaction")
 
-        best_satisfaction = solver.value(global_satisfaction)
-        model.add(global_satisfaction == best_satisfaction)
-        
-        # Objective 2: Balance of satisfaction
+        if status in [OPTIMAL, FEASIBLE]:
+            best_val = solver.value(global_satisfaction)
+            model.add(global_satisfaction >= int(best_val * 0.99))
+            print(f"=> Objective 1 value: {best_val / self.SCALE}")
+            add_current_solution_as_hint()
+        else:
+            print("=> Could not find a solution for Objective 1")
+            return
+
+        # Objective 2: Balance of Satisfaction
         satisfaction_balance = self.W_max - self.W_min
         model.minimize(satisfaction_balance)
-        solver.solve(model)
+        status = solve_stage("Objective 2: Satisfaction Balance")
 
-        best_satisfaction_balance = solver.value(satisfaction_balance)
-        model.add(satisfaction_balance == best_satisfaction_balance)
+        if status in [OPTIMAL, FEASIBLE]:
+            best_val = solver.value(satisfaction_balance)
+            model.add(satisfaction_balance <= int(best_val * 1.05))
+            print(f"=> Objective 2 value: {best_val / self.SCALE}")
+            add_current_solution_as_hint()
+        else:
+            print("=> Could not find a solution for Objective 2")
+            return
 
-        # Objective 3: Global fragmentation of disciplines
+        # Objective 3: Global Fragmentation
         global_fragmentation = sum(
             self.N[p] for p in data.professors.index
-            if not any(
-                    x in data.id_to_professor[p]
-                    for x in self.PROFESSORS_BLACK_LIST
-                )
+            if not any(x in data.id_to_professor[p] for x in self.PROFESSORS_BLACK_LIST)
         )
         model.minimize(global_fragmentation)
-        solver.solve(model)
+        status = solve_stage("Objective 3: Global Fragmentation")
 
-        best_fragmentation = solver.value(global_fragmentation)
-        model.add(global_fragmentation == best_fragmentation)
+        if status in [OPTIMAL, FEASIBLE]:
+            best_val = solver.value(global_fragmentation)
+            model.add(global_fragmentation <= (best_val + 2))
+            print(f"=> Objective 3 value: {best_val}")
+            add_current_solution_as_hint()
+        else:
+            print("=> Could not find a solution for Objective 3")
+            return
 
-        # Objective 4: Balance of fragmentation
+        # Objective 4: Balance of Fragmentation
         fragmentation_balance = self.N_max - self.N_min
         model.minimize(fragmentation_balance)
-        status: CpSolverStatus = solver.solve(model)
+        status = solve_stage("Objective 4: Fragmentation Balance")
 
-        if status == OPTIMAL or status == FEASIBLE:
-                print(f"Maximum of objective function: {solver.objective_value}\n")
+        if status in [OPTIMAL, FEASIBLE]:
+            print(f"=> Objective 4 value: {solver.value(fragmentation_balance)}")
         else:
-                print("No solution found.")
+            print("=> No solution found for Objective 4")
 
-        print("\nStatistics")
-        print(f"  status   : {solver.status_name(status)}")
-        print(f"  conflicts: {solver.num_conflicts}")
-        print(f"  branches : {solver.num_branches}")
-        print(f"  wall time: {solver.wall_time} s")
+        total_duration = time.perf_counter() - start_total_time
+        print("\n=> FINAL STATISTICS")
+        print(f"    Final Status         : {solver.status_name(status)}")
+        print(f"    Total Solver Time    : {total_solver_time:.2f} s")
+        print(f"    Total Execution Time : {total_duration:.2f} s")
 
     def _build_variables(self) -> None:
         data: Data = self._data
@@ -106,8 +143,7 @@ class TCCModel:
         self.W: dict = {}
 
         # Because of CP-SAT we have to scale so we don't lose precision
-        SCALE: int = 1000
-        W_numerator_upper_bound_scaled: int = Constants.WEIGHT_MAX * len(data.classes) * SCALE
+        W_numerator_upper_bound_scaled: int = Constants.WEIGHT_MAX * len(data.classes) * self.SCALE
         W_upper_bound_scaled: int = max(
             W_numerator_upper_bound_scaled // data.min_annual_workload[p]
             for p in data.professors.index
@@ -158,7 +194,7 @@ class TCCModel:
             model.add(self.E[p] == self.CHa[p] - data.min_annual_workload[p])
 
             # Create 0 <= Up <= max imbalance of professor p
-            self.U[p] = model.new_int_var(0, data.max_imbalance[p], f"U[{p}]")
+            self.U[p] = model.new_int_var(0, max_annual_workload, f"U[{p}]")
             # Up = |CHp1 − CHp2| 
             model.add_abs_equality(self.U[p], self.CH[p, 1] - self.CH[p, 2])
 
@@ -174,23 +210,36 @@ class TCCModel:
             # Numerator: Σ W_tp * x_tp
             numerator_scaled = model.new_int_var(0, W_numerator_upper_bound_scaled, f"W_num[{p}]")
             model.add(
-                numerator_scaled == SCALE * sum(
+                numerator_scaled == self.SCALE * sum(
                     data.weights[t, p] * self.x[t, p]
                     for t in data.classes.index
                 )
             )
 
-            # W[p] = numerator / min annual workload of professor p
+            # Denominator: CH_p^min (can be 0, so we fallback to 1)
+            denominator = data.min_annual_workload[p] if data.min_annual_workload[p] > 0 else 1
+
+            # W[p] = numerator / effective min annual workload of professor p
             self.W[p] = model.new_int_var(0, W_upper_bound_scaled, f"W[{p}]")
-            model.add_division_equality(self.W[p], numerator_scaled, data.min_annual_workload[p])
+            model.add_division_equality(self.W[p], numerator_scaled, denominator)
+
+            # if data.min_annual_workload[p] > 0:
+            #     model.add_division_equality(self.W[p], numerator_scaled, data.min_annual_workload[p])
+            # else:
+            #     model.add(self.W[p] == 0)
 
         # === Equilibrium Variables ===
+
+        valid_professors = [
+            p for p in data.professors.index 
+            if not any(x in data.id_to_professor[p] for x in self.PROFESSORS_BLACK_LIST)
+        ]
 
         # W max, W min ∈ R≥0
         self.W_max: IntVar = model.new_int_var(0, W_upper_bound_scaled, "W_max")
         self.W_min: IntVar = model.new_int_var(0, W_upper_bound_scaled, "W_min")
-        model.add_max_equality(self.W_max, [self.W[p] for p in data.professors.index])
-        model.add_min_equality(self.W_min, [self.W[p] for p in data.professors.index])
+        model.add_max_equality(self.W_max, [self.W[p] for p in valid_professors])
+        model.add_min_equality(self.W_min, [self.W[p] for p in valid_professors])
 
         # N max, N min ∈ Z≥0
         self.N_max: IntVar = model.new_int_var(0, len(data.disciplines), "N_max")
@@ -210,28 +259,34 @@ class TCCModel:
 
             # (R2) Feasibility restriction
             for t in data.classes.index:
-                if data.weights[t, p] == 0:
+                if data.weights[t, p] == Constants.WEIGHT_ZERO:
                     model.add(self.x[t, p] == 0)
 
-            # (R4) Minimum annual workload
+            # (R3) Minimum annual workload
             model.add(self.CHa[p] >= data.min_annual_workload[p])
 
-            # (R5) Excess workload limit
+            # (R4) Excess workload limit
             model.add(self.E[p] <= data.max_annual_excess_workload[p])
 
-            # (R6) Imbalance limit
+            # (R5) Imbalance limit
             if data.active[p, 1] and data.active[p, 2]:
                 model.add(self.U[p] <= data.max_imbalance[p])
 
-            # (R7) Disciplines activation
+            # (R6) Disciplines activation
             for d in data.disciplines.index:
-                model.add_max_equality(self.y[p, d], [
-                    self.x[t, p]
-                    for t in data.classes.index
+                d_classes = [
+                    self.x[t, p] 
+                    for t in data.classes.index 
                     if data.classes_disciplines[t] == d
-                ])
+                ]
+                
+                if d_classes:
+                    model.add_max_equality(self.y[p, d], d_classes)
+                else:
+                    # If there are no classes for this discipline, the professor can't teach it
+                    model.add(self.y[p, d] == 0)
 
-            # (R8) Determining the maximum and minimum weight
+            # (R7) Determining the maximum and minimum weight
             if not any(
                     x in data.id_to_professor[p]
                     for x in self.PROFESSORS_BLACK_LIST
@@ -239,7 +294,7 @@ class TCCModel:
                 model.add(self.W[p] <= self.W_max)
                 model.add(self.W[p] >= self.W_min)
 
-            # (R9) Determining the maximum and minimum number of disciplines
+            # (R8) Determining the maximum and minimum number of disciplines
             if not any(
                     x in data.id_to_professor[p]
                     for x in self.PROFESSORS_BLACK_LIST
