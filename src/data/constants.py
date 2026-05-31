@@ -2,9 +2,9 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 @dataclass
-class Constants():
+class Constants:
     # semester: id
-    SEMESTERS: ClassVar[dict[int, int]] = {1: 0, 2: 1}
+    SEMESTERS: ClassVar[list[int]] = [1, 2]
 
     # Column names
     DISCIPLINE_NAME: str = "Nome"
@@ -31,6 +31,7 @@ class Constants():
     PREFERENCE_CLASS_NUMBER: str = "Turma"
     PREFERENCE_VALUE: str = "Preferência"
 
+    WEIGHT_MAX: int = 10
     WEIGHT_PRE_ASSIGNED: int = 10
     WEIGHT_MIN_PREFERENCE: int = 2
     WEIGHT_ZERO: int = 0

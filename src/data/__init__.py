@@ -31,8 +31,7 @@ class Data:
     def _build_sets(self) -> None:
         loader: DataLoader = self._loader
 
-        self.semester_to_id: dict[int, int] = Constants.SEMESTERS
-        self.id_to_semester: dict[int, int] = {v: k for k, v in Constants.SEMESTERS.items()}
+        self.semesters: list[int] = Constants.SEMESTERS
 
         self.professor_to_id: dict[str, int] = {
                 professor_alias: int(professor_id) 
@@ -88,7 +87,7 @@ class Data:
                 (
                     int(class_num),
                     self.discipline_to_id[str(discipline_name)],
-                    self.semester_to_id[int(semester)]
+                    int(semester)
                 ): int(class_id)
                 for class_id, semester, discipline_name, class_num in zip(
                     loader.classes.index,
@@ -102,7 +101,7 @@ class Data:
                 class_id: (
                     int(class_num),
                     self.discipline_to_id[str(discipline_name)],
-                    self.semester_to_id[int(semester)]
+                    int(semester)
                 )
                 for class_id, semester, discipline_name, class_num in zip(
                     loader.classes.index,
@@ -127,7 +126,7 @@ class Data:
                     self.class_to_id[
                         class_num, 
                         self.discipline_to_id[discipline_name], 
-                        self.semester_to_id[int(semester)]
+                        int(semester)
                     ]
                 ): preference
                 for professor_name, semester, discipline_name, class_num, preference in zip(
@@ -141,7 +140,7 @@ class Data:
                     (
                     class_num, 
                     self.discipline_to_id[discipline_name], 
-                    self.semester_to_id[int(semester)]
+                    int(semester)
                     ) in self.class_to_id
                 }
 
@@ -150,21 +149,21 @@ class Data:
 
         # A_ps ∈ {0, 1} – 1 if professor p is active in semester s
         self.active: dict[tuple[int, int], int] = {
-                (professor_id, semester_id): int(active)
-                for semester_id in self.semester_to_id.values()
+                (professor_id, semester): int(active)
+                for semester in self.semesters
                 for professor_id, active in zip(
                     loader.professors.index,
-                    loader.professors[f"{Constants.PROFESSOR_ACTIVE} {self.id_to_semester[semester_id]}"],
+                    loader.professors[f"{Constants.PROFESSOR_ACTIVE} {semester}"],
                     )
                 }
 
         # CH^(min)_ps – minimum workload of professor p in semester s
         self.min_semester_workload: dict[tuple[int, int], int] = {
-                (professor_id, semester_id): int(min_semester_workload)
-                for semester_id in self.semester_to_id.values()
+                (professor_id, semester): int(min_semester_workload)
+                for semester in self.semesters
                 for professor_id, min_semester_workload in zip(
                     loader.professors.index,
-                    loader.professors[f"{Constants.PROFESSOR_MIN_WORKLOAD} {self.id_to_semester[semester_id]}"],
+                    loader.professors[f"{Constants.PROFESSOR_MIN_WORKLOAD} {semester}"],
                     )
                 }
 
@@ -207,7 +206,7 @@ class Data:
 
         # s(t) – semester of class t
         self.classes_semesters: dict[int, int] = {
-                class_id: self.semester_to_id[int(semester)]
+                class_id: int(semester)
                 for class_id, semester in zip(loader.classes.index, loader.classes[Constants.CLASS_SEMESTER])
                 }
 
@@ -235,14 +234,14 @@ class Data:
         self.weights: dict[tuple[int, int], int] = {}
         weight: int
         preference: int
-        semester_id: int
+        semester: int
         discipline_id: int
 
         # Lookup dictionary for classes' discipline and semester
         class_metadata: dict[int, tuple[str, int]] = {
             class_id: (
                 self.id_to_discipline[self.id_to_class[class_id][1]],
-                self.id_to_semester[self.id_to_class[class_id][2]]
+                self.id_to_class[class_id][2]
             )
             for class_id in loader.classes.index
         }
@@ -261,10 +260,9 @@ class Data:
                 # Get professor's p preference for class t and it's  metadata
                 preference = self.professor_preference.get((professor_id, class_id), 0)
                 discipline_name, semester = class_metadata[class_id]
-                semester_id = self.semester_to_id[semester]
 
                 # If professor p is not active in semester s ...
-                if not self.active.get((professor_id, semester_id), 0):
+                if not self.active.get((professor_id, semester), 0):
                     # then class t is not assigned to professor p
                     weight = Constants.WEIGHT_ZERO
 
@@ -311,8 +309,8 @@ class Data:
 
         # Lookup dictionary for classes in given semester
         classes_by_semester: dict[int, list[int]] = defaultdict(list)
-        for class_id, semester_id in self.classes_semesters.items():
-            classes_by_semester[semester_id].append(class_id)
+        for class_id, semester in self.classes_semesters.items():
+            classes_by_semester[semester].append(class_id)
 
         def weighted_workload(class_ids: list[int], professor_id: int) -> int:
             return sum(
@@ -382,17 +380,16 @@ class Data:
 
             # 5 - (min semester workload - max imbalance) <= total weighted workload in semester
             max_imbalance: int = self.max_imbalance[professor_id]
-            for semester_id, class_ids in classes_by_semester.items():
-                if not self.active.get((professor_id, semester_id), 0):
+            for semester, class_ids in classes_by_semester.items():
+                if not self.active.get((professor_id, semester), 0):
                     continue
                 total_semester = weighted_workload(class_ids, professor_id)
-                min_semester: int = self.min_semester_workload[professor_id, semester_id]
+                min_semester: int = self.min_semester_workload[professor_id, semester]
                 difference: int = min_semester - max_imbalance
                 if difference > total_semester:
-                    semester_name = self.id_to_semester[semester_id]
                     print(
                         f"ERROR <5>: Min workload of professor {professor_name} in semester "
-                        f"{semester_name} ({min_semester}) minus max imbalance ({max_imbalance}) "
+                        f"{semester} ({min_semester}) minus max imbalance ({max_imbalance}) "
                         f"= {difference} exceeds total weighted workload in that semester ({total_semester})"
                     )
                     _exit(1)
