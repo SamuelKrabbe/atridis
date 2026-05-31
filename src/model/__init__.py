@@ -299,8 +299,6 @@ class TCCModel:
 
         if status in [OPTIMAL, FEASIBLE]:
             print(f"=> Objective 4 value: {solver.value(fragmentation_balance)}")
-            self.print_solution()
-            self.export_to_csv()
         else:
             print("=> No solution found for Objective 4")
             return
@@ -312,13 +310,13 @@ class TCCModel:
         print(f"    Total Execution Time : {total_duration:.2f} s")
 
     def get_assignments_df(self) -> pd.DataFrame:
-        data = self._data
-        solver = self._solver
-        results = []
+        data: Data = self._data
+        solver: CpSolver = self._solver
+        results: list = []
 
         for t in data.classes.index:
             class_number, disc_id, semester = data.id_to_class[t]
-            discipline_alias = data.id_to_discipline[disc_id]
+            discipline_alias: str = data.id_to_discipline[disc_id]
 
             for p in data.professors.index:
                 if solver.value(self.x[t, p]) == 1:
@@ -329,24 +327,42 @@ class TCCModel:
                         "Professor": data.id_to_professor[p]
                         })
 
-        df = pd.DataFrame(results)
-        return df.sort_values(by=["Semestre", "Disciplina"])
+        df: pd.DataFrame = pd.DataFrame(results)
+        return df.sort_values(by=["Semestre", "Disciplina", "Turma"])
 
-    def print_solution(self):
-        df = self.get_assignments_df()
+    def print_solution(self) -> None:
+        df: pd.DataFrame = self.get_assignments_df()
         print()
         print(df.to_string(index=False))
 
-    def export_to_csv(self):
-        BASE_DIR = Path(__file__).resolve().parent.parent.parent
-        folder = BASE_DIR / "data" / "solutions"
+    def export_to_csv(self) -> None:
+        BASE_DIR: Path = Path(__file__).resolve().parent.parent.parent
+        folder: Path = BASE_DIR / "data" / "solutions"
 
         folder.mkdir(parents=True, exist_ok=True)
 
-        date_str = time.strftime("%Y_%m_%d_%H%M%S")
-        solution_path = folder / f"{date_str}.csv"
+        date_str: str = time.strftime("%Y_%m_%d_%H%M%S")
+        solution_path: Path = folder / f"{date_str}.csv"
 
-        df = self.get_assignments_df()
+        df: pd.DataFrame = self.get_assignments_df()
         df.to_csv(solution_path, index=False, encoding='utf-8-sig')
         
-        print(f"\n=> Schedule exported to: {solution_path}")
+        print(f"\n=> Solution exported to: {solution_path}")
+
+    def export_to_json(self) -> None:
+        BASE_DIR: Path = Path(__file__).resolve().parent.parent.parent
+        folder: Path = BASE_DIR / "data" / "solutions"
+
+        folder.mkdir(parents=True, exist_ok=True)
+
+        date_str: str = time.strftime("%Y_%m_%d_%H%M%S")
+        solution_path: Path = folder / f"{date_str}.json"
+
+        df: pd.DataFrame = self.get_assignments_df()
+        df.to_json(solution_path, index=False)
+        
+        print(f"\n=> Solution exported to: {solution_path}")
+
+    def solution(self) -> list:
+        df: pd.DataFrame = self.get_assignments_df()
+        return df.to_dict(orient="records")

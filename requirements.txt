@@ -1,4 +1,4 @@
 ortools
 pandas
-numpy
-matplotlib
+fastapi
+uvicorn
