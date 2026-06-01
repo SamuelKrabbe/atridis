@@ -1,14 +1,14 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING, Callable
 
-from src.data.loader import DataLoader
+from src.data.loader import IDataLoader
 from src.data.constants import Constants
 
 if TYPE_CHECKING:
     from src.data import Data
 
 class DataPrinter:
-    def __init__(self, loader: DataLoader, data: Data) -> None:
+    def __init__(self, loader: IDataLoader, data: Data) -> None:
         self._loader = loader
         self._data = data
 
@@ -29,7 +29,7 @@ class DataPrinter:
         self._print("\nÍndices e conjuntos:", {
             "professors": lambda: self._print_mapping("Professores", data.professor_to_id),
             "disciplines": lambda: self._print_mapping("Disciplinas", data.discipline_to_id),
-            "semesters":   lambda: self._print_mapping("Semestres",   data.semester_to_id),
+            # "semesters":   lambda: self._print_mapping("Semestres",   data.semester_to_id),
             "classes":     lambda: self._print_mapping("Turmas",      data.class_to_id),
             }, target)
 
@@ -57,14 +57,14 @@ class DataPrinter:
             active_str = "Ativo"
             if not active: 
                 active_str: str = "Não Ativo"
-            print(f"    {data.id_to_professor[p]} no {data.id_to_semester[s]} -> {active_str}")
+            print(f"    {data.id_to_professor[p]} no {s} -> {active_str}")
 
     def _print_semesters(self) -> None:
         data: Data = self._data
 
         print("\n  Semestres das turmas:")
-        for class_id, semester_id in data.classes_semesters.items():
-            print(f"    {data.id_to_class[class_id]} -> {data.id_to_semester[semester_id]}")
+        for class_id, semester in data.classes_semesters.items():
+            print(f"    {data.id_to_class[class_id]} -> {semester}")
 
     def _print_disciplines(self) -> None:
         data: Data = self._data
@@ -85,7 +85,7 @@ class DataPrinter:
             print(f"    {data.id_to_professor[p]} {aptitude_str} em {data.id_to_discipline[d]}")
 
     def _print_weights(self) -> None:
-        loader: DataLoader = self._loader
+        loader: IDataLoader = self._loader
         data: Data = self._data
 
         print("\n  Pesos das turmas:")

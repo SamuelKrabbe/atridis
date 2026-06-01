@@ -3,6 +3,10 @@ from typing import ClassVar
 
 @dataclass
 class Constants:
+    FILL_ZERO_TABLES = (
+            "disciplines", "classes", "preferences",
+            )
+
     # semester: id
     SEMESTERS: ClassVar[list[int]] = [1, 2]
 

@@ -1,3 +1,4 @@
+from data.loader import DataLoader
 from src.model import TCCModel
 from src.data import Data
 from pathlib import Path
@@ -6,7 +7,8 @@ BASE_DIR: Path = Path(__file__).resolve().parent
 DATA_DIR: Path = BASE_DIR / "data" / "raw"
 
 def main():
-    data: Data = Data(DATA_DIR)
+    loader: DataLoader = DataLoader.from_csvs(DATA_DIR)
+    data: Data = Data(loader)
     print("\n=> Data prepared")
 
     model: TCCModel = TCCModel(data)

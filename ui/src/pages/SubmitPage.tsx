@@ -9,6 +9,8 @@ import { useData } from '../hooks/useData';
 import { toCSV } from '../utils/csv';
 import type { CanTeachMatrix } from '../types';
 
+const API_URL = import.meta.env.VITE_API_URL;
+
 function buildCanTeachCSV(matrix: CanTeachMatrix, profKeys: string[], discKeys: string[]): string {
   const header = ['', ...discKeys].join(',');
   const rows = profKeys.map(prof => {
@@ -29,7 +31,7 @@ function downloadBlob(content: string, filename: string) {
 
 export default function SubmitPage() {
   const { professors, disciplines, classes, preferences, canTeach } = useData();
-  const [url, setUrl] = useState('http://localhost:8000/solve');
+  const [url, setUrl] = useState(`${API_URL}/solve`);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -176,7 +178,7 @@ export default function SubmitPage() {
         <Input
           fontFamily="mono" fontSize="sm" size="md"
           value={url} onChange={e => setUrl(e.target.value)}
-          placeholder="http://localhost:8000/solve"
+          placeholder={`${API_URL}/solve`}
         />
       </Box>
 

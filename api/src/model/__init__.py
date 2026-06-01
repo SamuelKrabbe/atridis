@@ -10,7 +10,7 @@ class TCCModel:
     PROFESSORS_BLACK_LIST: list[str] = ["SUBST", "VOLUNT", "EXTERNO"]
     SCALE: int = 100
 
-    def __init__(self, data: Data):
+    def __init__(self, data: Data) -> None:
         self._data: Data = data
         self._model: CpModel = CpModel()
         self._solver: CpSolver = CpSolver()

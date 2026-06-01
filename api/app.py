@@ -1,13 +1,16 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pathlib import Path
+from typing import Any
+from io import BytesIO
+import pandas as pd
+import traceback
 import uvicorn
+import asyncio
+import os
 
-from src.model import TCCModel
+from src.data.loader import DataLoader
 from src.data import Data
-
-BASE_DIR: Path = Path(__file__).resolve().parent
-DATA_DIR: Path = BASE_DIR / "data" / "raw"
+from src.model import TCCModel
 
 app: FastAPI = FastAPI(
     title="My TCC API",
@@ -15,35 +18,92 @@ app: FastAPI = FastAPI(
     version="1.0",
 )
 
+origins = os.getenv("ALLOWED_ORIGINS", "").split(",")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins="http://localhost:5173",
+    allow_origins=origins,
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
-@app.get("/health")
-async def health() -> dict:
-    return {"status": "ok"}
+solver_semaphore = asyncio.Semaphore(2)
 
-@app.get("/")
-async def root() -> dict:
-    return {"message": f"Wellcome to {app.title}, {app.description}"}
-
-@app.post("/solve")
-async def solve() -> dict:
-    data: Data = Data(DATA_DIR)
-
-    model: TCCModel = TCCModel(data)
+def solve_model(data: Data) -> TCCModel:
+    model = TCCModel(data)
     model.build()
     model.solve()
+    return model
 
+@app.get("/")
+async def root() -> dict[str, str]:
     return {
-        "final_status": model.final_status(),
-        "solution": model.solution()
+        "message": f"Welcome to {app.title}",
+        "description": f"{app.description}"
     }
+
+@app.get("/health")
+async def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+@app.post("/solve")
+async def solve(
+    professors: UploadFile = File(...),
+    disciplines: UploadFile = File(...),
+    classes: UploadFile = File(...),
+    preferences: UploadFile = File(...),
+    can_teach_bin_matrix: UploadFile = File(...),
+) -> dict[str, Any]:
+    try:
+        (
+            professors_bytes,
+            disciplines_bytes,
+            classes_bytes,
+            preferences_bytes,
+            can_teach_bytes,
+        ) = await asyncio.gather(
+            professors.read(),
+            disciplines.read(),
+            classes.read(),
+            preferences.read(),
+            can_teach_bin_matrix.read(),
+        )
+
+        professors_df = pd.read_csv(BytesIO(professors_bytes))
+        disciplines_df = pd.read_csv(BytesIO(disciplines_bytes))
+        classes_df = pd.read_csv(BytesIO(classes_bytes))
+        preferences_df = pd.read_csv(BytesIO(preferences_bytes))
+        can_teach_df = pd.read_csv(
+            BytesIO(can_teach_bytes),
+            index_col=0,
+        )
+
+        loader = DataLoader(
+            professors=professors_df,
+            disciplines=disciplines_df,
+            classes=classes_df,
+            preferences=preferences_df,
+            can_teach=can_teach_df,
+        )
+
+        data = Data(loader)
+
+        async with solver_semaphore:
+            model = await asyncio.to_thread(solve_model, data)
+
+        return {
+            "final_status": model.final_status(),
+            "solution": model.solution(),
+        }
+
+    except Exception as e:
+        traceback.print_exc()
+
+        raise HTTPException(
+            status_code=500,
+            detail=str(e),
+        ) from e
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)
-

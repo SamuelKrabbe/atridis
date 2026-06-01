@@ -1,20 +1,17 @@
 from os import _exit
 import pandas as pd
-from pathlib import Path
 from collections import defaultdict
 
-from src.data.loader import DataLoader
+from src.data.loader import IDataLoader
 from src.data.printer import DataPrinter
 from src.data.constants import Constants
 
 class Data:
     def __init__(
             self, 
-            data_dir: Path, 
-            max_excess_workload: float = Constants.DEFAULT_MAX_EXCESS_WORKLOAD, 
-            max_imbalance: float = Constants.DEFAULT_MAX_IMBALANCE
+            loader: IDataLoader, 
             ) -> None:
-        self._loader: DataLoader = DataLoader(data_dir, max_excess_workload, max_imbalance)
+        self._loader: IDataLoader = loader
         self._build_sets()
         self._build_parameters()
         self._verify_data()
@@ -26,10 +23,9 @@ class Data:
         self.can_teach: pd.DataFrame = self._loader.can_teach
         self.classes: pd.DataFrame = self._loader.classes
         self.preferences: pd.DataFrame = self._loader.preferences
-        self.viable_solution_01: pd.DataFrame = self._loader.viable_solution_01
 
     def _build_sets(self) -> None:
-        loader: DataLoader = self._loader
+        loader: IDataLoader = self._loader
 
         self.semesters: list[int] = Constants.SEMESTERS
 
@@ -145,7 +141,7 @@ class Data:
                 }
 
     def _build_parameters(self) -> None:
-        loader: DataLoader = self._loader
+        loader: IDataLoader = self._loader
 
         # A_ps ∈ {0, 1} – 1 if professor p is active in semester s
         self.active: dict[tuple[int, int], int] = {
@@ -230,7 +226,7 @@ class Data:
         self._compute_weights()
 
     def _compute_weights(self) -> None:
-        loader: DataLoader = self._loader
+        loader: IDataLoader = self._loader
         self.weights: dict[tuple[int, int], int] = {}
         weight: int
         preference: int
@@ -305,7 +301,7 @@ class Data:
                 self.weights[(class_id, professor_id)] = weight
 
     def _verify_data(self) -> None:
-        loader: DataLoader = self._loader
+        loader: IDataLoader = self._loader
 
         # Lookup dictionary for classes in given semester
         classes_by_semester: dict[int, list[int]] = defaultdict(list)
