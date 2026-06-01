@@ -223,9 +223,12 @@ class TCCModel:
         model = self._model
         solver = self._solver
 
-        solver.parameters.log_search_progress = debug
+        if global_max_time < 40.0:
+            print("\n=> WARNING: For best results, Global Max Time should be at least 40.00s")
 
         print(f"\n=> Global Max Time: {global_max_time:.2f}s")
+
+        solver.parameters.log_search_progress = debug
 
         total_solver_time: float = 0.0
         start_total_time: float = time.perf_counter()
@@ -253,9 +256,11 @@ class TCCModel:
         status: CpSolverStatus = solve_stage("Objective 1: Global Satisfaction", global_max_time * 0.4)
 
         if status in [OPTIMAL, FEASIBLE]:
-            best_val: int = solver.value(global_satisfaction)
-            model.add(global_satisfaction >= int(best_val * 0.99))
-            print(f"=> Objective 1 value: {best_val / self.SCALE}")
+            best_value: int = solver.value(global_satisfaction)
+            model.add(global_satisfaction >= int(best_value * 0.99))
+            # model.add(global_satisfaction == best_value)
+
+            print(f"=> Objective 1 value: {best_value / self.SCALE}")
             self._add_current_solution_as_hint()
         else:
             print("=> No solution found for Objective 1")
@@ -267,9 +272,11 @@ class TCCModel:
         status: CpSolverStatus = solve_stage("Objective 2: Satisfaction Balance", global_max_time * 0.05)
 
         if status in [OPTIMAL, FEASIBLE]:
-            best_val: int = solver.value(satisfaction_balance)
-            model.add(satisfaction_balance <= int(best_val * 1.05))
-            print(f"=> Objective 2 value: {best_val / self.SCALE}")
+            best_value: int = solver.value(satisfaction_balance)
+            model.add(satisfaction_balance <= int(best_value * 1.05))
+            # model.add(satisfaction_balance == best_value)
+
+            print(f"=> Objective 2 value: {best_value / self.SCALE}")
             self._add_current_solution_as_hint()
         else:
             print("=> No solution found for Objective 2")
@@ -284,9 +291,11 @@ class TCCModel:
         status: CpSolverStatus = solve_stage("Objective 3: Global Fragmentation", global_max_time * 0.5)
 
         if status in [OPTIMAL, FEASIBLE]:
-            best_val: int = solver.value(global_fragmentation)
-            model.add(global_fragmentation <= (best_val + 2))
-            print(f"=> Objective 3 value: {best_val}")
+            best_value: int = solver.value(global_fragmentation)
+            model.add(global_fragmentation <= (best_value + 2))
+            # model.add(global_fragmentation == best_value)
+
+            print(f"=> Objective 3 value: {best_value}")
             self._add_current_solution_as_hint()
         else:
             print("=> No solution found for Objective 3")

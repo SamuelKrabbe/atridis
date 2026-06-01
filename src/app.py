@@ -10,7 +10,7 @@ DATA_DIR: Path = BASE_DIR / "data" / "raw"
 
 app: FastAPI = FastAPI(
     title="My TCC API",
-    description="an API created to solve the problem of distributing classes among teachers",
+    description="Optimization system for discipline assignments using CP-SAT from OR-Tools.",
     version="1.0",
 )
 
