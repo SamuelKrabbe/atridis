@@ -14,6 +14,7 @@ class TCCModel:
         self._data: Data = data
         self._model: CpModel = CpModel()
         self._solver: CpSolver = CpSolver()
+        self._final_status: CpSolverStatus | None = None
 
     def build(self) -> None:
         self._build_variables()
@@ -254,6 +255,7 @@ class TCCModel:
         )
         model.maximize(global_satisfaction)
         status: CpSolverStatus = solve_stage("Objective 1: Global Satisfaction", global_max_time * 0.4)
+        self._final_status = status
 
         if status in [OPTIMAL, FEASIBLE]:
             best_value: int = solver.value(global_satisfaction)
@@ -270,6 +272,7 @@ class TCCModel:
         satisfaction_balance: LinearExpr = self.W_max - self.W_min
         model.minimize(satisfaction_balance)
         status: CpSolverStatus = solve_stage("Objective 2: Satisfaction Balance", global_max_time * 0.05)
+        self._final_status = status
 
         if status in [OPTIMAL, FEASIBLE]:
             best_value: int = solver.value(satisfaction_balance)
@@ -289,6 +292,7 @@ class TCCModel:
         )
         model.minimize(global_fragmentation)
         status: CpSolverStatus = solve_stage("Objective 3: Global Fragmentation", global_max_time * 0.5)
+        self._final_status = status
 
         if status in [OPTIMAL, FEASIBLE]:
             best_value: int = solver.value(global_fragmentation)
@@ -304,9 +308,10 @@ class TCCModel:
         # Objective 4: Balance of Fragmentation
         fragmentation_balance: LinearExpr = self.N_max - self.N_min
         model.minimize(fragmentation_balance)
-        self._final_status: CpSolverStatus = solve_stage("Objective 4: Fragmentation Balance", global_max_time * 0.05)
+        status = solve_stage("Objective 4: Fragmentation Balance", global_max_time * 0.05)
+        self._final_status = status
 
-        if self._final_status in [OPTIMAL, FEASIBLE]:
+        if status in [OPTIMAL, FEASIBLE]:
             print(f"=> Objective 4 value: {solver.value(fragmentation_balance)}")
         else:
             print("=> No solution found for Objective 4")
@@ -314,7 +319,7 @@ class TCCModel:
 
         total_duration: float = time.perf_counter() - start_total_time
         print("\n=> FINAL STATISTICS")
-        print(f"    Final Status         : {solver.status_name(self._final_status)}")
+        print(f"    Final Status         : {solver.status_name(status)}")
         print(f"    Total Solver Time    : {total_solver_time:.2f} s")
         print(f"    Total Execution Time : {total_duration:.2f} s")
 
@@ -373,6 +378,9 @@ class TCCModel:
         print(f"\n=> Solution exported to: {solution_path}")
 
     def final_status(self) -> str:
+        if self._final_status is None:
+            raise RuntimeError("Model has not been solved yet")
+
         return self._solver.status_name(self._final_status)
 
     def solution(self) -> list:
