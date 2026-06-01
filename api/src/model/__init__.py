@@ -272,7 +272,7 @@ class TCCModel:
         # Objective 2: Balance of Satisfaction
         satisfaction_balance: LinearExpr = self.W_max - self.W_min
         model.minimize(satisfaction_balance)
-        status: CpSolverStatus = solve_stage("Objective 2: Satisfaction Balance", global_max_time * 0.05)
+        status: CpSolverStatus = solve_stage("Objective 2: Satisfaction Balance", global_max_time * 0.1)
         self._final_status = status
 
         if status in [OPTIMAL, FEASIBLE]:
@@ -292,7 +292,7 @@ class TCCModel:
             if not any(x in data.id_to_professor[p] for x in self.PROFESSORS_BLACK_LIST)
         )
         model.minimize(global_fragmentation)
-        status: CpSolverStatus = solve_stage("Objective 3: Global Fragmentation", global_max_time * 0.5)
+        status: CpSolverStatus = solve_stage("Objective 3: Global Fragmentation", global_max_time * 0.4)
         self._final_status = status
 
         if status in [OPTIMAL, FEASIBLE]:
@@ -309,7 +309,7 @@ class TCCModel:
         # Objective 4: Balance of Fragmentation
         fragmentation_balance: LinearExpr = self.N_max - self.N_min
         model.minimize(fragmentation_balance)
-        status = solve_stage("Objective 4: Fragmentation Balance", global_max_time * 0.05)
+        status = solve_stage("Objective 4: Fragmentation Balance", global_max_time * 0.1)
         self._final_status = status
 
         if status in [OPTIMAL, FEASIBLE]:
