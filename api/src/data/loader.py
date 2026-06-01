@@ -23,12 +23,6 @@ class DataLoader:
         max_excess_workload: float = Constants.DEFAULT_MAX_EXCESS_WORKLOAD,
         max_imbalance: float = Constants.DEFAULT_MAX_IMBALANCE,
     ):
-        print(disciplines.head())
-        print(professors.head())
-        print(can_teach.head())
-        print(classes.head())
-        print(preferences.head())
-
         self.disciplines: pd.DataFrame = disciplines
         self.professors: pd.DataFrame = professors
         self.can_teach: pd.DataFrame = can_teach
