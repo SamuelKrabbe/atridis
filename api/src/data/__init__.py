@@ -24,21 +24,6 @@ class Data:
         self.classes: pd.DataFrame = self._loader.classes
         self.preferences: pd.DataFrame = self._loader.preferences
 
-        print("DISCIPLINES")
-        print(self.disciplines.columns.tolist())
-
-        print("PROFESSORS")
-        print(self.professors.columns.tolist())
-
-        print("CAN TEACH")
-        print(self.can_teach.columns.tolist())
-
-        print("CLASSES")
-        print(self.classes.columns.tolist())
-
-        print("PREFERENCES")
-        print(self.preferences.columns.tolist())
-
     def _build_sets(self) -> None:
         loader: IDataLoader = self._loader
 

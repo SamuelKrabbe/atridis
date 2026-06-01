@@ -219,7 +219,7 @@ class TCCModel:
         for _, var in self.x.items():
             self._model.add_hint(var, self._solver.value(var))
 
-    def solve(self, global_max_time: float = 60.0, debug: bool = False) -> None:
+    def solve(self, global_max_time: float = 120.0, debug: bool = False) -> None:
         data = self._data
         model = self._model
         solver = self._solver
