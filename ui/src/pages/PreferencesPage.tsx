@@ -1,0 +1,69 @@
+import { Badge, HStack, Text } from '@chakra-ui/react';
+import { useData } from '../hooks/useData';
+import { PageShell } from '../components/PageShell';
+import { ImportBar } from '../components/ImportBar';
+import { DataTable, type Column, type FormField } from '../components/DataTable';
+import type { Preference } from '../types';
+
+const COLUMNS: Column<Preference>[] = [
+  { key: 'Professor', label: 'Professor', primary: true },
+  { key: 'Semestre', label: 'Sem.', width: '70px' },
+  { key: 'Disciplina', label: 'Discipline' },
+  { key: 'Turma', label: 'Section', width: '70px' },
+  { key: 'Preferência', label: 'Score', width: '130px' },
+];
+
+function PrefBar({ value }: { value: number }) {
+  const pct = (value / 10) * 100;
+  const color = value >= 8 ? '#34d399' : value >= 5 ? '#fbbf24' : '#f87171';
+  return (
+    <HStack gap={2} align="center">
+      <div className="pref-bar-track">
+        <div className="pref-bar-fill" style={{ width: `${pct}%`, background: color }} />
+      </div>
+      <Text fontSize="xs" fontFamily="mono" fontWeight="500" color={color}>{value}</Text>
+    </HStack>
+  );
+}
+
+function renderCell(key: string, value: unknown): React.ReactNode {
+  if (value === null || value === undefined) return '—';
+  if (key === 'Professor') return <Badge colorPalette="blue" variant="subtle" fontFamily="mono">{String(value)}</Badge>;
+  if (key === 'Disciplina') return <Badge colorPalette="purple" variant="subtle" fontFamily="mono">{String(value)}</Badge>;
+  if (key === 'Semestre') return <Badge colorPalette="gray" variant="subtle" fontFamily="mono">S{Number(value)}</Badge>;
+  if (key === 'Preferência') return <PrefBar value={Number(value)} />;
+  return String(value);
+}
+
+export default function PreferencesPage() {
+  const { preferences, setPreferences, professors, disciplines } = useData();
+
+  const profAbbrs = professors.map(p => p.Abreviação).filter(Boolean);
+  const discCodes = disciplines.map(d => d.Abreviação).filter(Boolean);
+
+  const formFields: FormField[] = [
+    { key: 'Professor', label: 'Professor', type: 'select', options: profAbbrs },
+    { key: 'Semestre', label: 'Semester', type: 'select', options: [1, 2] },
+    { key: 'Disciplina', label: 'Discipline', type: 'select', options: discCodes },
+    { key: 'Turma', label: 'Section #', type: 'number' },
+    { key: 'Preferência', label: 'Score (0–10)', type: 'number', placeholder: '10' },
+  ];
+
+  return (
+    <PageShell title="Preferences" description="Teaching preferences per professor per section. Score 0–10; higher = more preferred.">
+      <ImportBar<Preference>
+        onImport={rows => setPreferences(rows)}
+        label="preferences.csv"
+      />
+      <DataTable<Preference>
+        data={preferences}
+        columns={COLUMNS}
+        renderCell={renderCell}
+        formFields={formFields}
+        defaultNewRow={{ Professor: '', Semestre: 1, Disciplina: '', Turma: 1, Preferência: 10 }}
+        onDelete={i => setPreferences(p => p.filter((_, idx) => idx !== i))}
+        onAdd={row => setPreferences(p => [...p, row])}
+      />
+    </PageShell>
+  );
+}

@@ -1,0 +1,68 @@
+import { Badge } from '@chakra-ui/react';
+import { useData } from '../hooks/useData';
+import { PageShell } from '../components/PageShell';
+import { ImportBar } from '../components/ImportBar';
+import { DataTable, type Column, type FormField } from '../components/DataTable';
+import type { Professor } from '../types';
+
+const COLUMNS: Column<Professor>[] = [
+  { key: 'Nome', label: 'Full Name', primary: true },
+  { key: 'Abreviação', label: 'Abbr.' },
+  { key: 'Ativo semestre 1', label: 'Active S1' },
+  { key: 'Ativo semestre 2', label: 'Active S2' },
+  { key: 'CH mínima semestre 1', label: 'Min WH S1' },
+  { key: 'CH mínima semestre 2', label: 'Min WH S2' },
+  { key: 'CH excedente ano máxima', label: 'Max Excess/yr' },
+  { key: 'Desbalanceamento máximo', label: 'Max Imbalance' },
+];
+
+const FORM_FIELDS: FormField[] = [
+  { key: 'Nome', label: 'Full Name', placeholder: 'João Silva' },
+  { key: 'Abreviação', label: 'Abbreviation', placeholder: 'JOAO' },
+  { key: 'Ativo semestre 1', label: 'Active S1', type: 'select', options: [0, 1] },
+  { key: 'Ativo semestre 2', label: 'Active S2', type: 'select', options: [0, 1] },
+  { key: 'CH mínima semestre 1', label: 'Min WH S1', type: 'number' },
+  { key: 'CH mínima semestre 2', label: 'Min WH S2', type: 'number' },
+  { key: 'CH excedente ano máxima', label: 'Max Excess/yr', type: 'number' },
+  { key: 'Desbalanceamento máximo', label: 'Max Imbalance', type: 'number' },
+];
+
+const DEFAULT_ROW: Partial<Professor> = {
+  'Nome': '', 'Abreviação': '',
+  'Ativo semestre 1': 1, 'Ativo semestre 2': 1,
+  'CH mínima semestre 1': 8, 'CH mínima semestre 2': 8,
+  'CH excedente ano máxima': null, 'Desbalanceamento máximo': null,
+};
+
+function renderCell(key: string, value: unknown): React.ReactNode {
+  if (value === null || value === undefined) return '—';
+  if (key === 'Abreviação') return <Badge colorPalette="blue" variant="subtle" fontFamily="mono">{String(value)}</Badge>;
+  if (key === 'Ativo semestre 1' || key === 'Ativo semestre 2') {
+    return value === 1
+      ? <Badge colorPalette="green" variant="subtle">Active</Badge>
+      : <Badge colorPalette="red" variant="subtle">Inactive</Badge>;
+  }
+  return String(value);
+}
+
+export default function ProfessorsPage() {
+  const { professors, setProfessors } = useData();
+
+  return (
+    <PageShell title="Professors" description="Teaching staff: active semesters, minimum workload hours, and imbalance constraints.">
+      <ImportBar<Professor>
+        onImport={rows => setProfessors(rows)}
+        label="professors.csv"
+      />
+      <DataTable<Professor>
+        data={professors}
+        columns={COLUMNS}
+        renderCell={renderCell}
+        formFields={FORM_FIELDS}
+        defaultNewRow={DEFAULT_ROW}
+        onDelete={i => setProfessors(p => p.filter((_, idx) => idx !== i))}
+        onAdd={row => setProfessors(p => [...p, row])}
+      />
+    </PageShell>
+  );
+}

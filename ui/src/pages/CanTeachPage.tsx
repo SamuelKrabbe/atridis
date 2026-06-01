@@ -1,0 +1,113 @@
+import { useRef } from 'react';
+import { Box, HStack, Text, Button } from '@chakra-ui/react';
+import { Upload } from 'lucide-react';
+import { useData } from '../hooks/useData';
+import { parseCSV, readFileAsText } from '../utils/csv';
+import { PageShell } from '../components/PageShell';
+import type { CanTeachMatrix } from '../types';
+
+function buildCanTeachFromCSV(rows: Record<string, unknown>[]): CanTeachMatrix {
+  const matrix: CanTeachMatrix = {};
+  rows.forEach(row => {
+    const prof = (row[""]) as string;
+    if (!prof) return;
+    matrix[prof] = {};
+    Object.keys(row).forEach(k => {
+      if (k !== "" && row[k] === 1) {
+        matrix[prof][k] = 1;
+      }
+    });
+  });
+  return matrix;
+}
+
+export default function CanTeachPage() {
+  const { canTeach, setCanTeach, professors, disciplines } = useData();
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const profKeys = professors.map(p => p.Abreviação).filter(Boolean);
+  const discKeys = disciplines.map(d => d.Abreviação).filter(Boolean);
+
+  const toggle = (prof: string, disc: string) => {
+    setCanTeach(prev => {
+      const next = { ...prev, [prof]: { ...(prev[prof] || {}) } };
+      if (next[prof][disc]) {
+        const updated = { ...next[prof] };
+        delete updated[disc];
+        next[prof] = updated;
+      } else {
+        next[prof][disc] = 1;
+      }
+      return next;
+    });
+  };
+
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await readFileAsText(file);
+    const rows = parseCSV<Record<string, unknown>>(text);
+    setCanTeach(buildCanTeachFromCSV(rows));
+    e.target.value = '';
+  };
+
+  const totalAssignments = profKeys.reduce((acc, p) => acc + Object.keys(canTeach[p] || {}).length, 0);
+
+  return (
+    <PageShell title="Can-Teach Matrix" description="Click any cell to toggle teaching eligibility. Green ✓ = eligible.">
+      <HStack
+        gap={3} px={3} py={2}
+        bg="bg.subtle" border="1px solid" borderColor="border"
+        borderRadius="md" mb={4} flexWrap="wrap"
+      >
+        <Text fontSize="xs" color="fg.muted" fontFamily="mono" flexShrink={0}>can_teach_bin_matrix.csv</Text>
+        <Button size="xs" variant="outline" onClick={() => fileRef.current?.click()}>
+          <Upload size={12} /> Choose file
+        </Button>
+        <input ref={fileRef} type="file" accept=".csv" style={{ display: 'none' }} onChange={handleImport} />
+        <Text fontSize="xs" fontFamily="mono" color="fg.muted" ml="auto">
+          {totalAssignments} eligible · {profKeys.length} profs · {discKeys.length} disciplines
+        </Text>
+      </HStack>
+
+      {profKeys.length === 0 || discKeys.length === 0 ? (
+        <Box textAlign="center" py={12} color="fg.muted" fontSize="sm">
+          Add professors and disciplines first, or import the CSV directly.
+        </Box>
+      ) : (
+        <Box border="1px solid" borderColor="border" borderRadius="lg" overflow="hidden">
+          <div className="matrix-wrap">
+            <table className="matrix-table">
+              <thead>
+                <tr>
+                  <th className="sticky-col" style={{ minWidth: 120 }}>Prof \ Disc</th>
+                  {discKeys.map(d => <th key={d}>{d}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {profKeys.map(prof => (
+                  <tr key={prof}>
+                    <td className="sticky-col">{prof}</td>
+                    {discKeys.map(disc => {
+                      const yes = canTeach[prof]?.[disc] === 1;
+                      return (
+                        <td
+                          key={disc}
+                          className={yes ? 'cell-yes' : 'cell-no'}
+                          onClick={() => toggle(prof, disc)}
+                          title={`${prof} → ${disc}`}
+                        >
+                          {yes ? '✓' : '·'}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Box>
+      )}
+    </PageShell>
+  );
+}

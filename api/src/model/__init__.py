@@ -304,9 +304,9 @@ class TCCModel:
         # Objective 4: Balance of Fragmentation
         fragmentation_balance: LinearExpr = self.N_max - self.N_min
         model.minimize(fragmentation_balance)
-        status: CpSolverStatus = solve_stage("Objective 4: Fragmentation Balance", global_max_time * 0.05)
+        self._final_status: CpSolverStatus = solve_stage("Objective 4: Fragmentation Balance", global_max_time * 0.05)
 
-        if status in [OPTIMAL, FEASIBLE]:
+        if self._final_status in [OPTIMAL, FEASIBLE]:
             print(f"=> Objective 4 value: {solver.value(fragmentation_balance)}")
         else:
             print("=> No solution found for Objective 4")
@@ -314,7 +314,7 @@ class TCCModel:
 
         total_duration: float = time.perf_counter() - start_total_time
         print("\n=> FINAL STATISTICS")
-        print(f"    Final Status         : {solver.status_name(status)}")
+        print(f"    Final Status         : {solver.status_name(self._final_status)}")
         print(f"    Total Solver Time    : {total_solver_time:.2f} s")
         print(f"    Total Execution Time : {total_duration:.2f} s")
 
@@ -371,6 +371,9 @@ class TCCModel:
         df.to_json(solution_path, index=False)
         
         print(f"\n=> Solution exported to: {solution_path}")
+
+    def final_status(self) -> str:
+        return self._solver.status_name(self._final_status)
 
     def solution(self) -> list:
         df: pd.DataFrame = self.get_assignments_df()

@@ -1,0 +1,25 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap');
+
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'DM Sans', sans-serif; }
+
+.font-serif { font-family: 'DM Serif Display', serif !important; }
+.font-mono  { font-family: 'DM Mono', monospace !important; }
+
+/* Matrix table */
+.matrix-wrap { overflow: auto; max-height: 520px; }
+.matrix-table { border-collapse: collapse; font-size: 0.72rem; white-space: nowrap; }
+.matrix-table th, .matrix-table td { border: 1px solid var(--chakra-colors-border); }
+.matrix-table th { background: var(--chakra-colors-bg-subtle); padding: 5px 7px; font-size: 0.65rem; text-transform: uppercase; letter-spacing: .05em; }
+.matrix-table th.sticky-col { position: sticky; left: 0; z-index: 5; }
+.matrix-table thead th { position: sticky; top: 0; z-index: 4; }
+.matrix-table thead th.sticky-col { z-index: 6; }
+.matrix-table td.sticky-col { background: var(--chakra-colors-bg-subtle); position: sticky; left: 0; font-size: 0.7rem; padding: 4px 7px; }
+.cell-yes { background: rgba(52,211,153,0.12); color: #34d399; text-align: center; cursor: pointer; padding: 4px 8px; }
+.cell-yes:hover { background: rgba(52,211,153,0.22); }
+.cell-no  { text-align: center; cursor: pointer; padding: 4px 8px; color: transparent; }
+.cell-no:hover { background: rgba(99,102,241,0.08); color: #555; }
+
+/* Pref bar */
+.pref-bar-track { height: 6px; width: 60px; border-radius: 3px; overflow: hidden; background: var(--chakra-colors-bg-subtle); border: 1px solid var(--chakra-colors-border); }
+.pref-bar-fill  { height: 100%; border-radius: 3px; transition: width .3s; }
