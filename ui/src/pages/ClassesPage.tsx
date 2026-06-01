@@ -6,11 +6,11 @@ import { DataTable, type Column, type FormField } from '../components/DataTable'
 import type { ClassSection } from '../types';
 
 const COLUMNS: Column<ClassSection>[] = [
-  { key: 'Semestre', label: 'Sem.', width: '60px' },
+  { key: 'Semestre', label: 'Semester', width: '60px' },
   { key: 'Disciplina', label: 'Discipline', primary: true },
-  { key: 'Turma', label: 'Section', width: '70px' },
+  { key: 'Turma', label: 'Class Number', width: '70px' },
   { key: 'Turno', label: 'Shift', width: '90px' },
-  { key: 'Cursos', label: 'Programs' },
+  { key: 'Cursos', label: 'Courses' },
   { key: 'Professor pré-atribuído', label: 'Pre-assigned' },
 ];
 
@@ -53,9 +53,9 @@ export default function ClassesPage() {
   const formFields: FormField[] = [
     { key: 'Semestre', label: 'Semester', type: 'select', options: [1, 2] },
     { key: 'Disciplina', label: 'Discipline', type: 'select', options: discCodes },
-    { key: 'Turma', label: 'Section #', type: 'number' },
+    { key: 'Turma', label: 'Class Number', type: 'number' },
     { key: 'Turno', label: 'Shift', type: 'select', options: ['M', 'V', 'N'] },
-    { key: 'Cursos', label: 'Programs (+ separated)', placeholder: 'CI+EE+EA' },
+    { key: 'Cursos', label: 'Courses (+ separated)', placeholder: 'CI+EE+EA' },
     { key: 'Professor pré-atribuído', label: 'Pre-assigned', type: 'select', options: ['', ...profAbbrs] },
   ];
 
@@ -64,7 +64,7 @@ export default function ClassesPage() {
   };
 
   return (
-    <PageShell title="Classes" description="Scheduled sections to be assigned a professor. Pre-assigned slots are fixed by the optimizer.">
+    <PageShell title="Classes" description="Classes to be assigned a professor. Pre-assigned slots are fixed by the solver.">
       <ImportBar<ClassSection>
         onImport={rows => setClasses(rows)}
         label="classes.csv"

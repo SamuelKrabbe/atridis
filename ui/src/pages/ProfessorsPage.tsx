@@ -6,23 +6,23 @@ import { DataTable, type Column, type FormField } from '../components/DataTable'
 import type { Professor } from '../types';
 
 const COLUMNS: Column<Professor>[] = [
-  { key: 'Nome', label: 'Full Name', primary: true },
-  { key: 'Abreviação', label: 'Abbr.' },
+  { key: 'Nome', label: 'Name', primary: true },
+  { key: 'Abreviação', label: 'Alias' },
   { key: 'Ativo semestre 1', label: 'Active S1' },
   { key: 'Ativo semestre 2', label: 'Active S2' },
-  { key: 'CH mínima semestre 1', label: 'Min WH S1' },
-  { key: 'CH mínima semestre 2', label: 'Min WH S2' },
+  { key: 'CH mínima semestre 1', label: 'Min WL S1' },
+  { key: 'CH mínima semestre 2', label: 'Min WL S2' },
   { key: 'CH excedente ano máxima', label: 'Max Excess/yr' },
   { key: 'Desbalanceamento máximo', label: 'Max Imbalance' },
 ];
 
 const FORM_FIELDS: FormField[] = [
-  { key: 'Nome', label: 'Full Name', placeholder: 'João Silva' },
-  { key: 'Abreviação', label: 'Abbreviation', placeholder: 'JOAO' },
+  { key: 'Nome', label: 'Name', placeholder: 'João Silva' },
+  { key: 'Abreviação', label: 'Alias', placeholder: 'JOAO' },
   { key: 'Ativo semestre 1', label: 'Active S1', type: 'select', options: [0, 1] },
   { key: 'Ativo semestre 2', label: 'Active S2', type: 'select', options: [0, 1] },
-  { key: 'CH mínima semestre 1', label: 'Min WH S1', type: 'number' },
-  { key: 'CH mínima semestre 2', label: 'Min WH S2', type: 'number' },
+  { key: 'CH mínima semestre 1', label: 'Min WL S1', type: 'number' },
+  { key: 'CH mínima semestre 2', label: 'Min WL S2', type: 'number' },
   { key: 'CH excedente ano máxima', label: 'Max Excess/yr', type: 'number' },
   { key: 'Desbalanceamento máximo', label: 'Max Imbalance', type: 'number' },
 ];

@@ -7,22 +7,22 @@ import type { Discipline } from '../types';
 
 const COLUMNS: Column<Discipline>[] = [
   { key: 'Nome', label: 'Discipline Name', primary: true },
-  { key: 'Abreviação', label: 'Code' },
-  { key: 'CH', label: 'WH / wk' },
-  { key: 'No. turmas semestre 1', label: 'Sections S1' },
-  { key: 'No. turmas semestre 2', label: 'Sections S2' },
+  { key: 'Abreviação', label: 'Alias' },
+  { key: 'CH', label: 'WL' },
+  { key: 'No. turmas semestre 1', label: 'Num Classes S1' },
+  { key: 'No. turmas semestre 2', label: 'Num Classes S2' },
 ];
 
 const FORM_FIELDS: FormField[] = [
-  { key: 'Nome', label: 'Full Name', placeholder: 'Cálculo I' },
-  { key: 'Abreviação', label: 'Code', placeholder: 'CALC1' },
-  { key: 'CH', label: 'Weekly Hours', type: 'number' },
-  { key: 'No. turmas semestre 1', label: 'Sections S1', type: 'number' },
-  { key: 'No. turmas semestre 2', label: 'Sections S2', type: 'number' },
+  { key: 'Nome', label: 'Discipline Name', placeholder: 'Cálculo I' },
+  { key: 'Abreviação', label: 'Alias', placeholder: 'CALC1' },
+  { key: 'CH', label: 'WL', type: 'number' },
+  { key: 'No. turmas semestre 1', label: 'Num Classes S1', type: 'number' },
+  { key: 'No. turmas semestre 2', label: 'Num Classes S2', type: 'number' },
 ];
 
 const DEFAULT_ROW: Partial<Discipline> = {
-  Nome: '', Abreviação: '', CH: 0,
+  'Nome': '', 'Abreviação': '', 'CH': 0,
   'No. turmas semestre 1': null, 'No. turmas semestre 2': null,
 };
 
@@ -37,7 +37,7 @@ export default function DisciplinesPage() {
   const { disciplines, setDisciplines } = useData();
 
   return (
-    <PageShell title="Disciplines" description="Course catalog with weekly workload hours and number of sections per semester.">
+    <PageShell title="Disciplines" description="Disciplines with weekly workload hours and number of classes per semester.">
       <ImportBar<Discipline>
         onImport={rows => setDisciplines(rows)}
         label="disciplines.csv"

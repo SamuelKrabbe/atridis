@@ -7,10 +7,10 @@ import type { Preference } from '../types';
 
 const COLUMNS: Column<Preference>[] = [
   { key: 'Professor', label: 'Professor', primary: true },
-  { key: 'Semestre', label: 'Sem.', width: '70px' },
+  { key: 'Semestre', label: 'Semester', width: '70px' },
   { key: 'Disciplina', label: 'Discipline' },
-  { key: 'Turma', label: 'Section', width: '70px' },
-  { key: 'Preferência', label: 'Score', width: '130px' },
+  { key: 'Turma', label: 'Class Numbr', width: '70px' },
+  { key: 'Preferência', label: 'Preference', width: '130px' },
 ];
 
 function PrefBar({ value }: { value: number }) {
@@ -45,12 +45,12 @@ export default function PreferencesPage() {
     { key: 'Professor', label: 'Professor', type: 'select', options: profAbbrs },
     { key: 'Semestre', label: 'Semester', type: 'select', options: [1, 2] },
     { key: 'Disciplina', label: 'Discipline', type: 'select', options: discCodes },
-    { key: 'Turma', label: 'Section #', type: 'number' },
-    { key: 'Preferência', label: 'Score (0–10)', type: 'number', placeholder: '10' },
+    { key: 'Turma', label: 'Class Number', type: 'number' },
+    { key: 'Preferência', label: 'Preference (0–10)', type: 'number', placeholder: '10' },
   ];
 
   return (
-    <PageShell title="Preferences" description="Teaching preferences per professor per section. Score 0–10; higher = more preferred.">
+    <PageShell title="Preferences" description="Teaching preferences per professor per class. Preference 0–10; higher = more preferred.">
       <ImportBar<Preference>
         onImport={rows => setPreferences(rows)}
         label="preferences.csv"
