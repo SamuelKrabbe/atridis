@@ -48,7 +48,7 @@ function Inner() {
     }
 
     checkAPIHealth();
-  }, []);
+  });
 
   const statusConfig = {
     connecting: { label: 'Connecting...', color: 'yellow.400' },

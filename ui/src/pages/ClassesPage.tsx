@@ -31,10 +31,10 @@ function CourseTags({ value }: { value: string }) {
   );
 }
 
-function renderCell(key: string, value: unknown, row: ClassSection): React.ReactNode {
+function renderCell(key: string, value: unknown): React.ReactNode {
   if (value === null || value === undefined) return '—';
   if (key === 'Disciplina') return <Badge colorPalette="purple" variant="subtle" fontFamily="mono">{String(value)}</Badge>;
-  if (key === 'Semestre') return <Badge colorPalette="gray" variant="subtle" fontFamily="mono">S{value}</Badge>;
+  if (key === 'Semestre') return <Badge colorPalette="gray" variant="subtle" fontFamily="mono">S{Number(value)}</Badge>;
   if (key === 'Turno') {
     const v = String(value);
     return <Badge colorPalette={SHIFT_COLOR[v] || 'gray'} variant="subtle">{SHIFT_LABEL[v] || v}</Badge>;
@@ -72,7 +72,7 @@ export default function ClassesPage() {
       <DataTable<ClassSection>
         data={classes}
         columns={COLUMNS}
-        renderCell={(k, v, r) => renderCell(k, v, r)}
+        renderCell={(k, v) => renderCell(k, v)}
         formFields={formFields}
         defaultNewRow={defaultRow}
         onDelete={i => setClasses(c => c.filter((_, idx) => idx !== i))}
