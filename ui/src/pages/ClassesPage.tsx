@@ -64,7 +64,10 @@ export default function ClassesPage() {
   };
 
   return (
-    <PageShell title="Classes" description="Classes to be assigned a professor. Pre-assigned slots are fixed by the solver.">
+    <PageShell 
+      title="Classes" 
+      description="Classes to be assigned a professor. Pre-assigned slots are fixed by the solver."
+    >
       <ImportBar<ClassSection>
         onImport={rows => setClasses(rows)}
         label="classes.csv"

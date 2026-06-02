@@ -1,6 +1,6 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from typing import Any
+from typing import Any, Literal
 from io import BytesIO
 import pandas as pd
 import traceback
@@ -23,7 +23,7 @@ origins = os.getenv("ALLOWED_ORIGINS", "").split(",")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
@@ -49,6 +49,7 @@ async def health() -> dict[str, str]:
 
 @app.post("/solve")
 async def solve(
+    output: Literal["csv", "json"] = "csv",
     professors: UploadFile = File(...),
     disciplines: UploadFile = File(...),
     classes: UploadFile = File(...),
@@ -93,8 +94,9 @@ async def solve(
             model = await asyncio.to_thread(solve_model, data)
 
         return {
-            "final_status": model.final_status(),
-            "solution": model.solution(),
+            "status": model.final_status,
+            "solver_time": f"{model.total_solver_time:.2f}s",
+            "solution": model.solution(output)
         }
 
     except Exception as e:

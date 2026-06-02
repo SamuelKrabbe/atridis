@@ -50,7 +50,10 @@ export default function PreferencesPage() {
   ];
 
   return (
-    <PageShell title="Preferences" description="Teaching preferences per professor per class. Preference 0–10; higher = more preferred.">
+    <PageShell 
+      title="Preferences" 
+      description="Professors' preferences per class. Preference (0–10) higher = more preferred."
+    >
       <ImportBar<Preference>
         onImport={rows => setPreferences(rows)}
         label="preferences.csv"

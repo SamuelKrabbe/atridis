@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Box, HStack, VStack, Text, Heading, Badge,
 } from '@chakra-ui/react';
-import { Users, BookOpen, CalendarDays, Star, Grid3X3, Rocket } from 'lucide-react';
+import { Users, BookOpen, CalendarDays, Star, Grid3X3, Blocks, Play } from 'lucide-react';
 import './index.css';
 import { DataProvider } from './DataContext';
 import { useData } from './hooks/useData';
@@ -21,7 +21,7 @@ const TABS = [
   { id: 'classes',     label: 'Classes',     icon: CalendarDays,countKey: 'classes'     as const },
   { id: 'preferences', label: 'Preferences', icon: Star,        countKey: 'preferences' as const },
   { id: 'canteach',    label: 'Can-Teach',   icon: Grid3X3,     countKey: null },
-  { id: 'submit',      label: 'Run',         icon: Rocket,      countKey: null },
+  { id: 'submit',      label: 'Run',         icon: Play,      countKey: null },
 ] as const;
 
 type TabId = typeof TABS[number]['id'];
@@ -48,7 +48,7 @@ function Inner() {
     }
 
     checkAPIHealth();
-  });
+  }, []);
 
   const statusConfig = {
     connecting: { label: 'Connecting...', color: 'yellow.400' },
@@ -69,16 +69,20 @@ function Inner() {
       >
         <HStack gap={3}>
           <Box
-            w="34px" h="34px" borderRadius="md"
-            background="linear-gradient(135deg, var(--chakra-colors-blue-500), var(--chakra-colors-purple-500))"
-            display="flex" alignItems="center" justifyContent="center"
-            fontSize="lg"
+            display="flex"
+            alignItems="center"
+            justifyContent="center"
           >
-            🎓
+            <Blocks size={24} />
           </Box>
           <VStack align="start" gap={0}>
-            <Heading size="sm" className="font-serif" letterSpacing="-0.02em">My TCC</Heading>
-            <Text fontSize="xs" fontFamily="mono" color="fg.muted">UFMS · Professor Assignment System</Text>
+            <Heading size="sm" letterSpacing="-0.02em">
+              TCC Assignment Solver
+            </Heading>
+
+            <Text fontSize="xs" color="fg.muted">
+              UFMS · Professor Allocation System
+            </Text>
           </VStack>
         </HStack>
         <HStack gap={2}>
@@ -145,21 +149,18 @@ function Inner() {
 
           <Box flex={1} />
 
-          {/* Run button at bottom */}
           <Box
             display="flex" alignItems="center" gap={2}
             px={2} py="9px" borderRadius="md" cursor="pointer"
             fontSize="sm" fontWeight="600" transition="all 0.15s"
-            background={active === 'submit'
-              ? 'linear-gradient(135deg, var(--chakra-colors-blue-500), var(--chakra-colors-purple-500))'
-              : 'linear-gradient(135deg, var(--chakra-colors-blue-500), var(--chakra-colors-purple-500))'}
-            color="white"
+            bg="blue.500"
+            color="bg"
             _hover={{ opacity: 0.9, transform: 'translateY(-1px)', boxShadow: 'md' }}
             _active={{ transform: 'translateY(0)' }}
             onClick={() => setActive('submit')}
           >
-            <Rocket size={14} />
-            Run Solver
+            <Play size={14} />
+            Generate
           </Box>
         </Box>
 

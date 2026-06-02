@@ -37,7 +37,7 @@ export default function DisciplinesPage() {
   const { disciplines, setDisciplines } = useData();
 
   return (
-    <PageShell title="Disciplines" description="Disciplines with weekly workload hours and number of classes per semester.">
+    <PageShell title="Disciplines" description="Name, weekly workload hours and number of classes per semester.">
       <ImportBar<Discipline>
         onImport={rows => setDisciplines(rows)}
         label="disciplines.csv"

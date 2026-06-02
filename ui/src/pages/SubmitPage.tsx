@@ -1,15 +1,28 @@
 import { useState } from 'react';
 import {
-  Box, VStack, HStack, Heading, Text, Input, Button,
-  Spinner, Badge, Separator, Grid, GridItem,
+  Box, VStack, HStack, Heading, Text, Button,
+  Spinner, Separator, Grid, GridItem,
+  Card,
+  SimpleGrid,
+  Badge,
+  Collapsible,
 } from '@chakra-ui/react';
 import { toaster } from "../components/ui/toaster"
-import { Play, Download, Copy, CheckCircle, XCircle, Check } from 'lucide-react';
+import { Play, Download, Copy, CheckCircle, XCircle, CheckCircle2, Check, ChevronDown } from 'lucide-react';
 import { useData } from '../hooks/useData';
 import { toCSV } from '../utils/csv';
 import type { CanTeachMatrix } from '../types';
 
 const API_URL = import.meta.env.VITE_API_URL;
+
+type SolverResponse = {
+  status: string;
+  solver_time: string;
+  solution: {
+    format: "csv" | "json";
+    content: string | Record<string, unknown>[];
+  };
+};
 
 function buildCanTeachCSV(matrix: CanTeachMatrix, profKeys: string[], discKeys: string[]): string {
   const header = ['', ...discKeys].join(',');
@@ -30,14 +43,14 @@ function downloadBlob(content: string, filename: string) {
 }
 
 export default function SubmitPage() {
+  const SOLVER_ENDPOINT = `${API_URL}/solve`;
   const { professors, disciplines, classes, preferences, canTeach } = useData();
-  const [url, setUrl] = useState(`${API_URL}/solve`);
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<string | null>(null);
+  const [result, setResult] = useState<SolverResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [isCopied, setIsCopied] = useState(false);
-  const [isExported, setIsExported] = useState(false);
+  const [isDownloaded, setIsDownloaded] = useState(false);
 
   const profKeys = professors.map(p => p.Abreviação).filter(Boolean);
   const discKeys = disciplines.map(d => d.Abreviação).filter(Boolean);
@@ -65,10 +78,10 @@ export default function SubmitPage() {
       formData.append('preferences',           toBlob(toCSV(preferences)), 'preferences.csv');
       formData.append('can_teach_bin_matrix',  toBlob(canTeachCSV),        'can_teach_bin_matrix.csv');
 
-      const resp = await fetch(url, { method: 'POST', body: formData });
+      const resp = await fetch(SOLVER_ENDPOINT, { method: 'POST', body: formData });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
-      const json = await resp.json();
-      setResult(JSON.stringify(json, null, 2));
+      const data: SolverResponse = await resp.json();
+      setResult(data);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -77,8 +90,11 @@ export default function SubmitPage() {
   };
 
   const handleCopy = () => {
-    const text = typeof result === 'string' ? result : JSON.stringify(result, null, 2);
-    navigator.clipboard.writeText(text);
+    if (!result) return;
+
+    navigator.clipboard.writeText(
+      JSON.stringify(result, null, 2)
+    );
     
     setIsCopied(true);
     setTimeout(() => setIsCopied(false), 2000);
@@ -91,33 +107,28 @@ export default function SubmitPage() {
     });
   };
 
-  const handleExportCSV = () => {
+  const handleDownloadCSV = () => {
     try {
-      const data = typeof result === 'string' ? JSON.parse(result) : result;
-      const solution = data?.solution;
+      if (!result) return;
 
-      if (!Array.isArray(solution) || solution.length === 0) {
-        alert("No solution data found to export.");
-        return;
+      let csvContent: string;
+
+      if (result.solution.format === "csv") {
+        csvContent = result.solution.content as string;
+      } else {
+        const rows = result.solution.content as Record<string, unknown>[];
+
+        if (!rows.length) return;
+
+        const headers = Object.keys(rows[0]);
+
+        csvContent = [
+          headers.join(","),
+          ...rows.map(row =>
+            headers.map(h => row[h] ?? "").join(",")
+          ),
+        ].join("\n");
       }
-
-      const headers = Object.keys(solution[0]);
-      
-      const csvRows = [
-        headers.join(','),
-        ...solution.map(row => 
-          headers.map(header => {
-            const value = row[header] ?? '';
-            // Escape double quotes and wrap in quotes if contains commas or newlines
-            const stringValue = String(value).replace(/"/g, '""');
-            return stringValue.includes(',') || stringValue.includes('\n') || stringValue.includes('"') 
-              ? `"${stringValue}"` 
-              : stringValue;
-          }).join(',')
-        )
-      ];
-
-      const csvContent = csvRows.join('\n');
       
       // Add UTF-8 BOM (\uFEFF) so Excel opens accented Portuguese text perfectly
       const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -136,7 +147,7 @@ export default function SubmitPage() {
       const seconds = String(now.getSeconds()).padStart(2, '0');
       const dateTimeStr = `${year}_${month}_${day}_${hours}_${minutes}_${seconds}`;
 
-      const status = data.final_status || 'export';
+      const status = result.status || 'export';
       const exportFileName = `solution_${status}_${dateTimeStr}.csv`;
       link.download = exportFileName;
       
@@ -145,11 +156,11 @@ export default function SubmitPage() {
       
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      setIsExported(true);
-          setTimeout(() => setIsExported(false), 2000);
+      setIsDownloaded(true);
+          setTimeout(() => setIsDownloaded(false), 2000);
 
           toaster.create({
-            title: "CSV Exported Successfully",
+            title: "CSV Downloaded Successfully",
             description: `Saved as ${exportFileName}`,
             type: "success",
             duration: 3000,
@@ -164,31 +175,18 @@ export default function SubmitPage() {
 
   return (
     <Box p={6} maxW="auto">
-      <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={1}>Run Solver</Heading>
+      <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={1}>Generate Assignment</Heading>
       <Text fontSize="sm" color="fg.muted" mb={6}>
-        Sends all five datasets as <Badge variant="subtle" fontFamily="mono" size="sm">multipart/form-data</Badge> to the API's endpoint.
-        The API receives each as a named CSV file.
+        The optimization model will use the current datasets to generate a feasible or optimal professor assignment.
       </Text>
-
-      {/* URL input */}
-      <Box mb={5}>
-        <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wide" color="fg.muted" mb={1}>
-          API endpoint
-        </Text>
-        <Input
-          fontFamily="mono" fontSize="sm" size="md"
-          value={url} onChange={e => setUrl(e.target.value)}
-          placeholder={`${API_URL}/solve`}
-        />
-      </Box>
 
       <Separator mb={5} />
 
       {/* Data summary */}
       <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wide" color="fg.muted" mb={3}>
-        Payload preview
+        Dataset Summary
       </Text>
-      <Grid templateColumns="1fr 1fr" gap={2} mb={5}>
+      <Grid templateColumns="1fr 1fr" gap={2}>
         {datasets.map(d => (
           <GridItem key={d.filename}>
             <HStack
@@ -213,62 +211,135 @@ export default function SubmitPage() {
       </Grid>
 
       <Button
-        colorPalette="blue" size="lg" width="100%"
-        onClick={handleRun} disabled={loading}
+        size="lg"
+        width="100%"
+        my={5}
+        colorPalette="blue"
+        onClick={handleRun} 
+        disabled={loading}
       >
-        {loading ? <><Spinner size="sm" /> Running Solver…</> : <><Play size={15} /> Run Solver</>}
+        {loading ? <><Spinner size="sm" /> Generating…</> : <><Play size={16} /> Generate Assignment</>}
       </Button>
 
       {/* Result */}
       {result && (
-        <Box mt={4} border="1px solid" borderColor="green.300" borderRadius="md" overflow="hidden">
-          <HStack px={3} py={2} bg="green.subtle" justify="space-between">
-            <HStack gap={2} color="green.500">
-              <CheckCircle size={14} />
-              <Text fontSize="xs" fontWeight="600">Success</Text>
-            </HStack>
-            
-            <HStack gap={1}>
-              <Button
-                size="xs" 
-                variant={isCopied ? "solid" : "ghost"}
-                colorScheme={isCopied ? "green" : "gray"}
-                color={isCopied ? "green.600" : "inherit"}
-                bg={isCopied ? "green.100" : "transparent"}
-                onClick={handleCopy}
-              >
-                {isCopied ? (
-                  <HStack gap={1}><Check size={11} /> <span>Copied!</span></HStack>
-                ) : (
-                  <HStack gap={1}><Copy size={11} /> <span>Copy JSON</span></HStack>
-                )}
-              </Button>
-              
-              <Button
-                size="xs" 
-                variant={isExported ? "solid" : "ghost"}
-                colorScheme={isExported ? "green" : "gray"}
-                color={isExported ? "green.600" : "inherit"}
-                bg={isExported ? "green.100" : "transparent"}
-                onClick={handleExportCSV}
-              >
-                {isExported ? (
-                  <HStack gap={1}><Check size={11} /> <span>Exported!</span></HStack>
-                ) : (
-                  <HStack gap={1}><Download size={11} /> <span>Export CSV</span></HStack>
-                )}
-              </Button>
-            </HStack>
-          </HStack>
-          
-          <Box
-            as="pre" p={3} fontSize="xs" fontFamily="mono"
-            color="fg.muted" maxH="320px" overflow="auto"
-            whiteSpace="pre-wrap"
-          >
-            {typeof result === 'string' ? result : JSON.stringify(result, null, 2)}
-          </Box>
-        </Box>
+        <Card.Root>
+          <Card.Body>
+            <VStack align="stretch" gap={4}>
+
+              <HStack>
+                <CheckCircle2 size={20} />
+                <Heading size="md">
+                  Assignment Results
+                </Heading>
+              </HStack>
+
+              <HStack px={3} py={2} bg="green.subtle" justify="space-between">
+                <HStack gap={2} color="green.500">
+                  <CheckCircle size={14} />
+                  <Text fontSize="xs" fontWeight="600">Success</Text>
+                </HStack>
+                
+                <HStack gap={1}>
+                  <Button
+                    size="xs" 
+                    variant={isCopied ? "solid" : "ghost"}
+                    colorScheme={isCopied ? "green" : "gray"}
+                    color={isCopied ? "green.600" : "inherit"}
+                    bg={isCopied ? "green.100" : "transparent"}
+                    onClick={handleCopy}
+                  >
+                    {isCopied ? (
+                      <HStack gap={1}><Check size={11} /> <span>Copied!</span></HStack>
+                    ) : (
+                      <HStack gap={1}><Copy size={11} /> <span>Copy JSON</span></HStack>
+                    )}
+                  </Button>
+                  
+                  <Button
+                    size="xs" 
+                    variant={isDownloaded ? "solid" : "ghost"}
+                    colorScheme={isDownloaded ? "green" : "gray"}
+                    color={isDownloaded ? "green.600" : "inherit"}
+                    bg={isDownloaded ? "green.100" : "transparent"}
+                    onClick={handleDownloadCSV}
+                  >
+                    {isDownloaded ? (
+                      <HStack gap={1}><Check size={11} /> <span>Downloaded!</span></HStack>
+                    ) : (
+                      <HStack gap={1}><Download size={11} /> <span>Download CSV</span></HStack>
+                    )}
+                  </Button>
+                </HStack>
+              </HStack>
+
+              <SimpleGrid columns={2} gap={4}>
+                <Box>
+                  <Text fontSize="sm" color="fg.muted">
+                    Status
+                  </Text>
+
+                  <Badge
+                    size="lg"
+                    colorPalette={
+                      result.status === "OPTIMAL"
+                        ? "green"
+                        : result.status === "FEASIBLE"
+                        ? "blue"
+                        : "red"
+                    }
+                  >
+                    {result.status}
+                  </Badge>
+                </Box>
+
+                <Box>
+                  <Text fontSize="sm" color="fg.muted">
+                    Solver Time
+                  </Text>
+                  <Text>
+                    {result.solver_time}
+                  </Text>
+                </Box>
+
+                <Box>
+                  <Text fontSize="sm" color="fg.muted">
+                    Output Format
+                  </Text>
+                  <Text>
+                    {result.solution.format.toUpperCase()}
+                  </Text>
+                </Box>
+              </SimpleGrid>
+
+              <Separator />
+
+              <Collapsible.Root>
+                <Collapsible.Trigger>
+                  <HStack>
+                    <Text fontSize="sm" color="fg.muted">
+                      Technical Details
+                    </Text>
+                    <ChevronDown />
+                  </HStack>
+                </Collapsible.Trigger>
+
+                <Collapsible.Content>
+                  <Box
+                    as="pre"
+                    p={4}
+                    borderRadius="md"
+                    bg="bg.subtle"
+                    overflowX="auto"
+                    fontSize="sm"
+                  >
+                    {JSON.stringify(result, null, 2)}
+                  </Box>
+                </Collapsible.Content>
+              </Collapsible.Root>
+            </VStack>
+          </Card.Body>
+        </Card.Root>
       )}
 
       {error && (

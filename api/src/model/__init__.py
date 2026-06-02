@@ -15,7 +15,7 @@ class TCCModel:
         self._data: Data = data
         self._model: CpModel = CpModel()
         self._solver: CpSolver = CpSolver()
-        self._final_status: CpSolverStatus | None = None
+        self.final_status: str = "Model has not been solved yet"
 
     def build(self) -> None:
         self._build_variables()
@@ -225,6 +225,8 @@ class TCCModel:
         model = self._model
         solver = self._solver
 
+        self.total_solver_time: float = 0.0
+
         if global_max_time < 40.0:
             print("\n=> WARNING: For best results, Global Max Time should be at least 40.00s")
 
@@ -232,11 +234,10 @@ class TCCModel:
 
         solver.parameters.log_search_progress = debug
 
-        total_solver_time: float = 0.0
         start_total_time: float = time.perf_counter()
 
         def solve_stage(label: str, stage_max_time: float) -> CpSolverStatus:
-            nonlocal total_solver_time
+            self.total_solver_time
             elapsed: float = time.perf_counter() - start_total_time
             remaining_global: float = global_max_time - elapsed
             
@@ -246,7 +247,7 @@ class TCCModel:
             print(f"\n=> Solving {label} (Stage Max Time: {solver.parameters.max_time_in_seconds:.2f}s)")
             
             res_status: CpSolverStatus = solver.solve(model)
-            total_solver_time += solver.wall_time
+            self.total_solver_time += solver.wall_time
             return res_status
 
         # Objective 1: Global Satisfaction
@@ -256,7 +257,7 @@ class TCCModel:
         )
         model.maximize(global_satisfaction)
         status: CpSolverStatus = solve_stage("Objective 1: Global Satisfaction", global_max_time * 0.4)
-        self._final_status = status
+        self.final_status = solver.status_name(status)
 
         if status in [OPTIMAL, FEASIBLE]:
             best_value: int = solver.value(global_satisfaction)
@@ -273,7 +274,7 @@ class TCCModel:
         satisfaction_balance: LinearExpr = self.W_max - self.W_min
         model.minimize(satisfaction_balance)
         status: CpSolverStatus = solve_stage("Objective 2: Satisfaction Balance", global_max_time * 0.1)
-        self._final_status = status
+        self.final_status = solver.status_name(status)
 
         if status in [OPTIMAL, FEASIBLE]:
             best_value: int = solver.value(satisfaction_balance)
@@ -293,7 +294,7 @@ class TCCModel:
         )
         model.minimize(global_fragmentation)
         status: CpSolverStatus = solve_stage("Objective 3: Global Fragmentation", global_max_time * 0.4)
-        self._final_status = status
+        self.final_status = solver.status_name(status)
 
         if status in [OPTIMAL, FEASIBLE]:
             best_value: int = solver.value(global_fragmentation)
@@ -310,7 +311,7 @@ class TCCModel:
         fragmentation_balance: LinearExpr = self.N_max - self.N_min
         model.minimize(fragmentation_balance)
         status = solve_stage("Objective 4: Fragmentation Balance", global_max_time * 0.1)
-        self._final_status = status
+        self.final_status = solver.status_name(status)
 
         if status in [OPTIMAL, FEASIBLE]:
             print(f"=> Objective 4 value: {solver.value(fragmentation_balance)}")
@@ -320,8 +321,8 @@ class TCCModel:
 
         total_duration: float = time.perf_counter() - start_total_time
         print("\n=> FINAL STATISTICS")
-        print(f"    Final Status         : {solver.status_name(status)}")
-        print(f"    Total Solver Time    : {total_solver_time:.2f} s")
+        print(f"    Final Status         : {self.final_status}")
+        print(f"    Total Solver Time    : {self.total_solver_time:.2f} s")
         print(f"    Total Execution Time : {total_duration:.2f} s")
 
     def get_assignments_df(self) -> pd.DataFrame:
@@ -378,12 +379,24 @@ class TCCModel:
         
         print(f"\n=> Solution exported to: {solution_path}")
 
-    def final_status(self) -> str:
-        if self._final_status is None:
-            raise RuntimeError("Model has not been solved yet")
+    def solution(self, output_format: str = "csv") -> dict:
+        df = self.get_assignments_df()
 
-        return self._solver.status_name(self._final_status)
+        match output_format.lower():
+            case "csv":
+                return {
+                    "format": "csv",
+                    "content": df.to_csv(index=False)
+                }
 
-    def solution(self) -> list:
-        df: pd.DataFrame = self.get_assignments_df()
-        return df.to_dict(orient="records")
+            case "json":
+                return {
+                    "format": "json",
+                    "content": df.to_dict(orient="records")
+                }
+
+            case _:
+                raise ValueError(
+                    f"Unsupported format '{output_format}'. "
+                    "Supported formats: csv, json."
+                )

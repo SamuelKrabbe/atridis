@@ -12,7 +12,7 @@ const COLUMNS: Column<Professor>[] = [
   { key: 'Ativo semestre 2', label: 'Active S2' },
   { key: 'CH mínima semestre 1', label: 'Min WL S1' },
   { key: 'CH mínima semestre 2', label: 'Min WL S2' },
-  { key: 'CH excedente ano máxima', label: 'Max Excess/yr' },
+  { key: 'CH excedente ano máxima', label: 'Max Excess WL/yr' },
   { key: 'Desbalanceamento máximo', label: 'Max Imbalance' },
 ];
 
@@ -23,7 +23,7 @@ const FORM_FIELDS: FormField[] = [
   { key: 'Ativo semestre 2', label: 'Active S2', type: 'select', options: [0, 1] },
   { key: 'CH mínima semestre 1', label: 'Min WL S1', type: 'number' },
   { key: 'CH mínima semestre 2', label: 'Min WL S2', type: 'number' },
-  { key: 'CH excedente ano máxima', label: 'Max Excess/yr', type: 'number' },
+  { key: 'CH excedente ano máxima', label: 'Max Excess WL/yr', type: 'number' },
   { key: 'Desbalanceamento máximo', label: 'Max Imbalance', type: 'number' },
 ];
 
@@ -49,7 +49,7 @@ export default function ProfessorsPage() {
   const { professors, setProfessors } = useData();
 
   return (
-    <PageShell title="Professors" description="Teaching staff: active semesters, minimum workload hours, and imbalance constraints.">
+    <PageShell title="Professors" description="Name, active semesters, min/max weekly workload hours, and imbalance constraints.">
       <ImportBar<Professor>
         onImport={rows => setProfessors(rows)}
         label="professors.csv"
