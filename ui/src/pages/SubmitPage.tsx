@@ -252,7 +252,7 @@ export default function SubmitPage() {
                     {isCopied ? (
                       <HStack gap={1}><Check size={11} /> <span>Copied!</span></HStack>
                     ) : (
-                      <HStack gap={1}><Copy size={11} /> <span>Copy JSON</span></HStack>
+                      <HStack gap={1}><Copy size={11} /> <span>Copy response</span></HStack>
                     )}
                   </Button>
                   
