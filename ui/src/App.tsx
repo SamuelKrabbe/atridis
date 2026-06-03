@@ -13,7 +13,7 @@ import PreferencesPage from './pages/PreferencesPage';
 import CanTeachPage from './pages/CanTeachPage';
 import SubmitPage from './pages/SubmitPage';
 
-const API_URL = import.meta.env.VITE_API_URL;
+// const API_URL = import.meta.env.VITE_API_URL;
 
 const TABS = [
   { id: 'professors',  label: 'Professors',  icon: Users,       countKey: 'professors'  as const },
@@ -33,7 +33,8 @@ function Inner() {
 
   useEffect(() => {
     async function checkAPIHealth() {
-      const url = `${API_URL}/health`;
+      // const url = `${API_URL}/health`;
+      const url = "/api/health";
       try {
         const resp = await fetch(url, { method: 'GET' });
         if (resp.ok) {

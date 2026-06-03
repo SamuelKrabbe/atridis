@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+
+set -uo pipefail
+
+# Catppuccin Mocha Colors
+ROSEWATER='\033[38;2;245;224;220m'
+RED='\033[38;2;243;139;168m'
+GREEN='\033[38;2;166;227;161m'
+YELLOW='\033[38;2;249;226;175m'
+BLUE='\033[38;2;137;180;250m'
+MAUVE='\033[38;2;203;166;247m'
+TEAL='\033[38;2;148;226;213m'
+SUBTEXT='\033[38;2;166;173;200m'
+BOLD='\033[1m'
+RESET='\033[0m'
+
+info()    { echo -e "${BLUE}${BOLD}::${RESET} $*"; }
+success() { echo -e "${GREEN}${BOLD}::${RESET} $*"; }
+warn()    { echo -e "${YELLOW}${BOLD}::${RESET} $*"; }
+error()   { echo -e "${RED}${BOLD}:: ERROR:${RESET} $*"; exit 1; }
+dim()     { echo -e "${SUBTEXT}$*${RESET}"; }
+
+detect_runtime() {
+    if command -v podman &>/dev/null; then
+        echo "podman"
+    elif command -v docker &>/dev/null; then
+        echo "docker"
+    else
+        error "No container runtime found (Docker or Podman)."
+    fi
+}
+
+RUNTIME=$(detect_runtime)
+COMPOSE_CMD="$RUNTIME-compose"
+dim "Using: $COMPOSE_CMD"
+
+run_quiet() {
+    $COMPOSE_CMD build >/dev/null 2>&1 || return 1
+    $COMPOSE_CMD up -d >/dev/null 2>&1 || return 1
+}
+
+usage() {
+    echo -e "${MAUVE}${BOLD}TCC Runner${RESET}"
+    echo
+    echo -e "  ${TEAL}up${RESET}          Build and start containers"
+    echo -e "  ${TEAL}down${RESET}        Stop and remove containers"
+    echo -e "  ${TEAL}restart${RESET}     Restart containers"
+    echo -e "  ${TEAL}logs${RESET}        Follow logs (optional: service name)"
+    echo -e "  ${TEAL}clean${RESET}       Stop and remove volumes/images"
+    echo
+    echo -e "  ${SUBTEXT}Usage: ./run [command] [args]${RESET}"
+}
+
+case "${1:-up}" in
+      up)
+        info "Building and starting containers..."
+        run_quiet
+        success "Containers started."
+        ;;
+      down)
+        warn "Stopping containers..."
+        $COMPOSE_CMD down
+        success "Containers stopped."
+        ;;
+    restart | -r)
+        warn "Restarting containers..."
+        $COMPOSE_CMD down
+        run_quiet
+        success "Containers restarted."
+        ;;
+    logs | -l)
+        info "Following logs... ${SUBTEXT}(Ctrl+C to exit)${RESET}"
+        $COMPOSE_CMD logs -f "${2:-}"
+        ;;
+    clean)
+        warn "Stopping containers..."
+        $COMPOSE_CMD down
+
+        info "Removing containers..."
+        $RUNTIME container ls -a --filter "label=com.docker.compose.project=tcc" --format "{{.ID}}" \
+            | xargs -r $RUNTIME container rm -f
+
+        info "Removing images..."
+        $RUNTIME image ls --filter "reference=localhost/tcc_*" --format "{{.ID}}" \
+            | xargs -r $RUNTIME image rm -f
+
+        info "Removing volumes..."
+        $RUNTIME volume ls --filter "label=com.docker.compose.project=tcc" --format "{{.Name}}" \
+            | xargs -r $RUNTIME volume rm
+
+        success "Cleaned up."
+        ;;
+    help | --help | -h) usage ;;
+    *) error "Unknown command: '${1}'. Run './run help' for usage." ;;
+esac

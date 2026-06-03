@@ -1,0 +1,11 @@
+services:
+  api:
+    build: ./api
+    restart: unless-stopped
+  ui:
+    build: ./ui
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    restart: unless-stopped

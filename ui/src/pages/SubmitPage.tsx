@@ -13,7 +13,7 @@ import { useData } from '../hooks/useData';
 import { toCSV } from '../utils/csv';
 import type { CanTeachMatrix } from '../types';
 
-const API_URL = import.meta.env.VITE_API_URL;
+// const API_URL = import.meta.env.VITE_API_URL;
 
 type SolverResponse = {
   status: string;
@@ -43,7 +43,8 @@ function downloadBlob(content: string, filename: string) {
 }
 
 export default function SubmitPage() {
-  const SOLVER_ENDPOINT = `${API_URL}/solve`;
+  // const SOLVER_ENDPOINT = `${API_URL}/solve`;
+  const SOLVER_ENDPOINT = "/api/solve";
   const { professors, disciplines, classes, preferences, canTeach } = useData();
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<SolverResponse | null>(null);

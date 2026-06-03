@@ -10,7 +10,7 @@ venv/
 .gitignore
 .github
 
-.env
+.env*
 
 .pytest_cache/
 
