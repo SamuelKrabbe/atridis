@@ -1,10 +1,10 @@
 # TCC
 
-Optimization system for academic course assignment using the CP-SAT solver from Google OR-Tools.
+Optimization system for classes assignment using the CP-SAT solver from Google OR-Tools.
 
 ## Problem Description
 
-The problem consists of assigning course sections to professors while respecting institutional constraints, workload limits, and faculty preferences. The objective is to produce a fair and balanced distribution of teaching assignments while maximizing overall satisfaction.
+The problem consists of assigning classes to professors while respecting institutional constraints, workload limits, and faculty preferences. The objective is to produce a fair and balanced distribution of teaching assignments while maximizing overall satisfaction.
 
 ## Requirements
 
