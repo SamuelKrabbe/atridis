@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 from ortools.sat.python.cp_model import CpModel, CpSolver, CpSolverStatus, IntVar, OPTIMAL, FEASIBLE, LinearExpr
 import pandas as pd
@@ -16,10 +15,15 @@ class TCCModel:
         self._model: CpModel = CpModel()
         self._solver: CpSolver = CpSolver()
         self.final_status: str = "Model has not been solved yet"
+        self._execution_log: list[str] = []
 
     def build(self) -> None:
         self._build_variables()
         self._build_constraints()
+
+    def _log(self, message: str) -> None:
+        self._execution_log.append(message)
+        print(message)
 
     def _build_variables(self) -> None:
         data: Data = self._data
@@ -120,45 +124,42 @@ class TCCModel:
                         )
                     )
 
-            # Numerator: Σ W_tp * x_tp
-            numerator_scaled: IntVar = model.new_int_var(0, W_numerator_upper_bound_scaled, f"W_num[{p}]")
-            model.add(
-                numerator_scaled == self.SCALE * sum(
-                    data.weights[t, p] * self.x[t, p]
-                    for t in data.classes.index
+            if data.min_annual_workload[p] > 0:
+                # Numerator: Σ W_tp * x_tp
+                numerator_scaled: IntVar = model.new_int_var(0, W_numerator_upper_bound_scaled, f"W_num[{p}]")
+                model.add(
+                    numerator_scaled == self.SCALE * sum(
+                        data.weights[t, p] * self.x[t, p]
+                        for t in data.classes.index
+                    )
                 )
-            )
 
-            # Denominator: CH_p^min (can be 0, so we fallback to 1)
-            denominator: int = data.min_annual_workload[p] if data.min_annual_workload[p] > 0 else 1
+                # Denominator: CH_p^min
+                denominator: int = data.min_annual_workload[p]
 
-            # W[p] = numerator / effective min annual workload of professor p
-            self.W[p] = model.new_int_var(0, W_upper_bound_scaled, f"W[{p}]")
-            model.add_division_equality(self.W[p], numerator_scaled, denominator)
-
-            # if data.min_annual_workload[p] > 0:
-            #     model.add_division_equality(self.W[p], numerator_scaled, data.min_annual_workload[p])
-            # else:
-            #     model.add(self.W[p] == 0)
+                # W[p] = numerator / min annual workload of professor p
+                self.W[p] = model.new_int_var(0, W_upper_bound_scaled, f"W[{p}]")
+                model.add_division_equality(self.W[p], numerator_scaled, denominator)
 
         # === Equilibrium Variables ===
 
-        valid_professors: list = [
+        self.valid_professors: list = [
             p for p in data.professors.index 
-            if not any(x in data.id_to_professor[p] for x in self.PROFESSORS_BLACK_LIST)
+            if data.min_annual_workload[p] > 0 and \
+                    not any(x in data.id_to_professor[p] for x in self.PROFESSORS_BLACK_LIST)
         ]
 
         # W max, W min ∈ R≥0
         self.W_max: IntVar = model.new_int_var(0, W_upper_bound_scaled, "W_max")
         self.W_min: IntVar = model.new_int_var(0, W_upper_bound_scaled, "W_min")
-        model.add_max_equality(self.W_max, [self.W[p] for p in valid_professors])
-        model.add_min_equality(self.W_min, [self.W[p] for p in valid_professors])
+        model.add_max_equality(self.W_max, [self.W[p] for p in self.valid_professors])
+        model.add_min_equality(self.W_min, [self.W[p] for p in self.valid_professors])
 
         # N max, N min ∈ Z≥0
         self.N_max: IntVar = model.new_int_var(0, len(data.disciplines), "N_max")
         self.N_min: IntVar = model.new_int_var(0, len(data.disciplines), "N_min")
-        model.add_max_equality(self.N_max, [self.N[p] for p in data.professors.index])
-        model.add_min_equality(self.N_min, [self.N[p] for p in data.professors.index])
+        model.add_max_equality(self.N_max, [self.N[p] for p in self.valid_professors])
+        model.add_min_equality(self.N_min, [self.N[p] for p in self.valid_professors])
 
     def _build_constraints(self) -> None:
         data: Data = self._data
@@ -200,18 +201,12 @@ class TCCModel:
                     model.add(self.y[p, d] == 0)
 
             # (R7) Determining the maximum and minimum weight
-            if not any(
-                    x in data.id_to_professor[p]
-                    for x in self.PROFESSORS_BLACK_LIST
-                    ):
+            if p in self.valid_professors:
                 model.add(self.W[p] <= self.W_max)
                 model.add(self.W[p] >= self.W_min)
 
             # (R8) Determining the maximum and minimum number of disciplines
-            if not any(
-                    x in data.id_to_professor[p]
-                    for x in self.PROFESSORS_BLACK_LIST
-                    ):
+            if p in self.valid_professors:
                 model.add(self.N[p] <= self.N_max)
                 model.add(self.N[p] >= self.N_min)
 
@@ -220,110 +215,93 @@ class TCCModel:
         for _, var in self.x.items():
             self._model.add_hint(var, self._solver.value(var))
 
-    def solve(self, global_max_time: float = float(os.getenv("GLOBAL_MAX_TIME", 60.0)), debug: bool = False) -> None:
-        data = self._data
-        model = self._model
-        solver = self._solver
-
+    def solve(self, solver_max_time: float = 60.0, debug: bool = False) -> None:
+        model: CpModel = self._model
+        solver: CpSolver = self._solver
+        self._execution_log = []
         self.total_solver_time: float = 0.0
 
-        if global_max_time < 40.0:
-            print("\n=> WARNING: For best results, Global Max Time should be at least 40.00s")
+        if solver_max_time < 40.0:
+            self._log("\n=> WARNING: For best results, Solver Max Time should be at least 40.00s")
 
-        print(f"\n=> Global Max Time: {global_max_time:.2f}s")
+        self._log(f"\n=> Solver Max Time: {solver_max_time:.2f}s")
 
         solver.parameters.log_search_progress = debug
-
         start_total_time: float = time.perf_counter()
 
         def solve_stage(label: str, stage_max_time: float) -> CpSolverStatus:
-            self.total_solver_time
             elapsed: float = time.perf_counter() - start_total_time
-            remaining_global: float = global_max_time - elapsed
-            
+            remaining_global: float = solver_max_time - elapsed
             actual_max_time: float = min(stage_max_time, remaining_global)
             solver.parameters.max_time_in_seconds = max(1.0, actual_max_time)
 
-            print(f"\n=> Solving {label} (Stage Max Time: {solver.parameters.max_time_in_seconds:.2f}s)")
-            
+            self._log(f"\n=> Solving {label} (Stage Max Time: {solver.parameters.max_time_in_seconds:.2f}s)")
             res_status: CpSolverStatus = solver.solve(model)
             self.total_solver_time += solver.wall_time
             return res_status
 
         # Objective 1: Global Satisfaction
-        global_satisfaction: int = sum(
-            self.W[p] for p in data.professors.index
-            if not any(x in data.id_to_professor[p] for x in self.PROFESSORS_BLACK_LIST)
-        )
+        global_satisfaction = sum(self.W[p] for p in self.valid_professors)
         model.maximize(global_satisfaction)
-        status: CpSolverStatus = solve_stage("Objective 1: Global Satisfaction", global_max_time * 0.4)
+        status = solve_stage("Objective 1: Global Satisfaction", solver_max_time * 0.4)
         self.final_status = solver.status_name(status)
 
         if status in [OPTIMAL, FEASIBLE]:
-            best_value: int = solver.value(global_satisfaction)
+            best_value = solver.value(global_satisfaction)
             model.add(global_satisfaction >= int(best_value * 0.99))
-            # model.add(global_satisfaction == best_value)
-
-            print(f"=> Objective 1 value: {best_value / self.SCALE}")
+            self._log(f"=> Objective 1 value: {best_value / self.SCALE}")
             self._add_current_solution_as_hint()
         else:
-            print("=> No solution found for Objective 1")
+            self._log("=> No solution found for Objective 1")
             return
 
         # Objective 2: Balance of Satisfaction
-        satisfaction_balance: LinearExpr = self.W_max - self.W_min
+        satisfaction_balance = self.W_max - self.W_min
         model.minimize(satisfaction_balance)
-        status: CpSolverStatus = solve_stage("Objective 2: Satisfaction Balance", global_max_time * 0.1)
+        status = solve_stage("Objective 2: Satisfaction Balance", solver_max_time * 0.1)
         self.final_status = solver.status_name(status)
 
         if status in [OPTIMAL, FEASIBLE]:
-            best_value: int = solver.value(satisfaction_balance)
+            best_value = solver.value(satisfaction_balance)
             model.add(satisfaction_balance <= int(best_value * 1.05))
-            # model.add(satisfaction_balance == best_value)
-
-            print(f"=> Objective 2 value: {best_value / self.SCALE}")
+            self._log(f"=> Objective 2 value: {best_value / self.SCALE}")
             self._add_current_solution_as_hint()
         else:
-            print("=> No solution found for Objective 2")
+            self._log("=> No solution found for Objective 2")
             return
 
         # Objective 3: Global Fragmentation
-        global_fragmentation: int = sum(
-            self.N[p] for p in data.professors.index
-            if not any(x in data.id_to_professor[p] for x in self.PROFESSORS_BLACK_LIST)
-        )
+        global_fragmentation = sum(self.N[p] for p in self.valid_professors)
         model.minimize(global_fragmentation)
-        status: CpSolverStatus = solve_stage("Objective 3: Global Fragmentation", global_max_time * 0.4)
+        status = solve_stage("Objective 3: Global Fragmentation", solver_max_time * 0.4)
         self.final_status = solver.status_name(status)
 
         if status in [OPTIMAL, FEASIBLE]:
-            best_value: int = solver.value(global_fragmentation)
+            best_value = solver.value(global_fragmentation)
             model.add(global_fragmentation <= (best_value + 2))
-            # model.add(global_fragmentation == best_value)
-
-            print(f"=> Objective 3 value: {best_value}")
+            self._log(f"=> Objective 3 value: {best_value}")
             self._add_current_solution_as_hint()
         else:
-            print("=> No solution found for Objective 3")
+            self._log("=> No solution found for Objective 3")
             return
 
         # Objective 4: Balance of Fragmentation
-        fragmentation_balance: LinearExpr = self.N_max - self.N_min
+        fragmentation_balance = self.N_max - self.N_min
         model.minimize(fragmentation_balance)
-        status = solve_stage("Objective 4: Fragmentation Balance", global_max_time * 0.1)
+        status = solve_stage("Objective 4: Fragmentation Balance", solver_max_time * 0.1)
         self.final_status = solver.status_name(status)
 
         if status in [OPTIMAL, FEASIBLE]:
-            print(f"=> Objective 4 value: {solver.value(fragmentation_balance)}")
+            self._log(f"=> Objective 4 value: {solver.value(fragmentation_balance)}")
         else:
-            print("=> No solution found for Objective 4")
+            self._log("=> No solution found for Objective 4")
             return
 
-        total_duration: float = time.perf_counter() - start_total_time
-        print("\n=> FINAL STATISTICS")
-        print(f"    Final Status         : {self.final_status}")
-        print(f"    Total Solver Time    : {self.total_solver_time:.2f} s")
-        print(f"    Total Execution Time : {total_duration:.2f} s")
+        total_duration = time.perf_counter() - start_total_time
+        self._log("\n=> FINAL STATISTICS")
+        self._log(f"    Final Status         : {self.final_status}")
+        self._log(f"    Total Solver Time    : {self.total_solver_time:.2f} s")
+        self._log(f"    Total Execution Time : {total_duration:.2f} s")
 
     def get_assignments_df(self) -> pd.DataFrame:
         data: Data = self._data
@@ -400,3 +378,6 @@ class TCCModel:
                     f"Unsupported format '{output_format}'. "
                     "Supported formats: csv, json."
                 )
+
+    def execution_log(self) -> list[str]:
+        return self._execution_log

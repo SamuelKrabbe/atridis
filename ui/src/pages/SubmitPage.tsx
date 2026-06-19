@@ -5,10 +5,10 @@ import {
   Card,
   SimpleGrid,
   Badge,
-  Collapsible,
+  NumberInput,
 } from '@chakra-ui/react';
 import { toaster } from "../components/ui/toaster"
-import { Play, Download, Copy, CheckCircle, XCircle, CheckCircle2, Check, ChevronDown } from 'lucide-react';
+import { Play, Download, FileText, CheckCircle, XCircle, CheckCircle2, Check } from 'lucide-react';
 import { useData } from '../hooks/useData';
 import { toCSV } from '../utils/csv';
 import type { CanTeachMatrix } from '../types';
@@ -18,6 +18,7 @@ import type { CanTeachMatrix } from '../types';
 type SolverResponse = {
   status: string;
   solver_time: string;
+  log: string[];
   solution: {
     format: "csv" | "json";
     content: string | Record<string, unknown>[];
@@ -45,12 +46,15 @@ function downloadBlob(content: string, filename: string) {
 export default function SubmitPage() {
   // const SOLVER_ENDPOINT = `${API_URL}/solve`;
   const SOLVER_ENDPOINT = "/api/solve";
+
   const { professors, disciplines, classes, preferences, canTeach } = useData();
   const [loading, setLoading] = useState(false);
+  const [solverMaxTime, setSolverMaxTime] = useState<number>(60.0);
   const [result, setResult] = useState<SolverResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [validationErrors, setValidationErrors] = useState<string[] | null>(null);
 
-  const [isCopied, setIsCopied] = useState(false);
+  const [showLogs, setShowLogs] = useState(false);
   const [isDownloaded, setIsDownloaded] = useState(false);
 
   const profKeys = professors.map(p => p.Abreviação).filter(Boolean);
@@ -70,6 +74,8 @@ export default function SubmitPage() {
     setLoading(true);
     setResult(null);
     setError(null);
+    setValidationErrors(null);
+
     try {
       const formData = new FormData();
       const toBlob = (csv: string) => new Blob([csv], { type: 'text/csv' });
@@ -79,33 +85,21 @@ export default function SubmitPage() {
       formData.append('preferences',           toBlob(toCSV(preferences)), 'preferences.csv');
       formData.append('can_teach_bin_matrix',  toBlob(canTeachCSV),        'can_teach_bin_matrix.csv');
 
-      const resp = await fetch(SOLVER_ENDPOINT, { method: 'POST', body: formData });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
-      const data: SolverResponse = await resp.json();
+      const res = await fetch(`${SOLVER_ENDPOINT}?output=csv&solver_max_time=${solverMaxTime}`, { method: "POST", body: formData });
+
+      if (res.status === 422) {
+        const body = await res.json();
+        setValidationErrors(body.detail.errors as string[]);
+        return;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+      const data: SolverResponse = await res.json();
       setResult(data);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleCopy = () => {
-    if (!result) return;
-
-    navigator.clipboard.writeText(
-      JSON.stringify(result, null, 2)
-    );
-    
-    setIsCopied(true);
-    setTimeout(() => setIsCopied(false), 2000);
-
-    toaster.create({
-      title: "Copied to clipboard",
-      type: "success",
-      duration: 2000,
-      closable: true,
-    });
   };
 
   const handleDownloadCSV = () => {
@@ -183,6 +177,28 @@ export default function SubmitPage() {
 
       <Separator mb={5} />
 
+      <HStack justify="space-between" align="end" my={4}>
+        <VStack align="start" gap={0}>
+          <Text fontSize="sm" fontWeight="500">Solver Max Time</Text>
+          <Text fontSize="xs" color="fg.muted">Recommended: at least 40s</Text>
+        </VStack>
+
+        <NumberInput.Root
+          value={String(solverMaxTime)}
+          onValueChange={(e) => setSolverMaxTime(e.valueAsNumber)}
+          min={10}
+          max={300}
+          step={10}
+          width="140px"
+        >
+          <NumberInput.Input />
+          <NumberInput.Control>
+            <NumberInput.IncrementTrigger />
+            <NumberInput.DecrementTrigger />
+          </NumberInput.Control>
+        </NumberInput.Root>
+      </HStack>
+
       {/* Data summary */}
       <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wide" color="fg.muted" mb={3}>
         Dataset Summary
@@ -243,17 +259,17 @@ export default function SubmitPage() {
                 
                 <HStack gap={1}>
                   <Button
-                    size="xs" 
-                    variant={isCopied ? "solid" : "ghost"}
-                    colorScheme={isCopied ? "green" : "gray"}
-                    color={isCopied ? "green.600" : "inherit"}
-                    bg={isCopied ? "green.100" : "transparent"}
-                    onClick={handleCopy}
+                    size="xs"
+                    variant={showLogs ? "solid" : "ghost"}
+                    colorScheme={showLogs ? "blue" : "gray"}
+                    color={showLogs ? "blue.600" : "inherit"}
+                    bg={showLogs ? "blue.100" : "transparent"}
+                    onClick={() => setShowLogs(prev => !prev)}
                   >
-                    {isCopied ? (
-                      <HStack gap={1}><Check size={11} /> <span>Copied!</span></HStack>
+                    {showLogs ? (
+                      <HStack gap={1}><Check size={11} /> <span>Hide Logs</span></HStack>
                     ) : (
-                      <HStack gap={1}><Copy size={11} /> <span>Copy response</span></HStack>
+                      <HStack gap={1}><FileText size={11} /> <span>Show Logs</span></HStack>
                     )}
                   </Button>
                   
@@ -273,6 +289,21 @@ export default function SubmitPage() {
                   </Button>
                 </HStack>
               </HStack>
+
+              {showLogs && (
+                <Box
+                  as="pre"
+                  p={3}
+                  borderRadius="md"
+                  bg="bg.subtle"
+                  overflowX="auto"
+                  fontSize="xs"
+                  fontFamily="mono"
+                  whiteSpace="pre-wrap"
+                >
+                  {result.log.join('\n')}
+                </Box>
+              )}
 
               <SimpleGrid columns={2} gap={4}>
                 <Box>
@@ -312,35 +343,28 @@ export default function SubmitPage() {
                   </Text>
                 </Box>
               </SimpleGrid>
-
-              <Separator />
-
-              <Collapsible.Root>
-                <Collapsible.Trigger>
-                  <HStack>
-                    <Text fontSize="sm" color="fg.muted">
-                      Technical Details
-                    </Text>
-                    <ChevronDown />
-                  </HStack>
-                </Collapsible.Trigger>
-
-                <Collapsible.Content>
-                  <Box
-                    as="pre"
-                    p={4}
-                    borderRadius="md"
-                    bg="bg.subtle"
-                    overflowX="auto"
-                    fontSize="sm"
-                  >
-                    {JSON.stringify(result, null, 2)}
-                  </Box>
-                </Collapsible.Content>
-              </Collapsible.Root>
             </VStack>
           </Card.Body>
         </Card.Root>
+      )}
+
+      {validationErrors && validationErrors.length > 0 && (
+        <Box mt={4} border="1px solid" borderColor="red.300" borderRadius="md" overflow="hidden">
+          <HStack px={3} py={2} bg="red.subtle">
+            <XCircle size={14} color="var(--chakra-colors-red-500)" />
+            <Text fontSize="xs" fontWeight="600" color="red.500">
+              Found {validationErrors.length} issue{validationErrors.length > 1 ? "s" : ""} in your data
+            </Text>
+          </HStack>
+          <VStack align="stretch" gap={1} p={3}>
+            {validationErrors.map((msg, i) => (
+              <HStack key={i} align="start" gap={2}>
+                <Text fontSize="xs" color="red.400">•</Text>
+                <Text fontSize="xs" color="red.400">{msg}</Text>
+              </HStack>
+            ))}
+          </VStack>
+        </Box>
       )}
 
       {error && (

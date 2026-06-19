@@ -1,7 +1,7 @@
-from os import _exit
-import pandas as pd
 from collections import defaultdict
+import pandas as pd
 
+from src.data.exceptions import DataValidationError
 from src.data.loader import IDataLoader
 from src.data.printer import DataPrinter
 from src.data.constants import Constants
@@ -302,8 +302,8 @@ class Data:
 
     def _verify_data(self) -> None:
         loader: IDataLoader = self._loader
+        errors: list[str] = []
 
-        # Lookup dictionary for classes in given semester
         classes_by_semester: dict[int, list[int]] = defaultdict(list)
         for class_id, semester in self.classes_semesters.items():
             classes_by_semester[semester].append(class_id)
@@ -312,69 +312,60 @@ class Data:
             return sum(
                 self.discipline_workload[self.classes_disciplines[class_id]]
                 for class_id in class_ids
-                if self.weights.get((class_id, professor_id), 0) > 0
-                )
+                if self.weights.get((class_id, professor_id), 0) > Constants.WEIGHT_ZERO
+            )
 
-        # 1 - Total min annual workload <= total disciplines' workload
         total_min_annual_workload: int = sum(self.min_annual_workload.values())
-
         total_discipline_num_classes: pd.Series = (
             loader.disciplines[[
                 f"{Constants.DISCIPLINE_NUMBER_OF_CLASSES} 1",
                 f"{Constants.DISCIPLINE_NUMBER_OF_CLASSES} 2"
             ]].astype(int)
         ).sum(axis=1)
-
         total_discipline_workload: int = (
             loader.disciplines[Constants.DISCIPLINE_WORKLOAD]
             .multiply(total_discipline_num_classes)
             .sum().item()
         )
 
+        # 1
         if total_min_annual_workload > total_discipline_workload:
-            print(
-                f"DATA ERROR <1>: Total min annual workload ({total_min_annual_workload}) "
+            errors.append(
+                f"Total min annual workload ({total_min_annual_workload}) "
                 f"exceeds total disciplines' workload ({total_discipline_workload})"
             )
-            _exit(1)
 
-        # 2 - Total disciplines' workload <= total min annual + max excess workload
+        # 2
         total_max_annual_excess_workload: int = sum(self.max_annual_excess_workload.values())
         upper_bound = total_min_annual_workload + total_max_annual_excess_workload
-
         if total_discipline_workload > upper_bound:
-            print(
-                f"DATA ERROR <2>: Total disciplines' workload ({total_discipline_workload}) "
+            errors.append(
+                f"Total disciplines' workload ({total_discipline_workload}) "
                 f"exceeds total min annual workload ({total_min_annual_workload}) "
-                f"plus max excess workload ({total_max_annual_excess_workload}) "
-                f"= {upper_bound}"
+                f"plus max excess workload ({total_max_annual_excess_workload}) = {upper_bound}"
             )
-            _exit(1)
 
-        # 3 - Every class must have at least one professor with weight > 0
+        # 3
         for class_id in loader.classes.index:
             if not any(
                 self.weights.get((class_id, p_id), 0) > 0
                 for p_id in loader.professors.index
             ):
-                print(f"DATA ERROR <3>: Class {class_id} has no professor with weight > 0")
-                _exit(1)
+                errors.append(f"Class {class_id} has no professor with weight > 0")
 
-        # For each professor ...
         for professor_id in loader.professors.index:
             professor_alias = self.id_to_professor[professor_id]
 
-            # 4 - min annual workload <= total weighted workload across all classes
+            # 4
             total_annual = weighted_workload(list(loader.classes.index), professor_id)
             min_annual: int = self.min_annual_workload[professor_id]
             if min_annual > total_annual:
-                print(
-                    f"DATA ERROR <4>: Min annual workload of professor {professor_alias} "
-                    f"({min_annual}) exceeds total weighted discipline workload ({total_annual})"
+                errors.append(
+                    f"Min annual workload of professor {professor_alias} ({min_annual}) "
+                    f"exceeds total weighted discipline workload ({total_annual})"
                 )
-                _exit(1)
 
-            # 5 - (min semester workload - max imbalance) <= total weighted workload in semester
+            # 5
             max_imbalance: int = self.max_imbalance[professor_id]
             for semester, class_ids in classes_by_semester.items():
                 if not self.active.get((professor_id, semester), 0):
@@ -383,24 +374,14 @@ class Data:
                 min_semester: int = self.min_semester_workload[professor_id, semester]
                 difference: int = min_semester - max_imbalance
                 if difference > total_semester:
-                    print(
-                        f"DATA ERROR <5>: Min workload of professor {professor_alias} in semester "
-                        f"{semester} ({min_semester}) minus max imbalance ({max_imbalance}) "
-                        f"= {difference} exceeds total weighted workload in that semester ({total_semester})"
+                    errors.append(
+                        f"Min workload of professor {professor_alias} in semester {semester} "
+                        f"({min_semester}) minus max imbalance ({max_imbalance}) = {difference} "
+                        f"exceeds total weighted workload in that semester ({total_semester})"
                     )
-                    _exit(1)
 
-            # 6 - Professor p can't reach his min annual workload
-            possible_workload: int = sum(
-                self.discipline_workload[self.classes_disciplines[t]] 
-                for t in loader.classes.index 
-                if self.weights[t, professor_id] > Constants.WEIGHT_ZERO
-            )
-            if possible_workload < min_annual:
-                print(
-                    f"DATA ERROR <6>: Professor {professor_alias} needs {min_annual}h, "
-                    f"but only has {possible_workload}h of non-zero weight classes!"
-                )
+        if errors:
+            raise DataValidationError(errors)
 
     def print_sets(self, target: str = "all") -> None:
         self._printer.print_sets(target)

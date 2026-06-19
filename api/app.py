@@ -8,6 +8,7 @@ import uvicorn
 import asyncio
 import os
 
+from src.data.exceptions import DataValidationError
 from src.data.loader import DataLoader
 from src.data import Data
 from src.model import TCCModel
@@ -30,10 +31,10 @@ app.add_middleware(
 
 solver_semaphore = asyncio.Semaphore(2)
 
-def solve_model(data: Data) -> TCCModel:
+def solve_model(data: Data, solver_max_time: float, debug: bool) -> TCCModel:
     model = TCCModel(data)
     model.build()
-    model.solve()
+    model.solve(solver_max_time=solver_max_time, debug=debug)
     return model
 
 @app.get("/")
@@ -50,6 +51,9 @@ async def health() -> dict[str, str]:
 @app.post("/solve")
 async def solve(
     output: Literal["csv", "json"] = "csv",
+    solver_max_time: float = float(os.getenv("SOLVER_MAX_TIME", 60.0)),
+    debug: bool = False,
+    
     professors: UploadFile = File(...),
     disciplines: UploadFile = File(...),
     classes: UploadFile = File(...),
@@ -91,21 +95,27 @@ async def solve(
         data = Data(loader)
 
         async with solver_semaphore:
-            model = await asyncio.to_thread(solve_model, data)
+            model = await asyncio.to_thread(solve_model, data, solver_max_time, debug)
 
         return {
             "status": model.final_status,
             "solver_time": f"{model.total_solver_time:.2f}s",
+            "log": model.execution_log(),
             "solution": model.solution(output)
         }
 
+    except DataValidationError as e:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": f"Found {len(e.errors)} issue(s) in the uploaded data",
+                "errors": e.errors,
+            },
+        ) from e
+
     except Exception as e:
         traceback.print_exc()
-
-        raise HTTPException(
-            status_code=500,
-            detail=str(e),
-        ) from e
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)

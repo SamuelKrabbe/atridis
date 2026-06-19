@@ -2,7 +2,7 @@
 
 set -uo pipefail
 
-# Catppuccin Mocha palette (truecolor ANSI C-styled)
+# Catppuccin Mocha palette (truecolor ANSI)
 RESET=$'\033[0m'
 BOLD=$'\033[1m'
 ROSEWATER=$'\033[38;2;245;224;220m'
@@ -20,6 +20,7 @@ SURFACE=$'\033[38;2;88;91;112m'
 # Global Runtime Variables (populated by detect_runtime)
 RUNTIME=""
 COMPOSE_CMD=""
+COMPOSE_FILES=""
 
 info()    { echo -e "${BLUE}${BOLD}::${RESET} $*"; }
 success() { echo -e "${GREEN}${BOLD}::${RESET} $*"; }
@@ -58,7 +59,6 @@ check_daemon() {
   fi
 }
 
-# Auto-setup environment variables inside subdirectories (api/ and ui/)
 check_env() {
   for dir in api ui; do
     if [[ -d "$dir" ]]; then
@@ -88,13 +88,13 @@ run() {
   fi
 
   if (( quiet )); then
-    $COMPOSE_CMD build >/dev/null 2>&1 || return 1
-    $COMPOSE_CMD up "${up_opts[@]}" >/dev/null 2>&1 || return 1
+    $COMPOSE_CMD $COMPOSE_FILES build >/dev/null 2>&1 || return 1
+    $COMPOSE_CMD $COMPOSE_FILES up "${up_opts[@]}" >/dev/null 2>&1 || return 1
     return
   fi
 
-  $COMPOSE_CMD build || return 1
-  $COMPOSE_CMD up "${up_opts[@]}" || return 1
+  $COMPOSE_CMD $COMPOSE_FILES build || return 1
+  $COMPOSE_CMD $COMPOSE_FILES up "${up_opts[@]}" || return 1
 }
 
 usage() {
@@ -108,19 +108,29 @@ usage() {
   echo -e "  ${TEAL}clean, -c, --clean${RESET}        Stop and completely wipe project assets"
   echo -e "  ${TEAL}help, -h, --help${RESET}          Show this help usage menu"
   echo
+  echo -e "${BOLD}Modes:${RESET}"
+  echo -e "  ${PEACH}dev, --dev${RESET}                Prefix any command to also layer docker-compose.dev.yaml"
+  echo
   echo -e "${BOLD}Options (for up & restart):${RESET}"
   echo -e "  ${YELLOW}-d, --detach${RESET}              Run containers in the background"
   echo -e "  ${YELLOW}-q, --quiet${RESET}               Execute build/up with hidden output"
   echo
-  echo -e "  ${SUBTEXT}Usage:${RESET}   ./run [command] [options]"
+  echo -e "  ${SUBTEXT}Usage:${RESET}   ./run [dev] [command] [options]"
   echo -e "  ${SUBTEXT}Example:${RESET} ./run up -d"
+  echo -e "  ${SUBTEXT}Example:${RESET} ./run dev up"
 }
 
 main() {
   detect_runtime
-  dim "Using: $RUNTIME ($COMPOSE_CMD)"
+  dim "Using: $RUNTIME ($COMPOSE_CMD)\n"
   check_daemon
   check_env
+
+  if [[ "${1:-}" == "dev" || "${1:-}" == "--dev" ]]; then
+    COMPOSE_FILES="-f docker-compose.yaml -f docker-compose.dev.yaml"
+    info "Dev mode: layering docker-compose.dev.yaml on top of docker-compose.yaml"
+    shift
+  fi
 
   local action="${1:-up}"
   case "$action" in
@@ -135,12 +145,12 @@ main() {
       ;;
     down | --down | -d)
       warn "Stopping containers..."
-      $COMPOSE_CMD down --remove-orphans
+      $COMPOSE_CMD $COMPOSE_FILES down --remove-orphans
       success "Containers stopped."
       ;;
     restart | --restart | -r)
       warn "Restarting containers..."
-      $COMPOSE_CMD down --remove-orphans
+      $COMPOSE_CMD $COMPOSE_FILES down --remove-orphans
       info "Building and starting containers..."
       run "$@"
       if [[ " $* " =~ " -d " || " $* " =~ " --detach " ]]; then
@@ -151,11 +161,11 @@ main() {
       ;;
     logs | --logs | -l)
       info "Following logs... ${SUBTEXT}(Ctrl+C to exit)${RESET}"
-      $COMPOSE_CMD logs -f "${2:-}"
+      $COMPOSE_CMD $COMPOSE_FILES logs -f "${2:-}"
       ;;
     clean | --clean | -c)
       warn "Stopping containers..."
-      $COMPOSE_CMD down --remove-orphans >/dev/null 2>&1 || true
+      $COMPOSE_CMD $COMPOSE_FILES down --remove-orphans >/dev/null 2>&1 || true
 
       info "Removing project containers..."
       $RUNTIME container ls -a --filter "label=com.docker.compose.project=tcc" --format "{{.ID}}" \

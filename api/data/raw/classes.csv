@@ -187,7 +187,7 @@ Semestre,Disciplina,Turma,Turno,Cursos,Professor pré-atribuído
 2,LFA,2,V,CC+EC,
 2,MANSOFT,1,N,ES,
 2,MPS,1,N,ES,
-2,MICAP,1,V,EC,
+2,MICAP,1,V,EC,IAIONE
 2,MPN,1,V,ES,SUBST1
 2,MPN,2,N,SI,SUBST1
 2,OC,1,N,ES,
@@ -209,7 +209,7 @@ Semestre,Disciplina,Turma,Turno,Cursos,Professor pré-atribuído
 2,QS,1,N,SI,SUBST1
 2,REDES,1,M,EC,
 2,SEGAUD,1,N,SI,
-2,SIAI,1,M,EC,
+2,SIAI,1,M,EC,MILTON
 2,SD,1,M,CC,
 2,SD,2,V,CC+EC,
 2,SO,1,M,CC,
