@@ -16,6 +16,7 @@ class TCCModel:
         self._solver: CpSolver = CpSolver()
         self.final_status: str = "Model has not been solved yet"
         self._execution_log: list[str] = []
+        self.metrics: dict = {}
 
     def build(self) -> None:
         self._build_variables()
@@ -220,84 +221,65 @@ class TCCModel:
         solver: CpSolver = self._solver
         self._execution_log = []
         self.total_solver_time: float = 0.0
+        self.metrics = {"Solver Max Time": solver_max_time}
 
-        if solver_max_time < 40.0:
-            self._log("\n=> WARNING: For best results, Solver Max Time should be at least 40.00s")
-
-        self._log(f"\n=> Solver Max Time: {solver_max_time:.2f}s")
+        if solver_max_time < 40.0  and solver_max_time > 320.0:
+            self._log("\n=> WARNING: For best results, Solver Max Time should be between 40s and 320s.")
+        self._log(f"\n=> Solver Max Time: {solver_max_time:.3f}s")
 
         solver.parameters.log_search_progress = debug
-        start_total_time: float = time.perf_counter()
+        start_total_time = time.perf_counter()
 
-        def solve_stage(label: str, stage_max_time: float) -> CpSolverStatus:
-            elapsed: float = time.perf_counter() - start_total_time
-            remaining_global: float = solver_max_time - elapsed
-            actual_max_time: float = min(stage_max_time, remaining_global)
-            solver.parameters.max_time_in_seconds = max(1.0, actual_max_time)
+        objectives = [
+            {"key": "1", "label": "Global Satisfaction", "fraction": 0.4, "scale": self.SCALE,
+             "expr": lambda: sum(self.W[p] for p in self.valid_professors), "sense": "max",
+             "loosen": lambda expr, v: model.add(expr >= int(v * 0.99))},
+            {"key": "2", "label": "Satisfaction Balance", "fraction": 0.1, "scale": self.SCALE,
+             "expr": lambda: self.W_max - self.W_min, "sense": "min",
+             "loosen": lambda expr, v: model.add(expr <= int(v * 1.05))},
+            {"key": "3", "label": "Global Fragmentation", "fraction": 0.4, "scale": 1,
+             "expr": lambda: sum(self.N[p] for p in self.valid_professors), "sense": "min",
+             "loosen": lambda expr, v: model.add(expr <= v + 2)},
+            {"key": "4", "label": "Fragmentation Balance", "fraction": 0.1, "scale": 1,
+             "expr": lambda: self.N_max - self.N_min, "sense": "min", "loosen": None},
+        ]
 
-            self._log(f"\n=> Solving {label} (Stage Max Time: {solver.parameters.max_time_in_seconds:.2f}s)")
-            res_status: CpSolverStatus = solver.solve(model)
+        for obj in objectives:
+            expr = obj["expr"]()
+            (model.maximize if obj["sense"] == "max" else model.minimize)(expr)
+
+            elapsed = time.perf_counter() - start_total_time
+            stage_time = max(1.0, min(solver_max_time * obj["fraction"], solver_max_time - elapsed))
+            solver.parameters.max_time_in_seconds = stage_time
+
+            self.metrics[f"Max Time Obj {obj['key']}"] = stage_time
+            self._log(f"\n=> Solving Objective {obj['key']}: {obj['label']} "
+                      f"(Stage Max Time: {stage_time:.2f}s)")
+
+            stage_start = time.perf_counter()
+            status = solver.solve(model)
+
+            self.metrics[f"Time Obj {obj['key']}"] = time.perf_counter() - stage_start
             self.total_solver_time += solver.wall_time
-            return res_status
+            self.final_status = solver.status_name(status)
 
-        # Objective 1: Global Satisfaction
-        global_satisfaction = sum(self.W[p] for p in self.valid_professors)
-        model.maximize(global_satisfaction)
-        status = solve_stage("Objective 1: Global Satisfaction", solver_max_time * 0.4)
-        self.final_status = solver.status_name(status)
+            if status not in (OPTIMAL, FEASIBLE):
+                self._log(f"=> No solution found for Objective {obj['key']}")
+                return
 
-        if status in [OPTIMAL, FEASIBLE]:
-            best_value = solver.value(global_satisfaction)
-            model.add(global_satisfaction >= int(best_value * 0.99))
-            self._log(f"=> Objective 1 value: {best_value / self.SCALE}")
+            best_value = solver.value(expr)
+            result = best_value / obj["scale"]
+            self.metrics[f"Result Obj {obj['key']}"] = result
+            self._log(f"=> Objective {obj['key']} value: {result}")
+
+            if obj["loosen"]:
+                obj["loosen"](expr, best_value)
             self._add_current_solution_as_hint()
-        else:
-            self._log("=> No solution found for Objective 1")
-            return
-
-        # Objective 2: Balance of Satisfaction
-        satisfaction_balance = self.W_max - self.W_min
-        model.minimize(satisfaction_balance)
-        status = solve_stage("Objective 2: Satisfaction Balance", solver_max_time * 0.1)
-        self.final_status = solver.status_name(status)
-
-        if status in [OPTIMAL, FEASIBLE]:
-            best_value = solver.value(satisfaction_balance)
-            model.add(satisfaction_balance <= int(best_value * 1.05))
-            self._log(f"=> Objective 2 value: {best_value / self.SCALE}")
-            self._add_current_solution_as_hint()
-        else:
-            self._log("=> No solution found for Objective 2")
-            return
-
-        # Objective 3: Global Fragmentation
-        global_fragmentation = sum(self.N[p] for p in self.valid_professors)
-        model.minimize(global_fragmentation)
-        status = solve_stage("Objective 3: Global Fragmentation", solver_max_time * 0.4)
-        self.final_status = solver.status_name(status)
-
-        if status in [OPTIMAL, FEASIBLE]:
-            best_value = solver.value(global_fragmentation)
-            model.add(global_fragmentation <= (best_value + 2))
-            self._log(f"=> Objective 3 value: {best_value}")
-            self._add_current_solution_as_hint()
-        else:
-            self._log("=> No solution found for Objective 3")
-            return
-
-        # Objective 4: Balance of Fragmentation
-        fragmentation_balance = self.N_max - self.N_min
-        model.minimize(fragmentation_balance)
-        status = solve_stage("Objective 4: Fragmentation Balance", solver_max_time * 0.1)
-        self.final_status = solver.status_name(status)
-
-        if status in [OPTIMAL, FEASIBLE]:
-            self._log(f"=> Objective 4 value: {solver.value(fragmentation_balance)}")
-        else:
-            self._log("=> No solution found for Objective 4")
-            return
 
         total_duration = time.perf_counter() - start_total_time
+        self.metrics["Total Execution Time"] = total_duration
+        self.metrics["Total Solver Time"] = self.total_solver_time
+
         self._log("\n=> FINAL STATISTICS")
         self._log(f"    Final Status         : {self.final_status}")
         self._log(f"    Total Solver Time    : {self.total_solver_time:.2f} s")
@@ -381,3 +363,137 @@ class TCCModel:
 
     def execution_log(self) -> list[str]:
         return self._execution_log
+
+    def get_global_results_df(self) -> pd.DataFrame:
+        solver: CpSolver = self._solver
+        
+        try:
+            w_max = solver.value(self.W_max) / self.SCALE
+            w_min = solver.value(self.W_min) / self.SCALE
+            n_max = solver.value(self.N_max)
+            n_min = solver.value(self.N_min)
+        except Exception:
+            w_max, w_min, n_max, n_min = None, None, None, None
+
+        report_data = {
+            "Metric": [
+                "Max solver time (global)",
+                "Max time Obj 1", "Max time Obj 2", "Max time Obj 3", "Max time Obj 4",
+                "Total execution time", "Total solver time (internal)",
+                "Execution time Obj 1", "Execution time Obj 2", "Execution time Obj 3", "Execution time Obj 4",
+                "W_max", "W_min", "N_max", "N_min",
+                "Result Obj 1 (Global Satisfaction)",
+                "Result Obj 2 (Satisfaction Balance)",
+                "Result Obj 3 (Global Fragmentation)",
+                "Result Obj 4 (Fragmentation Balance)"
+            ],
+            "Value": [
+                self.metrics.get("Max solver time (global)"),
+                self.metrics.get("Max time Obj 1 (Satisfaction)"),
+                self.metrics.get("Max time Obj 2 (Satisfaction Bal.)"),
+                self.metrics.get("Max time Obj 3 (Fragmentation)"),
+                self.metrics.get("Max time Obj 4 (Fragmentation Bal.)"),
+                self.metrics.get("Total execution time"),
+                self.metrics.get("Total solver time (internal)"),
+                self.metrics.get("Time Obj 1"), self.metrics.get("Time Obj 2"),
+                self.metrics.get("Time Obj 3"), self.metrics.get("Time Obj 4"),
+                w_max, w_min, n_max, n_min,
+                self.metrics.get("Result Obj 1"),
+                self.metrics.get("Result Obj 2"),
+                self.metrics.get("Result Obj 3"),
+                self.metrics.get("Result Obj 4")
+            ]
+        }
+        
+        return pd.DataFrame(report_data)
+
+    def get_professors_results_df(self) -> pd.DataFrame:
+        """Generates the individual metrics report for each professor."""
+        data = self._data
+        solver = self._solver
+        results = []
+
+        for p in data.professors.index:
+            prof_name = data.id_to_professor[p]
+            
+            # Assigned Workload (CH)
+            ch_sem1 = solver.value(self.CH[p, 1]) if (p, 1) in self.CH else 0
+            ch_sem2 = solver.value(self.CH[p, 2]) if (p, 2) in self.CH else 0
+            ch_total_assigned = solver.value(self.CHa[p]) if p in self.CHa else 0
+            
+            # Minimum Workload (Note: original data only has 'min_annual_workload')
+            ch_min_annual = data.min_annual_workload[p]
+            
+            # Derived variables
+            imbalance = solver.value(self.U[p]) if p in self.U else 0
+            excess = solver.value(self.E[p]) if p in self.E else 0
+            num_disciplines = solver.value(self.N[p]) if p in self.N else 0
+            w_p = (solver.value(self.W[p]) / self.SCALE) if p in self.W else 0
+
+            results.append({
+                "Professor": prof_name,
+                "Min Annual Workload (CH)": ch_min_annual,
+                "Assigned Workload Sem 1": ch_sem1,
+                "Assigned Workload Sem 2": ch_sem2,
+                "Assigned Workload Annual": ch_total_assigned,
+                "Assigned Average Annual": ch_total_assigned / 2.0,
+                "Imbalance": imbalance,
+                "Excess Workload": excess,
+                "Different Disciplines (N_p)": num_disciplines,
+                "Satisfaction (W_p)": w_p
+            })
+
+        return pd.DataFrame(results)
+
+    def get_distribution_results_df(self) -> pd.DataFrame:
+        """Generates the detailed distribution report for classes per professor."""
+        data: Data = self._data
+        solver: CpSolver = self._solver
+        results: list = []
+
+        for p in data.professors.index:
+            prof_name = data.id_to_professor[p]
+            
+            for t in data.classes.index:
+                if solver.value(self.x[t, p]) == 1:
+                    class_number, disc_id, semester = data.id_to_class[t]
+                    discipline_alias = data.id_to_discipline[disc_id]
+                    ch_class = data.discipline_workload[disc_id]
+                    weight = data.weights[t, p]
+                    # preference: int = data.preferences
+                    
+                    results.append({
+                        "Professor": prof_name,
+                        "Semester": semester,
+                        "Discipline": discipline_alias,
+                        "Class": class_number,
+                        "Workload (CH)": ch_class,
+                        "Weight (W)": weight,
+                        # "Preference": preference
+                    })
+
+        df = pd.DataFrame(results)
+        return df.sort_values(by=["Professor", "Semester", "Discipline", "Class"])
+
+    def reports(self, output_format: str = "csv") -> dict:
+        df_global = self.get_global_results_df()
+        df_professors = self.get_professors_results_df()
+        df_distribution = self.get_distribution_results_df()
+
+        match output_format.lower():
+            case "csv":
+                return {
+                    "global_results": df_global.to_csv(index=False),
+                    "professors_results": df_professors.to_csv(index=False),
+                    "distribution_results": df_distribution.to_csv(index=False)
+                }
+            case "json":
+                return {
+                    "global_results": df_global.to_dict(orient="records"),
+                    "professors_results": df_professors.to_dict(orient="records"),
+                    "distribution_results": df_distribution.to_dict(orient="records")
+                }
+            case _:
+                raise ValueError(
+                    f"Unsupported format '{output_format}'. Must be 'csv' or 'json'."
+                )

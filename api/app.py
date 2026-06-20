@@ -101,7 +101,8 @@ async def solve(
             "status": model.final_status,
             "solver_time": f"{model.total_solver_time:.2f}s",
             "log": model.execution_log(),
-            "solution": model.solution(output)
+            "solution": model.solution(output),
+            "reports": model.reports(output)
         }
 
     except DataValidationError as e:
