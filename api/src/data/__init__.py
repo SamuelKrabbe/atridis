@@ -44,16 +44,6 @@ class Data:
                     )
                 }
         
-        # for professor_id, alias, name in zip(
-        #     loader.professors.index, 
-        #     loader.professors[self.PROFESSOR_ALIAS], 
-        #     loader.professors[self.PROFESSOR_NAME]
-        # ):
-        #     prof_id: int = int(professor_id)
-        #     self.professor_to_id[str(alias)] = prof_id
-        #     self.professor_to_id[str(name)] = prof_id
-        #     self.id_to_professor[prof_id] = str(alias)
-
         self.discipline_to_id: dict[str, int] = {
                 discipline_alias: int(discipline_id) 
                 for discipline_id, discipline_alias in zip(
@@ -69,16 +59,6 @@ class Data:
                     )
                 }
         
-        # for discipline_id, alias, name in zip(
-        #     loader.disciplines.index, 
-        #     loader.disciplines[self.DISCIPLINE_ALIAS], 
-        #     loader.disciplines[self.DISCIPLINE_NAME]
-        # ):
-        #     disc_id: int = int(discipline_id)
-        #     self.discipline_to_id[str(alias)] = disc_id
-        #     self.discipline_to_id[str(name)] = disc_id
-        #     self.id_to_discipline[disc_id] = str(alias)
-
         self.class_to_id: dict[tuple[int, int, int], int] = {
                 (
                     int(class_num),

@@ -31,16 +31,13 @@ def main():
 
     loader: DataLoader = DataLoader.from_csvs(DATA_DIR)
     data: Data = Data(loader)
-    print("\n=> Data prepared")
 
     model: TCCModel = TCCModel(data)
-
     model.build()
-    print("=> TCC Model built")
+    model.solve(solver_maximum_time=args.max_time, debug_mode=args.debug)
 
-    model.solve(solver_max_time=args.max_time, debug=args.debug)
     # model.print_solution()
-    model.export_to_csv()
+    # model.export_to_csv()
 
 if __name__ == "__main__":
     main()

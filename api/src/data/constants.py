@@ -26,7 +26,6 @@ class Constants:
     CLASS_SEMESTER: str = "Semestre"
     CLASS_DISCIPLINE: str = "Disciplina"
     CLASS_NUMBER: str = "Turma"
-    # CLASS_ALIAS: str = "Abreviação"
     CLASS_PRE_ASSIGNED: str = "Professor pré-atribuído"
 
     PREFERENCE_PROFESSOR: str = "Professor"

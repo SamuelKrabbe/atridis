@@ -34,7 +34,7 @@ solver_semaphore = asyncio.Semaphore(2)
 def solve_model(data: Data, solver_max_time: float, debug: bool) -> TCCModel:
     model = TCCModel(data)
     model.build()
-    model.solve(solver_max_time=solver_max_time, debug=debug)
+    model.solve(solver_maximum_time=solver_max_time, debug_mode=debug)
     return model
 
 @app.get("/")
