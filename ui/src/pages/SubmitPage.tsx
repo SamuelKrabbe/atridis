@@ -2,49 +2,18 @@ import { useState } from 'react';
 import {
   Box, VStack, HStack, Heading, Text, Button,
   Spinner, Separator, Grid, GridItem,
-  Card,
-  SimpleGrid,
-  Badge,
   NumberInput,
 } from '@chakra-ui/react';
-import { toaster } from "../components/ui/toaster"
-import { Play, Download, FileText, CheckCircle, XCircle, CheckCircle2, Check } from 'lucide-react';
-import { useData } from '../hooks/useData';
-import { toCSV } from '../utils/csv';
-import type { CanTeachMatrix } from '../types';
-
-// const API_URL = import.meta.env.VITE_API_URL;
-
-type SolverResponse = {
-  status: string;
-  solver_time: string;
-  log: string[];
-  solution: {
-    format: "csv" | "json";
-    content: string | Record<string, unknown>[];
-  };
-};
-
-function buildCanTeachCSV(matrix: CanTeachMatrix, profKeys: string[], discKeys: string[]): string {
-  const header = ['', ...discKeys].join(',');
-  const rows = profKeys.map(prof => {
-    const cells = discKeys.map(d => (matrix[prof]?.[d] === 1 ? 1 : ''));
-    return [prof, ...cells].join(',');
-  });
-  return [header, ...rows].join('\n');
-}
-
-function downloadBlob(content: string, filename: string) {
-  const blob = new Blob([content], { type: 'text/csv' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
+import { Play, Download, XCircle } from 'lucide-react';
+import { useData } from '@/hooks/useData';
+import { toCSV } from '@/utils/csv';
+import { buildCanTeachCSV } from '@/utils/canTeach';
+import { downloadBlob } from '@/utils/download';
+import { ResultPanel } from '@/components/results/ResultPanel';
+import type { SolverResponse } from '@/types/solver';
 
 export default function SubmitPage() {
-  // const SOLVER_ENDPOINT = `${API_URL}/solve`;
+  // const SOLVER_ENDPOINT = `${import.meta.env.VITE_API_URL}/solve`;
   const SOLVER_ENDPOINT = "/api/solve";
 
   const { professors, disciplines, classes, preferences, canTeach } = useData();
@@ -55,7 +24,6 @@ export default function SubmitPage() {
   const [validationErrors, setValidationErrors] = useState<string[] | null>(null);
 
   const [showLogs, setShowLogs] = useState(false);
-  const [isDownloaded, setIsDownloaded] = useState(false);
 
   const profKeys = professors.map(p => p.Abreviação).filter(Boolean);
   const discKeys = disciplines.map(d => d.Abreviação).filter(Boolean);
@@ -85,7 +53,7 @@ export default function SubmitPage() {
       formData.append('preferences',           toBlob(toCSV(preferences)), 'preferences.csv');
       formData.append('can_teach_bin_matrix',  toBlob(canTeachCSV),        'can_teach_bin_matrix.csv');
 
-      const res = await fetch(`${SOLVER_ENDPOINT}?output=csv&solver_max_time=${solverMaxTime}`, { method: "POST", body: formData });
+      const res = await fetch(`${SOLVER_ENDPOINT}?solver_max_time=${solverMaxTime}`, { method: "POST", body: formData });
 
       if (res.status === 422) {
         const body = await res.json();
@@ -99,72 +67,6 @@ export default function SubmitPage() {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleDownloadCSV = () => {
-    try {
-      if (!result) return;
-
-      let csvContent: string;
-
-      if (result.solution.format === "csv") {
-        csvContent = result.solution.content as string;
-      } else {
-        const rows = result.solution.content as Record<string, unknown>[];
-
-        if (!rows.length) return;
-
-        const headers = Object.keys(rows[0]);
-
-        csvContent = [
-          headers.join(","),
-          ...rows.map(row =>
-            headers.map(h => row[h] ?? "").join(",")
-          ),
-        ].join("\n");
-      }
-      
-      // Add UTF-8 BOM (\uFEFF) so Excel opens accented Portuguese text perfectly
-      const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      
-      // Create a temporary link element and click it to trigger the download
-      const link = document.createElement('a');
-      link.href = url;
-
-      const now = new Date();
-      const year = now.getFullYear();
-      const month = String(now.getMonth() + 1).padStart(2, '0');
-      const day = String(now.getDate()).padStart(2, '0');
-      const hours = String(now.getHours()).padStart(2, '0');
-      const minutes = String(now.getMinutes()).padStart(2, '0');
-      const seconds = String(now.getSeconds()).padStart(2, '0');
-      const dateTimeStr = `${year}_${month}_${day}_${hours}_${minutes}_${seconds}`;
-
-      const status = result.status || 'export';
-      const exportFileName = `solution_${status}_${dateTimeStr}.csv`;
-      link.download = exportFileName;
-      
-      document.body.appendChild(link);
-      link.click();
-      
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-      setIsDownloaded(true);
-          setTimeout(() => setIsDownloaded(false), 2000);
-
-          toaster.create({
-            title: "CSV Downloaded Successfully",
-            description: `Saved as ${exportFileName}`,
-            type: "success",
-            duration: 3000,
-            closable: true,
-          });
-
-    } catch (error) {
-      console.error("Failed to export CSV:", error);
-      toaster.create({ title: "Error generating CSV", type: "error" });
     }
   };
 
@@ -238,114 +140,8 @@ export default function SubmitPage() {
         {loading ? <><Spinner size="sm" /> Generating…</> : <><Play size={16} /> Generate Assignment</>}
       </Button>
 
-      {/* Result */}
       {result && (
-        <Card.Root>
-          <Card.Body>
-            <VStack align="stretch" gap={4}>
-
-              <HStack>
-                <CheckCircle2 size={20} />
-                <Heading size="md">
-                  Assignment Results
-                </Heading>
-              </HStack>
-
-              <HStack px={3} py={2} bg="green.subtle" justify="space-between">
-                <HStack gap={2} color="green.500">
-                  <CheckCircle size={14} />
-                  <Text fontSize="xs" fontWeight="600">Success</Text>
-                </HStack>
-                
-                <HStack gap={1}>
-                  <Button
-                    size="xs"
-                    variant={showLogs ? "solid" : "ghost"}
-                    colorScheme={showLogs ? "blue" : "gray"}
-                    color={showLogs ? "blue.600" : "inherit"}
-                    bg={showLogs ? "blue.100" : "transparent"}
-                    onClick={() => setShowLogs(prev => !prev)}
-                  >
-                    {showLogs ? (
-                      <HStack gap={1}><Check size={11} /> <span>Hide Logs</span></HStack>
-                    ) : (
-                      <HStack gap={1}><FileText size={11} /> <span>Show Logs</span></HStack>
-                    )}
-                  </Button>
-                  
-                  <Button
-                    size="xs" 
-                    variant={isDownloaded ? "solid" : "ghost"}
-                    colorScheme={isDownloaded ? "green" : "gray"}
-                    color={isDownloaded ? "green.600" : "inherit"}
-                    bg={isDownloaded ? "green.100" : "transparent"}
-                    onClick={handleDownloadCSV}
-                  >
-                    {isDownloaded ? (
-                      <HStack gap={1}><Check size={11} /> <span>Downloaded!</span></HStack>
-                    ) : (
-                      <HStack gap={1}><Download size={11} /> <span>Download CSV</span></HStack>
-                    )}
-                  </Button>
-                </HStack>
-              </HStack>
-
-              {showLogs && (
-                <Box
-                  as="pre"
-                  p={3}
-                  borderRadius="md"
-                  bg="bg.subtle"
-                  overflowX="auto"
-                  fontSize="xs"
-                  fontFamily="mono"
-                  whiteSpace="pre-wrap"
-                >
-                  {result.log.join('\n')}
-                </Box>
-              )}
-
-              <SimpleGrid columns={2} gap={4}>
-                <Box>
-                  <Text fontSize="sm" color="fg.muted">
-                    Status
-                  </Text>
-
-                  <Badge
-                    size="lg"
-                    colorPalette={
-                      result.status === "OPTIMAL"
-                        ? "green"
-                        : result.status === "FEASIBLE"
-                        ? "blue"
-                        : "red"
-                    }
-                  >
-                    {result.status}
-                  </Badge>
-                </Box>
-
-                <Box>
-                  <Text fontSize="sm" color="fg.muted">
-                    Solver Time
-                  </Text>
-                  <Text>
-                    {result.solver_time}
-                  </Text>
-                </Box>
-
-                <Box>
-                  <Text fontSize="sm" color="fg.muted">
-                    Output Format
-                  </Text>
-                  <Text>
-                    {result.solution.format.toUpperCase()}
-                  </Text>
-                </Box>
-              </SimpleGrid>
-            </VStack>
-          </Card.Body>
-        </Card.Root>
+        <ResultPanel result={result} showLogs={showLogs} onToggleLogs={() => setShowLogs(prev => !prev)} />
       )}
 
       {validationErrors && validationErrors.length > 0 && (

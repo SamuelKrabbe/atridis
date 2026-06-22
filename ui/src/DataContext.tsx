@@ -1,6 +1,6 @@
-import type { Professor, Discipline, ClassSection, Preference, CanTeachMatrix } from './types';
+import type { Professor, Discipline, ClassSection, Preference, CanTeachMatrix } from '@/types';
 import { useState, type ReactNode } from 'react';
-import { DataContext } from './hooks/useData';
+import { DataContext } from '@/hooks/useData';
 
 export interface DataContextValue {
   professors: Professor[];

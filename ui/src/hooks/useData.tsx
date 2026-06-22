@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import { type DataContextValue } from '../DataContext'
+import { type DataContextValue } from '@/DataContext'
 
 export const DataContext = createContext<DataContextValue | null>(null);
 

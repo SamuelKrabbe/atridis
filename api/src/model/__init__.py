@@ -30,21 +30,21 @@ class TCCModel:
         self._build_variables()
         self._build_constraints()
 
-    def solve(self, solver_maximum_time: float = 60.0, debug_mode: bool = False) -> None:
+    def solve(self, solver_max_time: float = 60.0, debug_mode: bool = False) -> None:
         model: CpModel = self._model
         solver: CpSolver = self._solver
 
         self._execution_log = []
         self._start_time = time.perf_counter()
         self.total_solver_time = 0.0
-        self.metrics = {"solver_max_time": solver_maximum_time}
+        self.metrics = {"solver_max_time": solver_max_time}
 
         self._log_header("Initializing optimization solver")
 
-        if solver_maximum_time < 40.0 or solver_maximum_time > 320.0:
-            self._log("For best results, the maximum solver time should be between 40s and 320s.", level="WARN")
+        if solver_max_time < 40.0 or solver_max_time > 320.0:
+            self._log("For best results, the max solver time should be between 40s and 320s.", level="WARN")
         
-        self._log(f"Global maximum solver time configured to: {solver_maximum_time:.2f}s")
+        self._log(f"Global max solver time configured to: {solver_max_time:.2f}s")
 
         solver.parameters.log_search_progress = debug_mode
 
@@ -86,8 +86,8 @@ class TCCModel:
 
             elapsed_time: float = time.perf_counter() - self._start_time
             stage_time: float = max(1.0, min(
-                solver_maximum_time * objective["fraction"], 
-                solver_maximum_time - elapsed_time
+                solver_max_time * objective["fraction"], 
+                solver_max_time - elapsed_time
                 ))
             solver.parameters.max_time_in_seconds = stage_time
 
@@ -130,48 +130,23 @@ class TCCModel:
 
     # === PRIMARY PUBLIC OUTPUTS ===
 
-    def solution(self, output_format: str = "csv") -> dict[str, Any]:
+    def solution(self) -> dict[str, Any]:
         df: pd.DataFrame = self.get_assignments_df()
 
-        match output_format.lower():
-            case "csv":
-                return {
-                    "format": "csv",
-                    "content": df.to_csv(index=False)
-                }
-            case "json":
-                return {
-                    "format": "json",
-                    "content": df.to_dict(orient="records")
-                }
-            case _:
-                raise ValueError(
-                    f"Unsupported format '{output_format}'. "
-                    "Supported formats: csv, json."
-                )
+        return {
+            "content": df.to_csv(index=False)
+        }
 
-    def reports(self, output_format: str = "csv") -> dict[str, Any]:
+    def reports(self) -> dict[str, Any]:
         df_global: pd.DataFrame = self.get_global_results_df()
         df_professors: pd.DataFrame = self.get_professors_results_df()
         df_distribution: pd.DataFrame = self.get_distribution_results_df()
 
-        match output_format.lower():
-            case "csv":
-                return {
-                    "global_results": df_global.to_csv(index=False),
-                    "professors_results": df_professors.to_csv(index=False),
-                    "distribution_results": df_distribution.to_csv(index=False)
-                }
-            case "json":
-                return {
-                    "global_results": df_global.to_dict(orient="records"),
-                    "professors_results": df_professors.to_dict(orient="records"),
-                    "distribution_results": df_distribution.to_dict(orient="records")
-                }
-            case _:
-                raise ValueError(
-                    f"Unsupported format '{output_format}'. Must be 'csv' or 'json'."
-                )
+        return {
+            "global_results": df_global.to_csv(index=False),
+            "professors_results": df_professors.to_csv(index=False),
+            "distribution_results": df_distribution.to_csv(index=False)
+        }
 
     def execution_log(self) -> list[str]:
         return self._execution_log
@@ -203,15 +178,15 @@ class TCCModel:
         solver: CpSolver = self._solver
         
         try:
-            maximum_satisfaction_weight: float | None = solver.value(self.W_max) / self.SCALE
-            minimum_satisfaction_weight: float | None = solver.value(self.W_min) / self.SCALE
-            maximum_disciplines: int | None = solver.value(self.N_max)
-            minimum_disciplines: int | None = solver.value(self.N_min)
+            max_satisfaction_weight: float | None = solver.value(self.W_max) / self.SCALE
+            min_satisfaction_weight: float | None = solver.value(self.W_min) / self.SCALE
+            max_disciplines: int | None = solver.value(self.N_max)
+            min_disciplines: int | None = solver.value(self.N_min)
         except Exception:
-            maximum_satisfaction_weight = None
-            minimum_satisfaction_weight = None
-            maximum_disciplines = None
-            minimum_disciplines = None
+            max_satisfaction_weight = None
+            min_satisfaction_weight = None
+            max_disciplines = None
+            min_disciplines = None
 
         report_data: dict[str, list[Any]] = {
             "Metric": [
@@ -238,10 +213,10 @@ class TCCModel:
                 self.metrics.get("time_obj_2"),
                 self.metrics.get("time_obj_3"), 
                 self.metrics.get("time_obj_4"),
-                maximum_satisfaction_weight, 
-                minimum_satisfaction_weight, 
-                maximum_disciplines, 
-                minimum_disciplines,
+                max_satisfaction_weight, 
+                min_satisfaction_weight, 
+                max_disciplines, 
+                min_disciplines,
                 self.metrics.get("result_obj_1"),
                 self.metrics.get("result_obj_2"),
                 self.metrics.get("result_obj_3"),
@@ -259,14 +234,18 @@ class TCCModel:
         for professor_id in data.professors.index:
             professor_alias: str = data.id_to_professor[professor_id]
             
+            min_workload_semester_1: int = data.min_semester_workload[professor_id, 1]
+            min_workload_semester_2: int = data.min_semester_workload[professor_id, 2]
+            min_annual_workload: int = data.min_annual_workload[professor_id]
+            max_annual_excess_workload: int = data.max_annual_excess_workload[professor_id]
+            total_annual_workload: int = min_annual_workload + max_annual_excess_workload
+            
             assigned_workload_semester_1: int = solver.value(self.CH[professor_id, 1]) \
                     if (professor_id, 1) in self.CH else 0
             assigned_workload_semester_2: int = solver.value(self.CH[professor_id, 2]) \
                     if (professor_id, 2) in self.CH else 0
-            assigned_workload_annual: int = solver.value(self.CHa[professor_id]) \
+            assigned_total_workload_annual: int = solver.value(self.CHa[professor_id]) \
                     if professor_id in self.CHa else 0
-            
-            minimum_annual_workload: int = data.min_annual_workload[professor_id]
             
             imbalance: int = solver.value(self.U[professor_id]) \
                     if professor_id in self.U else 0
@@ -279,11 +258,14 @@ class TCCModel:
 
             results.append({
                 "Professor": professor_alias,
-                "Minimum Annual Workload (CH)": minimum_annual_workload,
+                "Minimum Workload Semester 1": min_workload_semester_1,
+                "Minimum Workload Semester 2": min_workload_semester_2,
+                "Total Annual Workload": total_annual_workload,
+                "Average Annual Workload": total_annual_workload / 2.0,
                 "Assigned Workload Semester 1": assigned_workload_semester_1,
                 "Assigned Workload Semester 2": assigned_workload_semester_2,
-                "Assigned Workload Annual": assigned_workload_annual,
-                "Assigned Average Annual": assigned_workload_annual / 2.0,
+                "Assigned Total Workload Annual": assigned_total_workload_annual,
+                "Assigned Average Annual": assigned_total_workload_annual / 2.0,
                 "Imbalance": imbalance,
                 "Excess Workload": excess_workload,
                 "Different Disciplines (N_p)": number_of_disciplines,
@@ -414,7 +396,7 @@ class TCCModel:
         )
 
         for professor_id in data.professors.index:
-            maximum_annual_workload: int = 0
+            max_annual_workload: int = 0
 
             for class_id in data.classes.index:
                 self.x[class_id, professor_id] = model.new_bool_var(f"x[{class_id}, {professor_id}]")
@@ -423,16 +405,16 @@ class TCCModel:
                 self.y[professor_id, discipline_id] = model.new_bool_var(f"y[{professor_id}, {discipline_id}]")
 
             for semester in data.semesters:
-                maximum_semester_workload: int = sum(
+                max_semester_workload: int = sum(
                     data.discipline_workload[data.classes_disciplines[class_id]]
                     for class_id in data.classes.index
                     if data.classes_semesters[class_id] == semester
                 )
-                maximum_annual_workload += maximum_semester_workload
+                max_annual_workload += max_semester_workload
 
                 self.CH[professor_id, semester] = model.new_int_var(
                         0, 
-                        maximum_semester_workload, 
+                        max_semester_workload, 
                         f"CH[{professor_id}, {semester}]"
                         )
                 model.add(
@@ -443,7 +425,7 @@ class TCCModel:
                     )
                 )
 
-            self.CHa[professor_id] = model.new_int_var(0, maximum_annual_workload, f"CHa[{professor_id}]")
+            self.CHa[professor_id] = model.new_int_var(0, max_annual_workload, f"CHa[{professor_id}]")
             model.add(
                 self.CHa[professor_id] == sum(
                     self.CH[professor_id, semester]
@@ -458,7 +440,7 @@ class TCCModel:
                     )
             model.add(self.E[professor_id] == self.CHa[professor_id] - data.min_annual_workload[professor_id])
 
-            self.U[professor_id] = model.new_int_var(0, maximum_annual_workload, f"U[{professor_id}]")
+            self.U[professor_id] = model.new_int_var(0, max_annual_workload, f"U[{professor_id}]")
             model.add_abs_equality(self.U[professor_id], self.CH[professor_id, 1] - self.CH[professor_id, 2])
 
             self.N[professor_id] = model.new_int_var(0, len(data.disciplines), f"N[{professor_id}]")

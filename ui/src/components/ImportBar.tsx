@@ -1,8 +1,8 @@
 import { useRef } from 'react';
 import { HStack, Text, Button } from '@chakra-ui/react';
 import { Upload } from 'lucide-react';
-import { readFileAsText } from '../utils/csv';
-import { parseCSV } from '../utils/csv';
+import { readFileAsText } from '@/utils/csv';
+import { parseCSV } from '@/utils/csv';
 
 interface ImportBarProps<T> {
   onImport: (rows: T[]) => void;

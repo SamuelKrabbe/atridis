@@ -1,9 +1,9 @@
 import { Badge, HStack, Text } from '@chakra-ui/react';
-import { useData } from '../hooks/useData';
-import { PageShell } from '../components/PageShell';
-import { ImportBar } from '../components/ImportBar';
-import { DataTable, type Column, type FormField } from '../components/DataTable';
-import type { Preference } from '../types';
+import { useData } from '@/hooks/useData';
+import { PageShell } from '@/components/PageShell';
+import { ImportBar } from '@/components/ImportBar';
+import { DataTable, type Column, type FormField } from '@/components/DataTable';
+import type { Preference } from '@/types';
 
 const COLUMNS: Column<Preference>[] = [
   { key: 'Professor', label: 'Professor', primary: true },

@@ -1,10 +1,10 @@
 import { useRef } from 'react';
 import { Box, HStack, Text, Button } from '@chakra-ui/react';
 import { Upload } from 'lucide-react';
-import { useData } from '../hooks/useData';
-import { parseCSV, readFileAsText } from '../utils/csv';
-import { PageShell } from '../components/PageShell';
-import type { CanTeachMatrix } from '../types';
+import { useData } from '@/hooks/useData';
+import { parseCSV, readFileAsText } from '@/utils/csv';
+import { PageShell } from '@/components/PageShell';
+import type { CanTeachMatrix } from '@/types';
 
 function buildCanTeachFromCSV(rows: Record<string, unknown>[]): CanTeachMatrix {
   const matrix: CanTeachMatrix = {};

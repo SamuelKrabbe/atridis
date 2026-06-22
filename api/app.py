@@ -34,7 +34,7 @@ solver_semaphore = asyncio.Semaphore(2)
 def solve_model(data: Data, solver_max_time: float, debug: bool) -> TCCModel:
     model = TCCModel(data)
     model.build()
-    model.solve(solver_maximum_time=solver_max_time, debug_mode=debug)
+    model.solve(solver_max_time=solver_max_time, debug_mode=debug)
     return model
 
 @app.get("/")
@@ -50,7 +50,6 @@ async def health() -> dict[str, str]:
 
 @app.post("/solve")
 async def solve(
-    output: Literal["csv", "json"] = "csv",
     solver_max_time: float = float(os.getenv("SOLVER_MAX_TIME", 60.0)),
     debug: bool = False,
     
@@ -101,8 +100,8 @@ async def solve(
             "status": model.final_status,
             "solver_time": f"{model.total_solver_time:.2f}s",
             "log": model.execution_log(),
-            "solution": model.solution(output),
-            "reports": model.reports(output)
+            "solution": model.solution(),
+            "reports": model.reports()
         }
 
     except DataValidationError as e:

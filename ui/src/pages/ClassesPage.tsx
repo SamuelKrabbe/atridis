@@ -1,9 +1,9 @@
 import { Badge, HStack, Text } from '@chakra-ui/react';
-import { useData } from '../hooks/useData';
-import { PageShell } from '../components/PageShell';
-import { ImportBar } from '../components/ImportBar';
-import { DataTable, type Column, type FormField } from '../components/DataTable';
-import type { ClassSection } from '../types';
+import { useData } from '@/hooks/useData';
+import { PageShell } from '@/components/PageShell';
+import { ImportBar } from '@/components/ImportBar';
+import { DataTable, type Column, type FormField } from '@/components/DataTable';
+import type { ClassSection } from '@/types';
 
 const COLUMNS: Column<ClassSection>[] = [
   { key: 'Semestre', label: 'Semester', width: '60px' },

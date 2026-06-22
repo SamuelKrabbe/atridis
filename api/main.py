@@ -18,7 +18,7 @@ def main():
         "-t", "--max-time",
         type=float, 
         default=default_max_time,
-        help=f"Global maximum time limit in seconds (default: {default_max_time})"
+        help=f"Global max time limit in seconds (default: {default_max_time})"
     )
 
     parser.add_argument(
@@ -34,7 +34,7 @@ def main():
 
     model: TCCModel = TCCModel(data)
     model.build()
-    model.solve(solver_maximum_time=args.max_time, debug_mode=args.debug)
+    model.solve(solver_max_time=args.max_time, debug_mode=args.debug)
 
     # model.print_solution()
     # model.export_to_csv()

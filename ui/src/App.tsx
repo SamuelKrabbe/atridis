@@ -3,15 +3,15 @@ import {
   Box, HStack, VStack, Text, Heading, Badge,
 } from '@chakra-ui/react';
 import { Users, BookOpen, CalendarDays, Star, Grid3X3, Blocks, Play } from 'lucide-react';
-import './index.css';
-import { DataProvider } from './DataContext';
-import { useData } from './hooks/useData';
-import ProfessorsPage from './pages/ProfessorsPage';
-import DisciplinesPage from './pages/DisciplinesPage';
-import ClassesPage from './pages/ClassesPage';
-import PreferencesPage from './pages/PreferencesPage';
-import CanTeachPage from './pages/CanTeachPage';
-import SubmitPage from './pages/SubmitPage';
+import '@/index.css';
+import { DataProvider } from '@/DataContext';
+import { useData } from '@/hooks/useData';
+import ProfessorsPage from '@/pages/ProfessorsPage';
+import DisciplinesPage from '@/pages/DisciplinesPage';
+import ClassesPage from '@/pages/ClassesPage';
+import PreferencesPage from '@/pages/PreferencesPage';
+import CanTeachPage from '@/pages/CanTeachPage';
+import SubmitPage from '@/pages/SubmitPage';
 
 // const API_URL = import.meta.env.VITE_API_URL;
 
