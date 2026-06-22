@@ -21,8 +21,8 @@ class TCCModel:
         self.final_status: str = "Model has not been solved yet."
         self._execution_log: list[str] = []
         self.metrics: dict[str, Any] = {}
-        self._start_time: float | None = None
-        self.total_solver_time: float | None = None
+        self._start_time: float = 0.0
+        self.total_solver_time: float = 0.0
 
     # === CORE PUBLIC PIPELINE ===
 
@@ -37,7 +37,7 @@ class TCCModel:
         self._execution_log = []
         self._start_time = time.perf_counter()
         self.total_solver_time = 0.0
-        self.metrics = {"solver_max_time": solver_max_time}
+        self.metrics = {"solver_max_time": round(solver_max_time, 2)}
 
         self._log_header("Initializing optimization solver")
 
@@ -91,7 +91,7 @@ class TCCModel:
                 ))
             solver.parameters.max_time_in_seconds = stage_time
 
-            self.metrics[f"max_time_obj_{objective['key']}"] = stage_time
+            self.metrics[f"max_time_obj_{objective['key']}"] = round(stage_time, 2)
             
             self._log(
                     f"Solving stage {objective['key']}/{total_objectives}: "
@@ -101,7 +101,7 @@ class TCCModel:
             stage_start_time: float = time.perf_counter()
             status: CpSolverStatus = solver.solve(model)
 
-            self.metrics[f"time_obj_{objective['key']}"] = time.perf_counter() - stage_start_time
+            self.metrics[f"time_obj_{objective['key']}"] = round(time.perf_counter() - stage_start_time, 2)
             self.total_solver_time += solver.wall_time
             self.final_status = solver.status_name(status)
 
@@ -111,7 +111,7 @@ class TCCModel:
 
             best_value: float = solver.value(expression)
             result: float = best_value / objective["scale"]
-            self.metrics[f"result_obj_{objective['key']}"] = result
+            self.metrics[f"result_obj_{objective['key']}"] = round(result, 2)
             self._log(f"Stage {objective['key']} optimized successfully. Value recorded: {result:.2f}")
 
             if objective["loosen"]:
@@ -120,13 +120,13 @@ class TCCModel:
             self._add_current_solution_as_hint()
 
         total_duration: float = time.perf_counter() - self._start_time
-        self.metrics["total_execution_time"] = total_duration
-        self.metrics["total_solver_time"] = self.total_solver_time
+        self.metrics["total_execution_time"] = round(total_duration, 2)
+        self.metrics["total_solver_time"] = round(self.total_solver_time, 2)
 
         self._log_header("Final statistics")
         self._log(f"Status               : {self.final_status}")
-        self._log(f"Total solver time    : {self.total_solver_time:.3f} s")
-        self._log(f"Total execution time : {total_duration:.3f} s")
+        self._log(f"Total solver time    : {self.total_solver_time:.2f} s")
+        self._log(f"Total execution time : {total_duration:.2f} s")
 
     # === PRIMARY PUBLIC OUTPUTS ===
 
