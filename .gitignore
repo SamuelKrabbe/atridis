@@ -90,12 +90,6 @@ temp/
 # Generated files
 *.out
 
-# TCC-specific
-results/
-output/
-exports/
-data/generated/
-
 # OR-Tools / optimization outputs
 *.lp
 *.mps
