@@ -4,7 +4,9 @@ from ortools.sat.python.cp_model import CpModel, CpSolver, CpSolverStatus, IntVa
 import pandas as pd
 import time
 
+from src.utils.exceptions import ModelStateError, DataValidationError
 from src.data.constants import Constants
+from src.utils.logger import ExecutionLogger
 from src.data import Data
 
 
@@ -14,15 +16,18 @@ class TCCModel:
 
     # === INITIALIZATION ===
 
-    def __init__(self, data: Data) -> None:
+    def __init__(self, data: Data, logger: ExecutionLogger) -> None:
         self._data: Data = data
+        self._logger: ExecutionLogger = logger
         self._model: CpModel = CpModel()
         self._solver: CpSolver = CpSolver()
-        self.final_status: str = "Model has not been solved yet."
-        self._execution_log: list[str] = []
-        self.metrics: dict[str, Any] = {}
+
         self._start_time: float = 0.0
         self.total_solver_time: float = 0.0
+        self._execution_log: list[str] = []
+        self._solved_successfully: bool = False
+        self.final_status: str = "Model has not been solved yet."
+        self.metrics: dict[str, Any] = {}
 
     # === CORE PUBLIC PIPELINE ===
 
@@ -34,17 +39,19 @@ class TCCModel:
         model: CpModel = self._model
         solver: CpSolver = self._solver
 
-        self._execution_log = []
         self._start_time = time.perf_counter()
         self.total_solver_time = 0.0
+        self._execution_log = []
+        self._solved_successfully = False
+        self.final_status = "Model has not been solved yet."
         self.metrics = {"solver_max_time": round(solver_max_time, 2)}
 
-        self._log_header("Initializing optimization solver")
+        self._logger.header("Initializing optimization solver")
 
         if solver_max_time < 40.0 or solver_max_time > 320.0:
-            self._log("For best results, the max solver time should be between 40s and 320s.", level="WARN")
+            self._logger.log("For best results, the max solver time should be between 40s and 320s.", level="WARN")
         
-        self._log(f"Global max solver time configured to: {solver_max_time:.2f}s")
+        self._logger.log(f"Global max solver time configured to: {solver_max_time:.2f}s")
 
         solver.parameters.log_search_progress = debug_mode
 
@@ -93,7 +100,7 @@ class TCCModel:
 
             self.metrics[f"max_time_obj_{objective['key']}"] = round(stage_time, 2)
             
-            self._log(
+            self._logger.log(
                     f"Solving stage {objective['key']}/{total_objectives}: "
                     f"{objective['label']} (Allocated time: {stage_time:.2f}s)"
                     )
@@ -106,31 +113,36 @@ class TCCModel:
             self.final_status = solver.status_name(status)
 
             if status not in (OPTIMAL, FEASIBLE):
-                self._log(f"Optimization aborted. No solution found for stage {objective['key']}.", level="ERROR")
+                self._logger.log(f"Optimization aborted. No solution found for stage {objective['key']}.", level="ERROR")
                 return
 
             best_value: float = solver.value(expression)
             result: float = best_value / objective["scale"]
             self.metrics[f"result_obj_{objective['key']}"] = round(result, 2)
-            self._log(f"Stage {objective['key']} optimized successfully. Value recorded: {result:.2f}")
+            self._logger.log(f"Stage {objective['key']} optimized successfully. Value recorded: {result:.2f}")
 
             if objective["loosen"]:
                 objective["loosen"](expression, best_value)
             
             self._add_current_solution_as_hint()
 
+        self._solved_successfully = True
+
         total_duration: float = time.perf_counter() - self._start_time
         self.metrics["total_execution_time"] = round(total_duration, 2)
         self.metrics["total_solver_time"] = round(self.total_solver_time, 2)
 
-        self._log_header("Final statistics")
-        self._log(f"Status               : {self.final_status}")
-        self._log(f"Total solver time    : {self.total_solver_time:.2f} s")
-        self._log(f"Total execution time : {total_duration:.2f} s")
+        self._logger.header("Final statistics")
+        self._logger.log(f"Status               : {self.final_status}")
+        self._logger.log(f"Total solver time    : {self.total_solver_time:.2f}s")
+        self._logger.log(f"Total execution time : {total_duration:.2f}s")
 
     # === PRIMARY PUBLIC OUTPUTS ===
 
     def solution(self) -> dict[str, Any]:
+        if not self._solved_successfully:
+            raise ModelStateError("No valid solution available: solver did not complete successfully.")
+
         df: pd.DataFrame = self.get_assignments_df()
 
         return {
@@ -138,6 +150,9 @@ class TCCModel:
         }
 
     def reports(self) -> dict[str, Any]:
+        if not self._solved_successfully:
+            raise ModelStateError("No valid solution available: solver did not complete successfully.")
+
         df_global: pd.DataFrame = self.get_global_results_df()
         df_professors: pd.DataFrame = self.get_professors_results_df()
         df_distribution: pd.DataFrame = self.get_distribution_results_df()
@@ -147,9 +162,6 @@ class TCCModel:
             "professors_results": df_professors.to_csv(index=False),
             "distribution_results": df_distribution.to_csv(index=False)
         }
-
-    def execution_log(self) -> list[str]:
-        return self._execution_log
 
     # === DATA ACCESSORS (DATAFRAMES) ===
 
@@ -167,12 +179,12 @@ class TCCModel:
                     results.append({
                         "Semester": semester,
                         "Discipline": discipline_alias,
-                        "Class": class_number,
+                        "Class Number": class_number,
                         "Professor": data.id_to_professor[professor_id]
                     })
 
         df: pd.DataFrame = pd.DataFrame(results)
-        return df.sort_values(by=["Semester", "Discipline", "Class"])
+        return df.sort_values(by=["Semester", "Discipline", "Class Number"])
 
     def get_global_results_df(self) -> pd.DataFrame:
         solver: CpSolver = self._solver
@@ -192,7 +204,7 @@ class TCCModel:
             "Metric": [
                 "Maximum solver time (global)",
                 "Maximum time obj 1", "Maximum time obj 2", "Maximum time obj 3", "Maximum time obj 4",
-                "Total execution time", "Total solver time (internal)",
+                "Total solver time (internal)", "Total execution time", 
                 "Execution time obj 1", "Execution time obj 2", "Execution time obj 3", "Execution time obj 4",
                 "Maximum satisfaction weight (W_max)", "Minimum satisfaction weight (W_min)", 
                 "Maximum disciplines (N_max)", "Minimum disciplines (N_min)",
@@ -207,8 +219,8 @@ class TCCModel:
                 self.metrics.get("max_time_obj_2"),
                 self.metrics.get("max_time_obj_3"),
                 self.metrics.get("max_time_obj_4"),
-                self.metrics.get("total_execution_time"),
                 self.metrics.get("total_solver_time"),
+                self.metrics.get("total_execution_time"),
                 self.metrics.get("time_obj_1"), 
                 self.metrics.get("time_obj_2"),
                 self.metrics.get("time_obj_3"), 
@@ -237,6 +249,7 @@ class TCCModel:
             min_workload_semester_1: int = data.min_semester_workload[professor_id, 1]
             min_workload_semester_2: int = data.min_semester_workload[professor_id, 2]
             min_annual_workload: int = data.min_annual_workload[professor_id]
+            max_imbalance: int = data.max_imbalance[professor_id]
             max_annual_excess_workload: int = data.max_annual_excess_workload[professor_id]
             total_annual_workload: int = min_annual_workload + max_annual_excess_workload
             
@@ -258,18 +271,20 @@ class TCCModel:
 
             results.append({
                 "Professor": professor_alias,
+                "Maximum Imbalance": max_imbalance,
                 "Minimum Workload Semester 1": min_workload_semester_1,
                 "Minimum Workload Semester 2": min_workload_semester_2,
+                "Maximum Annual Excess Workload": max_annual_excess_workload,
                 "Total Annual Workload": total_annual_workload,
                 "Average Annual Workload": total_annual_workload / 2.0,
-                "Assigned Workload Semester 1": assigned_workload_semester_1,
-                "Assigned Workload Semester 2": assigned_workload_semester_2,
-                "Assigned Total Workload Annual": assigned_total_workload_annual,
+                "Imbalance (U_p)": imbalance,
+                "Assigned Workload Semester 1 (CH_p1)": assigned_workload_semester_1,
+                "Assigned Workload Semester 2 (CH_p2)": assigned_workload_semester_2,
+                "Excess Workload (E_p)": excess_workload,
+                "Assigned Total Annual Workload (CH_p)": assigned_total_workload_annual,
                 "Assigned Average Annual": assigned_total_workload_annual / 2.0,
-                "Imbalance": imbalance,
-                "Excess Workload": excess_workload,
                 "Different Disciplines (N_p)": number_of_disciplines,
-                "Satisfaction (W_p)": satisfaction_weight
+                "Satisfaction (W_p)": round(satisfaction_weight, 2)
             })
 
         return pd.DataFrame(results)
@@ -316,20 +331,20 @@ class TCCModel:
                         "Professor": professor_alias,
                         "Semester": semester,
                         "Discipline": discipline_alias,
-                        "Class": class_number,
-                        "Workload (CH)": discipline_workload,
-                        "Weight (W)": weight,
+                        "Class Number": class_number,
+                        "Discipline Workload (CH_d)": discipline_workload,
+                        "Weight (W_tp)": weight,
                         "Preference": preference
                     })
 
         df: pd.DataFrame = pd.DataFrame(results)
-        return df.sort_values(by=["Professor", "Semester", "Discipline", "Class"])
+        return df.sort_values(by=["Professor", "Semester", "Discipline", "Class Number"])
 
     # === EXPORTERS & PRINTERS ===
 
     def print_solution(self) -> None:
         df: pd.DataFrame = self.get_assignments_df()
-        self._log("\n" + df.to_string(index=False))
+        self._logger.log("\n" + df.to_string(index=False))
 
     def export_to_csv(self) -> None:
         base_directory: Path = Path(__file__).resolve().parent.parent.parent
@@ -342,7 +357,7 @@ class TCCModel:
         df: pd.DataFrame = self.get_assignments_df()
         df.to_csv(solution_path, index=False, encoding='utf-8-sig')
         
-        self._log(f"Solution exported to CSV: {solution_path}")
+        self._logger.log(f"Solution exported to CSV: {solution_path}")
 
     def export_to_json(self) -> None:
         base_directory: Path = Path(__file__).resolve().parent.parent.parent
@@ -355,21 +370,9 @@ class TCCModel:
         df: pd.DataFrame = self.get_assignments_df()
         df.to_json(solution_path, index=False)
         
-        self._log(f"Solution exported to JSON: {solution_path}")
+        self._logger.log(f"Solution exported to JSON: {solution_path}")
 
     # === PRIVATE INTERNAL HELPERS ===
-
-    def _log(self, message: str, level: str = "INFO") -> None:
-        elapsed: str = f"{time.perf_counter() - self._start_time:.2f}s" if self._start_time else "0.00s"
-        formatted_message: str = f"[{elapsed:>8}] [{level.upper():<5}] {message}"
-        self._execution_log.append(formatted_message)
-        print(formatted_message)
-
-    def _log_header(self, title: str) -> None:
-        separator: str = "-" * 50
-        for line in (separator, title, separator):
-            self._execution_log.append(line)
-            print(line)
 
     def _build_variables(self) -> None:
         data: Data = self._data
@@ -475,6 +478,9 @@ class TCCModel:
             not any(excluded in data.id_to_professor[professor_id] 
             for excluded in self.EXCLUDED_PROFESSOR_TYPES)
         ]
+
+        if len(self.valid_professors) == 0:
+            raise DataValidationError(["No valid professors found"])
 
         self.W_max: IntVar = model.new_int_var(0, weight_upper_bound_scaled, "W_max")
         self.W_min: IntVar = model.new_int_var(0, weight_upper_bound_scaled, "W_min")

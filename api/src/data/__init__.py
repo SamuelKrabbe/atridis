@@ -1,7 +1,7 @@
 from collections import defaultdict
 import pandas as pd
 
-from src.data.exceptions import DataValidationError
+from src.utils.exceptions import DataValidationError
 from src.data.loader import IDataLoader
 from src.data.printer import DataPrinter
 from src.data.constants import Constants
