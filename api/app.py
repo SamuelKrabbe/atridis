@@ -26,12 +26,12 @@ solver_semaphore = asyncio.Semaphore(2)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    log.info(f"{app.title} v{app.version} starting. Allowed origins: {origins}")
+    log.info(f"{app.title} v{app.version} iniciando. Origens permitidas: {origins}")
     yield
-    log.info(f"{app.title} is shutting down cleanly.")
+    log.info(f"{app.title} foi encerrada corretamente.")
 
 app: FastAPI = FastAPI(
-    title="My TCC API",
+    title="TCC API",
     description="Optimization system for discipline assignments using CP-SAT from OR-Tools.",
     version="1.0",
     lifespan=lifespan,
@@ -66,55 +66,78 @@ async def health() -> dict[str, str]:
 async def solve(
     solver_max_time: float = float(os.getenv("SOLVER_MAX_TIME", 60.0)),
     debug: bool = False,
+    default_ch_exc_max: float = 4.0,
+    default_delta_max: float = 4.0,
+    default_rep_max_disc: int = 2,
+    default_rep_max_pds: int = 2,
 
-    professors: UploadFile = File(...),
-    disciplines: UploadFile = File(...),
-    classes: UploadFile = File(...),
-    preferences: UploadFile = File(...),
-    can_teach_bin_matrix: UploadFile = File(...),
+    professores: UploadFile = File(...),
+    disciplinas: UploadFile = File(...),
+    turmas: UploadFile = File(...),
+    preferencias: UploadFile = File(...),
+    pode_lecionar: UploadFile = File(...),
 ) -> dict[str, Any]:
-    log.info(f"Received /solve request (solver_max_time={solver_max_time}s, debug={debug})")
+    log.info(
+        f"Requisição recebida em /solve "
+        f"(tempo max do solver={solver_max_time}s, debug={debug})"
+    )
 
     try:
         (
-            professors_bytes,
-            disciplines_bytes,
-            classes_bytes,
-            preferences_bytes,
-            can_teach_bytes,
+            professores_bytes,
+            disciplinas_bytes,
+            turmas_bytes,
+            preferencias_bytes,
+            pode_lecionar_bytes,
         ) = await asyncio.gather(
-            professors.read(),
-            disciplines.read(),
-            classes.read(),
-            preferences.read(),
-            can_teach_bin_matrix.read(),
+            professores.read(),
+            disciplinas.read(),
+            turmas.read(),
+            preferencias.read(),
+            pode_lecionar.read(),
         )
-        professors_df = pd.read_csv(BytesIO(professors_bytes))
-        disciplines_df = pd.read_csv(BytesIO(disciplines_bytes))
-        classes_df = pd.read_csv(BytesIO(classes_bytes))
-        preferences_df = pd.read_csv(BytesIO(preferences_bytes))
-        can_teach_df = pd.read_csv(
-            BytesIO(can_teach_bytes),
+        professores_df: pd.DataFrame = pd.read_csv(BytesIO(professores_bytes))
+        disciplinas_df: pd.DataFrame = pd.read_csv(BytesIO(disciplinas_bytes))
+        turmas_df: pd.DataFrame = pd.read_csv(BytesIO(turmas_bytes))
+        preferencias_df: pd.DataFrame = pd.read_csv(BytesIO(preferencias_bytes))
+        pode_lecionar_df: pd.DataFrame = pd.read_csv(
+            BytesIO(pode_lecionar_bytes),
             index_col=0,
         )
 
-        loader = DataLoader(
-            professors=professors_df,
-            disciplines=disciplines_df,
-            classes=classes_df,
-            preferences=preferences_df,
-            can_teach=can_teach_df,
+        loader: DataLoader = DataLoader(
+            default_ch_exc_max=default_ch_exc_max,
+            default_delta_max=default_delta_max,
+            default_rep_max_disc=default_rep_max_disc,
+            default_rep_max_pds=default_rep_max_pds,
+
+            professores=professores_df,
+            disciplinas=disciplinas_df,
+            turmas=turmas_df,
+            preferencias=preferencias_df,
+            pode_lecionar=pode_lecionar_df,
         )
-        data = Data(loader)
-        log.info("Input parsed. Waiting for solver slot...")
+        data: Data = Data(loader)
+        log.info("Dados carregados com sucesso. Aguardando vaga para execução do solver...")
 
         logger: ExecutionLogger = ExecutionLogger()
         logger.start()
-        async with solver_semaphore:
-            log.info("Solver slot acquired. Solving...")
-            model = await asyncio.to_thread(solve_model, data, logger, solver_max_time, debug)
 
-        log.info(f"Solve finished: status={model.final_status}, solver_time={model.total_solver_time:.2f}s")
+        async with solver_semaphore:
+            log.info("Vaga obtida. Iniciando resolução do modelo...")
+            model = await asyncio.to_thread(
+                solve_model,
+                data,
+                logger,
+                solver_max_time,
+                debug,
+            )
+
+        log.info(
+            f"Resolução concluída: "
+            f"status={model.final_status}, "
+            f"tempo={model.total_solver_time:.2f}s"
+        )
 
         return {
             "status": model.final_status,
@@ -125,22 +148,36 @@ async def solve(
         }
 
     except DataValidationError as e:
-        log.warning(f"Data validation failed ({len(e.errors)} issue(s)): {e.errors}")
+        log.warning(
+            f"Falha na validação dos dados "
+            f"({len(e.errors)} problema(s)): {e.errors}"
+        )
         raise HTTPException(
             status_code=422,
             detail={
-                "message": f"Found {len(e.errors)} issue(s) in the uploaded data",
+                "message": (
+                    f"Foram encontrados {len(e.errors)} problema(s) "
+                    f"nos arquivos enviados"
+                ),
                 "errors": e.errors,
             },
         ) from e
 
     except ModelStateError as e:
-        log.error(f"Model state error: {e}")
-        raise HTTPException(status_code=409, detail=str(e)) from e
+        log.error(f"Erro de estado do modelo: {e}")
+        raise HTTPException(
+            status_code=409,
+            detail=str(e),
+        ) from e
 
     except Exception:
-        log.exception("Unexpected error while processing /solve request")
-        raise HTTPException(status_code=500, detail="Internal server error.")
+        log.exception(
+            "Erro inesperado durante o processamento da requisição /solve"
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="Erro interno do servidor.",
+        )
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)

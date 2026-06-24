@@ -3,43 +3,35 @@ from typing import ClassVar
 
 @dataclass
 class Constants:
-    FILL_ZERO_TABLES = (
-            "disciplines", "classes", "preferences",
-            )
+    # semestre: id
+    SEMESTRES: ClassVar[list[int]] = [1, 2]
 
-    # semester: id
-    SEMESTERS: ClassVar[list[int]] = [1, 2]
+    # Nome das colunas das planilhas
+    DISC_NOME: str = "Nome"
+    DISC: str = "Abreviação"
+    DISC_HA: str = "CH"
+    DISC_NUM_TURMAS: str = "No. turmas semestre"
 
-    # Column names
-    DISCIPLINE_NAME: str = "Nome"
-    DISCIPLINE_ALIAS: str = "Abreviação"
-    DISCIPLINE_WORKLOAD: str = "CH"
-    DISCIPLINE_NUMBER_OF_CLASSES: str = "No. turmas semestre"
+    PROF_NOME: str = "Nome"
+    PROF: str = "Abreviação"
+    PROF_ATIVO: str = "Ativo semestre"
+    PROF_CH_MIN_SEM: str = "CH mínima semestre"
+    PROF_EXC_MAX: str = "CH excedente ano máxima"
+    PROF_DELTA_MAX: str = "Desbalanceamento máximo"
 
-    PROFESSOR_NAME: str = "Nome"
-    PROFESSOR_ALIAS: str = "Abreviação"
-    PROFESSOR_ACTIVE: str = "Ativo semestre"
-    PROFESSOR_MIN_WORKLOAD: str = "CH mínima semestre"
-    PROFESSOR_MAX_EXCESS_WORKLOAD: str = "CH excedente ano máxima"
-    PROFESSOR_MAX_IMBALANCE: str = "Desbalanceamento máximo"
+    TURMA_SEM: str = "Semestre"
+    TURMA_DISC: str = "Disciplina"
+    TURMA_NUM: str = "Turma"
+    TURMA_PRE_ATRIB: str = "Professor pré-atribuído"
 
-    CLASS_SEMESTER: str = "Semestre"
-    CLASS_DISCIPLINE: str = "Disciplina"
-    CLASS_NUMBER: str = "Turma"
-    CLASS_PRE_ASSIGNED: str = "Professor pré-atribuído"
+    PREF_PROF: str = "Professor"
+    PREF_SEM: str = "Semestre"
+    PREF_DISC: str = "Disciplina"
+    PREF_TURMA_NUM: str = "Turma"
+    PREF: str = "Preferência"
 
-    PREFERENCE_PROFESSOR: str = "Professor"
-    PREFERENCE_SEMESTER: str = "Semestre"
-    PREFERENCE_DISCIPLINE: str = "Disciplina"
-    PREFERENCE_CLASS_NUMBER: str = "Turma"
-    PREFERENCE_VALUE: str = "Preferência"
-
-    WEIGHT_MAX: int = 10
-    WEIGHT_PRE_ASSIGNED: int = 10
-    WEIGHT_MIN_PREFERENCE: int = 2
-    WEIGHT_ZERO: int = 0
-
-    # Default values
-    DEFAULT_MAX_EXCESS_WORKLOAD: float = 4.0
-    DEFAULT_MAX_IMBALANCE: float = 4.0
+    VAL_MAX: int = 10
+    VAL_PRE_ATRIB: int = 10
+    VAL_PREF_MIN: int = 2
+    VAL_ZERO: int = 0
 

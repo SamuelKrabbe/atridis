@@ -17,347 +17,367 @@ class Data:
         self._verify_data()
         self._printer: DataPrinter = DataPrinter(self._loader, self)
 
-        # Raw Data
-        self.disciplines: pd.DataFrame = self._loader.disciplines
-        self.professors: pd.DataFrame = self._loader.professors
-        self.can_teach: pd.DataFrame = self._loader.can_teach
-        self.classes: pd.DataFrame = self._loader.classes
-        self.preferences: pd.DataFrame = self._loader.preferences
+        # Dados originais
+        self.disciplinas: pd.DataFrame = self._loader.disciplinas
+        self.professores: pd.DataFrame = self._loader.professores
+        self.turmas: pd.DataFrame = self._loader.turmas
+        self.preferencias: pd.DataFrame = self._loader.preferencias
+        self.pode_lecionar: pd.DataFrame = self._loader.pode_lecionar
 
     def _build_sets(self) -> None:
         loader: IDataLoader = self._loader
 
-        self.semesters: list[int] = Constants.SEMESTERS
+        self.semestres: list[int] = Constants.SEMESTRES
 
-        self.professor_to_id: dict[str, int] = {
-                professor_alias: int(professor_id) 
-                for professor_id, professor_alias in zip(
-                    loader.professors.index,
-                    loader.professors[Constants.PROFESSOR_ALIAS]
+        self.prof_para_id: dict[str, int] = {
+                prof: int(prof_id) 
+                for prof_id, prof in zip(
+                    loader.professores.index,
+                    loader.professores[Constants.PROF]
                     )
                 }
-        self.id_to_professor: dict[int, str] = {
-                int(professor_id): professor_alias 
-                for professor_id, professor_alias in zip(
-                    loader.professors.index,
-                    loader.professors[Constants.PROFESSOR_ALIAS]
-                    )
-                }
-        
-        self.discipline_to_id: dict[str, int] = {
-                discipline_alias: int(discipline_id) 
-                for discipline_id, discipline_alias in zip(
-                    loader.disciplines.index,
-                    loader.disciplines[Constants.DISCIPLINE_ALIAS]
-                    )
-                }
-        self.id_to_discipline: dict[int, str] = {
-                int(discipline_id): discipline_alias 
-                for discipline_id, discipline_alias in zip(
-                    loader.disciplines.index,
-                    loader.disciplines[Constants.DISCIPLINE_ALIAS]
+        self.id_para_prof: dict[int, str] = {
+                int(prof_id): prof 
+                for prof_id, prof in zip(
+                    loader.professores.index,
+                    loader.professores[Constants.PROF]
                     )
                 }
         
-        self.class_to_id: dict[tuple[int, int, int], int] = {
+        self.disc_para_id: dict[str, int] = {
+                disc: int(disc_id) 
+                for disc_id, disc in zip(
+                    loader.disciplinas.index,
+                    loader.disciplinas[Constants.DISC]
+                    )
+                }
+        self.id_para_disc: dict[int, str] = {
+                int(disc_id): disc 
+                for disc_id, disc in zip(
+                    loader.disciplinas.index,
+                    loader.disciplinas[Constants.DISC]
+                    )
+                }
+        
+        self.turma_para_id: dict[tuple[int, int, int], int] = {
                 (
-                    int(class_num),
-                    self.discipline_to_id[str(discipline_name)],
-                    int(semester)
-                ): int(class_id)
-                for class_id, semester, discipline_name, class_num in zip(
-                    loader.classes.index,
-                    loader.classes[Constants.CLASS_SEMESTER],
-                    loader.classes[Constants.CLASS_DISCIPLINE],
-                    loader.classes[Constants.CLASS_NUMBER]
+                    int(turma_num),
+                    self.disc_para_id[str(disc)],
+                    int(semestre)
+                ): int(turma_id)
+                for turma_id, semestre, disc, turma_num in zip(
+                    loader.turmas.index,
+                    loader.turmas[Constants.TURMA_SEM],
+                    loader.turmas[Constants.TURMA_DISC],
+                    loader.turmas[Constants.TURMA_NUM]
                     )
                 }
 
-        self.id_to_class: dict[int, tuple[int, int, int]] = {
-                class_id: (
-                    int(class_num),
-                    self.discipline_to_id[str(discipline_name)],
-                    int(semester)
+        self.id_para_turma: dict[int, tuple[int, int, int]] = {
+                turma_id: (
+                    int(turma_num),
+                    self.disc_para_id[str(disc)],
+                    int(semestre)
                 )
-                for class_id, semester, discipline_name, class_num in zip(
-                    loader.classes.index,
-                    loader.classes[Constants.CLASS_SEMESTER],
-                    loader.classes[Constants.CLASS_DISCIPLINE],
-                    loader.classes[Constants.CLASS_NUMBER]
+                for turma_id, semestre, disc, turma_num in zip(
+                    loader.turmas.index,
+                    loader.turmas[Constants.TURMA_SEM],
+                    loader.turmas[Constants.TURMA_DISC],
+                    loader.turmas[Constants.TURMA_NUM]
                     )
                 }
 
-        self.pre_assignment: dict[int, int] = {
-                class_id: self.professor_to_id[professor_alias]
-                for class_id, professor_alias in zip(
-                    loader.classes.index,
-                    loader.classes[Constants.CLASS_PRE_ASSIGNED]
+        self.pre_atrib: dict[int, int] = {
+                turma_id: self.prof_para_id[prof]
+                for turma_id, prof in zip(
+                    loader.turmas.index,
+                    loader.turmas[Constants.TURMA_PRE_ATRIB]
                     )
-                if professor_alias != 0 and professor_alias in self.professor_to_id
+                if prof != 0 and prof in self.prof_para_id
                 }
 
-        self.professor_preference: dict[tuple[int, int], int] = {
+        self.prof_pref: dict[tuple[int, int], int] = {
                 (
-                    self.professor_to_id[professor_name], 
-                    self.class_to_id[
-                        class_num, 
-                        self.discipline_to_id[discipline_name], 
-                        int(semester)
+                    self.prof_para_id[prof], 
+                    self.turma_para_id[
+                        turma_num, 
+                        self.disc_para_id[disc], 
+                        int(semestre)
                     ]
-                ): preference
-                for professor_name, semester, discipline_name, class_num, preference in zip(
-                    loader.preferences[Constants.PREFERENCE_PROFESSOR],
-                    loader.preferences[Constants.PREFERENCE_SEMESTER],
-                    loader.preferences[Constants.PREFERENCE_DISCIPLINE],
-                    loader.preferences[Constants.PREFERENCE_CLASS_NUMBER],
-                    loader.preferences[Constants.PREFERENCE_VALUE]
+                ): pref
+                for prof, semestre, disc, turma_num, pref in zip(
+                    loader.preferencias[Constants.PREF_PROF],
+                    loader.preferencias[Constants.PREF_SEM],
+                    loader.preferencias[Constants.PREF_DISC],
+                    loader.preferencias[Constants.PREF_TURMA_NUM],
+                    loader.preferencias[Constants.PREF]
                     )
-                if professor_name in self.professor_to_id and 
+                if prof in self.prof_para_id and 
                     (
-                    class_num, 
-                    self.discipline_to_id[discipline_name], 
-                    int(semester)
-                    ) in self.class_to_id
+                    turma_num, 
+                    self.disc_para_id[disc], 
+                    int(semestre)
+                    ) in self.turma_para_id
                 }
 
     def _build_parameters(self) -> None:
         loader: IDataLoader = self._loader
 
-        # A_ps ∈ {0, 1} – 1 if professor p is active in semester s
-        self.active: dict[tuple[int, int], int] = {
-                (professor_id, semester): int(active)
-                for semester in self.semesters
-                for professor_id, active in zip(
-                    loader.professors.index,
-                    loader.professors[f"{Constants.PROFESSOR_ACTIVE} {semester}"],
+        # === Valores default ===
+
+        # E^(max)_def ∈ N – carga horária excedente máxima anual default
+        self.E_max_def: float = loader.default_ch_exc_max
+
+        # ∆^(max)_def ∈ N – desbalanceamento máximo default
+        self.Delta_max_def: float = loader.default_delta_max
+
+        # R^(max)_def ∈ N – repetição máxima de disciplina no ano default 
+        self.R_max_def: int = loader.default_rep_max_disc
+
+        # PDS^(max)_def ∈ N – repetição máxima de PDS no semestre default
+        self.PDS_max_def: int = loader.default_rep_max_pds
+
+        # A_ps ∈ {0, 1} – 1 se o professor p está ativo no semestre s
+        self.A: dict[tuple[int, int], int] = {
+                (prof_id, semestre): int(active)
+                for semestre in self.semestres
+                for prof_id, active in zip(
+                    loader.professores.index,
+                    loader.professores[f"{Constants.PROF_ATIVO} {semestre}"],
                     )
                 }
 
-        # CH^(min)_ps – minimum workload of professor p in semester s
-        self.min_semester_workload: dict[tuple[int, int], int] = {
-                (professor_id, semester): int(min_semester_workload)
-                for semester in self.semesters
-                for professor_id, min_semester_workload in zip(
-                    loader.professors.index,
-                    loader.professors[f"{Constants.PROFESSOR_MIN_WORKLOAD} {semester}"],
+        # CHS^(min)_ps – carga horária mínima do professor p no semestre s
+        self.CHS_min_ps: dict[tuple[int, int], int] = {
+                (prof_id, semestre): int(CHS_min_ps)
+                for semestre in self.semestres
+                for prof_id, CHS_min_ps in zip(
+                    loader.professores.index,
+                    loader.professores[f"{Constants.PROF_CH_MIN_SEM} {semestre}"],
                     )
                 }
 
-        # CH^(min)_p – minimum annual workload of professor p
-        self.min_annual_workload: dict[int, int] = {
-                professor_id: sum(
-                    int(min_semester_workload)
-                    for (prof_id, _), min_semester_workload in self.min_semester_workload.items()
-                    if prof_id == professor_id
+        # CHA^(min)_p – carga horária mínima anual do professor p
+        self.CHA_min_p: dict[int, int] = {
+                prof_id: sum(
+                    int(CHS_min_ps)
+                    for (prof_id, _), CHS_min_ps in self.CHS_min_ps.items()
+                    if prof_id == prof_id
                     )
-                for professor_id in loader.professors.index
+                for prof_id in loader.professores.index
                 }
 
-        # E^(max)_p – maximum annual excess workload of professor p
-        self.max_annual_excess_workload: dict[int, int] = {
-                professor_id: int(max_annual_excess_workload)
-                for professor_id, max_annual_excess_workload in zip(
-                    loader.professors.index,
-                    loader.professors[Constants.PROFESSOR_MAX_EXCESS_WORKLOAD],
-                    )
-                }
-
-        # U^(max)_p – maximum imbalance allowed to professor p
-        self.max_imbalance: dict[int, int] = {
-                professor_id: int(max_imbalance)
-                for professor_id, max_imbalance in zip(
-                    loader.professors.index,
-                    loader.professors[Constants.PROFESSOR_MAX_IMBALANCE],
+        # E^(max)_p – carga horária excedente máxima anual do professor p
+        self.E_max_p: dict[int, int] = {
+                prof_id: int(E_max_p)
+                for prof_id, E_max_p in zip(
+                    loader.professores.index,
+                    loader.professores[Constants.PROF_EXC_MAX],
                     )
                 }
 
-        # CH_d – weekly workload of discipline d
-        self.discipline_workload: dict[int, int] = {
-                discipline_id: int(discipline_workload)
-                for discipline_id, discipline_workload in zip(
-                    loader.disciplines.index,
-                    loader.disciplines[Constants.DISCIPLINE_WORKLOAD],
+        # ∆^(max)_p – desbalanceamento máximo permitido ao professor p
+        self.Delta_max_p: dict[int, int] = {
+                prof_id: int(Delta_max_p)
+                for prof_id, Delta_max_p in zip(
+                    loader.professores.index,
+                    loader.professores[Constants.PROF_DELTA_MAX],
                     )
                 }
 
-        # s(t) – semester of class t
-        self.classes_semesters: dict[int, int] = {
-                class_id: int(semester)
-                for class_id, semester in zip(loader.classes.index, loader.classes[Constants.CLASS_SEMESTER])
+        # R^(max)_p ∈ N – repetição máxima de disciplina permitida no ano ao professor p, ∀p ∈ P
+        # TODO: self.R_max_p: dict[int, int] = {}
+
+        # HA_d – horas-aula por semana da disciplina d
+        self.HA_d: dict[int, int] = {
+                disc_id: int(HA_d)
+                for disc_id, HA_d in zip(
+                    loader.disciplinas.index,
+                    loader.disciplinas[Constants.DISC_HA],
+                    )
                 }
 
-        # d(t) – discipline of class t
-        self.classes_disciplines: dict[int, int] = {
-                class_id: self.discipline_to_id[discipline_alias]
-                for class_id, discipline_alias in zip(loader.classes.index, loader.classes[Constants.CLASS_DISCIPLINE])
+        # s(t) – semestre ao qual a turma t pertence
+        self.semestre_t: dict[int, int] = {
+                turma_id: int(semestre)
+                for turma_id, semestre in zip(loader.turmas.index, loader.turmas[Constants.TURMA_SEM])
                 }
 
-        # L_pd ∈ {0, 1} – professor p is qualified to teach discipline d.
-        self.aptitude: dict[tuple[int, int], int] = {
+        # d(t) – disciplina à qual a turma t pertence
+        self.disc_t: dict[int, int] = {
+                turma_id: self.disc_para_id[disc]
+                for turma_id, disc in zip(loader.turmas.index, loader.turmas[Constants.TURMA_DISC])
+                }
+
+        # L_pd ∈ {0, 1} – professor p pode leciona a disciplina d
+        self.L_pd: dict[tuple[int, int], int] = {
                 (
-                    self.professor_to_id[professor_alias], 
-                    self.discipline_to_id[discipline_alias]
-                 ): int(loader.can_teach.loc[professor_alias, discipline_alias])
-                for professor_alias in loader.can_teach.index
-                for discipline_alias in loader.can_teach.columns
+                    self.prof_para_id[prof], 
+                    self.disc_para_id[disc]
+                 ): int(loader.pode_lecionar.loc[prof, disc])
+                for prof in loader.pode_lecionar.index
+                for disc in loader.pode_lecionar.columns
                 }
 
-        # W_tp ∈ {0, ..., 10} – assignment weight of class t to professor p
-        self._compute_weights()
+        # V_tp ∈ {0, ..., 10} – valor da atribuição da turma t ao professor p
+        self.V_tp: dict[tuple[int, int], int] = {}
 
-    def _compute_weights(self) -> None:
-        loader: IDataLoader = self._loader
-        self.weights: dict[tuple[int, int], int] = {}
-        weight: int
-        preference: int
-        semester: int
-        discipline_id: int
+        valor: int
+        pref: int
+        semestre: int
+        disc_id: int
 
-        # Lookup dictionary for classes' discipline and semester
-        class_metadata: dict[int, tuple[str, int]] = {
-            class_id: (
-                self.id_to_discipline[self.id_to_class[class_id][1]],
-                self.id_to_class[class_id][2]
+        # Dicionário de consulta para disciplina e semestre das turmas
+        turma_metadados: dict[int, tuple[str, int]] = {
+            turma_id: (
+                self.id_para_disc[self.id_para_turma[turma_id][1]],
+                self.id_para_turma[turma_id][2]
             )
-            for class_id in loader.classes.index
+            for turma_id in loader.turmas.index
         }
 
-        # Lookup dictionary for classes of the same discipline and semester
-        class_id_groups: dict[tuple[str, int], list] = defaultdict(list)
-        for class_id in loader.classes.index:
-            discipline_name, semester = class_metadata[class_id]
-            class_id_groups[(discipline_name, semester)].append(class_id)
+        # Dicionário de consulta para turmas da mesma disciplina e semestre
+        turma_id_groups: dict[tuple[str, int], list] = defaultdict(list)
+        for turma_id in loader.turmas.index:
+            disc, semestre = turma_metadados[turma_id]
+            turma_id_groups[(disc, semestre)].append(turma_id)
 
-        # For each professor ...
-        for professor_id in loader.professors.index:
-            # and each class
-            for class_id in loader.classes.index:
+        # Para cada professor...
+        for prof_id in loader.professores.index:
+            # e cada turma...
+            for turma_id in loader.turmas.index:
 
-                # Get professor's p preference for class t and it's  metadata
-                preference = self.professor_preference.get((professor_id, class_id), 0)
-                discipline_name, semester = class_metadata[class_id]
+                # Obtém a preferência do professor p pela turma t e seus metadados
+                pref = self.prof_pref.get((prof_id, turma_id), 0)
+                disc, semestre = turma_metadados[turma_id]
 
-                # If professor p is not active in semester s ...
-                if not self.active.get((professor_id, semester), 0):
-                    # then class t is not assigned to professor p
-                    weight = Constants.WEIGHT_ZERO
+                # Se o professor p não está ativo no semestre s...
+                if not self.A.get((prof_id, semestre), 0):
+                    # então a turma t não pode ser atribuída ao professor p
+                    valor = Constants.VAL_ZERO
 
-                # Else, if class t has a professor assigned to itself ...
-                elif class_id in self.pre_assignment:
-                    # and this assined professor is professor p ...
-                    if self.pre_assignment[class_id] == professor_id:
-                        # then class t is assigned to professor p,
-                        # even if professor p can't teach it ...
-                        weight = Constants.WEIGHT_PRE_ASSIGNED
+                # Caso contrário, se a turma t possui um professor pré-atribuído...
+                elif turma_id in self.pre_atrib:
+                    # e esse professor é o professor p...
+                    if self.pre_atrib[turma_id] == prof_id:
+                        # então a turma t é atribuída ao professor p,
+                        # mesmo que ele não possa ministrá-la
+                        valor = Constants.VAL_PRE_ATRIB
                     else:
-                        # otherwise, class t is not assigned to professor p
-                        weight = Constants.WEIGHT_ZERO
+                        # caso contrário, a turma t não é atribuída ao professor p
+                        valor = Constants.VAL_ZERO
 
-                # Else, if professor p "chose" class t ... 
-                elif preference > 0:
-                    # then class t is assigned to professor p, 
-                    # even if professor p can't teach it ...
-                    weight = max(preference, Constants.WEIGHT_MIN_PREFERENCE)
+                # Caso contrário, se o professor p escolheu a turma t...
+                elif pref > 0:
+                    # então a turma t pode ser atribuída ao professor p,
+                    # mesmo que ele não possa ministrá-la
+                    valor = max(pref, Constants.VAL_PREF_MIN)
 
-                # Else ...
+                # Caso contrário...
                 else:
-                    classes_ids = class_id_groups[(discipline_name, semester)]
-                    
-                    prefer_other_class = any(
-                        self.professor_preference.get((professor_id, c_id), 0) > 0 
-                        for c_id in classes_ids if c_id != class_id
+                    turmas_ids = turma_id_groups[(disc, semestre)]
+
+                    prefer_other_turma = any(
+                        self.prof_pref.get((prof_id, c_id), 0) > 0
+                        for c_id in turmas_ids if c_id != turma_id
                     )
 
-                    # if professor p "chose" another class from the same discipline in semester s ...
-                    if prefer_other_class:
-                        # class t might be assigned to professor p,
-                        # even if he doesn't prefer it ...
-                        weight = Constants.WEIGHT_MIN_PREFERENCE
+                    # Se o professor p escolheu outra turma da mesma disciplina
+                    # no semestre s...
+                    if prefer_other_turma:
+                        # a turma t pode ser atribuída ao professor p,
+                        # mesmo sem preferência explícita
+                        valor = Constants.VAL_PREF_MIN
                     else:
-                        # otherwise, class t can be assigned to professor p if he can teach it
-                        discipline_id = self.discipline_to_id[discipline_name]
-                        weight = self.aptitude.get((professor_id, discipline_id), 0)
+                        # caso contrário, a turma t pode ser atribuída ao professor p
+                        # apenas se ele puder ministrar a disciplina
+                        disc_id = self.disc_para_id[disc]
+                        valor = self.L_pd.get((prof_id, disc_id), 0)
 
-                self.weights[(class_id, professor_id)] = weight
+                self.V_tp[(turma_id, prof_id)] = valor
 
     def _verify_data(self) -> None:
         loader: IDataLoader = self._loader
         errors: list[str] = []
 
-        classes_by_semester: dict[int, list[int]] = defaultdict(list)
-        for class_id, semester in self.classes_semesters.items():
-            classes_by_semester[semester].append(class_id)
+        turmas_by_semestre: dict[int, list[int]] = defaultdict(list)
+        for turma_id, semestre in self.semestre_t.items():
+            turmas_by_semestre[semestre].append(turma_id)
 
-        def weighted_workload(class_ids: list[int], professor_id: int) -> int:
+        def valored_workload(turma_ids: list[int], prof_id: int) -> int:
             return sum(
-                self.discipline_workload[self.classes_disciplines[class_id]]
-                for class_id in class_ids
-                if self.weights.get((class_id, professor_id), 0) > Constants.WEIGHT_ZERO
+                self.HA_d[self.disc_t[turma_id]]
+                for turma_id in turma_ids
+                if self.V_tp.get((turma_id, prof_id), 0) > Constants.VAL_ZERO
             )
 
-        total_min_annual_workload: int = sum(self.min_annual_workload.values())
-        total_discipline_num_classes: pd.Series = (
-            loader.disciplines[[
-                f"{Constants.DISCIPLINE_NUMBER_OF_CLASSES} 1",
-                f"{Constants.DISCIPLINE_NUMBER_OF_CLASSES} 2"
+        total_CHA_min_p: int = sum(self.CHA_min_p.values())
+        total_disc_num_turmas: pd.Series = (
+            loader.disciplinas[[
+                f"{Constants.DISC_NUM_TURMAS} 1",
+                f"{Constants.DISC_NUM_TURMAS} 2"
             ]].astype(int)
         ).sum(axis=1)
-        total_discipline_workload: int = (
-            loader.disciplines[Constants.DISCIPLINE_WORKLOAD]
-            .multiply(total_discipline_num_classes)
+        total_HA_d: int = (
+            loader.disciplinas[Constants.DISC_HA]
+            .multiply(total_disc_num_turmas)
             .sum().item()
         )
 
-        # 1
-        if total_min_annual_workload > total_discipline_workload:
+        # V1
+        if total_CHA_min_p > total_HA_d:
             errors.append(
-                f"Total min annual workload ({total_min_annual_workload}) "
-                f"exceeds total disciplines' workload ({total_discipline_workload})"
+                f"A carga horária anual mínima total ({total_CHA_min_p}) "
+                f"excede a carga horária total das disciplinas ({total_HA_d})"
             )
 
-        # 2
-        total_max_annual_excess_workload: int = sum(self.max_annual_excess_workload.values())
-        upper_bound = total_min_annual_workload + total_max_annual_excess_workload
-        if total_discipline_workload > upper_bound:
+        # V2
+        total_E_max_p: int = sum(self.E_max_p.values())
+        upper_bound = total_CHA_min_p + total_E_max_p
+        if total_HA_d > upper_bound:
             errors.append(
-                f"Total disciplines' workload ({total_discipline_workload}) "
-                f"exceeds total min annual workload ({total_min_annual_workload}) "
-                f"plus max excess workload ({total_max_annual_excess_workload}) = {upper_bound}"
+                f"A carga horária total das disciplinas ({total_HA_d}) "
+                f"excede a carga horária anual mínima total ({total_CHA_min_p}) "
+                f"somada ao excesso máximo permitido ({total_E_max_p}) = {upper_bound}"
             )
 
-        # 3
-        for class_id in loader.classes.index:
+        # V3
+        for turma_id in loader.turmas.index:
             if not any(
-                self.weights.get((class_id, p_id), 0) > 0
-                for p_id in loader.professors.index
+                self.V_tp.get((turma_id, p_id), 0) > 0
+                for p_id in loader.professores.index
             ):
-                errors.append(f"Class {class_id} has no professor with weight > 0")
-
-        for professor_id in loader.professors.index:
-            professor_alias = self.id_to_professor[professor_id]
-
-            # 4
-            total_annual = weighted_workload(list(loader.classes.index), professor_id)
-            min_annual: int = self.min_annual_workload[professor_id]
-            if min_annual > total_annual:
                 errors.append(
-                    f"Min annual workload of professor {professor_alias} ({min_annual}) "
-                    f"exceeds total weighted discipline workload ({total_annual})"
+                    f"Turma {turma_id} não possui nenhum professor com valor > 0"
                 )
 
-            # 5
-            max_imbalance: int = self.max_imbalance[professor_id]
-            for semester, class_ids in classes_by_semester.items():
-                if not self.active.get((professor_id, semester), 0):
+        for prof_id in loader.professores.index:
+            prof = self.id_para_prof[prof_id]
+
+            # V4
+            total_annual = valored_workload(list(loader.turmas.index), prof_id)
+            min_annual: int = self.CHA_min_p[prof_id]
+            if min_annual > total_annual:
+                errors.append(
+                    f"A carga horária anual mínima do professor {prof} ({min_annual}) "
+                    f"excede a carga horária total das disciplinas com valor positivo ({total_annual})"
+                )
+
+            # V5
+            Delta_max_p: int = self.Delta_max_p[prof_id]
+            for semestre, turma_ids in turmas_by_semestre.items():
+                if not self.A.get((prof_id, semestre), 0):
                     continue
-                total_semester = weighted_workload(class_ids, professor_id)
-                min_semester: int = self.min_semester_workload[professor_id, semester]
-                difference: int = min_semester - max_imbalance
-                if difference > total_semester:
+
+                total_semestre = valored_workload(turma_ids, prof_id)
+                min_semestre: int = self.CHS_min_ps[prof_id, semestre]
+                difference: int = min_semestre - Delta_max_p
+                if difference > total_semestre:
                     errors.append(
-                        f"Min workload of professor {professor_alias} in semester {semester} "
-                        f"({min_semester}) minus max imbalance ({max_imbalance}) = {difference} "
-                        f"exceeds total weighted workload in that semester ({total_semester})"
+                        f"A carga horária mínima do professor {prof} no semestre {semestre} "
+                        f"({min_semestre}) menos o desequilíbrio máximo permitido "
+                        f"({Delta_max_p}) = {difference} excede a carga horária total "
+                        f"com valor positivo nesse semestre ({total_semestre})"
                     )
 
         if errors:
