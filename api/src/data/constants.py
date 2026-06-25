@@ -1,37 +1,34 @@
 from dataclasses import dataclass
-from typing import ClassVar
 
 @dataclass
 class Constants:
-    # semestre: id
-    SEMESTRES: ClassVar[list[int]] = [1, 2]
+    # Sheet's columns' names
+    DISC_NAME: str = "Nome"
+    DISC_ALIAS: str = "Abreviação"
+    DISC_H: str = "CH"
+    DISC_NUM_SECTIONS: str = "No. turmas semestre"
 
-    # Nome das colunas das planilhas
-    DISC_NOME: str = "Nome"
-    DISC: str = "Abreviação"
-    DISC_HA: str = "CH"
-    DISC_NUM_TURMAS: str = "No. turmas semestre"
+    PROF_NAME: str = "Nome"
+    PROF_ALIAS: str = "Abreviação"
+    PROF_ACTIVE: str = "Ativo semestre"
+    PROF_MIN_TL: str = "CH mínima semestre"
+    PROF_MAX_TO: str = "CH excedente ano máxima"
+    PROF_MAX_DELTA: str = "Desbalanceamento máximo"
+    PROF_MAX_DR: str = "Repetição ano máxima"
 
-    PROF_NOME: str = "Nome"
-    PROF: str = "Abreviação"
-    PROF_ATIVO: str = "Ativo semestre"
-    PROF_CH_MIN_SEM: str = "CH mínima semestre"
-    PROF_EXC_MAX: str = "CH excedente ano máxima"
-    PROF_DELTA_MAX: str = "Desbalanceamento máximo"
-
-    TURMA_SEM: str = "Semestre"
-    TURMA_DISC: str = "Disciplina"
-    TURMA_NUM: str = "Turma"
-    TURMA_PRE_ATRIB: str = "Professor pré-atribuído"
+    SECTION_SEM: str = "Semestre"
+    SECTION_DISC: str = "Disciplina"
+    SECTION_NUM: str = "Turma"
+    SECTION_PREASSIGNED: str = "Professor pré-atribuído"
 
     PREF_PROF: str = "Professor"
     PREF_SEM: str = "Semestre"
     PREF_DISC: str = "Disciplina"
-    PREF_TURMA_NUM: str = "Turma"
-    PREF: str = "Preferência"
+    PREF_SECTION_NUM: str = "Turma"
+    PREF_VALUE: str = "Preferência"
 
-    VAL_MAX: int = 10
-    VAL_PRE_ATRIB: int = 10
-    VAL_PREF_MIN: int = 2
-    VAL_ZERO: int = 0
+    WEIGHT_MAX: int = 10
+    WEIGHT_PREASSIGNED: int = 10
+    WEIGHT_MIN_PREF: int = 2
+    WEIGHT_ZERO: int = 0
 

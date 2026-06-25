@@ -5,84 +5,84 @@ import pandas as pd
 from src.data.constants import Constants
 
 class IDataLoader(Protocol):
-    default_ch_exc_max: float
-    default_delta_max: float
-    default_rep_max_disc: int
-    default_rep_max_pds: int
+    default_max_TO: float
+    default_max_DELTA: float
+    default_max_DR: int
+    default_max_PDS: int
 
-    professores: pd.DataFrame
-    disciplinas: pd.DataFrame
-    turmas: pd.DataFrame
-    preferencias: pd.DataFrame
+    profs: pd.DataFrame
+    discs: pd.DataFrame
+    sections: pd.DataFrame
+    prefs: pd.DataFrame
 
-    # Matriz binária de quem pode lecionar o que
-    pode_lecionar: pd.DataFrame
+    # Binary Matrix of who is eligible to teach what
+    eligibility: pd.DataFrame
 
 class DataLoader:
     def __init__(
         self,
-        default_ch_exc_max: float,
-        default_delta_max: float,
-        default_rep_max_disc: int,
-        default_rep_max_pds: int,
+        default_max_TO: float,
+        default_max_DELTA: float,
+        default_max_DR: int,
+        default_max_PDS: int,
 
-        professores: pd.DataFrame,
-        disciplinas: pd.DataFrame,
-        turmas: pd.DataFrame,
-        preferencias: pd.DataFrame,
-        pode_lecionar: pd.DataFrame,
-        solucao_viavel_01: pd.DataFrame | None = None
+        profs: pd.DataFrame,
+        discs: pd.DataFrame,
+        sections: pd.DataFrame,
+        prefs: pd.DataFrame,
+        eligibility: pd.DataFrame,
+        viable_solution_01: pd.DataFrame | None = None
     ):
-        self.default_ch_exc_max: float = default_ch_exc_max
-        self.default_delta_max: float = default_delta_max
-        self.default_rep_max_disc: int = default_rep_max_disc
-        self.default_rep_max_pds: int = default_rep_max_pds
+        self.default_max_TO: float = default_max_TO
+        self.default_max_DELTA: float = default_max_DELTA
+        self.default_max_DR: int = default_max_DR
+        self.default_max_PDS: int = default_max_PDS
 
-        self.professores: pd.DataFrame = professores
-        self.disciplinas: pd.DataFrame = disciplinas
-        self.turmas: pd.DataFrame = turmas
-        self.preferencias: pd.DataFrame = preferencias
-        self.pode_lecionar: pd.DataFrame = pode_lecionar
-        self.solucao_viavel_01: pd.DataFrame | None = solucao_viavel_01
+        self.profs: pd.DataFrame = profs
+        self.discs: pd.DataFrame = discs
+        self.sections: pd.DataFrame = sections
+        self.prefs: pd.DataFrame = prefs
+        self.eligibility: pd.DataFrame = eligibility
+        self.viable_solution_01: pd.DataFrame | None = viable_solution_01
 
-        self._clean_data(default_ch_exc_max, default_delta_max)
+        self._clean_data(default_max_TO, default_max_DELTA)
 
     @classmethod
     def from_csvs(
         cls,
         data_dir: Path,
-        default_ch_exc_max: float,
-        default_delta_max: float,
-        default_rep_max_disc: int,
-        default_rep_max_pds: int,
+        default_max_TO: float,
+        default_max_DELTA: float,
+        default_max_DR: int,
+        default_max_PDS: int,
     ):
         return cls(
-            default_ch_exc_max=default_ch_exc_max,
-            default_delta_max=default_delta_max,
-            default_rep_max_disc=default_rep_max_disc,
-            default_rep_max_pds=default_rep_max_pds,
+            default_max_TO=default_max_TO,
+            default_max_DELTA=default_max_DELTA,
+            default_max_DR=default_max_DR,
+            default_max_PDS=default_max_PDS,
 
-            professores=pd.read_csv(data_dir / "professores.csv"),
-            disciplinas=pd.read_csv(data_dir / "disciplinas.csv"),
-            turmas=pd.read_csv(data_dir / "turmas.csv"),
-            preferencias=pd.read_csv(data_dir / "preferencias.csv"),
-            pode_lecionar=pd.read_csv(data_dir / "pode_lecionar.csv", index_col=0),
-            solucao_viavel_01=pd.read_csv(data_dir / "solucao_viavel_01.csv"),
+            profs=pd.read_csv(data_dir / "professorss.csv"),
+            discs=pd.read_csv(data_dir / "disciplines.csv"),
+            sections=pd.read_csv(data_dir / "sections.csv"),
+            prefs=pd.read_csv(data_dir / "preferences.csv"),
+            eligibility=pd.read_csv(data_dir / "eligibility.csv", index_col=0),
+            viable_solution_01=pd.read_csv(data_dir / "viable_solution_01.csv"),
         )
 
-    def _clean_data(self, ch_exc_max: float, max_imbalance: float) -> None:
-        for attr in ["disciplinas", "turmas", "preferencias"]:
+    def _clean_data(self, max_TO: float, max_DELTA: float) -> None:
+        for attr in ["disciplines", "sections", "preferences"]:
             setattr(self, attr, getattr(self, attr).fillna(0))
 
-        self.professores[Constants.PROF_EXC_MAX] = (
-                self.professores[Constants.PROF_EXC_MAX]
-                ).fillna(ch_exc_max)
+        self.profs[Constants.PROF_MAX_TO] = (
+                self.profs[Constants.PROF_MAX_TO]
+                ).fillna(max_TO)
 
-        self.professores[Constants.PROF_DELTA_MAX] = (
-                self.professores[Constants.PROF_DELTA_MAX]
-                ).fillna(max_imbalance)
+        self.profs[Constants.PROF_MAX_DELTA] = (
+                self.profs[Constants.PROF_MAX_DELTA]
+                ).fillna(max_DELTA)
 
-        self.professores = self.professores.fillna(0)
+        self.profs = self.profs.fillna(0)
 
-        self.pode_lecionar = self.pode_lecionar.fillna(0).astype(int)
+        self.eligibility = self.eligibility.fillna(0).astype(int)
 

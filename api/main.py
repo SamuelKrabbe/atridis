@@ -1,6 +1,7 @@
 from argparse import Namespace
 from pathlib import Path
 import os
+
 from src.utils.exceptions import DataValidationError, ModelStateError
 from src.utils.logger import ExecutionLogger
 from src.data.loader import DataLoader
@@ -54,7 +55,6 @@ def main():
 
         model.solve(solver_max_time=args.max_time, debug_mode=args.debug)
         # model.export_to_csv()
-        # model.export_to_json()
 
     except DataValidationError as e:
         logger.header("Falha na validação dos dados")
