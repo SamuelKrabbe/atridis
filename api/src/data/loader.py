@@ -45,7 +45,11 @@ class DataLoader:
         self.eligibility: pd.DataFrame = eligibility
         self.viable_solution_01: pd.DataFrame | None = viable_solution_01
 
-        self._clean_data(default_max_TO, default_max_DELTA)
+        self._clean_data(
+            default_max_TO,
+            default_max_DELTA,
+            default_max_DR
+            )
 
     @classmethod
     def from_csvs(
@@ -62,7 +66,7 @@ class DataLoader:
             default_max_DR=default_max_DR,
             default_max_PDS=default_max_PDS,
 
-            profs=pd.read_csv(data_dir / "professorss.csv"),
+            profs=pd.read_csv(data_dir / "professors.csv"),
             discs=pd.read_csv(data_dir / "disciplines.csv"),
             sections=pd.read_csv(data_dir / "sections.csv"),
             prefs=pd.read_csv(data_dir / "preferences.csv"),
@@ -70,17 +74,26 @@ class DataLoader:
             viable_solution_01=pd.read_csv(data_dir / "viable_solution_01.csv"),
         )
 
-    def _clean_data(self, max_TO: float, max_DELTA: float) -> None:
-        for attr in ["disciplines", "sections", "preferences"]:
+    def _clean_data(
+        self,
+        default_max_TO: float,
+        default_max_DELTA: float,
+        default_max_DR: int
+        ) -> None:
+        for attr in ["discs", "sections", "prefs"]:
             setattr(self, attr, getattr(self, attr).fillna(0))
 
         self.profs[Constants.PROF_MAX_TO] = (
                 self.profs[Constants.PROF_MAX_TO]
-                ).fillna(max_TO)
+                ).fillna(default_max_TO)
 
         self.profs[Constants.PROF_MAX_DELTA] = (
                 self.profs[Constants.PROF_MAX_DELTA]
-                ).fillna(max_DELTA)
+                ).fillna(default_max_DELTA)
+
+        self.profs[Constants.PROF_MAX_DR] = (
+                self.profs[Constants.PROF_MAX_DR]
+                ).fillna(default_max_DR)
 
         self.profs = self.profs.fillna(0)
 

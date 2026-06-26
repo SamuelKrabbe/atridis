@@ -17,107 +17,65 @@ class Data:
         self.prefs: pd.DataFrame = self._loader.prefs
         self.eligibility: pd.DataFrame = self._loader.eligibility
 
-        self._build_sets()
-        self._build_parameters()
-        self._verify_data()
+        self._build_lookups()
+        self._build_params()
+        self._validate_data()
 
-    def _build_sets(self) -> None:
+    def _build_lookups(self) -> None:
         loader: IDataLoader = self._loader
 
         self.semesters: list[int] = [1, 2]
 
-        self.prof_to_id: dict[str, int] = {
-                prof_alias: int(prof_id) 
-                for prof_id, prof_alias in zip(
-                    loader.profs.index,
-                    loader.profs[Constants.PROF_ALIAS]
-                    )
-                }
-        self.id_to_prof: dict[int, str] = {
-                int(prof_id): prof_alias 
-                for prof_id, prof_alias in zip(
-                    loader.profs.index,
-                    loader.profs[Constants.PROF_ALIAS]
-                    )
-                }
-        
-        self.disc_to_id: dict[str, int] = {
-                disc_alias: int(disc_id) 
-                for disc_id, disc_alias in zip(
-                    loader.discs.index,
-                    loader.discs[Constants.DISC_ALIAS]
-                    )
-                }
-        self.id_to_disc: dict[int, str] = {
-                int(disc_id): disc_alias 
-                for disc_id, disc_alias in zip(
-                    loader.discs.index,
-                    loader.discs[Constants.DISC_ALIAS]
-                    )
-                }
-        
-        self.section_to_id: dict[tuple[int, int, int], int] = {
-                (
-                    int(section_num),
-                    self.disc_to_id[str(disc_name)],
-                    int(semester)
-                ): int(section_id)
-                for section_id, semester, disc_name, section_num in zip(
-                    loader.sections.index,
-                    loader.sections[Constants.SECTION_SEM],
-                    loader.sections[Constants.SECTION_DISC],
-                    loader.sections[Constants.SECTION_NUM]
-                    )
-                }
+        self.id_to_prof: dict[int, str] = loader.profs[Constants.PROF_ALIAS].to_dict()
+        self.id_to_disc: dict[int, str] = loader.discs[Constants.DISC_ALIAS].to_dict()
+
+        self.prof_to_id: dict[str, int] = {v: k for k, v in self.id_to_prof.items()}
+        self.disc_to_id: dict[str, int] = {v: k for k, v in self.id_to_disc.items()}
 
         self.id_to_section: dict[int, tuple[int, int, int]] = {
-                section_id: (
-                    int(section_num),
-                    self.disc_to_id[str(disc_name)],
-                    int(semester)
-                )
-                for section_id, semester, disc_name, section_num in zip(
-                    loader.sections.index,
-                    loader.sections[Constants.SECTION_SEM],
-                    loader.sections[Constants.SECTION_DISC],
-                    loader.sections[Constants.SECTION_NUM]
-                    )
-                }
+            section_id: (
+                int(section_num),
+                self.disc_to_id[str(disc_alias)],
+                int(semester)
+            )
+            for section_id, semester, disc_alias, section_num in zip(
+                loader.sections.index,
+                loader.sections[Constants.SECTION_SEM],
+                loader.sections[Constants.SECTION_DISC],
+                loader.sections[Constants.SECTION_NUM]
+            )
+        }
+
+        self.section_to_id: dict[tuple[int, int, int], int] = {
+            v: k for k, v in self.id_to_section.items()
+        }
 
         self.preassigned: dict[int, int] = {
-                section_id: self.prof_to_id[prof_alias]
-                for section_id, prof_alias in zip(
-                    loader.sections.index,
-                    loader.sections[Constants.SECTION_PREASSIGNED]
-                    )
-                if prof_alias != 0 and prof_alias in self.prof_to_id
-                }
+            section_id: self.prof_to_id[prof_alias]
+            for section_id, prof_alias in zip(
+                loader.sections.index, 
+                loader.sections[Constants.SECTION_PREASSIGNED]
+            )
+            if prof_alias != 0 and prof_alias in self.prof_to_id
+        }
 
         self.prof_pref: dict[tuple[int, int], int] = {
-                (
-                    self.prof_to_id[prof_name], 
-                    self.section_to_id[
-                        section_num, 
-                        self.disc_to_id[disc_name], 
-                        int(semester)
-                    ]
-                ): pref
-                for prof_name, semester, disc_name, section_num, pref in zip(
-                    loader.prefs[Constants.PREF_PROF],
-                    loader.prefs[Constants.PREF_SEM],
-                    loader.prefs[Constants.PREF_DISC],
-                    loader.prefs[Constants.PREF_SECTION_NUM],
-                    loader.prefs[Constants.PREF_VALUE]
-                    )
-                if prof_name in self.prof_to_id and 
-                    (
-                    section_num, 
-                    self.disc_to_id[disc_name], 
-                    int(semester)
-                    ) in self.section_to_id
-                }
+            (
+                self.prof_to_id[prof_name], 
+                self.section_to_id[(section_num, self.disc_to_id[disc_alias], int(semester))]
+            ): pref
+            for prof_name, semester, disc_alias, section_num, pref in zip(
+                loader.prefs[Constants.PREF_PROF],
+                loader.prefs[Constants.PREF_SEM],
+                loader.prefs[Constants.PREF_DISC],
+                loader.prefs[Constants.PREF_SECTION_NUM],
+                loader.prefs[Constants.PREF_VALUE]
+            )
+            if prof_name in self.prof_to_id and 
+            (section_num, self.disc_to_id[disc_alias], int(semester)) in self.section_to_id
+        }
 
-    def _build_parameters(self) -> None:
+    def _build_params(self) -> None:
         loader: IDataLoader = self._loader
 
         # TO^(max)_def ∈ N – default maximum annual teaching overload
@@ -267,7 +225,7 @@ class Data:
 
                 self.W_tp[(section_id, prof_id)] = weight
 
-    def _verify_data(self) -> None:
+    def _validate_data(self) -> None:
             loader: IDataLoader = self._loader
             errors: list[str] = []
 
@@ -275,7 +233,7 @@ class Data:
             for section_id, semester in self.m_t.items():
                 sections_by_semester[semester].append(section_id)
 
-            def weighted_TL(section_ids: list[int], prof_id: int) -> int:
+            def weighted_H(section_ids: list[int], prof_id: int) -> int:
                 return sum(
                     self.H_d[self.d_t[section_id]]
                     for section_id in section_ids
@@ -288,7 +246,7 @@ class Data:
                 for section_id in loader.sections.index
             )
 
-            # (V1) Total minimum annual teaching load vs Total available section hours
+            # (V1) Total Minimum Annual Teaching Load vs Total Available Contact Hours
             # Verifies that the total required minimum annual teaching load of all professors 
             # is less than or equal to the total contact hours offered across all sections.
             if total_min_ATL > total_disc_h:
@@ -298,26 +256,26 @@ class Data:
                     f"({total_disc_h} hrs). The system is under-demanded."
                 )
 
-            # (V2) Total section hours vs Total maximum potential capacity
+            # (V2) Total Contact Hours vs Total Max Potential Capacity
             # Verifies that the total contact hours of all sections do not exceed 
             # the absolute maximum capacity of the professors (Min ATL + Max TO).
             total_max_TO: int = sum(self.TO_max_p.values())
-            upper_bound = total_min_ATL + total_max_TO
-            if total_disc_h > upper_bound:
+            abs_max_TL = total_min_ATL + total_max_TO
+            if total_disc_h > abs_max_TL:
                 errors.append(
                     f"Verification (V2) Failed: Total contact hours of all sections ({total_disc_h} hrs) "
-                    f"exceeds the maximum possible capacity of the professors ({upper_bound} hrs, calculated as "
+                    f"exceeds the maximum possible capacity of the professors ({abs_max_TL} hrs, calculated as "
                     f"total minimum annual teaching load [{total_min_ATL} hrs] + total maximum teaching overload "
                     f"[{total_max_TO} hrs]). The system is over-demanded."
                 )
 
-            # (V3) Section assignability check
+            # (V3) Section Assignability Check
             # Verifies that every single section has at least one eligible professor 
             # with an assignment weight greater than zero.
             for section_id in loader.sections.index:
                 if not any(
-                    self.W_tp.get((section_id, p_id), 0) > 0
-                    for p_id in loader.profs.index
+                    self.W_tp.get((section_id, _prof_id), 0) > 0
+                    for _prof_id in loader.profs.index
                 ):
                     errors.append(
                         f"Verification (V3) Failed: Section ID '{section_id}' has no eligible professor "
@@ -327,36 +285,37 @@ class Data:
             for prof_id in loader.profs.index:
                 prof_alias = self.id_to_prof[prof_id]
 
-                # (V4) Individual annual capability check
+                # (V4) Individual Annual Capability Check
                 # Verifies that each professor has enough eligible sections available 
                 # (where weight > 0) to potentially fulfill their minimum annual teaching load (ATL_min).
-                total_ATL = weighted_TL(list(loader.sections.index), prof_id)
+                total_possible_ATL = weighted_H(list(loader.sections.index), prof_id)
                 min_ATL: int = self.ATL_min_p[prof_id]
-                if min_ATL > total_ATL:
+                if min_ATL > total_possible_ATL:
                     errors.append(
                         f"Verification (V4) Failed: Professor '{prof_alias}' has a minimum annual teaching load "
                         f"requirement ({min_ATL} hrs) that exceeds the total contact hours of all sections "
-                        f"they are eligible to teach ({total_ATL} hrs)."
+                        f"they are eligible to teach ({total_possible_ATL} hrs)."
                     )
 
-                # (V5) Individual semester capability considering max imbalance
-                # Verifies that for each active semester, the professor's minimum semester 
+                # (V5) Individual Semester Capability Considering Max Imbalance
+                # Verifies that for each active semester, the professor's minimum semester teaching
                 # load (STL_min) minus their maximum allowed imbalance (DELTA_max) does not 
-                # exceed the total hours of sections available to them in that specific semester.
+                # exceed the total contact hours of sections available to them in that specific semester.
                 max_DELTA: int = self.DELTA_max_p[prof_id]
                 for semester, section_ids in sections_by_semester.items():
                     if not self.A_pm.get((prof_id, semester), 0):
                         continue
-                    total_STL = weighted_TL(section_ids, prof_id)
+
+                    total_possible_STL = weighted_H(section_ids, prof_id)
                     min_STL: int = self.STL_min_pm[prof_id, semester]
                     difference: int = min_STL - max_DELTA
-                    if difference > total_STL:
+                    if difference > total_possible_STL:
                         errors.append(
                             f"Verification (V5) Failed: For professor '{prof_alias}' in semester {semester}, "
                             f"the required math bound ({difference} hrs, calculated as minimum semester "
                             f"teaching load [{min_STL} hrs] - maximum imbalance [{max_DELTA} hrs]) "
                             f"exceeds the total contact hours of sections available for them in this "
-                            f"semester ({total_STL} hrs)."
+                            f"semester ({total_possible_STL} hrs)."
                         )
 
             if errors:

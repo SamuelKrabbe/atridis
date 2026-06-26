@@ -26,9 +26,9 @@ solver_semaphore = asyncio.Semaphore(2)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    log.info(f"{app.title} v{app.version} iniciando. Origens permitidas: {origins}")
+    log.info(f"{app.title} v{app.version} starting. Allowed origins: {origins}")
     yield
-    log.info(f"{app.title} foi encerrada corretamente.")
+    log.info(f"{app.title} shut down successfully.")
 
 app: FastAPI = FastAPI(
     title="TCC API",
@@ -45,10 +45,24 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-def solve_model(data: Data, logger: ExecutionLogger, solver_max_time: float, debug: bool) -> TCCModel:
+def solve_model(
+        data: Data, 
+        logger: ExecutionLogger, 
+        solver_max_time: float, 
+        solver_debug_mode: bool,
+        loosen_obj1: float,
+        loosen_obj2: float,
+        loosen_obj3: int
+        ) -> TCCModel:
     model = TCCModel(data, logger)
     model.build()
-    model.solve(solver_max_time=solver_max_time, debug_mode=debug)
+    model.solve(
+            solver_max_time=solver_max_time, 
+            solver_debug_mode=solver_debug_mode,
+            loosen_obj1=loosen_obj1,
+            loosen_obj2=loosen_obj2,
+            loosen_obj3=loosen_obj3
+            )
     return model
 
 @app.get("/")
@@ -64,84 +78,92 @@ async def health() -> dict[str, str]:
 
 @app.post("/solve")
 async def solve(
-    solver_max_time: float = float(os.getenv("SOLVER_MAX_TIME", 60.0)),
-    debug: bool = False,
-    default_ch_exc_max: float = 4.0,
-    default_delta_max: float = 4.0,
-    default_rep_max_disc: int = 2,
-    default_rep_max_pds: int = 2,
+    solver_max_time: float = 60.0,
+    solver_debug_mode: bool = False,
 
-    professores: UploadFile = File(...),
-    disciplinas: UploadFile = File(...),
-    turmas: UploadFile = File(...),
-    preferencias: UploadFile = File(...),
-    pode_lecionar: UploadFile = File(...),
+    default_max_TO: float = 4.0,
+    default_max_DELTA: float = 4.0,
+    default_max_DR: int = 2,
+    default_max_PDS: int = 2,
+
+    loosen_obj1: float = 0.99,
+    loosen_obj2: float = 1.05,
+    loosen_obj3: int = 2,
+
+    profs: UploadFile = File(...),
+    discs: UploadFile = File(...),
+    sections: UploadFile = File(...),
+    prefs: UploadFile = File(...),
+    eligibility: UploadFile = File(...),
 ) -> dict[str, Any]:
     log.info(
-        f"Requisição recebida em /solve "
-        f"(tempo max do solver={solver_max_time}s, debug={debug})"
+        f"/solve request received "
+        f"(solver_max_time={solver_max_time}s, solver_debug_mode={solver_debug_mode})"
     )
 
     try:
         (
-            professores_bytes,
-            disciplinas_bytes,
-            turmas_bytes,
-            preferencias_bytes,
-            pode_lecionar_bytes,
+            profs_bytes,
+            discs_bytes,
+            sections_bytes,
+            prefs_bytes,
+            eligibility_bytes,
         ) = await asyncio.gather(
-            professores.read(),
-            disciplinas.read(),
-            turmas.read(),
-            preferencias.read(),
-            pode_lecionar.read(),
+            profs.read(),
+            discs.read(),
+            sections.read(),
+            prefs.read(),
+            eligibility.read(),
         )
-        professores_df: pd.DataFrame = pd.read_csv(BytesIO(professores_bytes))
-        disciplinas_df: pd.DataFrame = pd.read_csv(BytesIO(disciplinas_bytes))
-        turmas_df: pd.DataFrame = pd.read_csv(BytesIO(turmas_bytes))
-        preferencias_df: pd.DataFrame = pd.read_csv(BytesIO(preferencias_bytes))
-        pode_lecionar_df: pd.DataFrame = pd.read_csv(
-            BytesIO(pode_lecionar_bytes),
+        profs_df: pd.DataFrame = pd.read_csv(BytesIO(profs_bytes))
+        discs_df: pd.DataFrame = pd.read_csv(BytesIO(discs_bytes))
+        sections_df: pd.DataFrame = pd.read_csv(BytesIO(sections_bytes))
+        prefs_df: pd.DataFrame = pd.read_csv(BytesIO(prefs_bytes))
+        eligibility_df: pd.DataFrame = pd.read_csv(
+            BytesIO(eligibility_bytes),
             index_col=0,
         )
 
         loader: DataLoader = DataLoader(
-            default_ch_exc_max=default_ch_exc_max,
-            default_delta_max=default_delta_max,
-            default_rep_max_disc=default_rep_max_disc,
-            default_rep_max_pds=default_rep_max_pds,
+            default_max_TO=default_max_TO,
+            default_max_DELTA=default_max_DELTA,
+            default_max_DR=default_max_DR,
+            default_max_PDS=default_max_PDS,
 
-            professores=professores_df,
-            disciplinas=disciplinas_df,
-            turmas=turmas_df,
-            preferencias=preferencias_df,
-            pode_lecionar=pode_lecionar_df,
+            profs=profs_df,
+            discs=discs_df,
+            sections=sections_df,
+            prefs=prefs_df,
+            eligibility=eligibility_df,
         )
         data: Data = Data(loader)
-        log.info("Dados carregados com sucesso. Aguardando vaga para execução do solver...")
+        log.info("Input data loaded successfully. Waiting for an available solver slot...")
 
         logger: ExecutionLogger = ExecutionLogger()
         logger.start()
 
         async with solver_semaphore:
-            log.info("Vaga obtida. Iniciando resolução do modelo...")
+            log.info("Solver slot acquired. Starting solver...")
             model = await asyncio.to_thread(
                 solve_model,
                 data,
                 logger,
                 solver_max_time,
-                debug,
-            )
+                solver_debug_mode,
+                loosen_obj1,
+                loosen_obj2,
+                loosen_obj3
+                )
 
         log.info(
-            f"Resolução concluída: "
+            f"Solver finished: "
             f"status={model.final_status}, "
-            f"tempo={model.total_solver_time:.2f}s"
+            f"time={model.solver_total_time:.2f}s"
         )
 
         return {
             "status": model.final_status,
-            "solver_time": f"{model.total_solver_time:.2f}s",
+            "solver_time": f"{model.solver_total_time:.2f}s",
             "log": logger.lines(),
             "solution": model.solution(),
             "reports": model.reports()
@@ -149,22 +171,22 @@ async def solve(
 
     except DataValidationError as e:
         log.warning(
-            f"Falha na validação dos dados "
-            f"({len(e.errors)} problema(s)): {e.errors}"
+            f"Input data validation failed "
+            f"({len(e.errors)} issue(s)): {e.errors}"
         )
         raise HTTPException(
             status_code=422,
             detail={
                 "message": (
-                    f"Foram encontrados {len(e.errors)} problema(s) "
-                    f"nos arquivos enviados"
+                    f"Found {len(e.errors)} issue(s) "
+                    f"in the uploaded files."
                 ),
                 "errors": e.errors,
-            },
+            }
         ) from e
 
     except ModelStateError as e:
-        log.error(f"Erro de estado do modelo: {e}")
+        log.error(f"Model state error: {e}")
         raise HTTPException(
             status_code=409,
             detail=str(e),
@@ -172,12 +194,13 @@ async def solve(
 
     except Exception:
         log.exception(
-            "Erro inesperado durante o processamento da requisição /solve"
+            "Unexpected error while processing the /solve request."
         )
         raise HTTPException(
             status_code=500,
-            detail="Erro interno do servidor.",
+            detail="Internal server error."
         )
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)
+
