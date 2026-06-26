@@ -50,9 +50,9 @@ class TCCModel:
         self._solved_successfully = False
         self.final_status = "Model has not been solved yet."
         self.metrics = {"solver_max_time": round(solver_max_time, 2)}
-        self.metrics = {"loosen_obj1": round(loosen_obj1, 2)}
-        self.metrics = {"loosen_obj2": round(loosen_obj2, 2)}
-        self.metrics = {"loosen_obj3": loosen_obj3}
+        self.metrics["loosen_obj1"] = round(loosen_obj1, 2)
+        self.metrics["loosen_obj2"] = round(loosen_obj2, 2)
+        self.metrics["loosen_obj3"] = loosen_obj3
 
         self._logger.header("Initializing Optimization Solver")
 
