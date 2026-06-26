@@ -78,7 +78,7 @@ async def health() -> dict[str, str]:
 
 @app.post("/solve")
 async def solve(
-    solver_max_time: float = 60.0,
+    solver_max_time: float = 70.0,
     solver_debug_mode: bool = False,
 
     default_max_TO: float = 4.0,

@@ -56,9 +56,9 @@ class TCCModel:
 
         self._logger.header("Initializing Optimization Solver")
 
-        if solver_max_time < 40.0 or solver_max_time > 320.0:
+        if solver_max_time < 70.0 or solver_max_time > 320.0:
             self._logger.log(
-                    "For best results, the max solver time should be between 40s and 320s.", 
+                    "For best results, the max solver time should be between 70s and 320s.", 
                     level="WARN"
                     )
         
@@ -194,7 +194,8 @@ class TCCModel:
             disc_alias: str = data.id_to_disc[disc_id]
 
             for prof_id in data.profs.index:
-                if solver.value(self.x[section_id, prof_id]) == 1:
+                if (section_id, prof_id) in self.x \
+                and solver.value(self.x[section_id, prof_id]) == 1:
                     results.append({
                         "Semester": semester,
                         "Discipline": disc_alias,
@@ -321,7 +322,8 @@ class TCCModel:
             prof_alias: str = data.id_to_prof[prof_id]
             
             for section_id in data.sections.index:
-                if solver.value(self.x[section_id, prof_id]) == 1:
+                if (section_id, prof_id) in self.x \
+                and solver.value(self.x[section_id, prof_id]) == 1:
                     section_num, disc_id, semester = data.id_to_section[section_id]
                     disc_alias: str = data.id_to_disc[disc_id]
                     disc_h: int = data.H_d[disc_id]
@@ -429,10 +431,13 @@ class TCCModel:
 
         # Because of CP-SAT we have to scale so we don't lose precision
         W_p_num_upper_bound_scaled: int = Constants.WEIGHT_MAX * len(data.sections) * self.SCALE
-        W_p_upper_bound_scaled: int = max(
-            W_p_num_upper_bound_scaled // data.ATL_min_p[prof_id]
-            for prof_id in data.profs.index
-            if data.ATL_min_p[prof_id] > 0
+
+        positive_ATL_profs = [p for p in data.profs.index if data.ATL_min_p[p] > 0]
+        if not positive_ATL_profs:
+            raise DataValidationError(["No valid professors found"])
+
+        W_p_upper_bound_scaled = max(
+            W_p_num_upper_bound_scaled // data.ATL_min_p[p] for p in positive_ATL_profs
         )
 
         sections_by_semester: dict[int, list[int]] = defaultdict(list)
@@ -450,7 +455,11 @@ class TCCModel:
             total_possible_ATL: int = weighted_H(list(data.sections.index), prof_id)
 
             for section_id in data.sections.index:
-                self.x[section_id, prof_id] = model.new_bool_var(f"x[{section_id}, {prof_id}]")
+            #   self.x[section_id, prof_id] = model.new_bool_var(f"x[{section_id}, {prof_id}]")
+
+                # This condition replaces (R2)
+                if data.W_tp.get((section_id, prof_id), 0) > Constants.WEIGHT_ZERO:
+                    self.x[section_id, prof_id] = model.new_bool_var(f"x[{section_id}, {prof_id}]")
 
             for disc_id in data.discs.index:
                 self.y[prof_id, disc_id] = model.new_bool_var(f"y[{prof_id}, {disc_id}]")
@@ -468,7 +477,8 @@ class TCCModel:
                     self.STL_pm[prof_id, semester] == sum(
                         data.H_d[data.d_t[section_id]] * self.x[section_id, prof_id]
                         for section_id in data.sections.index
-                        if data.m_t[section_id] == semester
+                        if data.m_t[section_id] == semester 
+                        and (section_id, prof_id) in self.x
                     )
                 )
 
@@ -508,6 +518,7 @@ class TCCModel:
                     numerator_scaled == self.SCALE * sum(
                         data.W_tp[section_id, prof_id] * self.x[section_id, prof_id]
                         for section_id in data.sections.index
+                        if (section_id, prof_id) in self.x
                     )
                 )
 
@@ -542,13 +553,17 @@ class TCCModel:
 
         # (R1) Single Assignment per Section
         for section_id in data.sections.index:
-            model.add_exactly_one([self.x[section_id, prof_id] for prof_id in data.profs.index])
+            model.add_exactly_one([
+                self.x[section_id, prof_id] 
+                for prof_id in data.profs.index
+                if (section_id, prof_id) in self.x
+                ])
 
         for prof_id in data.profs.index:
-            # (R2) Feasibility Restriction
-            for section_id in data.sections.index:
-                if data.W_tp[section_id, prof_id] == Constants.WEIGHT_ZERO:
-                    model.add(self.x[section_id, prof_id] == 0)
+            # (R2) Feasibility Restriction -- replaced by condition in x_tp variable building
+            # for section_id in data.sections.index:
+            #     if data.W_tp[section_id, prof_id] == Constants.WEIGHT_ZERO:
+            #         model.add(self.x[section_id, prof_id] == 0)
 
             # (R3) Min Annual Teaching Load
             model.add(self.ATL_p[prof_id] >= data.ATL_min_p[prof_id])
@@ -565,7 +580,8 @@ class TCCModel:
                 disc_sections: list[IntVar] = [
                     self.x[section_id, prof_id] 
                     for section_id in data.sections.index 
-                    if data.d_t[section_id] == disc_id
+                    if data.d_t[section_id] == disc_id 
+                    and (section_id, prof_id) in self.x
                 ]
                 
                 if disc_sections:
@@ -582,6 +598,35 @@ class TCCModel:
             if prof_id in self.valid_profs:
                 model.add(self.N_p[prof_id] <= self.N_max)
                 model.add(self.N_p[prof_id] >= self.N_min)
+
+            PDS1_id: int = data.disc_to_id["PDS1"]
+            PDS2_id: int = data.disc_to_id["PDS2"]
+
+            # (R9) Limit on the Number of PDS1 and PDS2 Sections Assigned to a Professor per Semester
+            for semester in data.semesters:
+                PDS_sections = sum(
+                        self.x[section_id, prof_id]
+                        for section_id in data.sections.index
+                        if data.m_t[section_id] == semester
+                        and data.d_t[section_id] in (PDS1_id, PDS2_id)
+                        and (section_id, prof_id) in self.x
+                        )
+
+                model.add(PDS_sections <= data.PDS_max_def)
+
+            # (R10) Limit on Discipline Sections per Professor per Year (excluding PDS1 and PDS2)
+            for disc_id in data.discs.index:
+                if disc_id in (PDS1_id, PDS2_id):
+                    continue
+
+                disc_sections = [
+                    self.x[section_id, prof_id]
+                    for section_id in data.sections.index
+                    if data.d_t[section_id] == disc_id
+                    and (section_id, prof_id) in self.x
+                ]
+
+                model.add(sum(disc_sections) <= data.DR_max_p[prof_id])
 
     def _add_current_solution_as_hint(self) -> None:
         self._model.clear_hints()

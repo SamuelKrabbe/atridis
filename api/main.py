@@ -13,7 +13,7 @@ DATA_DIR: Path = BASE_DIR / "data" / "raw"
 
 def main():
     # Default values (can be changed via CLI)
-    default_solver_max_time: float = 60.0
+    default_solver_max_time: float = 70.0
     default_solver_debug_mode: bool = False
 
     default_max_TO: float = 4.0
@@ -69,7 +69,7 @@ def main():
                 )
 
         # model.print_solution()
-        model.export_to_csv()
+        # model.export_to_csv()
 
     except DataValidationError as e:
         logger.header("Input Data Validation Failed")
