@@ -6,19 +6,19 @@ import { DataTable, type Column, type FormField } from '@/components/DataTable';
 import type { Discipline } from '@/types';
 
 const COLUMNS: Column<Discipline>[] = [
-  { key: 'Nome', label: 'Discipline Name', primary: true },
+  { key: 'Nome', label: 'Name', primary: true },
   { key: 'Abreviação', label: 'Alias' },
-  { key: 'CH', label: 'WL' },
-  { key: 'No. turmas semestre 1', label: 'Num Classes S1' },
-  { key: 'No. turmas semestre 2', label: 'Num Classes S2' },
+  { key: 'CH', label: 'Contact Hours' },
+  { key: 'No. turmas semestre 1', label: 'Num Sections S1' },
+  { key: 'No. turmas semestre 2', label: 'Num Sections S2' },
 ];
 
 const FORM_FIELDS: FormField[] = [
-  { key: 'Nome', label: 'Discipline Name', placeholder: 'Cálculo I' },
+  { key: 'Nome', label: 'Name', placeholder: 'Cálculo I' },
   { key: 'Abreviação', label: 'Alias', placeholder: 'CALC1' },
-  { key: 'CH', label: 'WL', type: 'number' },
-  { key: 'No. turmas semestre 1', label: 'Num Classes S1', type: 'number' },
-  { key: 'No. turmas semestre 2', label: 'Num Classes S2', type: 'number' },
+  { key: 'CH', label: 'Contact Hours', type: 'number' },
+  { key: 'No. turmas semestre 1', label: 'Num Sections S1', type: 'number' },
+  { key: 'No. turmas semestre 2', label: 'Num Sections S2', type: 'number' },
 ];
 
 const DEFAULT_ROW: Partial<Discipline> = {
@@ -37,7 +37,7 @@ export default function DisciplinesPage() {
   const { disciplines, setDisciplines } = useData();
 
   return (
-    <PageShell title="Disciplines" description="Name, weekly workload hours and number of classes per semester.">
+    <PageShell title="Disciplines" description="Name, contact hours and number of sections per semester.">
       <ImportBar<Discipline>
         onImport={rows => setDisciplines(rows)}
         label="disciplines.csv"

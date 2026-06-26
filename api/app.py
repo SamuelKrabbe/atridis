@@ -90,10 +90,10 @@ async def solve(
     loosen_obj2: float = 1.05,
     loosen_obj3: int = 2,
 
-    profs: UploadFile = File(...),
-    discs: UploadFile = File(...),
+    professors: UploadFile = File(...),
+    disciplines: UploadFile = File(...),
     sections: UploadFile = File(...),
-    prefs: UploadFile = File(...),
+    preferences: UploadFile = File(...),
     eligibility: UploadFile = File(...),
 ) -> dict[str, Any]:
     log.info(
@@ -109,10 +109,10 @@ async def solve(
             prefs_bytes,
             eligibility_bytes,
         ) = await asyncio.gather(
-            profs.read(),
-            discs.read(),
+            professors.read(),
+            disciplines.read(),
             sections.read(),
-            prefs.read(),
+            preferences.read(),
             eligibility.read(),
         )
         profs_df: pd.DataFrame = pd.read_csv(BytesIO(profs_bytes))

@@ -84,7 +84,7 @@ export function ResultPanel({
               bg="bg.subtle"
               overflowX="auto"
               overflowY="auto"
-              maxH="350px"
+              maxH="450px"
               fontSize="xs"
               fontFamily="mono"
               whiteSpace="pre-wrap"

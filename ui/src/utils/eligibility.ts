@@ -1,6 +1,6 @@
-import type { CanTeachMatrix } from '@/types';
+import type { EligibilityMatrix } from '@/types';
 
-export function buildCanTeachCSV(matrix: CanTeachMatrix, profKeys: string[], discKeys: string[]): string {
+export function buildEligibilityCSV(matrix: EligibilityMatrix, profKeys: string[], discKeys: string[]): string {
   const header = ['', ...discKeys].join(',');
   const rows = profKeys.map(prof => {
     const cells = discKeys.map(d => (matrix[prof]?.[d] === 1 ? 1 : ''));

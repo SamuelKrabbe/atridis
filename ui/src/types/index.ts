@@ -7,6 +7,7 @@ export type Professor = {
   "CH mínima semestre 2": number;
   "CH excedente ano máxima": number | null;
   "Desbalanceamento máximo": number | null;
+  "Repetição ano máxima": number | null;
 }
 
 export type Discipline = {
@@ -17,7 +18,7 @@ export type Discipline = {
   "No. turmas semestre 2": number | null;
 }
 
-export type ClassSection = {
+export type Section = {
   "Semestre": number;
   "Disciplina": string;
   "Turma": number;
@@ -35,4 +36,4 @@ export type Preference = {
 }
 
 /** { profAbbr: { discAbbr: 1 } } — absence means 0 */
-export type CanTeachMatrix = Record<string, Record<string, 1>>;
+export type EligibilityMatrix = Record<string, Record<string, 1>>;

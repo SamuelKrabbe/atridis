@@ -3,19 +3,19 @@ import { useData } from '@/hooks/useData';
 import { PageShell } from '@/components/PageShell';
 import { ImportBar } from '@/components/ImportBar';
 import { DataTable, type Column, type FormField } from '@/components/DataTable';
-import type { ClassSection } from '@/types';
+import type { Section } from '@/types';
 
-const COLUMNS: Column<ClassSection>[] = [
+const COLUMNS: Column<Section>[] = [
   { key: 'Semestre', label: 'Semester', width: '60px' },
   { key: 'Disciplina', label: 'Discipline', primary: true },
-  { key: 'Turma', label: 'Class Number', width: '70px' },
+  { key: 'Turma', label: 'Section Number', width: '70px' },
   { key: 'Turno', label: 'Shift', width: '90px' },
   { key: 'Cursos', label: 'Courses' },
-  { key: 'Professor pré-atribuído', label: 'Pre-assigned' },
+  { key: 'Professor pré-atribuído', label: 'Preassigned' },
 ];
 
 const SHIFT_LABEL: Record<string, string> = { M: 'Morning', V: 'Evening', N: 'Night' };
-const SHIFT_COLOR: Record<string, string> = { M: 'yellow', V: 'blue', N: 'gray' };
+const SHIFT_COLOR: Record<string, string> = { M: 'yellow', V: 'orange', N: 'blue' };
 
 function CourseTags({ value }: { value: string }) {
   const parts = value.split('+').filter(Boolean);
@@ -44,8 +44,8 @@ function renderCell(key: string, value: unknown): React.ReactNode {
   return String(value);
 }
 
-export default function ClassesPage() {
-  const { classes, setClasses, disciplines, professors } = useData();
+export default function SectionsPage() {
+  const { sections, setSections, disciplines, professors } = useData();
 
   const discCodes = disciplines.map(d => d.Abreviação).filter(Boolean);
   const profAbbrs = professors.map(p => p.Abreviação).filter(Boolean);
@@ -53,33 +53,33 @@ export default function ClassesPage() {
   const formFields: FormField[] = [
     { key: 'Semestre', label: 'Semester', type: 'select', options: [1, 2] },
     { key: 'Disciplina', label: 'Discipline', type: 'select', options: discCodes },
-    { key: 'Turma', label: 'Class Number', type: 'number' },
+    { key: 'Turma', label: 'Section Number', type: 'number' },
     { key: 'Turno', label: 'Shift', type: 'select', options: ['M', 'V', 'N'] },
     { key: 'Cursos', label: 'Courses (+ separated)', placeholder: 'CI+EE+EA' },
-    { key: 'Professor pré-atribuído', label: 'Pre-assigned', type: 'select', options: ['', ...profAbbrs] },
+    { key: 'Professor pré-atribuído', label: 'Preassigned', type: 'select', options: ['', ...profAbbrs] },
   ];
 
-  const defaultRow: Partial<ClassSection> = {
+  const defaultRow: Partial<Section> = {
     Semestre: 1, Disciplina: '', Turma: 1, Turno: 'M', Cursos: '', 'Professor pré-atribuído': null,
   };
 
   return (
     <PageShell 
-      title="Classes" 
-      description="Classes to be assigned a professor. Pre-assigned slots are fixed by the solver."
+      title="Sections" 
+      description="Sections to be assigned a professor to. Preassigned slots are fixed by the solver."
     >
-      <ImportBar<ClassSection>
-        onImport={rows => setClasses(rows)}
-        label="classes.csv"
+      <ImportBar<Section>
+        onImport={rows => setSections(rows)}
+        label="sections.csv"
       />
-      <DataTable<ClassSection>
-        data={classes}
+      <DataTable<Section>
+        data={sections}
         columns={COLUMNS}
         renderCell={(k, v) => renderCell(k, v)}
         formFields={formFields}
         defaultNewRow={defaultRow}
-        onDelete={i => setClasses(c => c.filter((_, idx) => idx !== i))}
-        onAdd={row => setClasses(c => [...c, row])}
+        onDelete={i => setSections(c => c.filter((_, idx) => idx !== i))}
+        onAdd={row => setSections(c => [...c, row])}
       />
     </PageShell>
   );

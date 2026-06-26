@@ -8,20 +8,20 @@ import { DataProvider } from '@/DataContext';
 import { useData } from '@/hooks/useData';
 import ProfessorsPage from '@/pages/ProfessorsPage';
 import DisciplinesPage from '@/pages/DisciplinesPage';
-import ClassesPage from '@/pages/ClassesPage';
+import SectionsPage from '@/pages/SectionsPage';
 import PreferencesPage from '@/pages/PreferencesPage';
-import CanTeachPage from '@/pages/CanTeachPage';
+import EligibilityPage from '@/pages/EligibilityPage';
 import SubmitPage from '@/pages/SubmitPage';
 
 // const API_URL = import.meta.env.VITE_API_URL;
 
 const TABS = [
-  { id: 'professors',  label: 'Professors',  icon: Users,       countKey: 'professors'  as const },
-  { id: 'disciplines', label: 'Disciplines', icon: BookOpen,    countKey: 'disciplines' as const },
-  { id: 'classes',     label: 'Classes',     icon: CalendarDays,countKey: 'classes'     as const },
-  { id: 'preferences', label: 'Preferences', icon: Star,        countKey: 'preferences' as const },
-  { id: 'canteach',    label: 'Can-Teach',   icon: Grid3X3,     countKey: null },
-  { id: 'submit',      label: 'Run',         icon: Play,      countKey: null },
+  { id: 'professors', label: 'Professors', icon: Users, countKey: 'professors' as const },
+  { id: 'disciplines', label: 'Disciplines', icon: BookOpen, countKey: 'disciplines' as const },
+  { id: 'sections', label: 'Sections', icon: CalendarDays, countKey: 'sections' as const },
+  { id: 'preferences', label: 'Preferences', icon: Star, countKey: 'preferences' as const },
+  { id: 'eligibility', label: 'Eligibility', icon: Grid3X3, countKey: null },
+  { id: 'submit', label: 'Generate', icon: Play, countKey: null },
 ] as const;
 
 type TabId = typeof TABS[number]['id'];
@@ -60,7 +60,12 @@ function Inner() {
   const currentStatus = statusConfig[healthStatus];
 
   return (
-    <Box minH="100vh" bg="bg" display="grid" gridTemplateRows="auto 1fr">
+    <Box
+      h="100vh"
+      bg="bg"
+      display="grid"
+      gridTemplateRows="60px minmax(0, 1fr)"
+    >
       {/* Header */}
       <Box
         as="header"
@@ -101,12 +106,21 @@ function Inner() {
       </Box>
 
       {/* Main layout */}
-      <Box display="grid" gridTemplateColumns="200px 1fr" overflow="hidden">
+      <Box
+        display="grid"
+        gridTemplateColumns="200px minmax(0, 1fr)"
+        minH={0}
+      >
         {/* Sidebar */}
         <Box
           as="nav"
-          bg="bg.subtle" borderRight="1px solid" borderColor="border"
-          p={3} display="flex" flexDir="column" gap={1}
+          bg="bg.subtle"
+          borderRight="1px solid"
+          borderColor="border"
+          p={3}
+          display="flex"
+          flexDir="column"
+          gap={1}
           overflowY="auto"
         >
           <Text
@@ -166,12 +180,15 @@ function Inner() {
         </Box>
 
         {/* Content */}
-        <Box overflow="auto">
+        <Box
+          overflowY="auto"
+          minH={0}
+        >
           {active === 'professors'  && <ProfessorsPage />}
           {active === 'disciplines' && <DisciplinesPage />}
-          {active === 'classes'     && <ClassesPage />}
+          {active === 'sections'     && <SectionsPage />}
           {active === 'preferences' && <PreferencesPage />}
-          {active === 'canteach'    && <CanTeachPage />}
+          {active === 'eligibility'    && <EligibilityPage />}
           {active === 'submit'      && <SubmitPage />}
         </Box>
       </Box>

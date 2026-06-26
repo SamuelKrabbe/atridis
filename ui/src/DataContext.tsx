@@ -1,4 +1,4 @@
-import type { Professor, Discipline, ClassSection, Preference, CanTeachMatrix } from '@/types';
+import type { Professor, Discipline, Section, Preference, EligibilityMatrix } from '@/types';
 import { useState, type ReactNode } from 'react';
 import { DataContext } from '@/hooks/useData';
 
@@ -7,34 +7,34 @@ export interface DataContextValue {
   setProfessors: React.Dispatch<React.SetStateAction<Professor[]>>;
   disciplines: Discipline[];
   setDisciplines: React.Dispatch<React.SetStateAction<Discipline[]>>;
-  classes: ClassSection[];
-  setClasses: React.Dispatch<React.SetStateAction<ClassSection[]>>;
+  sections: Section[];
+  setSections: React.Dispatch<React.SetStateAction<Section[]>>;
   preferences: Preference[];
   setPreferences: React.Dispatch<React.SetStateAction<Preference[]>>;
-  canTeach: CanTeachMatrix;
-  setCanTeach: React.Dispatch<React.SetStateAction<CanTeachMatrix>>;
+  eligibility: EligibilityMatrix;
+  setEligibility: React.Dispatch<React.SetStateAction<EligibilityMatrix>>;
 }
 
 const defaultProfessors: Professor[] = [];
 const defaultDisciplines: Discipline[] = [];
-const defaultClasses: ClassSection[] = [];
+const defaultSections: Section[] = [];
 const defaultPreferences: Preference[] = [];
-const defaultCanTeach: CanTeachMatrix = {};
+const defaultEligibility: EligibilityMatrix = {};
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const [professors, setProfessors] = useState<Professor[]>(defaultProfessors);
   const [disciplines, setDisciplines] = useState<Discipline[]>(defaultDisciplines);
-  const [classes, setClasses] = useState<ClassSection[]>(defaultClasses);
+  const [sections, setSections] = useState<Section[]>(defaultSections);
   const [preferences, setPreferences] = useState<Preference[]>(defaultPreferences);
-  const [canTeach, setCanTeach] = useState<CanTeachMatrix>(defaultCanTeach);
+  const [eligibility, setEligibility] = useState<EligibilityMatrix>(defaultEligibility);
 
   return (
     <DataContext.Provider value={{
       professors, setProfessors,
       disciplines, setDisciplines,
-      classes, setClasses,
+      sections, setSections,
       preferences, setPreferences,
-      canTeach, setCanTeach,
+      eligibility, setEligibility,
     }}>
       {children}
     </DataContext.Provider>

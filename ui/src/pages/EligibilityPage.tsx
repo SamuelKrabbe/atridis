@@ -4,10 +4,10 @@ import { Upload } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { parseCSV, readFileAsText } from '@/utils/csv';
 import { PageShell } from '@/components/PageShell';
-import type { CanTeachMatrix } from '@/types';
+import type { EligibilityMatrix } from '@/types';
 
-function buildCanTeachFromCSV(rows: Record<string, unknown>[]): CanTeachMatrix {
-  const matrix: CanTeachMatrix = {};
+function buildEligibilityFromCSV(rows: Record<string, unknown>[]): EligibilityMatrix {
+  const matrix: EligibilityMatrix = {};
   rows.forEach(row => {
     const prof = (row[""]) as string;
     if (!prof) return;
@@ -21,15 +21,15 @@ function buildCanTeachFromCSV(rows: Record<string, unknown>[]): CanTeachMatrix {
   return matrix;
 }
 
-export default function CanTeachPage() {
-  const { canTeach, setCanTeach, professors, disciplines } = useData();
+export default function EligibilityPage() {
+  const { eligibility, setEligibility, professors, disciplines } = useData();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const profKeys = professors.map(p => p.Abreviação).filter(Boolean);
   const discKeys = disciplines.map(d => d.Abreviação).filter(Boolean);
 
   const toggle = (prof: string, disc: string) => {
-    setCanTeach(prev => {
+    setEligibility(prev => {
       const next = { ...prev, [prof]: { ...(prev[prof] || {}) } };
       if (next[prof][disc]) {
         const updated = { ...next[prof] };
@@ -47,20 +47,20 @@ export default function CanTeachPage() {
     if (!file) return;
     const text = await readFileAsText(file);
     const rows = parseCSV<Record<string, unknown>>(text);
-    setCanTeach(buildCanTeachFromCSV(rows));
+    setEligibility(buildEligibilityFromCSV(rows));
     e.target.value = '';
   };
 
-  const totalAssignments = profKeys.reduce((acc, p) => acc + Object.keys(canTeach[p] || {}).length, 0);
+  const totalAssignments = profKeys.reduce((acc, p) => acc + Object.keys(eligibility[p] || {}).length, 0);
 
   return (
-    <PageShell title="Can-Teach Matrix" description="Click any cell to toggle teaching eligibility. Green ✓ = eligible.">
+    <PageShell title="Eligibility Matrix" description="Click any cell to toggle teaching eligibility. Green ✓ = eligible.">
       <HStack
         gap={3} px={3} py={2}
         bg="bg.subtle" border="1px solid" borderColor="border"
         borderRadius="md" mb={4} flexWrap="wrap"
       >
-        <Text fontSize="xs" color="fg.muted" fontFamily="mono" flexShrink={0}>can_teach_bin_matrix.csv</Text>
+        <Text fontSize="xs" color="fg.muted" fontFamily="mono" flexShrink={0}>eligibility.csv</Text>
         <Button size="xs" variant="outline" onClick={() => fileRef.current?.click()}>
           <Upload size={12} /> Choose file
         </Button>
@@ -89,7 +89,7 @@ export default function CanTeachPage() {
                   <tr key={prof}>
                     <td className="sticky-col">{prof}</td>
                     {discKeys.map(disc => {
-                      const yes = canTeach[prof]?.[disc] === 1;
+                      const yes = eligibility[prof]?.[disc] === 1;
                       return (
                         <td
                           key={disc}

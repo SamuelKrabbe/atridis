@@ -10,10 +10,11 @@ const COLUMNS: Column<Professor>[] = [
   { key: 'Abreviação', label: 'Alias' },
   { key: 'Ativo semestre 1', label: 'Active S1' },
   { key: 'Ativo semestre 2', label: 'Active S2' },
-  { key: 'CH mínima semestre 1', label: 'Min WL S1' },
-  { key: 'CH mínima semestre 2', label: 'Min WL S2' },
-  { key: 'CH excedente ano máxima', label: 'Max Excess WL/yr' },
-  { key: 'Desbalanceamento máximo', label: 'Max Imbalance' },
+  { key: 'CH mínima semestre 1', label: 'Min Teaching Load S1 (STL 1)' },
+  { key: 'CH mínima semestre 2', label: 'Min Teaching Load S2 (STL 2)' },
+  { key: 'CH excedente ano máxima', label: 'Max Teaching Overload (TO)' },
+  { key: 'Desbalanceamento máximo', label: 'Max Imbalance (DELTA)' },
+  { key: 'Repetição ano máxima', label: 'Max Discipline Repetition (DR)' },
 ];
 
 const FORM_FIELDS: FormField[] = [
@@ -21,17 +22,18 @@ const FORM_FIELDS: FormField[] = [
   { key: 'Abreviação', label: 'Alias', placeholder: 'JOAO' },
   { key: 'Ativo semestre 1', label: 'Active S1', type: 'select', options: [0, 1] },
   { key: 'Ativo semestre 2', label: 'Active S2', type: 'select', options: [0, 1] },
-  { key: 'CH mínima semestre 1', label: 'Min WL S1', type: 'number' },
-  { key: 'CH mínima semestre 2', label: 'Min WL S2', type: 'number' },
-  { key: 'CH excedente ano máxima', label: 'Max Excess WL/yr', type: 'number' },
-  { key: 'Desbalanceamento máximo', label: 'Max Imbalance', type: 'number' },
+  { key: 'CH mínima semestre 1', label: 'Min Teaching Load S1 (STL 1)', type: 'number' },
+  { key: 'CH mínima semestre 2', label: 'Min Teaching Load S2 (STL 2)', type: 'number' },
+  { key: 'CH excedente ano máxima', label: 'Max Teaching Overload (TO)', type: 'number' },
+  { key: 'Desbalanceamento máximo', label: 'Max Imbalance (DELTA)', type: 'number' },
+  { key: 'Repetição ano máxima', label: 'Max Discipline Repetition (DR)', type: 'number' },
 ];
 
 const DEFAULT_ROW: Partial<Professor> = {
   'Nome': '', 'Abreviação': '',
   'Ativo semestre 1': 1, 'Ativo semestre 2': 1,
   'CH mínima semestre 1': 8, 'CH mínima semestre 2': 8,
-  'CH excedente ano máxima': null, 'Desbalanceamento máximo': null,
+  'CH excedente ano máxima': 4, 'Desbalanceamento máximo': 4, 'Repetição ano máxima': 2,
 };
 
 function renderCell(key: string, value: unknown): React.ReactNode {
@@ -49,7 +51,10 @@ export default function ProfessorsPage() {
   const { professors, setProfessors } = useData();
 
   return (
-    <PageShell title="Professors" description="Name, active semesters, min/max weekly workload hours, and imbalance constraints.">
+    <PageShell 
+    title="Professors" 
+    description="Name, active semesters, min/max teaching load per semester, imbalance and discipline repetition constraints."
+    >
       <ImportBar<Professor>
         onImport={rows => setProfessors(rows)}
         label="professors.csv"

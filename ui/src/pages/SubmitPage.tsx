@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Box, VStack, HStack, Heading, Text, Button,
   Spinner, Separator, Grid, GridItem,
@@ -7,35 +7,105 @@ import {
 import { Play, Download, XCircle } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { toCSV } from '@/utils/csv';
-import { buildCanTeachCSV } from '@/utils/canTeach';
+import { buildEligibilityCSV } from '@/utils/eligibility';
 import { downloadBlob } from '@/utils/download';
 import { ResultPanel } from '@/components/results/ResultPanel';
 import type { SolverResponse } from '@/types/solver';
+
+function SectionLabel({ children }: { children: ReactNode }) {
+  return (
+    <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wide" color="fg.muted" mb={2}>
+      {children}
+    </Text>
+  );
+}
+
+function Panel({ children }: { children: ReactNode }) {
+  return (
+    <Box bg="bg.subtle" border="1px solid" borderColor="border" borderRadius="md" px={4} mb={6}>
+      {children}
+    </Box>
+  );
+}
+
+type ParamInputProps = {
+  label: string;
+  hint?: string;
+  value: number;
+  onChange: (value: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  formatHint?: (value: number) => string;
+};
+
+function ParamInput({ label, hint, value, onChange, min, max, step = 1, formatHint }: ParamInputProps) {
+  return (
+    <HStack justify="space-between" align="center" py={3}>
+      <VStack align="start" gap={0}>
+        <Text fontSize="sm" fontWeight="500">{label}</Text>
+        {hint && <Text fontSize="xs" color="fg.muted">{hint}</Text>}
+      </VStack>
+      <VStack align="end" gap={1}>
+        <NumberInput.Root
+          value={String(value)}
+          onValueChange={(e) => onChange(e.valueAsNumber)}
+          min={min}
+          max={max}
+          step={step}
+          width="140px"
+        >
+          <NumberInput.Input />
+          <NumberInput.Control>
+            <NumberInput.IncrementTrigger />
+            <NumberInput.DecrementTrigger />
+          </NumberInput.Control>
+        </NumberInput.Root>
+        {formatHint && (
+          <Text fontSize="xs" color="fg.muted">{formatHint(value)}</Text>
+        )}
+      </VStack>
+    </HStack>
+  );
+}
 
 export default function SubmitPage() {
   // const SOLVER_ENDPOINT = `${import.meta.env.VITE_API_URL}/solve`;
   const SOLVER_ENDPOINT = "/api/solve";
 
-  const { professors, disciplines, classes, preferences, canTeach } = useData();
+  const { professors, disciplines, sections, preferences, eligibility } = useData();
   const [loading, setLoading] = useState(false);
-  const [solverMaxTime, setSolverMaxTime] = useState<number>(60.0);
   const [result, setResult] = useState<SolverResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [validationErrors, setValidationErrors] = useState<string[] | null>(null);
-
   const [showLogs, setShowLogs] = useState(false);
+
+  // Solver settings
+  const [solverMaxTime, setSolverMaxTime] = useState(70);
+
+  // Constraint defaults
+  const [maxTeachingOverload, setMaxTeachingOverload] = useState(4); // TO
+  const [maxImbalance, setMaxImbalance] = useState(4); // DELTA
+  const [maxDisciplineRepetition, setMaxDisciplineRepetition] = useState(2); // DR
+  const [maxPdsRepetition, setMaxPdsRepetition] = useState(2); // PDS
+
+  // Objective loosening factors: entered as the actual multiplier the solver
+  // applies, not as a percentage — obj1 is (1 − ε), obj2 is (1 + ε).
+  const [obj1LoosenFactor, setObj1LoosenFactor] = useState(0.99);
+  const [obj2LoosenFactor, setObj2LoosenFactor] = useState(1.05);
+  const [obj3LoosenFactor, setObj3LoosenFactor] = useState(2);
 
   const profKeys = professors.map(p => p.Abreviação).filter(Boolean);
   const discKeys = disciplines.map(d => d.Abreviação).filter(Boolean);
 
-  const canTeachCSV = buildCanTeachCSV(canTeach, profKeys, discKeys);
+  const eligibilityCSV = buildEligibilityCSV(eligibility, profKeys, discKeys);
 
   const datasets = [
     { label: 'Professors', csv: toCSV(professors), filename: 'professors.csv', count: professors.length },
     { label: 'Disciplines', csv: toCSV(disciplines), filename: 'disciplines.csv', count: disciplines.length },
-    { label: 'Classes', csv: toCSV(classes), filename: 'classes.csv', count: classes.length },
+    { label: 'Sections', csv: toCSV(sections), filename: 'sections.csv', count: sections.length },
     { label: 'Preferences', csv: toCSV(preferences), filename: 'preferences.csv', count: preferences.length },
-    { label: 'Can-Teach', csv: canTeachCSV, filename: 'can_teach_bin_matrix.csv', count: `${profKeys.length}×${discKeys.length}` },
+    { label: 'Eligibility', csv: eligibilityCSV, filename: 'eligibility.csv', count: `${profKeys.length}×${discKeys.length}` },
   ];
 
   const handleRun = async () => {
@@ -47,13 +117,24 @@ export default function SubmitPage() {
     try {
       const formData = new FormData();
       const toBlob = (csv: string) => new Blob([csv], { type: 'text/csv' });
-      formData.append('professors',            toBlob(toCSV(professors)),  'professors.csv');
-      formData.append('disciplines',           toBlob(toCSV(disciplines)), 'disciplines.csv');
-      formData.append('classes',               toBlob(toCSV(classes)),     'classes.csv');
-      formData.append('preferences',           toBlob(toCSV(preferences)), 'preferences.csv');
-      formData.append('can_teach_bin_matrix',  toBlob(canTeachCSV),        'can_teach_bin_matrix.csv');
+      formData.append('professors', toBlob(toCSV(professors)), 'professors.csv');
+      formData.append('disciplines', toBlob(toCSV(disciplines)), 'disciplines.csv');
+      formData.append('sections', toBlob(toCSV(sections)), 'sections.csv');
+      formData.append('preferences', toBlob(toCSV(preferences)), 'preferences.csv');
+      formData.append('eligibility', toBlob(eligibilityCSV), 'eligibility.csv');
 
-      const res = await fetch(`${SOLVER_ENDPOINT}?solver_max_time=${solverMaxTime}`, { method: "POST", body: formData });
+      const params = new URLSearchParams({
+        solver_max_time: String(solverMaxTime),
+        default_max_TO: String(maxTeachingOverload),
+        default_max_DELTA: String(maxImbalance),
+        default_max_DR: String(maxDisciplineRepetition),
+        default_max_PDS: String(maxPdsRepetition),
+        loosen_obj1: String(obj1LoosenFactor),
+        loosen_obj2: String(obj2LoosenFactor),
+        loosen_obj3: String(obj3LoosenFactor),
+      });
+
+      const res = await fetch(`${SOLVER_ENDPOINT}?${params.toString()}`, { method: "POST", body: formData });
 
       if (res.status === 422) {
         const body = await res.json();
@@ -74,38 +155,102 @@ export default function SubmitPage() {
     <Box p={6} maxW="auto">
       <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={1}>Generate Assignment</Heading>
       <Text fontSize="sm" color="fg.muted" mb={6}>
-        The optimization model will use the current datasets to generate a feasible or optimal professor assignment.
+        The optimization model will use the current datasets to generate a feasible or optimal assignment.
       </Text>
 
-      <Separator mb={5} />
+      <Separator mb={6} />
 
-      <HStack justify="space-between" align="end" my={4}>
-        <VStack align="start" gap={0}>
-          <Text fontSize="sm" fontWeight="500">Solver Max Time</Text>
-          <Text fontSize="xs" color="fg.muted">Recommended: at least 40s</Text>
-        </VStack>
-
-        <NumberInput.Root
-          value={String(solverMaxTime)}
-          onValueChange={(e) => setSolverMaxTime(e.valueAsNumber)}
+      <SectionLabel>Solver Settings</SectionLabel>
+      <Panel>
+        <ParamInput
+          label="Solver Max Time"
+          hint="Default: 70s"
+          value={solverMaxTime}
+          onChange={setSolverMaxTime}
           min={10}
-          max={300}
+          max={320}
           step={10}
-          width="140px"
-        >
-          <NumberInput.Input />
-          <NumberInput.Control>
-            <NumberInput.IncrementTrigger />
-            <NumberInput.DecrementTrigger />
-          </NumberInput.Control>
-        </NumberInput.Root>
-      </HStack>
+        />
+      </Panel>
 
-      {/* Data summary */}
-      <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wide" color="fg.muted" mb={3}>
-        Dataset Summary
-      </Text>
-      <Grid templateColumns="1fr 1fr" gap={2}>
+      <SectionLabel>Constraint Defaults</SectionLabel>
+      <Panel>
+        <ParamInput
+          label="Max Teaching Overload (TO)"
+          hint="Default: 4h"
+          value={maxTeachingOverload}
+          onChange={setMaxTeachingOverload}
+          min={0}
+          max={8}
+          step={1}
+        />
+        <Separator />
+        <ParamInput
+          label="Max Imbalance (DELTA)"
+          hint="Default: 4h"
+          value={maxImbalance}
+          onChange={setMaxImbalance}
+          min={0}
+          max={8}
+          step={1}
+        />
+        <Separator />
+        <ParamInput
+          label="Max Discipline Repetition / Year (DR)"
+          hint="Default: 2"
+          value={maxDisciplineRepetition}
+          onChange={setMaxDisciplineRepetition}
+          min={1}
+          max={4}
+          step={1}
+        />
+        <Separator />
+        <ParamInput
+          label="Max PDS Repetition / Semester (PDS)"
+          hint="Default: 2"
+          value={maxPdsRepetition}
+          onChange={setMaxPdsRepetition}
+          min={1}
+          max={4}
+          step={1}
+        />
+      </Panel>
+
+      <SectionLabel>Objective Loosening Factors</SectionLabel>
+      <Panel>
+        <ParamInput
+          label="Objective 1"
+          hint="Factor applied as 1 − ε"
+          value={obj1LoosenFactor}
+          onChange={setObj1LoosenFactor}
+          min={0}
+          max={1}
+          step={0.01}
+          formatHint={(v) => `${((1 - v) * 100).toFixed(1)}% looser`}
+        />
+        <Separator />
+        <ParamInput
+          label="Objective 2"
+          hint="Factor applied as 1 + ε"
+          value={obj2LoosenFactor}
+          onChange={setObj2LoosenFactor}
+          min={1}
+          step={0.01}
+          formatHint={(v) => `${((v - 1) * 100).toFixed(1)}% looser`}
+        />
+        <Separator />
+        <ParamInput
+          label="Objective 3"
+          hint="Absolute slack"
+          value={obj3LoosenFactor}
+          onChange={setObj3LoosenFactor}
+          min={0}
+          step={1}
+        />
+      </Panel>
+
+      <SectionLabel>Dataset Summary</SectionLabel>
+      <Grid templateColumns="1fr 1fr" gap={2} mb={6}>
         {datasets.map(d => (
           <GridItem key={d.filename}>
             <HStack
@@ -132,9 +277,9 @@ export default function SubmitPage() {
       <Button
         size="lg"
         width="100%"
-        my={5}
+        mb={5}
         colorPalette="blue"
-        onClick={handleRun} 
+        onClick={handleRun}
         disabled={loading}
       >
         {loading ? <><Spinner size="sm" /> Generating…</> : <><Play size={16} /> Generate Assignment</>}

@@ -9,7 +9,7 @@ const COLUMNS: Column<Preference>[] = [
   { key: 'Professor', label: 'Professor', primary: true },
   { key: 'Semestre', label: 'Semester', width: '70px' },
   { key: 'Disciplina', label: 'Discipline' },
-  { key: 'Turma', label: 'Class Numbr', width: '70px' },
+  { key: 'Turma', label: 'Section Number', width: '70px' },
   { key: 'Preferência', label: 'Preference', width: '130px' },
 ];
 
@@ -45,14 +45,14 @@ export default function PreferencesPage() {
     { key: 'Professor', label: 'Professor', type: 'select', options: profAbbrs },
     { key: 'Semestre', label: 'Semester', type: 'select', options: [1, 2] },
     { key: 'Disciplina', label: 'Discipline', type: 'select', options: discCodes },
-    { key: 'Turma', label: 'Class Number', type: 'number' },
+    { key: 'Turma', label: 'Section Number', type: 'number' },
     { key: 'Preferência', label: 'Preference (0–10)', type: 'number', placeholder: '10' },
   ];
 
   return (
     <PageShell 
       title="Preferences" 
-      description="Professors' preferences per class. Preference (0–10) higher = more preferred."
+      description="Professors' preferences for a given section. Preference (0–10) higher = more preferred."
     >
       <ImportBar<Preference>
         onImport={rows => setPreferences(rows)}
