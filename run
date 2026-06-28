@@ -126,11 +126,12 @@ main() {
   check_daemon
   check_env
 
-  if [[ "${1:-}" == "dev" || "${1:-}" == "--dev" ]]; then
-    COMPOSE_FILES="-f docker-compose.yaml -f docker-compose.dev.yaml"
-    info "Dev mode: layering docker-compose.dev.yaml on top of docker-compose.yaml"
-    shift
-  fi
+  # DEPRECATED
+  # if [[ "${1:-}" == "dev" || "${1:-}" == "--dev" ]]; then
+  #   COMPOSE_FILES="-f docker-compose.yaml -f docker-compose.dev.yaml"
+  #   info "Dev mode: layering docker-compose.dev.yaml on top of docker-compose.yaml"
+  #   shift
+  # fi
 
   local action="${1:-up}"
   case "$action" in

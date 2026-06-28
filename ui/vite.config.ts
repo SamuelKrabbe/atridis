@@ -1,12 +1,33 @@
-import path from 'path'
-import { defineConfig } from 'vite'
+import { visualizer } from "rollup-plugin-visualizer";
 import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+import path from 'path'
 
-// https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    visualizer({
+      open: true,
+      gzipSize: true,
+      brotliSize: true,
+    }),
+  ],
   resolve: {
     alias: { '@': path.resolve(__dirname, './src') },
+  },
+  build: {
+    target: 'es2022',
+    modulePreload: {
+      polyfill: false,
+    },
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/@chakra-ui')) return 'chakra';
+          if (id.includes('node_modules/react-dom')) return 'react';
+        },
+      },
+    },
   },
   server: {
       host: true,
@@ -14,10 +35,10 @@ export default defineConfig({
       strictPort: true,
       proxy: {
         '/api': {
-          target: 'http://api:8000',
+          target: 'http://localhost:8000',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api/, ''),
         },
       },
     },
-})
+});
