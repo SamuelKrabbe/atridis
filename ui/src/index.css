@@ -21,19 +21,23 @@ body {
 /* Matrix table */
 .matrix-wrap {
     overflow: auto;
-    max-height: 520px;
+    height: 100%;
+    width: 100%;
 }
 
 .matrix-table {
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     font-size: 0.72rem;
     white-space: nowrap;
     font-family: 'IBM Plex Mono', monospace;
+    width: 100%;
 }
 
 .matrix-table th,
 .matrix-table td {
-    border: 1px solid var(--chakra-colors-border);
+    border-right: 1px solid var(--chakra-colors-border);
+    border-bottom: 1px solid var(--chakra-colors-border);
 }
 
 .matrix-table th {
@@ -43,12 +47,15 @@ body {
     font-weight: 500;
     text-transform: uppercase;
     letter-spacing: 0.05em;
+    border-top: 1px solid var(--chakra-colors-border);
 }
 
 .matrix-table th.sticky-col {
     position: sticky;
     left: 0;
     z-index: 5;
+    background: var(--chakra-colors-bg-subtle);
+    border-left: 1px solid var(--chakra-colors-border);
 }
 
 .matrix-table thead th {
@@ -59,6 +66,7 @@ body {
 
 .matrix-table thead th.sticky-col {
     z-index: 6;
+    background: var(--chakra-colors-bg-muted); 
 }
 
 .matrix-table td.sticky-col {
@@ -68,6 +76,7 @@ body {
     font-size: 0.7rem;
     padding: 4px 7px;
     font-family: 'IBM Plex Sans', sans-serif;
+    border-left: 1px solid var(--chakra-colors-border);
 }
 
 .cell-yes {

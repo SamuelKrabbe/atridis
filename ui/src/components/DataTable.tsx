@@ -31,6 +31,7 @@ interface DataTableProps<T extends Record<string, unknown>> {
   formFields?: FormField[];
   defaultNewRow?: Partial<T>;
   emptyMessage?: string;
+  maxHeight?: string | number;
 }
 
 export function DataTable<T extends Record<string, unknown>>({
@@ -42,6 +43,7 @@ export function DataTable<T extends Record<string, unknown>>({
   formFields,
   defaultNewRow = {},
   emptyMessage = 'No data. Import a CSV or add a row.',
+  maxHeight = 'calc(100vh - 300px)',
 }: DataTableProps<T>) {
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
@@ -66,7 +68,7 @@ export function DataTable<T extends Record<string, unknown>>({
   const realIndex = (filteredIdx: number) => data.indexOf(filtered[filteredIdx]);
 
   return (
-    <Box>
+    <Box display="flex" flexDirection="column" width="100%">
       {/* Toolbar */}
       <HStack mb={3} gap={2} flexWrap="wrap">
         <InputGroup maxW="300px" startElement={<Search size={13} style={{ color: 'var(--chakra-colors-fg-muted)' }} />}>
@@ -139,9 +141,15 @@ export function DataTable<T extends Record<string, unknown>>({
         </Box>
       )}
 
-      {/* Table */}
-      <Box border="1px solid" borderColor="border" borderRadius="lg" overflow="hidden">
-        <TableScrollArea maxH="68vh">
+      {/* Table Container */}
+      <Box 
+        border="1px solid" 
+        borderColor="border" 
+        borderRadius="lg" 
+        overflow="hidden"
+        width="100%"
+      >
+        <TableScrollArea maxH={maxHeight}>
           <TableRoot size="sm" stickyHeader>
             <TableHeader>
               <TableRow bg="bg.subtle">
@@ -150,11 +158,12 @@ export function DataTable<T extends Record<string, unknown>>({
                     key={String(c.key)} width={c.width}
                     fontSize="xs" fontFamily="mono" textTransform="uppercase"
                     letterSpacing="wide" color="fg.muted" py={2}
+                    bg="bg.subtle"
                   >
                     {c.label}
                   </TableColumnHeader>
                 ))}
-                <TableColumnHeader width="40px" />
+                <TableColumnHeader width="40px" bg="bg.subtle" />
               </TableRow>
             </TableHeader>
             <TableBody>

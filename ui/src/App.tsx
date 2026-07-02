@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Box, HStack, VStack, Text, Heading, Badge,
 } from '@chakra-ui/react';
-import { Users, BookOpen, CalendarDays, Star, Grid3X3, Blocks, Play } from 'lucide-react';
+import { Users, BookOpen, CalendarDays, Star, Grid3X3, Blocks, Settings2 } from 'lucide-react';
 import '@/index.css';
 import { DataProvider } from '@/DataContext';
 import { useData } from '@/hooks/useData';
@@ -11,7 +11,7 @@ import DisciplinesPage from '@/pages/DisciplinesPage';
 import ClassesPage from '@/pages/ClassesPage';
 import PreferencesPage from '@/pages/PreferencesPage';
 import EligibilityPage from '@/pages/EligibilityPage';
-import SubmitPage from '@/pages/SubmitPage';
+import SolverSetupPage from '@/pages/SolverSetupPage';
 
 const TABS = [
   { id: 'professors', label: 'Professors', icon: Users, countKey: 'professors' as const },
@@ -19,7 +19,7 @@ const TABS = [
   { id: 'classes', label: 'Classes', icon: CalendarDays, countKey: 'classes' as const },
   { id: 'preferences', label: 'Preferences', icon: Star, countKey: 'preferences' as const },
   { id: 'eligibility', label: 'Eligibility', icon: Grid3X3, countKey: null },
-  { id: 'submit', label: 'Generate', icon: Play, countKey: null },
+  { id: 'solverSetup', label: 'Solver Setup', icon: Settings2, countKey: null },
 ] as const;
 
 type TabId = typeof TABS[number]['id'];
@@ -127,7 +127,7 @@ function Inner() {
             Data Input
           </Text>
 
-          {TABS.filter(t => t.id !== 'submit').map(tab => {
+          {TABS.filter(t => t.id !== 'solverSetup').map(tab => {
             const Icon = tab.icon;
             const count = tab.countKey ? data[tab.countKey].length : null;
             const isActive = active === tab.id;
@@ -169,16 +169,17 @@ function Inner() {
             color="bg"
             _hover={{ opacity: 0.9, transform: 'translateY(-1px)', boxShadow: 'md' }}
             _active={{ transform: 'translateY(0)' }}
-            onClick={() => setActive('submit')}
+            onClick={() => setActive('solverSetup')}
           >
-            <Play size={14} />
-            Generate
+            <Settings2 size={14} />
+            Solver Setup
           </Box>
         </Box>
 
         {/* Content */}
         <Box
           overflowY="auto"
+          maxW="1800px" 
           minH={0}
         >
           {active === 'professors'  && <ProfessorsPage />}
@@ -186,7 +187,7 @@ function Inner() {
           {active === 'classes'     && <ClassesPage />}
           {active === 'preferences' && <PreferencesPage />}
           {active === 'eligibility'    && <EligibilityPage />}
-          {active === 'submit'      && <SubmitPage />}
+          {active === 'solverSetup'      && <SolverSetupPage />}
         </Box>
       </Box>
     </Box>

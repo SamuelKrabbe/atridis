@@ -6,10 +6,10 @@ import { parseCSV, readFileAsText } from '@/utils/csv';
 import { PageShell } from '@/components/PageShell';
 import type { EligibilityMatrix } from '@/types';
 
-function buildEligibilityFromCSV(rows: Record<string, unknown>[]): EligibilityMatrix {
+function buildEligibilityFromCSV(rows: Record<string, unknown>[]) {
   const matrix: EligibilityMatrix = {};
   rows.forEach(row => {
-    const prof = (row[""]) as string;
+    const prof = row[""] as string;
     if (!prof) return;
     matrix[prof] = {};
     Object.keys(row).forEach(k => {
@@ -75,19 +75,40 @@ export default function EligibilityPage() {
           Add professors and disciplines first, or import the CSV directly.
         </Box>
       ) : (
-        <Box border="1px solid" borderColor="border" borderRadius="lg" overflow="hidden">
-          <div className="matrix-wrap">
-            <table className="matrix-table">
+        <Box 
+          border="1px solid" 
+          borderColor="border" 
+          borderRadius="lg" 
+          overflow="hidden"
+          display="flex"
+          flexDirection="column"
+          maxHeight="calc(100vh - 250px)"
+        >
+          <Box 
+            className="matrix-wrap" 
+            overflow="auto"
+            flex={1}
+            minHeight={0}
+          >
+            <table className="matrix-table" style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0 }}>
               <thead>
                 <tr>
-                  <th className="sticky-col" style={{ minWidth: 120 }}>Prof \ Disc</th>
-                  {discKeys.map(d => <th key={d}>{d}</th>)}
+                  <th className="sticky-col" style={{ minWidth: 120, position: 'sticky', top: 0, left: 0, zIndex: 3 }}>
+                    Prof \ Disc
+                  </th>
+                  {discKeys.map(d => (
+                    <th key={d} style={{ position: 'sticky', top: 0, zIndex: 2 }}>
+                      {d}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 {profKeys.map(prof => (
                   <tr key={prof}>
-                    <td className="sticky-col">{prof}</td>
+                    <td className="sticky-col" style={{ position: 'sticky', left: 0, zIndex: 1 }}>
+                      {prof}
+                    </td>
                     {discKeys.map(disc => {
                       const yes = eligibility[prof]?.[disc] === 1;
                       return (
@@ -105,7 +126,7 @@ export default function EligibilityPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Box>
         </Box>
       )}
     </PageShell>

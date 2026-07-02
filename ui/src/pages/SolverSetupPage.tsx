@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, useEffect, useRef, type ReactNode } from 'react';
 import {
   Box, VStack, HStack, Heading, Text, Button,
   Spinner, Separator, NumberInput,
@@ -8,6 +8,7 @@ import { useData } from '@/hooks/useData';
 import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
 import { ResultPanel } from '@/components/results/ResultPanel';
+import { toaster } from '@/components/ui/toaster';
 import type { SolverResponse } from '@/types/solver';
 
 function ClassLabel({ children }: { children: ReactNode }) {
@@ -67,7 +68,7 @@ function ParamInput({ label, hint, value, onChange, min, max, step = 1, formatHi
   );
 }
 
-export default function SubmitPage() {
+export default function SolverSetupPage() {
   const SOLVER_ENDPOINT = "/api/solve";
 
   const { professors, disciplines, classes, preferences, eligibility } = useData();
@@ -77,25 +78,71 @@ export default function SubmitPage() {
   const [validationErrors, setValidationErrors] = useState<string[] | null>(null);
   const [showLogs, setShowLogs] = useState(false);
 
+  // Anchor reference for the viewport scrolling target
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+
   // Solver settings
   const [solverMaxTime, setSolverMaxTime] = useState(70);
 
   // Constraint defaults
-  const [maxTeachingOverload, setMaxTeachingOverload] = useState(4); // TO
-  const [maxImbalance, setMaxImbalance] = useState(4); // DELTA
-  const [maxDisciplineRepetition, setMaxDisciplineRepetition] = useState(2); // DR
-  const [maxPdsRepetition, setMaxPdsRepetition] = useState(2); // PDS
+  const [maxTeachingOverload, setMaxTeachingOverload] = useState(4);
+  const [maxImbalance, setMaxImbalance] = useState(4);
+  const [maxDisciplineRepetition, setMaxDisciplineRepetition] = useState(2);
+  const [maxPdsRepetition, setMaxPdsRepetition] = useState(2);
 
-  // Objective loosening factors: entered as the actual multiplier the solver
-  // applies, not as a percentage — obj1 is (1 − ε), obj2 is (1 + ε).
+  // Objective loosening factors
   const [obj1LoosenFactor, setObj1LoosenFactor] = useState(0.99);
   const [obj2LoosenFactor, setObj2LoosenFactor] = useState(1.05);
   const [obj3LoosenFactor, setObj3LoosenFactor] = useState(2);
 
   const profKeys = professors.map(p => p.Abreviação).filter(Boolean);
   const discKeys = disciplines.map(d => d.Abreviação).filter(Boolean);
-
   const eligibilityCSV = buildEligibilityCSV(eligibility, profKeys, discKeys);
+
+  const scrollToBottom = () => {
+    setTimeout(() => {
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+  };
+
+  useEffect(() => {
+    if (result) {
+      toaster.create({
+        title: "Assignment Completed!",
+        description: "The optimization system generated your assignment.",
+        type: "success",
+        duration: 3000,
+        closable: true,
+      });
+      scrollToBottom();
+    }
+  }, [result]);
+
+  useEffect(() => {
+    if (validationErrors && validationErrors.length > 0) {
+      toaster.create({
+        title: "Validation Failure",
+        description: "Please reconcile errors found in data files before resubmitting.",
+        type: "error",
+        duration: 3000,
+        closable: true,
+      });
+      scrollToBottom();
+    }
+  }, [validationErrors]);
+
+  useEffect(() => {
+    if (error) {
+      toaster.create({
+        title: "Solver System Error",
+        description: error,
+        type: "error",
+        duration: 3000,
+        closable: true,
+      });
+      scrollToBottom();
+    }
+  }, [error]);
 
   const handleRun = async () => {
     setLoading(true);
@@ -141,10 +188,10 @@ export default function SubmitPage() {
   };
 
   return (
-    <Box p={6} maxW="auto">
-      <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={1}>Generate Assignment</Heading>
+    <Box px={6} py={3} maxW="1800px">
+      <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={1}>Solver Setup</Heading>
       <Text fontSize="sm" color="fg.muted" mb={6}>
-        The optimization model will use the current datasets to generate a feasible or optimal assignment.
+        Configure your default values and objective factors, then run the solver.
       </Text>
 
       <Separator mb={6} />
@@ -237,12 +284,15 @@ export default function SubmitPage() {
         size="lg"
         width="100%"
         mb={5}
-        colorPalette="blue"
+        colorPalette="green"
         onClick={handleRun}
         disabled={loading}
       >
-        {loading ? <><Spinner size="sm" /> Generating…</> : <><Play size={16} /> Generate Assignment</>}
+        {loading ? <><Spinner size="sm" /> Running…</> : <><Play size={16} /> Run</>}
       </Button>
+
+      {/* Target points anchor right here above conditional panels */}
+      <div ref={bottomRef} style={{ paddingBottom: '1px' }} />
 
       {result && (
         <ResultPanel result={result} showLogs={showLogs} onToggleLogs={() => setShowLogs(prev => !prev)} />
