@@ -6,7 +6,7 @@ class Constants:
     DISC_NAME: str = "Nome"
     DISC_ALIAS: str = "Abreviação"
     DISC_H: str = "CH"
-    DISC_NUM_SECTIONS: str = "No. turmas semestre"
+    DISC_NUM_CLASSES: str = "No. turmas semestre"
 
     PROF_NAME: str = "Nome"
     PROF_ALIAS: str = "Abreviação"
@@ -16,15 +16,15 @@ class Constants:
     PROF_MAX_DELTA: str = "Desbalanceamento máximo"
     PROF_MAX_DR: str = "Repetição ano máxima"
 
-    SECTION_SEM: str = "Semestre"
-    SECTION_DISC: str = "Disciplina"
-    SECTION_NUM: str = "Turma"
-    SECTION_PREASSIGNED: str = "Professor pré-atribuído"
+    CLASS_SEM: str = "Semestre"
+    CLASS_DISC: str = "Disciplina"
+    CLASS_NUM: str = "Turma"
+    CLASS_PREASSIGNED: str = "Professor pré-atribuído"
 
     PREF_PROF: str = "Professor"
     PREF_SEM: str = "Semestre"
     PREF_DISC: str = "Disciplina"
-    PREF_SECTION_NUM: str = "Turma"
+    PREF_CLASS_NUM: str = "Turma"
     PREF_VALUE: str = "Preferência"
 
     WEIGHT_MAX: int = 10

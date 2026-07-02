@@ -92,7 +92,7 @@ async def solve(
 
     professors: UploadFile = File(...),
     disciplines: UploadFile = File(...),
-    sections: UploadFile = File(...),
+    classes: UploadFile = File(...),
     preferences: UploadFile = File(...),
     eligibility: UploadFile = File(...),
 ) -> dict[str, Any]:
@@ -105,19 +105,19 @@ async def solve(
         (
             profs_bytes,
             discs_bytes,
-            sections_bytes,
+            classes_bytes,
             prefs_bytes,
             eligibility_bytes,
         ) = await asyncio.gather(
             professors.read(),
             disciplines.read(),
-            sections.read(),
+            classes.read(),
             preferences.read(),
             eligibility.read(),
         )
         profs_df: pd.DataFrame = pd.read_csv(BytesIO(profs_bytes))
         discs_df: pd.DataFrame = pd.read_csv(BytesIO(discs_bytes))
-        sections_df: pd.DataFrame = pd.read_csv(BytesIO(sections_bytes))
+        classes_df: pd.DataFrame = pd.read_csv(BytesIO(classes_bytes))
         prefs_df: pd.DataFrame = pd.read_csv(BytesIO(prefs_bytes))
         eligibility_df: pd.DataFrame = pd.read_csv(
             BytesIO(eligibility_bytes),
@@ -132,7 +132,7 @@ async def solve(
 
             profs=profs_df,
             discs=discs_df,
-            sections=sections_df,
+            classes=classes_df,
             prefs=prefs_df,
             eligibility=eligibility_df,
         )

@@ -50,15 +50,15 @@ class TCCModel:
         self._solved_successfully = False
         self.final_status = "Model has not been solved yet."
         self.metrics = {"solver_max_time": round(solver_max_time, 2)}
-        self.metrics["loosen_obj1"] = round(loosen_obj1, 2)
-        self.metrics["loosen_obj2"] = round(loosen_obj2, 2)
+        self.metrics["loosen_obj1"] = round((1 - loosen_obj1) * 100, 2)
+        self.metrics["loosen_obj2"] = round((1 - loosen_obj2) * 100, 2)
         self.metrics["loosen_obj3"] = loosen_obj3
 
         self._logger.header("Initializing Optimization Solver")
 
-        if solver_max_time < 70.0 or solver_max_time > 320.0:
+        if solver_max_time < 70.0:
             self._logger.log(
-                    "For best results, the max solver time should be between 70s and 320s.", 
+                    "For best results, the max solver time should be at least 70s.", 
                     level="WARN"
                     )
         
@@ -189,22 +189,22 @@ class TCCModel:
         solver: CpSolver = self._solver
         results: list[dict[str, Any]] = []
 
-        for section_id in data.sections.index:
-            section_num, disc_id, semester = data.id_to_section[section_id]
+        for class_id in data.classes.index:
+            class_num, disc_id, semester = data.id_to_class[class_id]
             disc_alias: str = data.id_to_disc[disc_id]
 
             for prof_id in data.profs.index:
-                if (section_id, prof_id) in self.x \
-                and solver.value(self.x[section_id, prof_id]) == 1:
+                if (class_id, prof_id) in self.x_cp \
+                and solver.value(self.x_cp[class_id, prof_id]) == 1:
                     results.append({
                         "Semester": semester,
                         "Discipline": disc_alias,
-                        "Section Number": section_num,
+                        "Class Number": class_num,
                         "Professor": data.id_to_prof[prof_id]
                     })
 
         df: pd.DataFrame = pd.DataFrame(results)
-        return df.sort_values(by=["Semester", "Discipline", "Section Number"])
+        return df.sort_values(by=["Semester", "Discipline", "Class Number"])
 
     def get_global_results_df(self) -> pd.DataFrame:
         solver: CpSolver = self._solver
@@ -222,13 +222,24 @@ class TCCModel:
 
         report_data: dict[str, list[Any]] = {
             "Metric": [
-                "Solver max time (global)",
-                "Max time obj 1", "Max time obj 2", "Max time obj 3", "Max time obj 4",
-                "Solver total time (internal)", "Total execution time", 
-                "Execution time obj 1", "Execution time obj 2", "Execution time obj 3", "Execution time obj 4",
-                "Max weight (W_max)", "Min weight (W_min)", 
-                "Max disciplines (N_max)", "Min disciplines (N_min)",
-                "Loosen Factor obj 1", "Loosen Factor obj 2", "Loosen Factor obj 3",
+                "Solver max time (global) [s]",
+                "Max time obj 1 [s]",
+                "Max time obj 2 [s]",
+                "Max time obj 3 [s]",
+                "Max time obj 4 [s]",
+                "Solver total time (internal) [s]",
+                "Total execution time [s]",
+                "Execution time obj 1 [s]",
+                "Execution time obj 2 [s]",
+                "Execution time obj 3 [s]",
+                "Execution time obj 4 [s]",
+                "Max weight (W_max)",
+                "Min weight (W_min)",
+                "Max disciplines (N_max)",
+                "Min disciplines (N_min)",
+                "Loosen Factor obj 1 [%]",
+                "Loosen Factor obj 2 [%]",
+                "Loosen Factor obj 3",
                 "Result obj 1 (Global satisfaction)",
                 "Result obj 2 (Satisfaction balance)",
                 "Result obj 3 (Global fragmentation)",
@@ -270,17 +281,17 @@ class TCCModel:
         for prof_id in data.profs.index:
             prof_alias: str = data.id_to_prof[prof_id]
             
-            min_STL_1: int = data.STL_min_pm[prof_id, 1]
-            min_STL_2: int = data.STL_min_pm[prof_id, 2]
+            min_STL_1: int = data.STL_min_ps[prof_id, 1]
+            min_STL_2: int = data.STL_min_ps[prof_id, 2]
             min_ATL: int = data.ATL_min_p[prof_id]
             max_DELTA: int = data.DELTA_max_p[prof_id]
             max_TO: int = data.TO_max_p[prof_id]
             total_ATL: int = min_ATL + max_TO
             
-            assigned_STL_1: int = solver.value(self.STL_pm[prof_id, 1]) \
-                    if (prof_id, 1) in self.STL_pm else 0
-            assigned_STL_2: int = solver.value(self.STL_pm[prof_id, 2]) \
-                    if (prof_id, 2) in self.STL_pm else 0
+            assigned_STL_1: int = solver.value(self.STL_ps[prof_id, 1]) \
+                    if (prof_id, 1) in self.STL_ps else 0
+            assigned_STL_2: int = solver.value(self.STL_ps[prof_id, 2]) \
+                    if (prof_id, 2) in self.STL_ps else 0
             assigned_total_ATL: int = solver.value(self.ATL_p[prof_id]) \
                     if prof_id in self.ATL_p else 0
             
@@ -294,7 +305,7 @@ class TCCModel:
                     if prof_id in self.W_p else 0.0
 
             results.append({
-                "prof": prof_alias,
+                "Professor": prof_alias,
                 "Max Imbalance": max_DELTA,
                 "Min Semester 1 Teaching Load": min_STL_1,
                 "Min Semester 2 Teaching Load": min_STL_2,
@@ -321,19 +332,19 @@ class TCCModel:
         for prof_id in data.profs.index:
             prof_alias: str = data.id_to_prof[prof_id]
             
-            for section_id in data.sections.index:
-                if (section_id, prof_id) in self.x \
-                and solver.value(self.x[section_id, prof_id]) == 1:
-                    section_num, disc_id, semester = data.id_to_section[section_id]
+            for class_id in data.classes.index:
+                if (class_id, prof_id) in self.x_cp \
+                and solver.value(self.x_cp[class_id, prof_id]) == 1:
+                    class_num, disc_id, semester = data.id_to_class[class_id]
                     disc_alias: str = data.id_to_disc[disc_id]
                     disc_h: int = data.H_d[disc_id]
-                    weight: int = data.W_tp[section_id, prof_id]
+                    weight: int = data.W_cp[class_id, prof_id]
 
                     pref_series: pd.Series = data.prefs.loc[
                         (data.prefs[Constants.PREF_PROF] == prof_alias)
                         & (data.prefs[Constants.PREF_SEM] == semester)
                         & (data.prefs[Constants.PREF_DISC] == disc_alias)
-                        & (data.prefs[Constants.PREF_SECTION_NUM] == section_num),
+                        & (data.prefs[Constants.PREF_CLASS_NUM] == class_num),
                         Constants.PREF_VALUE
                     ]
 
@@ -343,7 +354,7 @@ class TCCModel:
                             f"{prof_alias=}, "
                             f"{semester=}, "
                             f"{disc_alias=}, "
-                            f"{section_num=}"
+                            f"{class_num=}"
                         )
 
                     pref: int | None = (
@@ -356,14 +367,14 @@ class TCCModel:
                         "Professor": prof_alias,
                         "Semester": semester,
                         "Discipline": disc_alias,
-                        "Section Number": section_num,
+                        "Class Number": class_num,
                         "Discipline Contact Hours (H_d)": disc_h,
-                        "Weight (W_tp)": weight,
+                        "Weight (W_cp)": weight,
                         "Preference": pref
                     })
 
         df: pd.DataFrame = pd.DataFrame(results)
-        return df.sort_values(by=["Professor", "Semester", "Discipline", "Section Number"])
+        return df.sort_values(by=["Professor", "Semester", "Discipline", "Class Number"])
 
     # === EXPORTERS & PRINTERS ===
 
@@ -404,15 +415,15 @@ class TCCModel:
         model: CpModel = self._model
 
         # === Decision Variables ===
-        self.x: dict[tuple[Any, Any], IntVar] = {}
+        self.x_cp: dict[tuple[Any, Any], IntVar] = {}
 
         # === Auxiliary Variables ===
-        self.y: dict[tuple[Any, Any], IntVar] = {}
+        self.y_pd: dict[tuple[Any, Any], IntVar] = {}
 
         # === Derived Variables ===
 
         # Assigned Semester Teaching Load
-        self.STL_pm: dict[tuple[Any, Any], IntVar] = {}
+        self.STL_ps: dict[tuple[Any, Any], IntVar] = {}
 
         # Assigned Annual Teaching Load
         self.ATL_p: dict[Any, IntVar] = {}
@@ -430,7 +441,7 @@ class TCCModel:
         self.W_p: dict[Any, IntVar] = {}
 
         # Because of CP-SAT we have to scale so we don't lose precision
-        W_p_num_upper_bound_scaled: int = Constants.WEIGHT_MAX * len(data.sections) * self.SCALE
+        W_p_num_upper_bound_scaled: int = Constants.WEIGHT_MAX * len(data.classes) * self.SCALE
 
         positive_ATL_profs = [p for p in data.profs.index if data.ATL_min_p[p] > 0]
         if not positive_ATL_profs:
@@ -440,52 +451,52 @@ class TCCModel:
             W_p_num_upper_bound_scaled // data.ATL_min_p[p] for p in positive_ATL_profs
         )
 
-        sections_by_semester: dict[int, list[int]] = defaultdict(list)
-        for section_id, semester in data.m_t.items():
-            sections_by_semester[semester].append(section_id)
+        classes_by_semester: dict[int, list[int]] = defaultdict(list)
+        for class_id, semester in data.s_c.items():
+            classes_by_semester[semester].append(class_id)
 
-        def weighted_H(section_ids: list[int], prof_id: int) -> int:
+        def weighted_H(class_ids: list[int], prof_id: int) -> int:
             return sum(
-                data.H_d[data.d_t[section_id]]
-                for section_id in section_ids
-                if data.W_tp.get((section_id, prof_id), 0) > Constants.WEIGHT_ZERO
+                data.H_d[data.d_c[class_id]]
+                for class_id in class_ids
+                if data.W_cp.get((class_id, prof_id), 0) > Constants.WEIGHT_ZERO
             )
 
         for prof_id in data.profs.index:
-            total_possible_ATL: int = weighted_H(list(data.sections.index), prof_id)
+            total_possible_ATL: int = weighted_H(list(data.classes.index), prof_id)
 
-            for section_id in data.sections.index:
-            #   self.x[section_id, prof_id] = model.new_bool_var(f"x[{section_id}, {prof_id}]")
+            for class_id in data.classes.index:
+            #   self.x_cp[class_id, prof_id] = model.new_bool_var(f"x_cp[{class_id}, {prof_id}]")
 
                 # This condition replaces (R2)
-                if data.W_tp.get((section_id, prof_id), 0) > Constants.WEIGHT_ZERO:
-                    self.x[section_id, prof_id] = model.new_bool_var(f"x[{section_id}, {prof_id}]")
+                if data.W_cp.get((class_id, prof_id), 0) > Constants.WEIGHT_ZERO:
+                    self.x_cp[class_id, prof_id] = model.new_bool_var(f"x_cp[{class_id}, {prof_id}]")
 
             for disc_id in data.discs.index:
-                self.y[prof_id, disc_id] = model.new_bool_var(f"y[{prof_id}, {disc_id}]")
+                self.y_pd[prof_id, disc_id] = model.new_bool_var(f"y_pd[{prof_id}, {disc_id}]")
 
             for semester in data.semesters:
-                section_ids: list[int] = sections_by_semester[semester]
-                total_possible_STL: int = weighted_H(section_ids, prof_id)
+                class_ids: list[int] = classes_by_semester[semester]
+                total_possible_STL: int = weighted_H(class_ids, prof_id)
 
-                self.STL_pm[prof_id, semester] = model.new_int_var(
+                self.STL_ps[prof_id, semester] = model.new_int_var(
                         0, 
                         total_possible_STL, 
-                        f"STL_pm[{prof_id}, {semester}]"
+                        f"STL_ps[{prof_id}, {semester}]"
                         )
                 model.add(
-                    self.STL_pm[prof_id, semester] == sum(
-                        data.H_d[data.d_t[section_id]] * self.x[section_id, prof_id]
-                        for section_id in data.sections.index
-                        if data.m_t[section_id] == semester 
-                        and (section_id, prof_id) in self.x
+                    self.STL_ps[prof_id, semester] == sum(
+                        data.H_d[data.d_c[class_id]] * self.x_cp[class_id, prof_id]
+                        for class_id in data.classes.index
+                        if data.s_c[class_id] == semester 
+                        and (class_id, prof_id) in self.x_cp
                     )
                 )
 
             self.ATL_p[prof_id] = model.new_int_var(0, total_possible_ATL, f"ATL_p[{prof_id}]")
             model.add(
                 self.ATL_p[prof_id] == sum(
-                    self.STL_pm[prof_id, semester]
+                    self.STL_ps[prof_id, semester]
                     for semester in data.semesters
                 )
             )
@@ -498,12 +509,12 @@ class TCCModel:
             model.add(self.TO_p[prof_id] == self.ATL_p[prof_id] - data.ATL_min_p[prof_id])
 
             self.DELTA_p[prof_id] = model.new_int_var(0, total_possible_ATL, f"DELTA_p[{prof_id}]")
-            model.add_abs_equality(self.DELTA_p[prof_id], self.STL_pm[prof_id, 1] - self.STL_pm[prof_id, 2])
+            model.add_abs_equality(self.DELTA_p[prof_id], self.STL_ps[prof_id, 1] - self.STL_ps[prof_id, 2])
 
             self.N_p[prof_id] = model.new_int_var(0, len(data.discs), f"N_p[{prof_id}]")
             model.add(
                 self.N_p[prof_id] == sum(
-                    self.y[prof_id, disc_id]
+                    self.y_pd[prof_id, disc_id]
                     for disc_id in data.discs.index
                 )
             )
@@ -516,9 +527,9 @@ class TCCModel:
                         )
                 model.add(
                     numerator_scaled == self.SCALE * sum(
-                        data.W_tp[section_id, prof_id] * self.x[section_id, prof_id]
-                        for section_id in data.sections.index
-                        if (section_id, prof_id) in self.x
+                        data.W_cp[class_id, prof_id] * self.x_cp[class_id, prof_id]
+                        for class_id in data.classes.index
+                        if (class_id, prof_id) in self.x_cp
                     )
                 )
 
@@ -551,19 +562,19 @@ class TCCModel:
         data: Data = self._data
         model: CpModel = self._model
 
-        # (R1) Single Assignment per Section
-        for section_id in data.sections.index:
+        # (R1) Single Assignment per class
+        for class_id in data.classes.index:
             model.add_exactly_one([
-                self.x[section_id, prof_id] 
+                self.x_cp[class_id, prof_id] 
                 for prof_id in data.profs.index
-                if (section_id, prof_id) in self.x
+                if (class_id, prof_id) in self.x_cp
                 ])
 
         for prof_id in data.profs.index:
-            # (R2) Feasibility Restriction -- replaced by condition in x_tp variable building
-            # for section_id in data.sections.index:
-            #     if data.W_tp[section_id, prof_id] == Constants.WEIGHT_ZERO:
-            #         model.add(self.x[section_id, prof_id] == 0)
+            # (R2) Feasibility Restriction -- replaced by condition in x_cp variable building
+            # for class_id in data.classes.index:
+            #     if data.W_cp[class_id, prof_id] == Constants.WEIGHT_ZERO:
+            #         model.add(self.x_cp[class_id, prof_id] == 0)
 
             # (R3) Min Annual Teaching Load
             model.add(self.ATL_p[prof_id] >= data.ATL_min_p[prof_id])
@@ -572,22 +583,22 @@ class TCCModel:
             model.add(self.TO_p[prof_id] <= data.TO_max_p[prof_id])
 
             # (R5) Imbalance Limit
-            if data.A_pm[prof_id, 1] and data.A_pm[prof_id, 2]:
+            if data.A_ps[prof_id, 1] and data.A_ps[prof_id, 2]:
                 model.add(self.DELTA_p[prof_id] <= data.DELTA_max_p[prof_id])
 
             # (R6) Determination of Discipline Assignment
             for disc_id in data.discs.index:
-                disc_sections: list[IntVar] = [
-                    self.x[section_id, prof_id] 
-                    for section_id in data.sections.index 
-                    if data.d_t[section_id] == disc_id 
-                    and (section_id, prof_id) in self.x
+                disc_classes: list[IntVar] = [
+                    self.x_cp[class_id, prof_id] 
+                    for class_id in data.classes.index 
+                    if data.d_c[class_id] == disc_id 
+                    and (class_id, prof_id) in self.x_cp
                 ]
                 
-                if disc_sections:
-                    model.add_max_equality(self.y[prof_id, disc_id], disc_sections)
+                if disc_classes:
+                    model.add_max_equality(self.y_pd[prof_id, disc_id], disc_classes)
                 else:
-                    model.add(self.y[prof_id, disc_id] == 0)
+                    model.add(self.y_pd[prof_id, disc_id] == 0)
 
             # (R7) Determining the Max and Min Weight
             if prof_id in self.valid_profs:
@@ -602,34 +613,34 @@ class TCCModel:
             PDS1_id: int = data.disc_to_id["PDS1"]
             PDS2_id: int = data.disc_to_id["PDS2"]
 
-            # (R9) Limit on the Number of PDS1 and PDS2 Sections Assigned to a Professor per Semester
+            # (R9) Limit on the Number of PDS1 and PDS2 classes Assigned to a Professor per Semester
             for semester in data.semesters:
-                PDS_sections = sum(
-                        self.x[section_id, prof_id]
-                        for section_id in data.sections.index
-                        if data.m_t[section_id] == semester
-                        and data.d_t[section_id] in (PDS1_id, PDS2_id)
-                        and (section_id, prof_id) in self.x
+                PDS_classes = sum(
+                        self.x_cp[class_id, prof_id]
+                        for class_id in data.classes.index
+                        if data.s_c[class_id] == semester
+                        and data.d_c[class_id] in (PDS1_id, PDS2_id)
+                        and (class_id, prof_id) in self.x_cp
                         )
 
-                model.add(PDS_sections <= data.PDS_max_def)
+                model.add(PDS_classes <= data.PDS_max_def)
 
-            # (R10) Limit on Discipline Sections per Professor per Year (excluding PDS1 and PDS2)
+            # (R10) Limit on Discipline classes per Professor per Year (excluding PDS1 and PDS2)
             for disc_id in data.discs.index:
                 if disc_id in (PDS1_id, PDS2_id):
                     continue
 
-                disc_sections = [
-                    self.x[section_id, prof_id]
-                    for section_id in data.sections.index
-                    if data.d_t[section_id] == disc_id
-                    and (section_id, prof_id) in self.x
+                disc_classes = [
+                    self.x_cp[class_id, prof_id]
+                    for class_id in data.classes.index
+                    if data.d_c[class_id] == disc_id
+                    and (class_id, prof_id) in self.x_cp
                 ]
 
-                model.add(sum(disc_sections) <= data.DR_max_p[prof_id])
+                model.add(sum(disc_classes) <= data.DR_max_p[prof_id])
 
     def _add_current_solution_as_hint(self) -> None:
         self._model.clear_hints()
-        for _, variable in self.x.items():
+        for _, variable in self.x_cp.items():
             self._model.add_hint(variable, self._solver.value(variable))
 

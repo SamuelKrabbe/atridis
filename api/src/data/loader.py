@@ -12,7 +12,7 @@ class IDataLoader(Protocol):
 
     profs: pd.DataFrame
     discs: pd.DataFrame
-    sections: pd.DataFrame
+    classes: pd.DataFrame
     prefs: pd.DataFrame
 
     # Binary Matrix of who is eligible to teach what
@@ -28,7 +28,7 @@ class DataLoader:
 
         profs: pd.DataFrame,
         discs: pd.DataFrame,
-        sections: pd.DataFrame,
+        classes: pd.DataFrame,
         prefs: pd.DataFrame,
         eligibility: pd.DataFrame,
         viable_solution_01: pd.DataFrame | None = None
@@ -40,7 +40,7 @@ class DataLoader:
 
         self.profs: pd.DataFrame = profs
         self.discs: pd.DataFrame = discs
-        self.sections: pd.DataFrame = sections
+        self.classes: pd.DataFrame = classes
         self.prefs: pd.DataFrame = prefs
         self.eligibility: pd.DataFrame = eligibility
         self.viable_solution_01: pd.DataFrame | None = viable_solution_01
@@ -68,7 +68,7 @@ class DataLoader:
 
             profs=pd.read_csv(data_dir / "professors.csv"),
             discs=pd.read_csv(data_dir / "disciplines.csv"),
-            sections=pd.read_csv(data_dir / "sections.csv"),
+            classes=pd.read_csv(data_dir / "classes.csv"),
             prefs=pd.read_csv(data_dir / "preferences.csv"),
             eligibility=pd.read_csv(data_dir / "eligibility.csv", index_col=0),
             viable_solution_01=pd.read_csv(data_dir / "viable_solution_01.csv"),
@@ -80,7 +80,7 @@ class DataLoader:
         default_max_DELTA: float,
         default_max_DR: int
         ) -> None:
-        for attr in ["discs", "sections", "prefs"]:
+        for attr in ["discs", "classes", "prefs"]:
             setattr(self, attr, getattr(self, attr).fillna(0))
 
         self.profs[Constants.PROF_MAX_TO] = (
