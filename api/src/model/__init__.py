@@ -51,7 +51,7 @@ class TCCModel:
         self.final_status = "Model has not been solved yet."
         self.metrics = {"solver_max_time": round(solver_max_time, 2)}
         self.metrics["loosen_obj1"] = round((1 - loosen_obj1) * 100, 2)
-        self.metrics["loosen_obj2"] = round((1 - loosen_obj2) * 100, 2)
+        self.metrics["loosen_obj2"] = round((loosen_obj2 - 1) * 100, 2)
         self.metrics["loosen_obj3"] = loosen_obj3
 
         self._logger.header("Initializing Optimization Solver")
@@ -317,7 +317,7 @@ class TCCModel:
                 "Assigned Semester 2 Teaching Load (STL_p2)": assigned_STL_2,
                 "Teaching Overload (TO_p)": TO_p,
                 "Assigned Total Annual Teaching Load (ATL_p)": assigned_total_ATL,
-                "Assigned Average Annual": round(assigned_total_ATL / 2.0, 2),
+                "Assigned Average Annual Teaching Load": round(assigned_total_ATL / 2.0, 2),
                 "Different disciplines (N_p)": N_p,
                 "Weight (W_p)": round(W_p, 2)
             })

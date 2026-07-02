@@ -18,7 +18,7 @@ export type Discipline = {
   "No. turmas semestre 2": number | null;
 }
 
-export type Section = {
+export type Class = {
   "Semestre": number;
   "Disciplina": string;
   "Turma": number;

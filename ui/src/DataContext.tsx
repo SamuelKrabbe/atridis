@@ -1,4 +1,4 @@
-import type { Professor, Discipline, Section, Preference, EligibilityMatrix } from '@/types';
+import type { Professor, Discipline, Class, Preference, EligibilityMatrix } from '@/types';
 import { useState, type ReactNode } from 'react';
 import { DataContext } from '@/hooks/useData';
 
@@ -7,8 +7,8 @@ export interface DataContextValue {
   setProfessors: React.Dispatch<React.SetStateAction<Professor[]>>;
   disciplines: Discipline[];
   setDisciplines: React.Dispatch<React.SetStateAction<Discipline[]>>;
-  sections: Section[];
-  setSections: React.Dispatch<React.SetStateAction<Section[]>>;
+  classes: Class[];
+  setClasses: React.Dispatch<React.SetStateAction<Class[]>>;
   preferences: Preference[];
   setPreferences: React.Dispatch<React.SetStateAction<Preference[]>>;
   eligibility: EligibilityMatrix;
@@ -17,14 +17,14 @@ export interface DataContextValue {
 
 const defaultProfessors: Professor[] = [];
 const defaultDisciplines: Discipline[] = [];
-const defaultSections: Section[] = [];
+const defaultClasses: Class[] = [];
 const defaultPreferences: Preference[] = [];
 const defaultEligibility: EligibilityMatrix = {};
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const [professors, setProfessors] = useState<Professor[]>(defaultProfessors);
   const [disciplines, setDisciplines] = useState<Discipline[]>(defaultDisciplines);
-  const [sections, setSections] = useState<Section[]>(defaultSections);
+  const [classes, setClasses] = useState<Class[]>(defaultClasses);
   const [preferences, setPreferences] = useState<Preference[]>(defaultPreferences);
   const [eligibility, setEligibility] = useState<EligibilityMatrix>(defaultEligibility);
 
@@ -32,7 +32,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     <DataContext.Provider value={{
       professors, setProfessors,
       disciplines, setDisciplines,
-      sections, setSections,
+      classes, setClasses,
       preferences, setPreferences,
       eligibility, setEligibility,
     }}>

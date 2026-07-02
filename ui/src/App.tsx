@@ -8,17 +8,15 @@ import { DataProvider } from '@/DataContext';
 import { useData } from '@/hooks/useData';
 import ProfessorsPage from '@/pages/ProfessorsPage';
 import DisciplinesPage from '@/pages/DisciplinesPage';
-import SectionsPage from '@/pages/SectionsPage';
+import ClassesPage from '@/pages/ClassesPage';
 import PreferencesPage from '@/pages/PreferencesPage';
 import EligibilityPage from '@/pages/EligibilityPage';
 import SubmitPage from '@/pages/SubmitPage';
 
-// const API_URL = import.meta.env.VITE_API_URL;
-
 const TABS = [
   { id: 'professors', label: 'Professors', icon: Users, countKey: 'professors' as const },
   { id: 'disciplines', label: 'Disciplines', icon: BookOpen, countKey: 'disciplines' as const },
-  { id: 'sections', label: 'Sections', icon: CalendarDays, countKey: 'sections' as const },
+  { id: 'classes', label: 'Classes', icon: CalendarDays, countKey: 'classes' as const },
   { id: 'preferences', label: 'Preferences', icon: Star, countKey: 'preferences' as const },
   { id: 'eligibility', label: 'Eligibility', icon: Grid3X3, countKey: null },
   { id: 'submit', label: 'Generate', icon: Play, countKey: null },
@@ -33,7 +31,6 @@ function Inner() {
 
   useEffect(() => {
     async function checkAPIHealth() {
-      // const url = `${API_URL}/health`;
       const url = "/api/health";
       try {
         const resp = await fetch(url, { method: 'GET' });
@@ -186,7 +183,7 @@ function Inner() {
         >
           {active === 'professors'  && <ProfessorsPage />}
           {active === 'disciplines' && <DisciplinesPage />}
-          {active === 'sections'     && <SectionsPage />}
+          {active === 'classes'     && <ClassesPage />}
           {active === 'preferences' && <PreferencesPage />}
           {active === 'eligibility'    && <EligibilityPage />}
           {active === 'submit'      && <SubmitPage />}
