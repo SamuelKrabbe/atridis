@@ -13,3 +13,24 @@ export type SolverResponse = {
     distribution_results: Content;
   };
 };
+
+export interface PydanticValidationError {
+  loc: (string | number)[];
+  msg: string;
+  type: string;
+}
+
+export interface CustomDataValidationErrorDetail {
+  message: string;
+  errors: string[];
+}
+
+// The 'detail' field can take 3 distinct shapes
+export type FastApiErrorDetail =
+  | string
+  | CustomDataValidationErrorDetail
+  | PydanticValidationError[];
+
+export interface FastApiErrorResponse {
+  detail: FastApiErrorDetail;
+}

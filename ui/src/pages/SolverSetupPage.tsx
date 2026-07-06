@@ -9,7 +9,7 @@ import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
 import { ResultPanel } from '@/components/results/ResultPanel';
 import { toaster } from '@/components/ui/toaster';
-import type { SolverResponse } from '@/types/solver';
+import type { FastApiErrorResponse, SolverResponse } from '@/types/solver';
 
 function ClassLabel({ children }: { children: ReactNode }) {
   return (
@@ -23,6 +23,35 @@ function Panel({ children }: { children: ReactNode }) {
   return (
     <Box bg="bg.subtle" border="1px solid" borderColor="border" borderRadius="md" px={4} mb={6}>
       {children}
+    </Box>
+  );
+}
+
+type ErrorBannerProps = {
+  title: string;
+  children: ReactNode;
+};
+
+function ErrorBanner({ title, children }: ErrorBannerProps) {
+  return (
+    <Box 
+      my={4} 
+      border="1px solid" 
+      borderColor="red.300" 
+      borderRadius="md" 
+      overflow="hidden"
+      role="alert" 
+      aria-live="assertive"
+    >
+      <HStack px={3} py={2} bg="red.subtle" borderBottom="1px solid" borderColor="red.200">
+        <XCircle size={15} className="text-red-500 shrink-0" />
+        <Text fontSize="xs" fontWeight="600" color="red.600" letterSpacing="tight">
+          {title}
+        </Text>
+      </HStack>
+      <Box p={3} bg="bg.panel">
+        {children}
+      </Box>
     </Box>
   );
 }
@@ -170,14 +199,55 @@ export default function SolverSetupPage() {
         loosen_obj3: String(obj3LoosenFactor),
       });
 
-      const res = await fetch(`${SOLVER_ENDPOINT}?${params.toString()}`, { method: "POST", body: formData });
+      const res = await fetch(`${SOLVER_ENDPOINT}?${params.toString()}`, { 
+        method: "POST", 
+        body: formData 
+      });
 
-      if (res.status === 422) {
-        const body = await res.json();
-        setValidationErrors(body.detail.errors as string[]);
-        return;
+      if (!res.ok) {
+        let errorPayload: FastApiErrorResponse;
+        try {
+          errorPayload = await res.json();
+        } catch {
+          throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+        }
+
+        const detail = errorPayload.detail;
+
+        // Case 1: Custom DataValidationError (422)
+        if (
+          res.status === 422 && 
+          detail && 
+          typeof detail === 'object' && 
+          'errors' in detail
+        ) {
+          setValidationErrors(detail.errors);
+          return;
+        }
+
+        // Case 2: Standard FastAPI Pydantic Validation Error (422)
+        if (res.status === 422 && Array.isArray(detail)) {
+          const pydanticErrors = detail.map(
+            (err) => `${err.loc.join(" -> ")}: ${err.msg}`
+          );
+          setValidationErrors(pydanticErrors);
+          return;
+        }
+
+        // Case 3: ModelStateError (409) or Custom 500 string
+        if (typeof detail === "string") {
+          throw new Error(detail);
+        }
+
+        // Fallback for unexpected structured objects
+        const fallbackMessage = 
+          detail && typeof detail === 'object' && 'message' in detail
+            ? detail.message 
+            : `An unexpected error occurred (HTTP ${res.status})`;
+
+        throw new Error(fallbackMessage);
       }
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+
       const data: SolverResponse = await res.json();
       setResult(data);
     } catch (e: unknown) {
@@ -299,32 +369,36 @@ export default function SolverSetupPage() {
       )}
 
       {validationErrors && validationErrors.length > 0 && (
-        <Box mt={4} border="1px solid" borderColor="red.300" borderRadius="md" overflow="hidden">
-          <HStack px={3} py={2} bg="red.subtle">
-            <XCircle size={14} color="var(--chakra-colors-red-500)" />
-            <Text fontSize="xs" fontWeight="600" color="red.500">
-              Found {validationErrors.length} issue{validationErrors.length > 1 ? "s" : ""} in your data
-            </Text>
-          </HStack>
-          <VStack align="stretch" gap={1} p={3}>
+        <ErrorBanner 
+          title={`Found ${validationErrors.length} issue${validationErrors.length > 1 ? "s" : ""} in your data`}
+        >
+          <VStack align="stretch" gap={1.5}>
             {validationErrors.map((msg, i) => (
               <HStack key={i} align="start" gap={2}>
-                <Text fontSize="xs" color="red.400">•</Text>
-                <Text fontSize="xs" color="red.400">{msg}</Text>
+                <Text fontSize="xs" color="red.500" fontWeight="bold" lineHeight="tall">
+                  •
+                </Text>
+                <Text fontSize="xs" color="fg.error" flex="1" lineHeight="tall">
+                  {msg}
+                </Text>
               </HStack>
             ))}
           </VStack>
-        </Box>
+        </ErrorBanner>
       )}
 
       {error && (
-        <Box mt={4} border="1px solid" borderColor="red.300" borderRadius="md" overflow="hidden">
-          <HStack px={3} py={2} bg="red.subtle">
-            <XCircle size={14} color="var(--chakra-colors-red-500)" />
-            <Text fontSize="xs" fontWeight="600" color="red.500">Error</Text>
-          </HStack>
-          <Box p={3} fontFamily="mono" fontSize="xs" color="red.400">{error}</Box>
-        </Box>
+        <ErrorBanner title="Solver System Error">
+          <Text 
+            fontFamily="mono" 
+            fontSize="xs" 
+            color="fg.error" 
+            whiteSpace="pre-wrap" 
+            wordBreak="break-word"
+          >
+            {error}
+          </Text>
+        </ErrorBanner>
       )}
     </Box>
   );

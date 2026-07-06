@@ -7,6 +7,10 @@ from src.data.constants import Constants
 from src.data.loader import IDataLoader
 
 class Data:
+    """
+    Loads raw scheduling data and derives all indexes and parameters used by the solver.
+    """
+
     def __init__(self, loader: IDataLoader) -> None:
         self._loader: IDataLoader = loader
 
@@ -21,16 +25,66 @@ class Data:
         self._build_params()
         self._validate_data()
 
-    def _build_indexes(self) -> None:
-        loader: IDataLoader = self._loader
+    @staticmethod
+    def _validate_unique_rows(
+        df: pd.DataFrame, 
+        subset: list[str], 
+        entity_name: str
+    ) -> None:
+        """
+        Uses Pandas to find duplicate rows based on a subset of columns.
+        Raises an error with exact CSV line numbers (assuming Line 1 is header).
+        """
 
+        # keep=False flags ALL occurrences of a duplicate
+        dup_mask = df.duplicated(subset=subset, keep=False)
+        
+        if not dup_mask.any():
+            return
+
+        duplicates_df = df[dup_mask]
+        errors: list[str] = []
+
+        for key, group in duplicates_df.groupby(subset, observed=False):
+            # Map 0-based DataFrame index to 1-based CSV line numbers (Index 0 = Line 2)
+            lines = [str(idx + 2) for idx in group.index]
+            
+            key_str = f"({', '.join(map(str, key))})" if isinstance(key, tuple) else str(key)
+            
+            errors.append(
+                f"Duplicate {entity_name} '{key_str}' found on CSV lines: {', '.join(lines)}"
+            )
+
+        if errors:
+            raise DataValidationError(errors)
+
+    def _build_indexes(self) -> None:
+        """
+        Builds id<->alias lookup tables for profs, discs, 
+        and classes, plus the professor preference map.
+        """
+
+        loader: IDataLoader = self._loader
         self.semesters: list[int] = [1, 2]
+
+        self._validate_unique_rows(
+            loader.profs, [Constants.PROF_ALIAS], "professor alias"
+        )
+        self._validate_unique_rows(
+            loader.discs, [Constants.DISC_ALIAS], "discipline alias"
+        )
 
         self.id_to_prof: dict[int, str] = loader.profs[Constants.PROF_ALIAS].to_dict()
         self.id_to_disc: dict[int, str] = loader.discs[Constants.DISC_ALIAS].to_dict()
 
         self.prof_to_id: dict[str, int] = {v: k for k, v in self.id_to_prof.items()}
         self.disc_to_id: dict[str, int] = {v: k for k, v in self.id_to_disc.items()}
+
+        self._validate_unique_rows(
+            loader.classes, 
+            [Constants.CLASS_NUM, Constants.CLASS_DISC, Constants.CLASS_SEM], 
+            "class (num, discipline, semester)"
+        )
 
         self.id_to_class: dict[int, tuple[int, int, int]] = {
             class_id: (
@@ -59,6 +113,17 @@ class Data:
             if prof_alias != 0 and prof_alias in self.prof_to_id
         }
 
+        self._validate_unique_rows(
+            loader.prefs,
+            [
+                Constants.PREF_PROF, 
+                Constants.PREF_SEM, 
+                Constants.PREF_DISC, 
+                Constants.PREF_CLASS_NUM
+            ],
+            "professor preference (prof, semester, discipline, class)"
+        )
+
         self.prof_pref: dict[tuple[int, int], int] = {
             (
                 self.prof_to_id[prof_name], 
@@ -76,6 +141,11 @@ class Data:
         }
 
     def _build_params(self) -> None:
+        """
+        Derives all solver parameters (capacities, loads, eligibility, assignment weights) 
+        from the raw data and indexes.
+        """
+
         loader: IDataLoader = self._loader
 
         # TO^(max)_def ∈ N – maximum annual teaching overload [default]
@@ -226,98 +296,103 @@ class Data:
                 self.W_cp[(class_id, prof_id)] = weight
 
     def _validate_data(self) -> None:
-            loader: IDataLoader = self._loader
-            errors: list[str] = []
+        """
+        Runs validation checks (V1-V5) on the built parameters 
+        to catch infeasible or contradictory input data early.
+        """
 
-            classes_by_semester: dict[int, list[int]] = defaultdict(list)
-            for class_id, semester in self.s_c.items():
-                classes_by_semester[semester].append(class_id)
+        loader: IDataLoader = self._loader
+        errors: list[str] = []
 
-            def weighted_H(class_ids: list[int], prof_id: int) -> int:
-                return sum(
-                    self.H_d[self.d_c[class_id]]
-                    for class_id in class_ids
-                    if self.W_cp.get((class_id, prof_id), 0) > Constants.WEIGHT_ZERO
-                )
+        classes_by_semester: dict[int, list[int]] = defaultdict(list)
+        for class_id, semester in self.s_c.items():
+            classes_by_semester[semester].append(class_id)
 
-            total_min_ATL: int = sum(self.ATL_min_p.values())
-            total_disc_h: int = sum(
-                self.H_d[self.d_c[class_id]] 
-                for class_id in loader.classes.index
+        def weighted_H(class_ids: list[int], prof_id: int) -> int:
+            return sum(
+                self.H_d[self.d_c[class_id]]
+                for class_id in class_ids
+                if self.W_cp.get((class_id, prof_id), 0) > Constants.WEIGHT_ZERO
             )
 
-            # (V1) Total Minimum Annual Teaching Load vs Total Available Contact Hours
-            # Verifies that the total required minimum annual teaching load of all professors 
-            # is less than or equal to the total contact hours offered across all classes.
-            if total_min_ATL > total_disc_h:
+        total_min_ATL: int = sum(self.ATL_min_p.values())
+        total_disc_h: int = sum(
+            self.H_d[self.d_c[class_id]] 
+            for class_id in loader.classes.index
+        )
+
+        # (V1) Total Minimum Annual Teaching Load vs Total Available Contact Hours
+        # Verifies that the total required minimum annual teaching load of all professors 
+        # is less than or equal to the total contact hours offered across all classes.
+        if total_min_ATL > total_disc_h:
+            errors.append(
+                f"Validation (V1) Failed: Total minimum annual teaching load of all professors "
+                f"({total_min_ATL} hrs) exceeds the total contact hours of all classes "
+                f"({total_disc_h} hrs). The system is under-demanded."
+            )
+
+        # (V2) Total Contact Hours vs Total Max Potential Capacity
+        # Verifies that the total contact hours of all classes do not exceed 
+        # the absolute maximum capacity of the professors (Min ATL + Max TO).
+        total_max_TO: int = sum(self.TO_max_p.values())
+        abs_max_TL = total_min_ATL + total_max_TO
+        if total_disc_h > abs_max_TL:
+            errors.append(
+                f"Validation (V2) Failed: Total contact hours of all classes ({total_disc_h} hrs) "
+                f"exceeds the maximum possible capacity of the professors ({abs_max_TL} hrs, calculated as "
+                f"total minimum annual teaching load [{total_min_ATL} hrs] + total maximum teaching overload "
+                f"[{total_max_TO} hrs]). The system is over-demanded."
+            )
+
+        # (V3) class Assignability Check
+        # Verifies that every single class has at least one eligible professor 
+        # with an assignment weight greater than zero.
+        for class_id in loader.classes.index:
+            if not any(
+                self.W_cp.get((class_id, _prof_id), 0) > 0
+                for _prof_id in loader.profs.index
+            ):
                 errors.append(
-                    f"Verification (V1) Failed: Total minimum annual teaching load of all professors "
-                    f"({total_min_ATL} hrs) exceeds the total contact hours of all classes "
-                    f"({total_disc_h} hrs). The system is under-demanded."
+                    f"Validation (V3) Failed: class ID '{class_id}' has no eligible professor "
+                    f"with a preference weight greater than zero. It cannot be assigned."
                 )
 
-            # (V2) Total Contact Hours vs Total Max Potential Capacity
-            # Verifies that the total contact hours of all classes do not exceed 
-            # the absolute maximum capacity of the professors (Min ATL + Max TO).
-            total_max_TO: int = sum(self.TO_max_p.values())
-            abs_max_TL = total_min_ATL + total_max_TO
-            if total_disc_h > abs_max_TL:
+        for prof_id in loader.profs.index:
+            prof_alias = self.id_to_prof[prof_id]
+
+            # (V4) Individual Annual Capability Check
+            # Verifies that each professor has enough eligible classes available 
+            # (where weight > 0) to potentially fulfill their minimum annual teaching load (ATL_min).
+            total_possible_ATL = weighted_H(list(loader.classes.index), prof_id)
+            min_ATL: int = self.ATL_min_p[prof_id]
+            if min_ATL > total_possible_ATL:
                 errors.append(
-                    f"Verification (V2) Failed: Total contact hours of all classes ({total_disc_h} hrs) "
-                    f"exceeds the maximum possible capacity of the professors ({abs_max_TL} hrs, calculated as "
-                    f"total minimum annual teaching load [{total_min_ATL} hrs] + total maximum teaching overload "
-                    f"[{total_max_TO} hrs]). The system is over-demanded."
+                    f"Validation (V4) Failed: Professor '{prof_alias}' has a minimum annual teaching load "
+                    f"requirement ({min_ATL} hrs) that exceeds the total contact hours of all classes "
+                    f"they are eligible to teach ({total_possible_ATL} hrs)."
                 )
 
-            # (V3) class Assignability Check
-            # Verifies that every single class has at least one eligible professor 
-            # with an assignment weight greater than zero.
-            for class_id in loader.classes.index:
-                if not any(
-                    self.W_cp.get((class_id, _prof_id), 0) > 0
-                    for _prof_id in loader.profs.index
-                ):
+            # (V5) Individual Semester Capability Considering Max Imbalance
+            # Verifies that for each active semester, the professor's minimum semester teaching
+            # load (STL_min) minus their maximum allowed imbalance (DELTA_max) does not 
+            # exceed the total contact hours of classes available to them in that specific semester.
+            max_DELTA: int = self.DELTA_max_p[prof_id]
+            for semester, class_ids in classes_by_semester.items():
+                if not self.A_ps.get((prof_id, semester), 0):
+                    continue
+
+                total_possible_STL = weighted_H(class_ids, prof_id)
+                min_STL: int = self.STL_min_ps[prof_id, semester]
+                difference: int = min_STL - max_DELTA
+                if difference > total_possible_STL:
                     errors.append(
-                        f"Verification (V3) Failed: class ID '{class_id}' has no eligible professor "
-                        f"with a preference weight greater than zero. It cannot be assigned."
+                        f"Validation (V5) Failed: For professor '{prof_alias}' in semester {semester}, "
+                        f"the required math bound ({difference} hrs, calculated as minimum semester "
+                        f"teaching load [{min_STL} hrs] - maximum imbalance [{max_DELTA} hrs]) "
+                        f"exceeds the total contact hours of classes available for them in this "
+                        f"semester ({total_possible_STL} hrs)."
                     )
 
-            for prof_id in loader.profs.index:
-                prof_alias = self.id_to_prof[prof_id]
-
-                # (V4) Individual Annual Capability Check
-                # Verifies that each professor has enough eligible classes available 
-                # (where weight > 0) to potentially fulfill their minimum annual teaching load (ATL_min).
-                total_possible_ATL = weighted_H(list(loader.classes.index), prof_id)
-                min_ATL: int = self.ATL_min_p[prof_id]
-                if min_ATL > total_possible_ATL:
-                    errors.append(
-                        f"Verification (V4) Failed: Professor '{prof_alias}' has a minimum annual teaching load "
-                        f"requirement ({min_ATL} hrs) that exceeds the total contact hours of all classes "
-                        f"they are eligible to teach ({total_possible_ATL} hrs)."
-                    )
-
-                # (V5) Individual Semester Capability Considering Max Imbalance
-                # Verifies that for each active semester, the professor's minimum semester teaching
-                # load (STL_min) minus their maximum allowed imbalance (DELTA_max) does not 
-                # exceed the total contact hours of classes available to them in that specific semester.
-                max_DELTA: int = self.DELTA_max_p[prof_id]
-                for semester, class_ids in classes_by_semester.items():
-                    if not self.A_ps.get((prof_id, semester), 0):
-                        continue
-
-                    total_possible_STL = weighted_H(class_ids, prof_id)
-                    min_STL: int = self.STL_min_ps[prof_id, semester]
-                    difference: int = min_STL - max_DELTA
-                    if difference > total_possible_STL:
-                        errors.append(
-                            f"Verification (V5) Failed: For professor '{prof_alias}' in semester {semester}, "
-                            f"the required math bound ({difference} hrs, calculated as minimum semester "
-                            f"teaching load [{min_STL} hrs] - maximum imbalance [{max_DELTA} hrs]) "
-                            f"exceeds the total contact hours of classes available for them in this "
-                            f"semester ({total_possible_STL} hrs)."
-                        )
-
-            if errors:
-                raise DataValidationError(errors)
+        if errors:
+            raise DataValidationError(errors)
 

@@ -11,6 +11,10 @@ from src.data.constants import Constants
 from src.data import Data
 
 class TCCModel:
+    """
+    CP-SAT model that assigns classes to professors via lexicographic multi-objective optimization.
+    """
+
     EXCLUDED_PROF_TYPES: list[str] = ["SUBST", "VOLUNT", "EXTERNO"]
     SCALE: int = 100
 
@@ -30,6 +34,10 @@ class TCCModel:
     # === CORE PUBLIC PIPELINE ===
 
     def build(self) -> None:
+        """
+        Builds all model variables and constraints.
+        """
+
         self._build_variables()
         self._build_constraints()
 
@@ -41,6 +49,11 @@ class TCCModel:
             loosen_obj2: float,
             loosen_obj3: int
             ) -> None:
+        """
+        Solves the model in 4 sequential stages (one per objective), 
+        locking in each result before loosening it and moving to the next.
+        """
+
         model: CpModel = self._model
         solver: CpSolver = self._solver
 
@@ -159,6 +172,10 @@ class TCCModel:
     # === PRIMARY PUBLIC OUTPUTS ===
 
     def solution(self) -> dict[str, Any]:
+        """
+        Returns the class-professor assignment solution as CSV content.
+        """
+
         if not self._solved_successfully:
             raise ModelStateError("No valid solution available: solver did not complete successfully.")
 
@@ -169,6 +186,10 @@ class TCCModel:
         }
 
     def reports(self) -> dict[str, Any]:
+        """
+        Returns global, per-professor, and distribution result reports as CSV content.
+        """
+
         if not self._solved_successfully:
             raise ModelStateError("No valid solution available: solver did not complete successfully.")
 
@@ -185,6 +206,11 @@ class TCCModel:
     # === DATA ACCESSORS (DATAFRAMES) ===
 
     def get_assignments_df(self) -> pd.DataFrame:
+        """
+        Builds a table of the final class-to-professor assignments, 
+        sorted by semester, discipline, and class number.
+        """
+
         data: Data = self._data
         solver: CpSolver = self._solver
         results: list[dict[str, Any]] = []
@@ -207,6 +233,11 @@ class TCCModel:
         return df.sort_values(by=["Semester", "Discipline", "Class Number"])
 
     def get_global_results_df(self) -> pd.DataFrame:
+        """
+        Builds a summary table of solver timing, weight/discipline extremes, 
+        loosening factors, and per-stage objective results.
+        """
+        
         solver: CpSolver = self._solver
         
         try:
@@ -274,6 +305,11 @@ class TCCModel:
         return pd.DataFrame(report_data)
 
     def get_profs_results_df(self) -> pd.DataFrame:
+        """
+        Builds a per-professor table comparing required loads/limits against 
+        the solver's assigned loads, overload, imbalance, and weight.
+        """
+
         data: Data = self._data
         solver: CpSolver = self._solver
         results: list[dict[str, Any]] = []
@@ -325,6 +361,11 @@ class TCCModel:
         return pd.DataFrame(results)
 
     def get_distribution_results_df(self) -> pd.DataFrame:
+        """
+        Builds a table of every assigned class with its professor, weight, and preference, 
+        sorted by professor, semester, discipline, and class number.
+        """
+
         data: Data = self._data
         solver: CpSolver = self._solver
         results: list[dict[str, Any]] = []
@@ -339,29 +380,7 @@ class TCCModel:
                     disc_alias: str = data.id_to_disc[disc_id]
                     disc_h: int = data.H_d[disc_id]
                     weight: int = data.W_cp[class_id, prof_id]
-
-                    pref_series: pd.Series = data.prefs.loc[
-                        (data.prefs[Constants.PREF_PROF] == prof_alias)
-                        & (data.prefs[Constants.PREF_SEM] == semester)
-                        & (data.prefs[Constants.PREF_DISC] == disc_alias)
-                        & (data.prefs[Constants.PREF_CLASS_NUM] == class_num),
-                        Constants.PREF_VALUE
-                    ]
-
-                    if len(pref_series) > 1:
-                        raise ValueError(
-                            f"Duplicate preference found for "
-                            f"{prof_alias=}, "
-                            f"{semester=}, "
-                            f"{disc_alias=}, "
-                            f"{class_num=}"
-                        )
-
-                    pref: int | None = (
-                        int(pref_series.iloc[0])
-                        if not pref_series.empty
-                        else None
-                    )
+                    pref: int = data.prof_pref[prof_id, class_id]
                     
                     results.append({
                         "Professor": prof_alias,
@@ -379,10 +398,18 @@ class TCCModel:
     # === EXPORTERS & PRINTERS ===
 
     def print_solution(self) -> None:
+        """
+        Logs the assignment solution as a formatted table.
+        """
+
         df: pd.DataFrame = self.get_assignments_df()
         self._logger.log("\n" + df.to_string(index=False))
 
     def export_to_csv(self) -> None:
+        """
+        Writes the assignment solution to a timestamped CSV file under data/solutions.
+        """
+
         base_directory: Path = Path(__file__).resolve().parent.parent.parent
         folder: Path = base_directory / "data" / "solutions"
         folder.mkdir(parents=True, exist_ok=True)
@@ -396,6 +423,10 @@ class TCCModel:
         self._logger.log(f"Solution exported to CSV: {solution_path}")
 
     def export_to_json(self) -> None:
+        """
+        Writes the assignment solution to a timestamped JSON file under data/solutions.
+        """
+        
         base_directory: Path = Path(__file__).resolve().parent.parent.parent
         folder: Path = base_directory / "data" / "solutions"
         folder.mkdir(parents=True, exist_ok=True)
@@ -411,6 +442,11 @@ class TCCModel:
     # === PRIVATE INTERNAL HELPERS ===
 
     def _build_variables(self) -> None:
+        """
+        Creates all decision, auxiliary, and derived CP-SAT variables 
+        (assignments, loads, overload, imbalance, discipline count, weight).
+        """
+        
         data: Data = self._data
         model: CpModel = self._model
 
@@ -559,6 +595,11 @@ class TCCModel:
         model.add_min_equality(self.N_min, [self.N_p[prof_id] for prof_id in self.valid_profs])
 
     def _build_constraints(self) -> None:
+        """
+        Adds all hard constraints (R1-R10) to the model: assignment rules, 
+        load/overload/imbalance limits, and discipline/PDS caps.
+        """
+
         data: Data = self._data
         model: CpModel = self._model
 
@@ -640,7 +681,10 @@ class TCCModel:
                 model.add(sum(disc_classes) <= data.DR_max_p[prof_id])
 
     def _add_current_solution_as_hint(self) -> None:
+        """
+        Feeds the current solution's variable values back to the solver as hints for the next stage.
+        """
+        
         self._model.clear_hints()
         for _, variable in self.x_cp.items():
             self._model.add_hint(variable, self._solver.value(variable))
-
