@@ -11,7 +11,17 @@ import { ResultPanel } from '@/components/results/ResultPanel';
 import { toaster } from '@/components/ui/toaster';
 import type { FastApiErrorResponse, SolverResponse } from '@/types/solver';
 
-// Hook for Session Persistence
+if (typeof window !== 'undefined') {
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
+  if (nav?.type === 'reload') {
+    Object.keys(sessionStorage).forEach((key) => {
+      if (key.startsWith('solver_')) {
+        sessionStorage.removeItem(key);
+      }
+    });
+  }
+}
+
 function usePersistentState<T>(key: string, initialValue: T): [T, Dispatch<SetStateAction<T>>] {
   const [state, setState] = useState<T>(() => {
     if (typeof window === 'undefined') return initialValue;
@@ -139,6 +149,11 @@ export default function SolverSetupPage() {
   const [validationErrors, setValidationErrors] = usePersistentState<string[] | null>('solver_val_errors', null);
   const [showLogs, setShowLogs] = usePersistentState<boolean>('solver_show_logs', false);
 
+  // Persisted notification flags to prevent toast spam when switching tabs
+  const [notifiedResult, setNotifiedResult] = usePersistentState<boolean>('solver_notified_res', false);
+  const [notifiedVal, setNotifiedVal] = usePersistentState<boolean>('solver_notified_val', false);
+  const [notifiedErr, setNotifiedErr] = usePersistentState<boolean>('solver_notified_err', false);
+
   // Persisted solver settings
   const [solverMaxTime, setSolverMaxTime] = usePersistentState<number>('solver_max_time', 70);
 
@@ -157,14 +172,10 @@ export default function SolverSetupPage() {
   const discKeys = disciplines.map(d => d.Abreviação).filter(Boolean);
   const eligibilityCSV = buildEligibilityCSV(eligibility, profKeys, discKeys);
 
-  // Anchor reference for the viewport scrolling target
   const bottomRef = useRef<HTMLDivElement | null>(null);
-
-  // Tracks if a scroll was missed because the browser tab was hidden
   const pendingScrollRef = useRef(false);
 
   const scrollToBottom = () => {
-    // Queue the scroll if the browser tab is hidden
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
       pendingScrollRef.current = true;
       return;
@@ -177,10 +188,8 @@ export default function SolverSetupPage() {
 
   useEffect(() => {
     const handleVisibilityChange = () => {
-      // Execute the pending scroll when the user returns
       if (document.visibilityState === 'visible' && pendingScrollRef.current) {
         pendingScrollRef.current = false;
-        
         setTimeout(() => {
           bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }, 100);
@@ -192,7 +201,7 @@ export default function SolverSetupPage() {
   }, []);
 
   useEffect(() => {
-    if (result) {
+    if (result && !notifiedResult) {
       toaster.create({
         title: "Assignment Completed!",
         description: "The optimization system generated your assignment.",
@@ -200,12 +209,13 @@ export default function SolverSetupPage() {
         duration: 3000,
         closable: true,
       });
+      setNotifiedResult(true);
       scrollToBottom();
     }
-  }, [result]);
+  }, [result, notifiedResult, setNotifiedResult]);
 
   useEffect(() => {
-    if (validationErrors && validationErrors.length > 0) {
+    if (validationErrors && validationErrors.length > 0 && !notifiedVal) {
       toaster.create({
         title: "Validation Failure",
         description: "Please reconcile errors found in data files before resubmitting.",
@@ -213,12 +223,13 @@ export default function SolverSetupPage() {
         duration: 3000,
         closable: true,
       });
+      setNotifiedVal(true);
       scrollToBottom();
     }
-  }, [validationErrors]);
+  }, [validationErrors, notifiedVal, setNotifiedVal]);
 
   useEffect(() => {
-    if (error) {
+    if (error && !notifiedErr) {
       toaster.create({
         title: "Solver System Error",
         description: error,
@@ -226,15 +237,20 @@ export default function SolverSetupPage() {
         duration: 3000,
         closable: true,
       });
+      setNotifiedErr(true);
       scrollToBottom();
     }
-  }, [error]);
+  }, [error, notifiedErr, setNotifiedErr]);
 
   const handleRun = async () => {
     setLoading(true);
     setResult(null);
     setError(null);
     setValidationErrors(null);
+    
+    setNotifiedResult(false);
+    setNotifiedVal(false);
+    setNotifiedErr(false);
 
     try {
       const formData = new FormData();
@@ -271,7 +287,6 @@ export default function SolverSetupPage() {
 
         const detail = errorPayload.detail;
 
-        // Case 1: Custom DataValidationError (422)
         if (
           res.status === 422 && 
           detail && 
@@ -282,7 +297,6 @@ export default function SolverSetupPage() {
           return;
         }
 
-        // Case 2: Standard FastAPI Pydantic Validation Error (422)
         if (res.status === 422 && Array.isArray(detail)) {
           const pydanticErrors = detail.map(
             (err) => `${err.loc.join(" -> ")}: ${err.msg}`
@@ -291,12 +305,10 @@ export default function SolverSetupPage() {
           return;
         }
 
-        // Case 3: ModelStateError (409) or Custom 500 string
         if (typeof detail === "string") {
           throw new Error(detail);
         }
 
-        // Fallback for unexpected structured objects
         const fallbackMessage = 
           detail && typeof detail === 'object' && 'message' in detail
             ? detail.message 
@@ -418,7 +430,6 @@ export default function SolverSetupPage() {
         {loading ? <><Spinner size="sm" /> Running…</> : <><Play size={16} /> Run</>}
       </Button>
 
-      {/* Target points anchor */}
       <div ref={bottomRef} style={{ paddingBottom: '1px' }} />
 
       {result && (
