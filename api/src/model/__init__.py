@@ -1,11 +1,26 @@
-from ortools.sat.python.cp_model import CpModel, CpSolver, CpSolverStatus, IntVar, LinearExpr, OPTIMAL, FEASIBLE
+from ortools.sat.python.cp_model import (
+    CpModel, 
+    CpSolver, 
+    CpSolverStatus, 
+    IntVar, 
+    LinearExpr, 
+    OPTIMAL, 
+    FEASIBLE,
+    INFEASIBLE,
+    UNKNOWN
+)
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
 import pandas as pd
 import time
 
-from src.utils.exceptions import ModelStateError, DataValidationError
+from src.utils.exceptions import (
+    ModelStateError, 
+    DataValidationError,
+    ModelInfeasibleError,
+    SolverTimeLimitError
+)
 from src.utils.logger import ExecutionLogger
 from src.data.constants import Constants
 from src.data import Data
@@ -140,11 +155,29 @@ class TCCModel:
             self.final_status = solver.status_name(status)
 
             if status not in (OPTIMAL, FEASIBLE):
-                self._logger.log(
-                        f"Optimization aborted. No solution found for stage {objective['key']}.", 
-                        level="ERROR"
-                        )
-                return
+                if status == INFEASIBLE:
+                    msg = (
+                        f"Stage {objective['key']} ({objective['label']}) failed: "
+                        "The model is mathematically INFEASIBLE. Check your constraints "
+                        "(e.g. teaching loads, PDS limits, etc)."
+                    )
+                    self._logger.log(msg, level="ERROR")
+                    raise ModelInfeasibleError(msg)
+                
+                elif status == UNKNOWN:
+                    msg = (
+                        f"Stage {objective['key']} ({objective['label']}) failed: "
+                        f"Solver timed out after {stage_time:.2f}s without finding a solution. "
+                        "Try increasing the 'solver_max_time' parameter."
+                    )
+                    self._logger.log(msg, level="ERROR")
+                    raise SolverTimeLimitError(msg)
+                
+                else:
+                    msg = f"Stage {objective['key']} ({objective['label']}) " \
+                            f"terminated with unexpected status: {self.final_status}."
+                    self._logger.log(msg, level="ERROR")
+                    raise ModelStateError(msg)
 
             best_value: float = solver.value(expression)
             result: float = best_value / objective["scale"]
