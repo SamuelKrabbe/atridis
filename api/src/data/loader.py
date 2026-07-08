@@ -31,7 +31,7 @@ class DataLoader:
         classes: pd.DataFrame,
         prefs: pd.DataFrame,
         eligibility: pd.DataFrame,
-        viable_solution_01: pd.DataFrame | None = None
+        viable_solution: pd.DataFrame | None = None
     ):
         self.default_max_TO: float = default_max_TO
         self.default_max_DELTA: float = default_max_DELTA
@@ -43,7 +43,7 @@ class DataLoader:
         self.classes: pd.DataFrame = classes
         self.prefs: pd.DataFrame = prefs
         self.eligibility: pd.DataFrame = eligibility
-        self.viable_solution_01: pd.DataFrame | None = viable_solution_01
+        self.viable_solution: pd.DataFrame | None = viable_solution
 
         self._clean_data(
             default_max_TO,
@@ -93,7 +93,7 @@ class DataLoader:
             classes=pd.read_csv(class_path),
             prefs=pd.read_csv(pref_path),
             eligibility=pd.read_csv(elig_path, index_col=0),
-            viable_solution_01=pd.read_csv(solution_path) if solution_path else None,
+            viable_solution=pd.read_csv(solution_path) if solution_path else None,
         )
 
     def _clean_data(
