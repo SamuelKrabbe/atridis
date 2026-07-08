@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type ReactNode } from 'react';
+import { useState, useEffect, useRef, type ReactNode, type Dispatch, type SetStateAction } from 'react';
 import {
   Box, VStack, HStack, Heading, Text, Button,
   Spinner, Separator, NumberInput,
@@ -10,6 +10,35 @@ import { buildEligibilityCSV } from '@/utils/eligibility';
 import { ResultPanel } from '@/components/results/ResultPanel';
 import { toaster } from '@/components/ui/toaster';
 import type { FastApiErrorResponse, SolverResponse } from '@/types/solver';
+
+// Hook for Session Persistence
+function usePersistentState<T>(key: string, initialValue: T): [T, Dispatch<SetStateAction<T>>] {
+  const [state, setState] = useState<T>(() => {
+    if (typeof window === 'undefined') return initialValue;
+    try {
+      const item = sessionStorage.getItem(key);
+      return item ? JSON.parse(item) : initialValue;
+    } catch (error) {
+      console.error(`Error reading sessionStorage key "${key}":`, error);
+      return initialValue;
+    }
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      if (state === null || state === undefined) {
+        sessionStorage.removeItem(key);
+      } else {
+        sessionStorage.setItem(key, JSON.stringify(state));
+      }
+    } catch (error) {
+      console.error(`Error setting sessionStorage key "${key}":`, error);
+    }
+  }, [key, state]);
+
+  return [state, setState];
+}
 
 function ClassLabel({ children }: { children: ReactNode }) {
   return (
@@ -101,38 +130,66 @@ export default function SolverSetupPage() {
   const SOLVER_ENDPOINT = "/api/solve";
 
   const { professors, disciplines, classes, preferences, eligibility } = useData();
+  
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<SolverResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [validationErrors, setValidationErrors] = useState<string[] | null>(null);
-  const [showLogs, setShowLogs] = useState(false);
 
-  // Anchor reference for the viewport scrolling target
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  // Persisted execution outputs
+  const [result, setResult] = usePersistentState<SolverResponse | null>('solver_result', null);
+  const [error, setError] = usePersistentState<string | null>('solver_error', null);
+  const [validationErrors, setValidationErrors] = usePersistentState<string[] | null>('solver_val_errors', null);
+  const [showLogs, setShowLogs] = usePersistentState<boolean>('solver_show_logs', false);
 
-  // Solver settings
-  const [solverMaxTime, setSolverMaxTime] = useState(70);
+  // Persisted solver settings
+  const [solverMaxTime, setSolverMaxTime] = usePersistentState<number>('solver_max_time', 70);
 
-  // Constraint defaults
-  const [maxTeachingOverload, setMaxTeachingOverload] = useState(4);
-  const [maxImbalance, setMaxImbalance] = useState(4);
-  const [maxDisciplineRepetition, setMaxDisciplineRepetition] = useState(2);
-  const [maxPdsRepetition, setMaxPdsRepetition] = useState(2);
+  // Persisted constraint defaults
+  const [maxTeachingOverload, setMaxTeachingOverload] = usePersistentState<number>('solver_max_to', 4);
+  const [maxImbalance, setMaxImbalance] = usePersistentState<number>('solver_max_delta', 4);
+  const [maxDisciplineRepetition, setMaxDisciplineRepetition] = usePersistentState<number>('solver_max_dr', 2);
+  const [maxPdsRepetition, setMaxPdsRepetition] = usePersistentState<number>('solver_max_pds', 2);
 
-  // Objective loosening factors
-  const [obj1LoosenFactor, setObj1LoosenFactor] = useState(0.99);
-  const [obj2LoosenFactor, setObj2LoosenFactor] = useState(1.05);
-  const [obj3LoosenFactor, setObj3LoosenFactor] = useState(2);
+  // Persisted objective loosening factors
+  const [obj1LoosenFactor, setObj1LoosenFactor] = usePersistentState<number>('solver_obj1_factor', 0.99);
+  const [obj2LoosenFactor, setObj2LoosenFactor] = usePersistentState<number>('solver_obj2_factor', 1.05);
+  const [obj3LoosenFactor, setObj3LoosenFactor] = usePersistentState<number>('solver_obj3_factor', 2);
 
   const profKeys = professors.map(p => p.Abreviação).filter(Boolean);
   const discKeys = disciplines.map(d => d.Abreviação).filter(Boolean);
   const eligibilityCSV = buildEligibilityCSV(eligibility, profKeys, discKeys);
 
+  // Anchor reference for the viewport scrolling target
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  // Tracks if a scroll was missed because the browser tab was hidden
+  const pendingScrollRef = useRef(false);
+
   const scrollToBottom = () => {
+    // Queue the scroll if the browser tab is hidden
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      pendingScrollRef.current = true;
+      return;
+    }
+
     setTimeout(() => {
       bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 80);
   };
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      // Execute the pending scroll when the user returns
+      if (document.visibilityState === 'visible' && pendingScrollRef.current) {
+        pendingScrollRef.current = false;
+        
+        setTimeout(() => {
+          bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 100);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, []);
 
   useEffect(() => {
     if (result) {
@@ -361,7 +418,7 @@ export default function SolverSetupPage() {
         {loading ? <><Spinner size="sm" /> Running…</> : <><Play size={16} /> Run</>}
       </Button>
 
-      {/* Target points anchor right here above conditional panels */}
+      {/* Target points anchor */}
       <div ref={bottomRef} style={{ paddingBottom: '1px' }} />
 
       {result && (

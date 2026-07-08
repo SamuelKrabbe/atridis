@@ -380,7 +380,9 @@ class TCCModel:
                     disc_alias: str = data.id_to_disc[disc_id]
                     disc_h: int = data.H_d[disc_id]
                     weight: int = data.W_cp[class_id, prof_id]
-                    pref: int = data.prof_pref[prof_id, class_id]
+
+                    pref: int | None = data.prof_pref[prof_id, class_id] \
+                            if (prof_id, class_id) in data.prof_pref else None
                     
                     results.append({
                         "Professor": prof_alias,
