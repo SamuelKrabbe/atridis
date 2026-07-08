@@ -201,43 +201,49 @@ export default function SolverSetupPage() {
   }, []);
 
   useEffect(() => {
-    if (result && !notifiedResult) {
-      toaster.create({
-        title: "Assignment Completed!",
-        description: "The optimization system generated your assignment.",
-        type: "success",
-        duration: 3000,
-        closable: true,
-      });
-      setNotifiedResult(true);
+    if (result) {
+      if (!notifiedResult) {
+        toaster.create({
+          title: "Assignment Completed!",
+          description: "The optimization system generated your assignment.",
+          type: "success",
+          duration: 3000,
+          closable: true,
+        });
+        setNotifiedResult(true);
+      }
       scrollToBottom();
     }
   }, [result, notifiedResult, setNotifiedResult]);
 
   useEffect(() => {
-    if (validationErrors && validationErrors.length > 0 && !notifiedVal) {
-      toaster.create({
-        title: "Validation Failure",
-        description: "Please reconcile errors found in data files before resubmitting.",
-        type: "error",
-        duration: 3000,
-        closable: true,
-      });
-      setNotifiedVal(true);
+    if (validationErrors && validationErrors.length > 0) {
+      if (!notifiedVal) {
+        toaster.create({
+          title: "Validation Failure",
+          description: "Please reconcile errors found in data files before resubmitting.",
+          type: "error",
+          duration: 3000,
+          closable: true,
+        });
+        setNotifiedVal(true);
+      }
       scrollToBottom();
     }
   }, [validationErrors, notifiedVal, setNotifiedVal]);
 
   useEffect(() => {
-    if (error && !notifiedErr) {
-      toaster.create({
-        title: "Solver System Error",
-        description: error,
-        type: "error",
-        duration: 3000,
-        closable: true,
-      });
-      setNotifiedErr(true);
+    if (error) {
+      if (!notifiedErr) {
+        toaster.create({
+          title: "Solver System Error",
+          description: error,
+          type: "error",
+          duration: 3000,
+          closable: true,
+        });
+        setNotifiedErr(true);
+      }
       scrollToBottom();
     }
   }, [error, notifiedErr, setNotifiedErr]);
