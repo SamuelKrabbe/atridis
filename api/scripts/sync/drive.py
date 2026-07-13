@@ -1,3 +1,4 @@
+from typing import Any
 from google.oauth2.service_account import Credentials
 from googleapiclient.discovery import build
 
@@ -6,38 +7,48 @@ from scripts.sync.models import GoogleFolder, GoogleSpreadsheet
 
 SCOPES = ("https://www.googleapis.com/auth/drive.readonly",)
 
-
 class GoogleDriveClient:
+
     def __init__(self) -> None:
         credentials = Credentials.from_service_account_file(
-            GOOGLE_CREDENTIALS,
+            str(GOOGLE_CREDENTIALS),
             scopes=SCOPES,
         )
-
-        self.service = build(
-            "drive",
-            "v3",
-            credentials=credentials,
-        )
+        self.service = build("drive", "v3", credentials=credentials)
 
     def _list_files(
         self,
         *,
         parent_id: str,
         mime_type: str,
-    ) -> list[dict]:
+    ) -> list[dict[str, Any]]:
         query = (
             f"'{parent_id}' in parents "
-            f"and mimeType='{mime_type}'"
+            f"and mimeType='{mime_type}' "
+            f"and trashed=false"
         )
+        files: list[dict[str, Any]] = []
+        page_token: str | None = None
 
-        response = self.service.files().list(
-            q=query,
-            fields="files(id,name)",
-            orderBy="name",
-        ).execute()
+        while True:
+            response = (
+                self.service.files()
+                .list(
+                    q=query,
+                    fields="nextPageToken, files(id, name)",
+                    orderBy="name",
+                    pageToken=page_token,
+                )
+                .execute()
+            )
 
-        return response.get("files", [])
+            files.extend(response.get("files", []))
+            page_token = response.get("nextPageToken")
+
+            if not page_token:
+                break
+
+        return files
 
     def list_folders(self) -> list[GoogleFolder]:
         files = self._list_files(
@@ -56,11 +67,11 @@ class GoogleDriveClient:
     def get_folder(self, name: str) -> GoogleFolder:
         folders = self.list_folders()
 
-        for folder in folders:
-            if folder.name == name:
-                return folder
+        folder = next((f for f in folders if f.name == name), None)
+        if not folder:
+            raise ValueError(f'Folder "{name}" not found.')
 
-        raise ValueError(f'Folder "{name}" not found.')
+        return folder
 
     def list_spreadsheets(
         self,
@@ -86,8 +97,9 @@ class GoogleDriveClient:
     ) -> GoogleSpreadsheet:
         spreadsheets = self.list_spreadsheets(folder)
 
-        for spreadsheet in spreadsheets:
-            if spreadsheet.name == name:
-                return spreadsheet
+        spreadsheet = next((s for s in spreadsheets if s.name == name), None)
+        if not spreadsheet:
+            raise ValueError(f'Spreadsheet "{name}" not found.')
 
-        raise ValueError(f'Spreadsheet "{name}" not found.')
+        return spreadsheet
+
