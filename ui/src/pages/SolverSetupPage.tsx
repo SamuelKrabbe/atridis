@@ -10,6 +10,7 @@ import { buildEligibilityCSV } from '@/utils/eligibility';
 import { ResultPanel } from '@/components/results/ResultPanel';
 import { toaster } from '@/components/ui/toaster';
 import type { FastApiErrorResponse, SolverResponse } from '@/types/solver';
+import type { Class, Discipline, Preference, Professor } from '@/types';
 
 if (typeof window !== 'undefined') {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
@@ -261,10 +262,11 @@ export default function SolverSetupPage() {
     try {
       const formData = new FormData();
       const toBlob = (csv: string) => new Blob([csv], { type: 'text/csv' });
-      formData.append('professors', toBlob(toCSV(professors)), 'professors.csv');
-      formData.append('disciplines', toBlob(toCSV(disciplines)), 'disciplines.csv');
-      formData.append('classes', toBlob(toCSV(classes)), 'classes.csv');
-      formData.append('preferences', toBlob(toCSV(preferences)), 'preferences.csv');
+
+      formData.append('professors', toBlob(toCSV<Professor>(professors)), 'professors.csv');
+      formData.append('disciplines', toBlob(toCSV<Discipline>(disciplines)), 'disciplines.csv');
+      formData.append('classes', toBlob(toCSV<Class>(classes)), 'classes.csv');
+      formData.append('preferences', toBlob(toCSV<Preference>(preferences)), 'preferences.csv');
       formData.append('eligibility', toBlob(eligibilityCSV), 'eligibility.csv');
 
       const params = new URLSearchParams({
