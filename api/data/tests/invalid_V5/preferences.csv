@@ -1,0 +1,7 @@
+Professor,Semestre,Disciplina,Turma,Preferência
+PROF_A,1,DISC_A,1,
+PROF_A,1,DISC_A,2,
+PROF_A,1,DISC_B,1,10
+PROF_B,1,DISC_A,1,10
+PROF_B,1,DISC_A,2,10
+PROF_B,1,DISC_B,1,5

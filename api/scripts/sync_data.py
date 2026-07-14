@@ -149,7 +149,7 @@ def prompt_selection(
         print_header(f"SELECT {entity_name.upper()}")
 
         if allow_all:
-            print(f" [0] Export all {entity_name}s")
+            print(f" [0] Export all {entity_name}")
 
         for idx, item in enumerate(items, start=1):
             print(f" [{idx}] {item}")

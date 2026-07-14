@@ -1,10 +1,8 @@
+fastapi==0.139.0
 ortools==9.15.6755
 pandas==3.0.3
-fastapi==0.136.3
-uvicorn[standard]==0.48.0
+uvicorn[standard]==0.51.0
 python-multipart==0.0.30
-gspread
-google-auth
-google-api-python-client
-rich
-questionary
+
+# For sync scripts
+google_api_python_client==2.198.0
