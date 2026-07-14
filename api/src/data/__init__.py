@@ -20,74 +20,32 @@ class Data:
         self.classes: pd.DataFrame = self._loader.classes
         self.prefs: pd.DataFrame = self._loader.prefs
         self.eligibility: pd.DataFrame = self._loader.eligibility
+        self.semesters: list[int] = self._loader.semesters
 
         self._build_indexes()
         self._build_params()
-        self._validate_data()
-
-    @staticmethod
-    def _validate_unique_rows(
-        df: pd.DataFrame, 
-        subset: list[str], 
-        entity_name: str
-    ) -> None:
-        """
-        Uses Pandas to find duplicate rows based on a subset of columns.
-        Raises an error with exact CSV line numbers (assuming Line 1 is header).
-        """
-
-        # keep=False flags ALL occurrences of a duplicate
-        dup_mask = df.duplicated(subset=subset, keep=False)
-        
-        if not dup_mask.any():
-            return
-
-        duplicates_df = df[dup_mask]
-        errors: list[str] = []
-
-        for key, group in duplicates_df.groupby(subset, observed=False):
-            # Map 0-based DataFrame index to 1-based CSV line numbers (Index 0 = Line 2)
-            lines = [str(idx + 2) for idx in group.index]
-            
-            key_str = f"({', '.join(map(str, key))})" if isinstance(key, tuple) else str(key)
-            
-            errors.append(
-                f"Duplicate {entity_name} '{key_str}' found on CSV lines: {', '.join(lines)}"
-            )
-
-        if errors:
-            raise DataValidationError(errors)
+        self._run_logical_validation()
 
     def _build_indexes(self) -> None:
         """
         Builds id<->alias lookup tables for profs, discs, 
         and classes, plus the professor preference map.
+        Guaranteed to run safely because DataValidator has already cleaned and verified the data.
         """
-
         loader: IDataLoader = self._loader
-        self.semesters: list[int] = [1, 2]
 
-        self._validate_unique_rows(
-            loader.profs, [Constants.PROF_ALIAS], "professor alias"
-        )
-        self._validate_unique_rows(
-            loader.discs, [Constants.DISC_ALIAS], "discipline alias"
-        )
-
-        self.id_to_prof: dict[int, str] = loader.profs[Constants.PROF_ALIAS].to_dict()
-        self.id_to_disc: dict[int, str] = loader.discs[Constants.DISC_ALIAS].to_dict()
+        self.id_to_prof: dict[int, str] = {
+            int(k): str(v) for k, v in loader.profs[Constants.PROF_ALIAS].to_dict().items()
+        }
+        self.id_to_disc: dict[int, str] = {
+            int(k): str(v) for k, v in loader.discs[Constants.DISC_ALIAS].to_dict().items()
+        }
 
         self.prof_to_id: dict[str, int] = {v: k for k, v in self.id_to_prof.items()}
         self.disc_to_id: dict[str, int] = {v: k for k, v in self.id_to_disc.items()}
 
-        self._validate_unique_rows(
-            loader.classes, 
-            [Constants.CLASS_NUM, Constants.CLASS_DISC, Constants.CLASS_SEM], 
-            "class (num, discipline, semester)"
-        )
-
         self.id_to_class: dict[int, tuple[int, int, int]] = {
-            class_id: (
+            int(class_id): (
                 int(class_num),
                 self.disc_to_id[str(disc_alias)],
                 int(semester)
@@ -105,30 +63,21 @@ class Data:
         }
 
         self.preassigned: dict[int, int] = {
-            class_id: self.prof_to_id[prof_alias]
+            int(class_id): self.prof_to_id[str(prof_alias)]
             for class_id, prof_alias in zip(
                 loader.classes.index, 
                 loader.classes[Constants.CLASS_PREASSIGNED]
             )
-            if prof_alias != 0 and prof_alias in self.prof_to_id
+            if not pd.isna(prof_alias) 
+            and str(prof_alias).strip() not in ("0", "0.0", "") 
+            and str(prof_alias) in self.prof_to_id
         }
-
-        self._validate_unique_rows(
-            loader.prefs,
-            [
-                Constants.PREF_PROF, 
-                Constants.PREF_SEM, 
-                Constants.PREF_DISC, 
-                Constants.PREF_CLASS_NUM
-            ],
-            "professor preference (prof, semester, discipline, class)"
-        )
 
         self.prof_pref: dict[tuple[int, int], int] = {
             (
-                self.prof_to_id[prof_name], 
-                self.class_to_id[(class_num, self.disc_to_id[disc_alias], int(semester))]
-            ): pref
+                self.prof_to_id[str(prof_name)], 
+                self.class_to_id[(int(class_num), self.disc_to_id[str(disc_alias)], int(semester))]
+            ): int(pref)
             for prof_name, semester, disc_alias, class_num, pref in zip(
                 loader.prefs[Constants.PREF_PROF],
                 loader.prefs[Constants.PREF_SEM],
@@ -136,8 +85,8 @@ class Data:
                 loader.prefs[Constants.PREF_CLASS_NUM],
                 loader.prefs[Constants.PREF_VALUE]
             )
-            if prof_name in self.prof_to_id and 
-            (class_num, self.disc_to_id[disc_alias], int(semester)) in self.class_to_id
+            if str(prof_name) in self.prof_to_id 
+            and (int(class_num), self.disc_to_id[str(disc_alias)], int(semester)) in self.class_to_id
         }
 
     def _build_params(self) -> None:
@@ -295,7 +244,7 @@ class Data:
 
                 self.W_cp[(class_id, prof_id)] = weight
 
-    def _validate_data(self) -> None:
+    def _run_logical_validation(self) -> None:
         """
         Runs validation checks (V1-V5) on the built parameters 
         to catch infeasible or contradictory input data early.

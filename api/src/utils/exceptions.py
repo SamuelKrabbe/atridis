@@ -12,7 +12,6 @@ class TCCModelError(Exception):
         self.message: str = message
         super().__init__(f"{self.tag} {message}")
 
-
 class DataValidationError(TCCModelError):
     """
     Raised when the input data's validation failed.
@@ -24,20 +23,17 @@ class DataValidationError(TCCModelError):
         self.errors: List[str] = errors
         super().__init__("; ".join(errors))
 
-
 class ModelStateError(TCCModelError):
     """
     Raised when there's an error in the creation of the model's variables and constraints.
     """
     TAG: str = "[MODEL ERROR]"
 
-
 class ModelInfeasibleError(TCCModelError):
     """
     Raised when the optimization model is mathematically proven to be infeasible.
     """
     TAG: str = "[MODEL INFEASIBLE]"
-
 
 class SolverTimeLimitError(TCCModelError):
     """

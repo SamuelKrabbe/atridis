@@ -54,7 +54,7 @@ def main():
                 default_max_PDS=default_max_PDS
                 )
         data = Data(loader)
-        logger.log("Dada loaded successfully.")
+        logger.log("Data loaded successfully.")
 
         model = TCCModel(data, logger)
         model.build()

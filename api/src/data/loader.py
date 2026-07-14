@@ -3,6 +3,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.data.constants import Constants
+from src.data.validation import DataValidator
 
 class IDataLoader(Protocol):
     default_max_TO: float
@@ -14,9 +15,8 @@ class IDataLoader(Protocol):
     discs: pd.DataFrame
     classes: pd.DataFrame
     prefs: pd.DataFrame
-
-    # Binary Matrix of who is eligible to teach what
     eligibility: pd.DataFrame
+    semesters: list[int]
 
 class DataLoader:
     def __init__(
@@ -25,13 +25,13 @@ class DataLoader:
         default_max_DELTA: float,
         default_max_DR: int,
         default_max_PDS: int,
-
         profs: pd.DataFrame,
         discs: pd.DataFrame,
         classes: pd.DataFrame,
         prefs: pd.DataFrame,
         eligibility: pd.DataFrame,
-        viable_solution: pd.DataFrame | None = None
+        semesters: list[int] = [1, 2],
+        viable_solution: pd.DataFrame | None = None,
     ):
         self.default_max_TO: float = default_max_TO
         self.default_max_DELTA: float = default_max_DELTA
@@ -43,13 +43,17 @@ class DataLoader:
         self.classes: pd.DataFrame = classes
         self.prefs: pd.DataFrame = prefs
         self.eligibility: pd.DataFrame = eligibility
+        self.semesters: list[int] = semesters
+
         self.viable_solution: pd.DataFrame | None = viable_solution
+
+        DataValidator(self).validate()
 
         self._clean_data(
             default_max_TO,
             default_max_DELTA,
             default_max_DR
-            )
+        )
 
     @classmethod
     def from_csvs(
@@ -63,16 +67,16 @@ class DataLoader:
         csv_files = list(data_dir.glob("*.csv"))
 
         # Helper function to find a file containing the keyword (case-insensitive)
-        def find_file_by_keyword(keyword: str, required: bool = True) -> Path | None:
+        def find_file_by_keyword(keyword: str, required: bool = True) -> Path | str:
             for path in csv_files:
                 if keyword.lower() in path.name.lower():
                     return path
             if required:
                 raise FileNotFoundError(
-                        f"Could not find a CSV file" 
-                        f"containing '{keyword}' in {data_dir}"
-                        )
-            return None
+                    f"Could not find a CSV file" 
+                    f"containing '{keyword}' in {data_dir}"
+                )
+            return ""
 
         prof_path = find_file_by_keyword("professor")
         disc_path = find_file_by_keyword("discipline")
@@ -93,7 +97,7 @@ class DataLoader:
             classes=pd.read_csv(class_path),
             prefs=pd.read_csv(pref_path),
             eligibility=pd.read_csv(elig_path, index_col=0),
-            viable_solution=pd.read_csv(solution_path) if solution_path else None,
+            viable_solution=pd.read_csv(solution_path) if solution_path != "" else None,
         )
 
     def _clean_data(
