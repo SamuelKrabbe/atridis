@@ -11,7 +11,7 @@ from ortools.sat.python.cp_model import (
 )
 from collections import defaultdict
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 import pandas as pd
 import time
 
@@ -202,6 +202,206 @@ class TCCModel:
         self._logger.log(f"Solver total time    : {self.solver_total_time:.2f}s")
         self._logger.log(f"Total execution time : {total_duration:.2f}s")
 
+    def evaluate_solution(self, solution: pd.DataFrame) -> dict[str, Any]:
+        """
+        Takes an existing assignment solution (pd.DataFrame), pushes it through the CP-SAT
+        pipeline by fixing decision variables, validates constraint feasibility, and computes
+        all objective metrics and auxiliary variable values.
+        """
+
+        self._start_time = time.perf_counter()
+        self._execution_log = []
+        self._solved_successfully = False
+        self.final_status = "Evaluating external solution..."
+        self.metrics = {"solver_max_time": 0.0, "loosen_obj1": 0.0, "loosen_obj2": 0.0, "loosen_obj3": 0}
+
+        self._logger.header("Evaluating External Solution")
+
+        self._model = CpModel()
+        self._solver = CpSolver()
+        self.build()
+
+        data: Data = self._data
+        model: CpModel = self._model
+        solver: CpSolver = self._solver
+
+        active_assignments: set[tuple[int, int]] = set()
+        for idx, row in solution.iterrows():
+            try:
+                prof_id: int = data.prof_to_id[str(row[Constants.SOLUTION_PROF_ASSIGNED]).strip()]
+                disc_id: int = data.disc_to_id[str(row[Constants.SOLUTION_DISC]).strip()]
+                class_num: int = int(str(row[Constants.SOLUTION_CLASS_NUM]).strip())
+                semester: int = int(str(row[Constants.SOLUTION_SEM]).strip())
+                
+                class_id: int = data.class_to_id[(class_num, disc_id, semester)]
+                active_assignments.add((class_id, prof_id))
+            except KeyError as e:
+                raise DataValidationError([
+                    f"Row {idx} contains unrecognized Professor, "
+                    f"Discipline, or Class mapping: {e}"
+                    ])
+
+        # Fix decision variables x_cp to 1 if in the solution, 0 otherwise
+        for (class_id, prof_id), var in self.x_cp.items():
+            if (class_id, prof_id) in active_assignments:
+                model.add(var == 1)
+            else:
+                model.add(var == 0)
+
+        self._logger.log("Propagating constraints and calculating objective values...")
+        status: CpSolverStatus = solver.solve(model)
+        self.solver_total_time = solver.wall_time
+        self.final_status = solver.status_name(status)
+
+        if status not in (OPTIMAL, FEASIBLE):
+            msg = (
+                f"External solution evaluation failed with status: {self.final_status}. "
+                "The provided Solution violates one or more hard model constraints (R1-R10)."
+            )
+            self._logger.log(msg, level="ERROR")
+            raise ModelInfeasibleError(msg)
+
+        self._solved_successfully = True
+
+        obj1_val: float = sum(
+                solver.value(self.W_p[prof_id]) 
+                for prof_id in self.valid_profs
+                ) / self.SCALE
+        obj2_val: float = (solver.value(self.W_max) - solver.value(self.W_min)) / self.SCALE
+        obj3_val: int = sum(
+                solver.value(self.N_p[prof_id]) 
+                for prof_id in self.valid_profs
+                )
+        obj4_val: int = solver.value(self.N_max) - solver.value(self.N_min)
+
+        self.metrics["result_obj_1"] = round(obj1_val, 2)
+        self.metrics["result_obj_2"] = round(obj2_val, 2)
+        self.metrics["result_obj_3"] = obj3_val
+        self.metrics["result_obj_4"] = obj4_val
+        
+        # Zero out stage execution times for clean reporting
+        for i in range(1, 5):
+            self.metrics[f"max_time_obj_{i}"] = 0.0
+            self.metrics[f"time_obj_{i}"] = 0.0
+
+        total_duration = time.perf_counter() - self._start_time
+        self.metrics["total_execution_time"] = round(total_duration, 2)
+        self.metrics["solver_total_time"] = round(self.solver_total_time, 2)
+
+        self._logger.header("Evaluation Complete")
+        self._logger.log(f"Global Satisfaction (Obj 1)   : {self.metrics['result_obj_1']}")
+        self._logger.log(f"Satisfaction Balance (Obj 2)  : {self.metrics['result_obj_2']}")
+        self._logger.log(f"Global Fragmentation (Obj 3)  : {self.metrics['result_obj_3']}")
+        self._logger.log(f"Fragmentation Balance (Obj 4) : {self.metrics['result_obj_4']}")
+
+        return self.metrics
+
+    def compare_solutions(
+            self, 
+            solutions: dict[str, pd.DataFrame]
+            ) -> dict[str, pd.DataFrame]:
+        """
+        Evaluates and compares multiple class assignment solutions side-by-side.
+        
+        Parameters:
+            solutions: A dictionary mapping solution names/labels to their respective 
+                       assignment DataFrames (e.g., {"Baseline": df1, "Relaxed Obj1": df2}).
+                       
+        Returns:
+            A dictionary containing two DataFrames:
+            - 'global_comparison': Objective values and global metrics side-by-side.
+            - 'professors_comparison': Per-professor load and balance metrics side-by-side.
+        """
+
+        if len(solutions) < 2:
+            raise DataValidationError(["At least two solutions must be provided for comparison."])
+
+        self._logger.header(f"Benchmarking {len(solutions)} Solutions")
+
+        global_records: list[dict[str, Any]] = []
+        prof_dfs: list[pd.DataFrame | pd.Series] = []
+
+        for name, df_sol in solutions.items():
+            self._logger.log(f"Running evaluation pipeline for solution: '{name}'...")
+            
+            try:
+                metrics: dict[str, Any] = self.evaluate_solution(df_sol)
+                solver: CpSolver = self._solver
+
+                try:
+                    W_max: float | None = round(solver.value(self.W_max) / self.SCALE, 2)
+                    W_min: float | None = round(solver.value(self.W_min) / self.SCALE, 2)
+                    N_max: int | None = solver.value(self.N_max)
+                    N_min: int | None = solver.value(self.N_min)
+                except Exception:
+                    W_max, W_min, N_max, N_min = None, None, None, None
+
+                global_records.append({
+                    "Solution Name": name,
+                    "Status": self.final_status,
+                    "Global Satisfaction (Obj 1)": metrics.get("result_obj_1"),
+                    "Satisfaction Balance (Obj 2)": metrics.get("result_obj_2"),
+                    "Global Fragmentation (Obj 3)": metrics.get("result_obj_3"),
+                    "Fragmentation Balance (Obj 4)": metrics.get("result_obj_4"),
+                    "Max Weight (W_max)": W_max,
+                    "Min Weight (W_min)": W_min,
+                    "Max Disciplines (N_max)": N_max,
+                    "Min Disciplines (N_min)": N_min,
+                    "Evaluation Time [s]": metrics.get("total_execution_time")
+                })
+
+                df_profs: pd.DataFrame = self.get_profs_results_df()
+                df_profs_subset: pd.DataFrame | pd.Series = df_profs[[
+                    "Professor", 
+                    "Weight (W_p)", 
+                    "Imbalance (∆_p)", 
+                    "Different disciplines (N_p)", 
+                    "Assigned Total Annual Teaching Load (ATL_p)"
+                ]].copy()
+
+                df_profs_subset.columns = [
+                    "Professor",
+                    f"Weight [{name}]",
+                    f"Imbalance [{name}]",
+                    f"Disciplines [{name}]",
+                    f"Total ATL [{name}]"
+                ]
+                prof_dfs.append(df_profs_subset)
+
+            except Exception as e:
+                self._logger.log(f"Failed to evaluate solution '{name}': {str(e)}", level="ERROR")
+                global_records.append({
+                    "Solution Name": name,
+                    "Status": f"FAILED: {str(e)[:30]}...",
+                    "Global Satisfaction (Obj 1)": None,
+                    "Satisfaction Balance (Obj 2)": None,
+                    "Global Fragmentation (Obj 3)": None,
+                    "Fragmentation Balance (Obj 4)": None,
+                    "Max Weight (W_max)": None,
+                    "Min Weight (W_min)": None,
+                    "Max Disciplines (N_max)": None,
+                    "Min Disciplines (N_min)": None,
+                    "Evaluation Time [s]": None
+                })
+
+        df_global_comp: pd.DataFrame = pd.DataFrame(global_records)
+        df_profs_comp: pd.DataFrame = pd.DataFrame()
+
+        if prof_dfs:
+            indexed_dfs: list[pd.DataFrame] = [
+                (df.to_frame() if isinstance(df, pd.Series) else df).set_index("Professor")
+                for df in prof_dfs
+            ]
+            df_profs_comp = pd.concat(indexed_dfs, axis=1, join="outer").reset_index()
+
+        self._logger.header("Comparison Complete")
+        self._logger.log(f"Successfully benchmarked {len(solutions)} solutions.")
+
+        return {
+            "global_comparison": df_global_comp,
+            "professors_comparison": df_profs_comp
+        }
+
     # === PRIMARY PUBLIC OUTPUTS ===
 
     def solution(self) -> dict[str, Any]:
@@ -256,14 +456,18 @@ class TCCModel:
                 if (class_id, prof_id) in self.x_cp \
                 and solver.value(self.x_cp[class_id, prof_id]) == 1:
                     results.append({
-                        "Semester": semester,
-                        "Discipline": disc_alias,
-                        "Class Number": class_num,
-                        "Professor": data.id_to_prof[prof_id]
+                        Constants.SOLUTION_SEM: semester,
+                        Constants.SOLUTION_DISC: disc_alias,
+                        Constants.SOLUTION_CLASS_NUM: class_num,
+                        Constants.SOLUTION_PROF_ASSIGNED: data.id_to_prof[prof_id]
                     })
 
         df: pd.DataFrame = pd.DataFrame(results)
-        return df.sort_values(by=["Semester", "Discipline", "Class Number"])
+        return df.sort_values(by=[
+            Constants.SOLUTION_SEM, 
+            Constants.SOLUTION_DISC, 
+            Constants.SOLUTION_CLASS_NUM
+            ])
 
     def get_global_results_df(self) -> pd.DataFrame:
         """
@@ -439,6 +643,41 @@ class TCCModel:
 
         df: pd.DataFrame = self.get_assignments_df()
         self._logger.log("\n" + df.to_string(index=False))
+
+    def export_comparison_to_csv(
+            self, 
+            solutions: dict[str, pd.DataFrame], 
+            prefix: str = "comp"
+            ) -> dict[str, Path]:
+        """
+        Runs the solution comparison pipeline and exports the global and professor
+        comparison tables to timestamped CSV files under data/solutions.
+        """
+        comparison_results: dict[str, pd.DataFrame] = self.compare_solutions(solutions)
+
+        base_directory: Path = Path(__file__).resolve().parent.parent.parent
+        folder: Path = base_directory / "data" / "solutions"
+        folder.mkdir(parents=True, exist_ok=True)
+
+        date_string: str = time.strftime("%Y_%m_%d_%H%M%S")
+        
+        global_path: Path = folder / f"{prefix}_global_{date_string}.csv"
+        profs_path: Path = folder / f"{prefix}_professors_{date_string}.csv"
+
+        comparison_results["global_comparison"].to_csv(
+            global_path, index=False, encoding="utf-8-sig"
+        )
+        comparison_results["professors_comparison"].to_csv(
+            profs_path, index=False, encoding="utf-8-sig"
+        )
+
+        self._logger.log(f"Global comparison exported to: {global_path}")
+        self._logger.log(f"Professors comparison exported to: {profs_path}")
+
+        return {
+            "global_path": global_path,
+            "professors_path": profs_path
+        }
 
     def export_to_csv(self) -> None:
         """
@@ -691,7 +930,7 @@ class TCCModel:
 
             # (R9) Limit on the Number of PDS1 and PDS2 classes Assigned to a Professor per Semester
             for semester in data.semesters:
-                PDS_classes = sum(
+                PDS_classes: IntVar | Literal[0] = sum(
                         self.x_cp[class_id, prof_id]
                         for class_id in data.classes.index
                         if data.s_c[class_id] == semester
@@ -706,7 +945,7 @@ class TCCModel:
                 if disc_id in (PDS1_id, PDS2_id):
                     continue
 
-                disc_classes = [
+                disc_classes: list[IntVar] = [
                     self.x_cp[class_id, prof_id]
                     for class_id in data.classes.index
                     if data.d_c[class_id] == disc_id

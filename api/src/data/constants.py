@@ -27,6 +27,11 @@ class Constants:
     PREF_CLASS_NUM: str = "Turma"
     PREF_VALUE: str = "Preferência"
 
+    SOLUTION_SEM = "Semestre"
+    SOLUTION_DISC = "Disciplina"
+    SOLUTION_CLASS_NUM = "Turma"
+    SOLUTION_PROF_ASSIGNED: str = "Professor atribuído"
+
     WEIGHT_MAX: int = 10
     WEIGHT_PREASSIGNED: int = 10
     WEIGHT_MIN_PREF: int = 2

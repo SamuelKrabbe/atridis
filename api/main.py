@@ -1,5 +1,6 @@
 from argparse import Namespace
 from pathlib import Path
+import pandas as pd
 
 from src.utils.exceptions import DataValidationError, ModelStateError
 from src.utils.logger import ExecutionLogger
@@ -10,6 +11,7 @@ from src.data import Data
 
 BASE_DIR: Path = Path(__file__).resolve().parent
 DATA_DIR: Path = BASE_DIR / "data" / "raw"
+SOLUTIONS_DIR: Path = BASE_DIR / "data" / "solutions"
 
 def main():
     # Default values (can be changed via CLI)
@@ -47,12 +49,14 @@ def main():
 
     try:
         loader = DataLoader.from_csvs(
-                data_dir=DATA_DIR,
-                default_max_TO=default_max_TO,
-                default_max_DELTA=default_max_DELTA,
-                default_max_DR=default_max_DR,
-                default_max_PDS=default_max_PDS
-                )
+            data_dir=DATA_DIR,
+            default_max_TO=default_max_TO,
+            default_max_DELTA=default_max_DELTA,
+            default_max_DR=default_max_DR,
+            default_max_PDS=default_max_PDS
+        )
+        viable_solution: pd.DataFrame | None = loader.viable_solution
+
         data = Data(loader)
         logger.log("Data loaded successfully.")
 
@@ -61,15 +65,38 @@ def main():
         logger.log("Model built successfully.")
 
         model.solve(
-                solver_max_time=args.max_time, 
-                solver_debug_mode=args.debug_mode,
-                loosen_obj1=args.loosen_obj1,
-                loosen_obj2=args.loosen_obj2,
-                loosen_obj3=args.loosen_obj3
-                )
+            solver_max_time=args.max_time, 
+            solver_debug_mode=args.debug_mode,
+            loosen_obj1=args.loosen_obj1,
+            loosen_obj2=args.loosen_obj2,
+            loosen_obj3=args.loosen_obj3
+        )
 
-        # model.print_solution()
-        # model.export_to_csv()
+        model.export_to_csv()
+        latest_solution: pd.DataFrame = model.get_assignments_df()
+
+        # === BENCHMARK ORIGINAL VS. LATEST ===
+        solutions_to_compare: dict[str, pd.DataFrame] = {}
+
+        if viable_solution is not None:
+            solutions_to_compare["Original Viable Solution"] = viable_solution
+            logger.log("Added 'Original Viable Solution' to comparison list.")
+        else:
+            logger.log("Original viable solution not found in loader.", level="WARN")
+
+        solutions_to_compare["Latest Generated Solution"] = latest_solution
+        logger.log("Added 'Latest Generated Solution' to comparison list.")
+
+        if len(solutions_to_compare) >= 2:
+            model.export_comparison_to_csv(
+                solutions=solutions_to_compare,
+                prefix="latest_comp"
+            )
+        else:
+            logger.log(
+                "Skipping comparison: Need both the original viable solution and latest run.", 
+                level="WARN"
+            )
 
     except DataValidationError as e:
         logger.header("Input Data Validation Failed")
