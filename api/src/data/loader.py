@@ -32,7 +32,7 @@ class DataLoader:
         eligibility: pd.DataFrame,
         semesters: list[int] = [1, 2],
         viable_solution: pd.DataFrame | None = None,
-    ):
+    ) -> None:
         self.default_max_TO: float = default_max_TO
         self.default_max_DELTA: float = default_max_DELTA
         self.default_max_DR: int = default_max_DR
@@ -63,35 +63,33 @@ class DataLoader:
         default_max_DELTA: float,
         default_max_DR: int,
         default_max_PDS: int,
-    ):
-        csv_files = list(data_dir.glob("*.csv"))
+    ) -> "DataLoader":
+        csv_files: list[Path] = list(data_dir.glob("*.csv"))
 
-        # Helper function to find a file containing the keyword (case-insensitive)
         def find_file_by_keyword(keyword: str, required: bool = True) -> Path | str:
             for path in csv_files:
                 if keyword.lower() in path.name.lower():
                     return path
             if required:
                 raise FileNotFoundError(
-                    f"Could not find a CSV file" 
+                    f"Could not find a CSV file"
                     f"containing '{keyword}' in {data_dir}"
                 )
             return ""
 
-        prof_path = find_file_by_keyword("professor")
-        disc_path = find_file_by_keyword("discipline")
-        class_path = find_file_by_keyword("class")
-        pref_path = find_file_by_keyword("preference")
-        elig_path = find_file_by_keyword("eligibility")
-        
-        solution_path = find_file_by_keyword("viable_solution", required=False)
+        prof_path: Path | str = find_file_by_keyword("professor")
+        disc_path: Path | str = find_file_by_keyword("discipline")
+        class_path: Path | str = find_file_by_keyword("class")
+        pref_path: Path | str = find_file_by_keyword("preference")
+        elig_path: Path | str = find_file_by_keyword("eligibility")
+
+        solution_path: Path | str = find_file_by_keyword("viable_solution", required=False)
 
         return cls(
             default_max_TO=default_max_TO,
             default_max_DELTA=default_max_DELTA,
             default_max_DR=default_max_DR,
             default_max_PDS=default_max_PDS,
-
             profs=pd.read_csv(prof_path),
             discs=pd.read_csv(disc_path),
             classes=pd.read_csv(class_path),

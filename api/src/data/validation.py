@@ -1,5 +1,5 @@
 from collections import defaultdict
-from typing import Any, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING, cast
 import numpy as np
 import pandas as pd
 
@@ -7,11 +7,11 @@ from src.data.constants import Constants
 from src.utils.exceptions import DataValidationError
 
 if TYPE_CHECKING:
-    from src.data.loader import DataLoader
+    from src.data.loader import IDataLoader
 
 class DataValidator:
-    def __init__(self, loader: "DataLoader") -> None:
-        self.loader = loader
+    def __init__(self, loader: "IDataLoader") -> None:
+        self.loader: "IDataLoader" = loader
         self.errors: list[str] = []
 
     def validate(self) -> None:
@@ -44,8 +44,8 @@ class DataValidator:
             raise DataValidationError(self.errors)
 
     def _validate_unique_headers(self, df: pd.DataFrame, sheet_name: str) -> None:
-        cleaned_headers = df.columns.astype(str).str.replace(r'\.\d+$', '', regex=True)
-        dup_mask = cleaned_headers.duplicated(keep=False)
+        cleaned_headers: pd.Index = df.columns.astype(str).str.replace(r'\.\d+$', '', regex=True)
+        dup_mask: np.ndarray = cleaned_headers.duplicated(keep=False)
         if not dup_mask.any():
             return
 
@@ -54,6 +54,8 @@ class DataValidator:
             if is_dup:
                 dup_cols[str(clean_name)].append(str(idx + 1))
 
+        col_name: str
+        positions: list[str]
         for col_name, positions in dup_cols.items():
             self.errors.append(
                 f"Duplicate column header '{col_name}' found in the '{sheet_name}' "
@@ -65,7 +67,7 @@ class DataValidator:
             (
                 "Disciplines",
                 self.loader.discs,
-                [Constants.DISC_NAME, Constants.DISC_ALIAS, Constants.DISC_H] 
+                [Constants.DISC_NAME, Constants.DISC_ALIAS, Constants.DISC_H]
                 + [f"{Constants.DISC_NUM_CLASSES} {sem}" for sem in self.loader.semesters]
             ),
             (
@@ -84,21 +86,24 @@ class DataValidator:
             (
                 "Classes",
                 self.loader.classes,
-                [Constants.CLASS_SEM, Constants.CLASS_DISC, Constants.CLASS_NUM, 
+                [Constants.CLASS_SEM, Constants.CLASS_DISC, Constants.CLASS_NUM,
                  Constants.CLASS_PREASSIGNED]
             ),
             (
                 "Preferences",
                 self.loader.prefs,
-                [Constants.PREF_PROF, Constants.PREF_SEM, Constants.PREF_DISC, 
+                [Constants.PREF_PROF, Constants.PREF_SEM, Constants.PREF_DISC,
                  Constants.PREF_CLASS_NUM, Constants.PREF_VALUE]
             ),
         ]
 
+        sheet_name: str
+        df: pd.DataFrame
+        required_columns: list[str]
         for sheet_name, df, required_columns in expected_schema:
-            missing_cols = [col for col in required_columns if col not in df.columns]
+            missing_cols: list[str] = [col for col in required_columns if col not in df.columns]
             if missing_cols:
-                formatted_cols = ", ".join(f"'{col}'" for col in missing_cols)
+                formatted_cols: str = ", ".join(f"'{col}'" for col in missing_cols)
                 self.errors.append(
                     f"Schema Validation Failed: The '{sheet_name}' spreadsheet is missing "
                     f"required column(s): {formatted_cols}."
@@ -121,7 +126,7 @@ class DataValidator:
                 return val.is_integer()
             if isinstance(val, str):
                 try:
-                    f_val = float(val)
+                    f_val: float = float(val)
                     return f_val.is_integer()
                 except ValueError:
                     return False
@@ -140,7 +145,7 @@ class DataValidator:
                     return False
             return False
 
-        schema_rules = [
+        schema_rules: list[tuple[str, pd.DataFrame, list[str], list[str], list[str]]] = [
             (
                 "Professors",
                 self.loader.profs,
@@ -154,7 +159,7 @@ class DataValidator:
                 "Disciplines",
                 self.loader.discs,
                 [Constants.DISC_NAME, Constants.DISC_ALIAS, Constants.DISC_H],
-                [Constants.DISC_H] 
+                [Constants.DISC_H]
                 + [f"{Constants.DISC_NUM_CLASSES} {sem}" for sem in self.loader.semesters],
                 []
             ),
@@ -168,24 +173,31 @@ class DataValidator:
             (
                 "Preferences",
                 self.loader.prefs,
-                [Constants.PREF_PROF, Constants.PREF_SEM, Constants.PREF_DISC, 
-                 Constants.PREF_CLASS_NUM, Constants.PREF_VALUE],
+                [Constants.PREF_PROF, Constants.PREF_SEM, Constants.PREF_DISC,
+                 Constants.PREF_CLASS_NUM],
                 [Constants.PREF_SEM, Constants.PREF_CLASS_NUM, Constants.PREF_VALUE],
                 []
             )
         ]
 
+        sheet_name: str
+        df: pd.DataFrame
+        req_cols: list[str]
+        int_cols: list[str]
+        float_cols: list[str]
         for sheet_name, df, req_cols, int_cols, float_cols in schema_rules:
             for col in df.columns:
-                is_req = col in req_cols
-                is_int = col in int_cols
-                is_float = col in float_cols
+                is_req: bool = col in req_cols
+                is_int: bool = col in int_cols
+                is_float: bool = col in float_cols
 
                 if not (is_req or is_int or is_float):
                     continue
 
+                idx: int
+                val: Any
                 for idx, val in enumerate(df[col]):
-                    line_num = idx + 2
+                    line_num: int = idx + 2
 
                     if is_empty(val):
                         if is_req:
@@ -195,7 +207,6 @@ class DataValidator:
                             )
                         continue
 
-                    # If data is present, validate types
                     if is_int and not is_valid_int(val):
                         self.errors.append(
                             f"Invalid data type: Value '{val}' in column '{col}' "
@@ -210,24 +221,26 @@ class DataValidator:
                         )
 
     def _validate_unique_rows(
-            self, 
-            df: pd.DataFrame, 
-            subset: list[str], 
+            self,
+            df: pd.DataFrame,
+            subset: list[str],
             entity_name: str
             ) -> None:
-        dup_mask = df.duplicated(subset=subset, keep=False)
+        dup_mask: pd.Series = df.duplicated(subset=subset, keep=False)
         if not dup_mask.any():
             return
 
-        duplicates_df = df[dup_mask]
+        duplicates_df: pd.DataFrame = cast(pd.DataFrame, df[dup_mask])
+        key: Any
+        group: pd.DataFrame
         for key, group in duplicates_df.groupby(subset, observed=False):
-            lines = [str(idx + 2) for idx in group.index]
-            key_tuple = key if isinstance(key, tuple) else (key,)
-            key_details = [
+            lines: list[str] = [str(idx + 2) for idx in group.index]
+            key_tuple: tuple[Any, ...] = key if isinstance(key, tuple) else (key,)
+            key_details: list[str] = [
                 f"{col}='EMPTY'" if pd.isna(val) is True else f"{col}='{val}'"
                 for col, val in zip(subset, key_tuple)
             ]
-            key_str = ", ".join(key_details)
+            key_str: str = ", ".join(key_details)
             self.errors.append(
                 f"Duplicate {entity_name} found with values "
                 f"({key_str}) on CSV lines: {', '.join(lines)}"
@@ -237,14 +250,14 @@ class DataValidator:
         self._validate_unique_rows(self.loader.profs, [Constants.PROF_ALIAS], "professor")
         self._validate_unique_rows(self.loader.discs, [Constants.DISC_ALIAS], "discipline")
         self._validate_unique_rows(
-            self.loader.classes, 
-            [Constants.CLASS_SEM, Constants.CLASS_DISC, Constants.CLASS_NUM], 
+            self.loader.classes,
+            [Constants.CLASS_SEM, Constants.CLASS_DISC, Constants.CLASS_NUM],
             "class"
         )
         self._validate_unique_rows(
-            self.loader.prefs, 
-            [Constants.PREF_PROF, Constants.PREF_SEM, Constants.PREF_DISC, 
-             Constants.PREF_CLASS_NUM], 
+            self.loader.prefs,
+            [Constants.PREF_PROF, Constants.PREF_SEM, Constants.PREF_DISC,
+             Constants.PREF_CLASS_NUM],
             "preference"
         )
 
@@ -254,14 +267,17 @@ class DataValidator:
         (e.g., Classes referencing Disciplines).
         """
 
-        valid_profs = set(self.loader.profs[Constants.PROF_ALIAS].dropna().astype(str))
-        valid_discs = set(self.loader.discs[Constants.DISC_ALIAS].dropna().astype(str))
+        valid_profs: set[str] = set(self.loader.profs[Constants.PROF_ALIAS].dropna().astype(str))
+        valid_discs: set[str] = set(self.loader.discs[Constants.DISC_ALIAS].dropna().astype(str))
+
+        line_num: int
+        row: pd.Series
 
         # Check classes integrity
         for line_num, (_, row) in enumerate(self.loader.classes.iterrows(), start=2):
-            disc_val = row[Constants.CLASS_DISC]
-            disc = str(disc_val)
-            
+            disc_val: Any = row[Constants.CLASS_DISC]
+            disc: str = str(disc_val)
+
             if disc not in valid_discs and pd.isna(disc_val) is False:
                 self.errors.append(
                     f"Referential Integrity Failed: Class in '{Constants.CLASS_DISC}' "
@@ -269,7 +285,7 @@ class DataValidator:
                     "which is not defined in the Disciplines spreadsheet."
                 )
 
-            preassigned = row[Constants.CLASS_PREASSIGNED]
+            preassigned: Any = row[Constants.CLASS_PREASSIGNED]
             if pd.isna(preassigned) is False and str(preassigned).strip() not in ("0", "0.0", ""):
                 if str(preassigned) not in valid_profs:
                     self.errors.append(
@@ -280,9 +296,9 @@ class DataValidator:
 
         # Check preferences integrity
         for line_num, (_, row) in enumerate(self.loader.prefs.iterrows(), start=2):
-            prof_val = row[Constants.PREF_PROF]
-            prof = str(prof_val)
-            
+            prof_val: Any = row[Constants.PREF_PROF]
+            prof: str = str(prof_val)
+
             disc_val = row[Constants.PREF_DISC]
             disc = str(disc_val)
 
@@ -299,50 +315,59 @@ class DataValidator:
                 )
 
     def _validate_eligibility_matrix(self) -> None:
-        df = self.loader.eligibility
+        df: pd.DataFrame = self.loader.eligibility
 
         # Row Index Uniqueness
-        df_reset = df.reset_index()
-        index_col = str(df_reset.columns[0])
+        df_reset: pd.DataFrame = df.reset_index()
+        index_col: str = str(df_reset.columns[0])
         self._validate_unique_rows(
             df_reset,
             subset=[index_col],
             entity_name="professor alias in eligibility row headers"
         )
 
-        valid_profs = set(self.loader.profs[Constants.PROF_ALIAS].dropna().astype(str))
-        valid_discs = set(self.loader.discs[Constants.DISC_ALIAS].dropna().astype(str))
+        valid_profs: set[str] = set(self.loader.profs[Constants.PROF_ALIAS].dropna().astype(str))
+        valid_discs: set[str] = set(self.loader.discs[Constants.DISC_ALIAS].dropna().astype(str))
 
         # Referential Integrity
         if df.index.is_unique:
-            invalid_profs = set(df.index.astype(str)) - valid_profs
+            invalid_profs: set[str] = set(df.index.astype(str)) - valid_profs
             if invalid_profs:
                 self.errors.append(
                     f"Referential Integrity Failed: Eligibility rows contain professor "
-                    f"aliases not defined in the Professors spreadsheet: "
+                    f"aliases not defined in the Professors sheet: "
                     f"{', '.join(sorted(map(str, invalid_profs)))}"
                 )
 
         if df.columns.is_unique:
-            cleaned_columns = df.columns.astype(str).str.replace(r'\.\d+$', '', regex=True)
-            invalid_discs = set(cleaned_columns) - valid_discs
+            cleaned_columns: pd.Index = df.columns.astype(str).str.replace(r'\.\d+$', '', regex=True)
+            invalid_discs: set[str] = set(cleaned_columns) - valid_discs
             if invalid_discs:
                 self.errors.append(
                     f"Referential Integrity Failed: Eligibility columns contain discipline "
-                    f"aliases not defined in the Disciplines spreadsheet: "
+                    f"aliases not defined in the Disciplines sheet: "
                     f"{', '.join(sorted(map(str, invalid_discs)))}"
                 )
 
         # Vectorized Binary Value Check (0 or 1)
-        valid_cells_mask = df.isin([0, 1, 0.0, 1.0, '0', '1'])
-        if not valid_cells_mask.all().all():
-            invalid_entries = df[~valid_cells_mask].stack(dropna=False)
-            for key, val in invalid_entries.items():
-                key_tuple = key if isinstance(key, tuple) else (key, "Unknown")
-                prof_alias, disc_alias = key_tuple[0], key_tuple[1]
-                
-                disc_clean = str(disc_alias).split('.')[0] if '.' in str(disc_alias) else str(disc_alias)
-                self.errors.append(
-                    f"Value Error: Non-binary value '{val}' found in eligibility matrix "
-                    f"for Professor '{prof_alias}' and Discipline '{disc_clean}'."
-                )
+        valid_values: set[Any] = {0, 1, 0.0, 1.0, '0', '1'}
+
+        col: Any
+        for col in df.columns:
+            col_str: str = str(col)
+            series_dict: dict[Any, Any] = df[col].to_dict()
+
+            prof_alias: Any
+            val: Any
+            for prof_alias, val in series_dict.items():
+                if pd.isna(val) is True or str(val).strip() == "":
+                    continue
+
+                if val not in valid_values:
+                    prof_str: str = str(prof_alias)
+                    disc_clean: str = col_str.split('.')[0] if '.' in col_str else col_str
+
+                    self.errors.append(
+                        f"Value Error: Non-binary value '{val}' found in eligibility matrix "
+                        f"for Professor '{prof_str}' and Discipline '{disc_clean}'."
+                    )
