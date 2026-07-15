@@ -21,7 +21,7 @@ def run_single_test(
     Runs a single data directory test.
     Leverages the custom TCCModelError hierarchy for unified error handling.
     """
-    expect_validation_failure = test_dir.name.startswith(("invalid", "malformed"))
+    expect_validation_failure = test_dir.name.startswith(("invalid", "malformed", "infeasible"))
     expected_behavior = (
         "EXPECTED TO FAIL VALIDATION" if expect_validation_failure else "EXPECTED TO PASS"
     )
