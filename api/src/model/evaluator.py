@@ -140,7 +140,7 @@ class SolutionEvaluator:
             except Exception as e:
                 self.logger.log(f"Failed to evaluate solution '{name}': {str(e)}", level="ERROR")
                 global_records.append({
-                    "Solution Name": name, "Status": f"FAILED: {str(e)[:30]}...",
+                    "Solution Name": name, "Status": f"FAILED",
                     "Global Satisfaction (Obj 1)": None, "Satisfaction Balance (Obj 2)": None,
                     "Global Fragmentation (Obj 3)": None, "Fragmentation Balance (Obj 4)": None,
                     "Max Weight (W_max)": None, "Min Weight (W_min)": None,

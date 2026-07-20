@@ -35,7 +35,7 @@ function renderCell(key: string, value: unknown): React.ReactNode {
   return String(value);
 }
 
-export default function PreferencesPage() {
+export function PreferencesPage() {
   const { preferences, setPreferences, professors, disciplines } = useData();
 
   const profAbbrs = professors.map(p => p.Abreviação).filter(Boolean);

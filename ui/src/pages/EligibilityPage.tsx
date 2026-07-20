@@ -4,24 +4,9 @@ import { Upload } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { parseCSV, readFileAsText } from '@/utils/csv';
 import { PageShell } from '@/components/PageShell';
-import type { EligibilityMatrix } from '@/types';
+import { buildEligibilityFromCSV } from '@/utils/eligibility';
 
-function buildEligibilityFromCSV(rows: Record<string, unknown>[]) {
-  const matrix: EligibilityMatrix = {};
-  rows.forEach(row => {
-    const prof = row[""] as string;
-    if (!prof) return;
-    matrix[prof] = {};
-    Object.keys(row).forEach(k => {
-      if (k !== "" && row[k] === 1) {
-        matrix[prof][k] = 1;
-      }
-    });
-  });
-  return matrix;
-}
-
-export default function EligibilityPage() {
+export function EligibilityPage() {
   const { eligibility, setEligibility, professors, disciplines } = useData();
   const fileRef = useRef<HTMLInputElement>(null);
 

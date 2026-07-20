@@ -195,7 +195,7 @@ async def solve(
         ) from e
 
     except ModelInfeasibleError as e:
-        raise HTTPException( status_code=422, detail=str(e)) from e
+        raise HTTPException(status_code=422, detail=str(e)) from e
 
     except ModelStateError as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
@@ -290,7 +290,7 @@ async def evaluate(
         ) from e
 
     except ModelInfeasibleError as e:
-        raise HTTPException( status_code=422, detail=str(e)) from e
+        raise HTTPException(status_code=422, detail=str(e)) from e
 
     except ModelStateError as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
@@ -391,7 +391,7 @@ async def compare(
         ) from e
 
     except ModelInfeasibleError as e:
-        raise HTTPException( status_code=422, detail=str(e)) from e
+        raise HTTPException(status_code=422, detail=str(e)) from e
 
     except ModelStateError as e:
         raise HTTPException(status_code=409, detail=str(e)) from e

@@ -33,7 +33,7 @@ function renderCell(key: string, value: unknown): React.ReactNode {
   return String(value);
 }
 
-export default function DisciplinesPage() {
+export function DisciplinesPage() {
   const { disciplines, setDisciplines } = useData();
 
   return (

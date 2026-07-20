@@ -44,7 +44,7 @@ function renderCell(key: string, value: unknown): React.ReactNode {
   return String(value);
 }
 
-export default function ClassesPage() {
+export function ClassesPage() {
   const { classes, setClasses, disciplines, professors } = useData();
 
   const discCodes = disciplines.map(d => d.Abreviação).filter(Boolean);

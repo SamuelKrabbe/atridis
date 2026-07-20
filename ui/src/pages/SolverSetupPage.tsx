@@ -1,9 +1,17 @@
-import { useState, useEffect, useRef, type ReactNode, type Dispatch, type SetStateAction } from 'react';
+import {
+  useState,
+  useEffect,
+  useRef,
+  type ReactNode,
+  type Dispatch,
+  type SetStateAction,
+  type JSX,
+} from 'react';
 import {
   Box, VStack, HStack, Heading, Text, Button,
-  Spinner, Separator, NumberInput,
+  Spinner, Separator, NumberInput, Icon,
 } from '@chakra-ui/react';
-import { Play, XCircle } from 'lucide-react';
+import { XCircle, Play } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
@@ -13,9 +21,10 @@ import type { FastApiErrorResponse, SolverResponse } from '@/types/solver';
 import type { Class, Discipline, Preference, Professor } from '@/types';
 
 if (typeof window !== 'undefined') {
-  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
+  const nav = performance.getEntriesByType('navigation')[0] as
+    PerformanceNavigationTiming;
   if (nav?.type === 'reload') {
-    Object.keys(sessionStorage).forEach((key) => {
+    Object.keys(sessionStorage).forEach((key: string) => {
       if (key.startsWith('solver_')) {
         sessionStorage.removeItem(key);
       }
@@ -23,7 +32,10 @@ if (typeof window !== 'undefined') {
   }
 }
 
-function usePersistentState<T>(key: string, initialValue: T): [T, Dispatch<SetStateAction<T>>] {
+function usePersistentState<T>(
+  key: string,
+  initialValue: T
+): [T, Dispatch<SetStateAction<T>>] {
   const [state, setState] = useState<T>(() => {
     if (typeof window === 'undefined') return initialValue;
     try {
@@ -51,15 +63,22 @@ function usePersistentState<T>(key: string, initialValue: T): [T, Dispatch<SetSt
   return [state, setState];
 }
 
-function ClassLabel({ children }: { children: ReactNode }) {
+function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
   return (
-    <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wide" color="fg.muted" mb={2}>
+    <Text
+      fontSize="xs"
+      fontFamily="mono"
+      textTransform="uppercase"
+      letterSpacing="wide"
+      color="fg.muted"
+      mb={2}
+    >
       {children}
     </Text>
   );
 }
 
-function Panel({ children }: { children: ReactNode }) {
+function Panel({ children }: { children: ReactNode }): JSX.Element {
   return (
     <Box bg="bg.subtle" border="1px solid" borderColor="border" borderRadius="md" px={4} mb={6}>
       {children}
@@ -72,15 +91,15 @@ type ErrorBannerProps = {
   children: ReactNode;
 };
 
-function ErrorBanner({ title, children }: ErrorBannerProps) {
+function ErrorBanner({ title, children }: ErrorBannerProps): JSX.Element {
   return (
-    <Box 
-      my={4} 
-      border="1px solid" 
-      borderColor="red.300" 
-      borderRadius="md" 
+    <Box
+      my={4}
+      border="1px solid"
+      borderColor="red.300"
+      borderRadius="md"
       overflow="hidden"
-      role="alert" 
+      role="alert"
       aria-live="assertive"
     >
       <HStack px={3} py={2} bg="red.subtle" borderBottom="1px solid" borderColor="red.200">
@@ -107,7 +126,16 @@ type ParamInputProps = {
   formatHint?: (value: number) => string;
 };
 
-function ParamInput({ label, hint, value, onChange, min, max, step = 1, formatHint }: ParamInputProps) {
+function ParamInput({
+  label,
+  hint,
+  value,
+  onChange,
+  min,
+  max,
+  step = 1,
+  formatHint,
+}: ParamInputProps): JSX.Element {
   return (
     <HStack justify="space-between" align="center" py={3}>
       <VStack align="start" gap={0}>
@@ -137,21 +165,27 @@ function ParamInput({ label, hint, value, onChange, min, max, step = 1, formatHi
   );
 }
 
-export default function SolverSetupPage() {
+export function SolverSetupPage(): JSX.Element {
   const SOLVER_ENDPOINT = "/api/solve";
 
   const { professors, disciplines, classes, preferences, eligibility } = useData();
   
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<boolean>(false);
 
   // Persisted execution outputs
   const [result, setResult] = usePersistentState<SolverResponse | null>('solver_result', null);
   const [error, setError] = usePersistentState<string | null>('solver_error', null);
-  const [validationErrors, setValidationErrors] = usePersistentState<string[] | null>('solver_val_errors', null);
+  const [validationErrors, setValidationErrors] = usePersistentState<string[] | null>(
+    'solver_val_errors',
+    null
+  );
   const [showLogs, setShowLogs] = usePersistentState<boolean>('solver_show_logs', false);
 
   // Persisted notification flags to prevent toast spam when switching tabs
-  const [notifiedResult, setNotifiedResult] = usePersistentState<boolean>('solver_notified_res', false);
+  const [notifiedResult, setNotifiedResult] = usePersistentState<boolean>(
+    'solver_notified_res',
+    false
+  );
   const [notifiedVal, setNotifiedVal] = usePersistentState<boolean>('solver_notified_val', false);
   const [notifiedErr, setNotifiedErr] = usePersistentState<boolean>('solver_notified_err', false);
 
@@ -159,24 +193,39 @@ export default function SolverSetupPage() {
   const [solverMaxTime, setSolverMaxTime] = usePersistentState<number>('solver_max_time', 70);
 
   // Persisted constraint defaults
-  const [maxTeachingOverload, setMaxTeachingOverload] = usePersistentState<number>('solver_max_to', 4);
+  const [maxTeachingOverload, setMaxTeachingOverload] = usePersistentState<number>(
+    'solver_max_to',
+    4
+  );
   const [maxImbalance, setMaxImbalance] = usePersistentState<number>('solver_max_delta', 4);
-  const [maxDisciplineRepetition, setMaxDisciplineRepetition] = usePersistentState<number>('solver_max_dr', 2);
+  const [maxDisciplineRepetition, setMaxDisciplineRepetition] = usePersistentState<number>(
+    'solver_max_dr',
+    2
+  );
   const [maxPdsRepetition, setMaxPdsRepetition] = usePersistentState<number>('solver_max_pds', 2);
 
   // Persisted objective loosening factors
-  const [obj1LoosenFactor, setObj1LoosenFactor] = usePersistentState<number>('solver_obj1_factor', 0.99);
-  const [obj2LoosenFactor, setObj2LoosenFactor] = usePersistentState<number>('solver_obj2_factor', 1.05);
-  const [obj3LoosenFactor, setObj3LoosenFactor] = usePersistentState<number>('solver_obj3_factor', 2);
+  const [obj1LoosenFactor, setObj1LoosenFactor] = usePersistentState<number>(
+    'solver_obj1_factor',
+    0.99
+  );
+  const [obj2LoosenFactor, setObj2LoosenFactor] = usePersistentState<number>(
+    'solver_obj2_factor',
+    1.05
+  );
+  const [obj3LoosenFactor, setObj3LoosenFactor] = usePersistentState<number>(
+    'solver_obj3_factor',
+    2
+  );
 
-  const profKeys = professors.map(p => p.Abreviação).filter(Boolean);
-  const discKeys = disciplines.map(d => d.Abreviação).filter(Boolean);
-  const eligibilityCSV = buildEligibilityCSV(eligibility, profKeys, discKeys);
+  const profKeys: string[] = professors.map(p => p.Abreviação).filter(Boolean);
+  const discKeys: string[] = disciplines.map(d => d.Abreviação).filter(Boolean);
+  const eligibilityCSV: string = buildEligibilityCSV(eligibility, profKeys, discKeys);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
-  const pendingScrollRef = useRef(false);
+  const pendingScrollRef = useRef<boolean>(false);
 
-  const scrollToBottom = () => {
+  const scrollToBottom = (): void => {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
       pendingScrollRef.current = true;
       return;
@@ -188,7 +237,7 @@ export default function SolverSetupPage() {
   };
 
   useEffect(() => {
-    const handleVisibilityChange = () => {
+    const handleVisibilityChange = (): void => {
       if (document.visibilityState === 'visible' && pendingScrollRef.current) {
         pendingScrollRef.current = false;
         setTimeout(() => {
@@ -202,54 +251,48 @@ export default function SolverSetupPage() {
   }, []);
 
   useEffect(() => {
-    if (result) {
-      if (!notifiedResult) {
-        toaster.create({
-          title: "Assignment Completed!",
-          description: "The optimization system generated your assignment.",
-          type: "success",
-          duration: 3000,
-          closable: true,
-        });
-        setNotifiedResult(true);
-      }
+    if (result && !notifiedResult) {
+      toaster.create({
+        title: "Optimization Completed",
+        description: "The optimization engine successfully generated your assignment.",
+        type: "success",
+        duration: 5000,
+        closable: true,
+      });
+      setNotifiedResult(true);
       scrollToBottom();
     }
   }, [result, notifiedResult, setNotifiedResult]);
 
   useEffect(() => {
-    if (validationErrors && validationErrors.length > 0) {
-      if (!notifiedVal) {
-        toaster.create({
-          title: "Validation Failure",
-          description: "Please reconcile errors found in data files before resubmitting.",
-          type: "error",
-          duration: 3000,
-          closable: true,
-        });
-        setNotifiedVal(true);
-      }
+    if (validationErrors && validationErrors.length > 0 && !notifiedVal) {
+      toaster.create({
+        title: "Validation Failed",
+        description: "Data validation checks failed. Please review the errors below.",
+        type: "error",
+        duration: 5000,
+        closable: true,
+      });
+      setNotifiedVal(true);
       scrollToBottom();
     }
   }, [validationErrors, notifiedVal, setNotifiedVal]);
 
   useEffect(() => {
-    if (error) {
-      if (!notifiedErr) {
-        toaster.create({
-          title: "Solver System Error",
-          description: error,
-          type: "error",
-          duration: 3000,
-          closable: true,
-        });
-        setNotifiedErr(true);
-      }
+    if (error && !notifiedErr) {
+      toaster.create({
+        title: "System Error",
+        description: "An unexpected error occurred. Please check the diagnostics below.",
+        type: "error",
+        duration: 5000,
+        closable: true,
+      });
+      setNotifiedErr(true);
       scrollToBottom();
     }
   }, [error, notifiedErr, setNotifiedErr]);
 
-  const handleRun = async () => {
+  const handleRun = async (): Promise<void> => {
     setLoading(true);
     setResult(null);
     setError(null);
@@ -260,7 +303,7 @@ export default function SolverSetupPage() {
     setNotifiedErr(false);
 
     try {
-      const formData = new FormData();
+      const formData: FormData = new FormData();
       const toBlob = (csv: string) => new Blob([csv], { type: 'text/csv' });
 
       formData.append('professors', toBlob(toCSV<Professor>(professors)), 'professors.csv');
@@ -269,7 +312,7 @@ export default function SolverSetupPage() {
       formData.append('preferences', toBlob(toCSV<Preference>(preferences)), 'preferences.csv');
       formData.append('eligibility', toBlob(eligibilityCSV), 'eligibility.csv');
 
-      const params = new URLSearchParams({
+      const params: URLSearchParams = new URLSearchParams({
         solver_max_time: String(solverMaxTime),
         default_max_TO: String(maxTeachingOverload),
         default_max_DELTA: String(maxImbalance),
@@ -280,7 +323,7 @@ export default function SolverSetupPage() {
         loosen_obj3: String(obj3LoosenFactor),
       });
 
-      const res = await fetch(`${SOLVER_ENDPOINT}?${params.toString()}`, { 
+      const res: Response = await fetch(`${SOLVER_ENDPOINT}?${params.toString()}`, { 
         method: "POST", 
         body: formData 
       });
@@ -295,18 +338,13 @@ export default function SolverSetupPage() {
 
         const detail = errorPayload.detail;
 
-        if (
-          res.status === 422 && 
-          detail && 
-          typeof detail === 'object' && 
-          'errors' in detail
-        ) {
+        if (res.status === 422 && detail && typeof detail === 'object' && 'errors' in detail) {
           setValidationErrors(detail.errors);
           return;
         }
 
         if (res.status === 422 && Array.isArray(detail)) {
-          const pydanticErrors = detail.map(
+          const pydanticErrors: string[] = detail.map(
             (err) => `${err.loc.join(" -> ")}: ${err.msg}`
           );
           setValidationErrors(pydanticErrors);
@@ -336,18 +374,20 @@ export default function SolverSetupPage() {
 
   return (
     <Box px={6} py={3} maxW="1800px">
-      <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={1}>Solver Setup</Heading>
+      <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={1}>
+        Solver Configuration
+      </Heading>
       <Text fontSize="sm" color="fg.muted" mb={6}>
-        Configure your default values and objective factors, then run the solver.
+        Configure search timeouts, structural bounds, and objective relaxation metrics.
       </Text>
 
       <Separator mb={6} />
 
-      <ClassLabel>Solver Settings</ClassLabel>
+      <ClassLabel>Execution Scope</ClassLabel>
       <Panel>
         <ParamInput
           label="Solver Max Time"
-          hint="Default: 70s"
+          hint="Search window cutoff threshold (Default: 70s)"
           value={solverMaxTime}
           onChange={setSolverMaxTime}
           min={0}
@@ -355,7 +395,7 @@ export default function SolverSetupPage() {
         />
       </Panel>
 
-      <ClassLabel>Constraint Defaults</ClassLabel>
+      <ClassLabel>Constraint Bounds</ClassLabel>
       <Panel>
         <ParamInput
           label="Max Teaching Overload (TO)"
@@ -394,32 +434,32 @@ export default function SolverSetupPage() {
         />
       </Panel>
 
-      <ClassLabel>Objective Loosening Factors</ClassLabel>
+      <ClassLabel>Objective Relaxation Factors</ClassLabel>
       <Panel>
         <ParamInput
-          label="Objective 1"
-          hint="Factor applied as 1 − ε"
+          label="Objective 1 (Satisfaction Factor)"
+          hint="Applied parameter ceiling bound: 1 − ε"
           value={obj1LoosenFactor}
           onChange={setObj1LoosenFactor}
           min={0}
           max={1}
           step={0.01}
-          formatHint={(v) => `${((1 - v) * 100).toFixed(1)}% looser`}
+          formatHint={(v: number) => `${((1 - v) * 100).toFixed(1)}% slack`}
         />
         <Separator />
         <ParamInput
-          label="Objective 2"
-          hint="Factor applied as 1 + ε"
+          label="Objective 2 (Balance Variance)"
+          hint="Applied parameter flooring bound: 1 + ε"
           value={obj2LoosenFactor}
           onChange={setObj2LoosenFactor}
           min={1}
           step={0.01}
-          formatHint={(v) => `${((v - 1) * 100).toFixed(1)}% looser`}
+          formatHint={(v: number) => `${((v - 1) * 100).toFixed(1)}% slack`}
         />
         <Separator />
         <ParamInput
-          label="Objective 3"
-          hint="Absolute slack"
+          label="Objective 3 (Fragmentation Slack)"
+          hint="Absolute structural fallback window gap"
           value={obj3LoosenFactor}
           onChange={setObj3LoosenFactor}
           min={0}
@@ -435,26 +475,34 @@ export default function SolverSetupPage() {
         onClick={handleRun}
         disabled={loading}
       >
-        {loading ? <><Spinner size="sm" /> Running…</> : <><Play size={16} /> Run</>}
+        {loading ? (
+          <><Spinner size="sm" /> Generating Assignment…</>
+        ) : (
+          <><Icon as={Play} boxSize={4} /> Run Solver</>
+        )}
       </Button>
 
       <div ref={bottomRef} style={{ paddingBottom: '1px' }} />
 
       {result && (
-        <ResultPanel result={result} showLogs={showLogs} onToggleLogs={() => setShowLogs(prev => !prev)} />
+        <ResultPanel
+          result={result}
+          showLogs={showLogs}
+          onToggleLogs={() => setShowLogs(prev => !prev)}
+        />
       )}
 
       {validationErrors && validationErrors.length > 0 && (
         <ErrorBanner 
-          title={`Found ${validationErrors.length} issue${validationErrors.length > 1 ? "s" : ""} in your data`}
+          title={`Found ${validationErrors.length} validation rule conflict(s)`}
         >
           <VStack align="stretch" gap={1.5}>
-            {validationErrors.map((msg, i) => (
+            {validationErrors.map((msg: string, i: number) => (
               <HStack key={i} align="start" gap={2}>
                 <Text fontSize="xs" color="red.500" fontWeight="bold" lineHeight="tall">
                   •
                 </Text>
-                <Text fontSize="xs" color="fg.error" flex="1" lineHeight="tall">
+                <Text fontSize="xs" color="fg.error" flex="1" lineHeight="tall" fontFamily="mono">
                   {msg}
                 </Text>
               </HStack>
@@ -464,7 +512,7 @@ export default function SolverSetupPage() {
       )}
 
       {error && (
-        <ErrorBanner title="Solver System Error">
+        <ErrorBanner title="Solver Execution Failure">
           <Text 
             fontFamily="mono" 
             fontSize="xs" 

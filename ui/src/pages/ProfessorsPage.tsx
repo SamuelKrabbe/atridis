@@ -47,7 +47,7 @@ function renderCell(key: string, value: unknown): React.ReactNode {
   return String(value);
 }
 
-export default function ProfessorsPage() {
+export function ProfessorsPage() {
   const { professors, setProfessors } = useData();
 
   return (

@@ -8,3 +8,18 @@ export function buildEligibilityCSV(matrix: EligibilityMatrix, profKeys: string[
   });
   return [header, ...rows].join('\n');
 }
+
+export function buildEligibilityFromCSV(rows: Record<string, unknown>[]) {
+  const matrix: EligibilityMatrix = {};
+  rows.forEach(row => {
+    const prof = row[""] as string;
+    if (!prof) return;
+    matrix[prof] = {};
+    Object.keys(row).forEach(k => {
+      if (k !== "" && row[k] === 1) {
+        matrix[prof][k] = 1;
+      }
+    });
+  });
+  return matrix;
+}
