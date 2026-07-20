@@ -446,7 +446,7 @@ export function ComparisonPage(): JSX.Element {
             border="1px solid"
             borderColor="border"
             borderTop="4px solid"
-            borderTopColor="purple.500"
+            borderTopColor="green.500"
             borderRadius="lg"
             boxShadow="sm"
             overflow="hidden"
@@ -460,7 +460,7 @@ export function ComparisonPage(): JSX.Element {
               borderColor="border"
             >
               <HStack gap={2.5}>
-                <Icon as={BarChart2} boxSize={5} color="purple.500" />
+                <Icon as={BarChart2} boxSize={5} color="green.500" />
                 <VStack align="start" gap={0}>
                   <Text fontWeight="600" fontSize="sm">Global Objectives Comparison</Text>
                   <Text fontSize="xs" color="fg.muted">
@@ -468,7 +468,7 @@ export function ComparisonPage(): JSX.Element {
                   </Text>
                 </VStack>
               </HStack>
-              <Badge colorPalette="purple" variant="subtle" size="sm" fontFamily="mono">
+              <Badge colorPalette="green" variant="subtle" size="sm" fontFamily="mono">
                 {result.global_comparison.length} Solutions
               </Badge>
             </HStack>

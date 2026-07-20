@@ -111,3 +111,5 @@ temp/
 
 # Google credentials
 api/scripts/**/credentials.json
+
+CLAUDE.md

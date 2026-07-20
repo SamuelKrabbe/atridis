@@ -109,7 +109,7 @@ usage() {
   echo -e "  ${TEAL}help, -h, --help${RESET}          Show this help usage menu"
   echo
   echo -e "${BOLD}Modes:${RESET}"
-  echo -e "  ${PEACH}dev, --dev${RESET}                Prefix any command to also layer docker-compose.dev.yaml"
+  echo -e "  ${PEACH}dev, --dev${RESET}                Prefix any command to use docker-compose.dev.yaml instead (hot-reload)"
   echo
   echo -e "${BOLD}Options (for up & restart):${RESET}"
   echo -e "  ${YELLOW}-d, --detach${RESET}              Run containers in the background"
@@ -126,12 +126,11 @@ main() {
   check_daemon
   check_env
 
-  # DEPRECATED
-  # if [[ "${1:-}" == "dev" || "${1:-}" == "--dev" ]]; then
-  #   COMPOSE_FILES="-f docker-compose.yaml -f docker-compose.dev.yaml"
-  #   info "Dev mode: layering docker-compose.dev.yaml on top of docker-compose.yaml"
-  #   shift
-  # fi
+  if [[ "${1:-}" == "dev" || "${1:-}" == "--dev" ]]; then
+    COMPOSE_FILES="-f docker-compose.dev.yaml"
+    info "Dev mode: using docker-compose.dev.yaml (hot-reload dev servers)"
+    shift
+  fi
 
   local action="${1:-up}"
   case "$action" in

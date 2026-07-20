@@ -14,6 +14,18 @@ export type SolverResponse = {
   };
 };
 
+
+export interface EvaluationResponse {
+  status: 'EVALUATED' | string;
+  metrics: Content;
+  log: string[];
+  reports: {
+    global_results: Content;
+    professors_results: Content;
+    distribution_results: Content;
+  };
+}
+
 export interface PydanticValidationError {
   loc: (string | number)[];
   msg: string;

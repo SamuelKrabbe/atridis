@@ -119,7 +119,7 @@ export function BulkImportModal(): JSX.Element {
           ) : (
             <>
               <Icon as={Layers} boxSize={4} />
-              <Text as="span">Batch Import All CSVs</Text>
+              <Text as="span">Bulk Import CSVs</Text>
             </>
           )}
         </Button>
@@ -130,8 +130,8 @@ export function BulkImportModal(): JSX.Element {
           <Dialog.Content maxW="600px" bg="bg.panel" p={6} borderRadius="lg">
             <Dialog.Header mb={4}>
               <HStack>
-                <Dialog.Title fontSize="lg" fontWeight="bold">
-                  Batch Data Intake Suite
+                <Dialog.Title fontSize="lg" fontWeight="bold" minW="100px">
+                  Bulk Data Intake
                 </Dialog.Title>
                 <Text fontSize="sm" color="fg.muted">
                   Upload all 5 structural CSV files simultaneously. The system auto-detects
@@ -216,7 +216,7 @@ export function BulkImportModal(): JSX.Element {
 
             <Dialog.Footer mt={6}>
               <Button variant="outline" size="sm" disabled={loading} onClick={() => setOpen(false)}>
-                Close Suite
+                Close
               </Button>
             </Dialog.Footer>
           </Dialog.Content>

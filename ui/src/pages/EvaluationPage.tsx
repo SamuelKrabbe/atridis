@@ -7,9 +7,10 @@ import { XCircle, Upload, FileSpreadsheet, Trash2, CheckCircle2 } from 'lucide-r
 import { useData } from '@/hooks/useData';
 import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
-import { ResultPanel } from '@/components/results/ResultPanel';
 import { toaster } from '@/components/ui/toaster';
-import type { FastApiErrorResponse, SolverResponse } from '@/types/solver';
+import type { FastApiErrorResponse } from '@/types/solver';
+import type { EvaluationResponse } from '@/types/solver';
+import { EvaluationResultPanel } from '@/components/results/EvaluationResultPanel';
 import type { Class, Discipline, Preference, Professor } from '@/types';
 
 if (typeof window !== 'undefined') {
@@ -120,7 +121,7 @@ export function EvaluationPage() {
   const [solutionFile, setSolutionFile] = useState<File | null>(null);
 
   // Persisted execution outputs
-  const [result, setResult] = usePersistentState<SolverResponse | null>('eval_result', null);
+  const [result, setResult] = usePersistentState<EvaluationResponse | null>('eval_result', null);
   const [error, setError] = usePersistentState<string | null>('eval_error', null);
   const [validationErrors, setValidationErrors] = usePersistentState<string[] | null>('eval_val_errors', null);
   const [showLogs, setShowLogs] = usePersistentState<boolean>('eval_show_logs', false);
@@ -259,7 +260,7 @@ export function EvaluationPage() {
         throw new Error(`An unexpected error occurred (HTTP ${res.status})`);
       }
 
-      const data: SolverResponse = await res.json();
+      const data: EvaluationResponse = await res.json();
       setResult(data);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
@@ -328,7 +329,13 @@ export function EvaluationPage() {
 
       <div ref={bottomRef} style={{ paddingBottom: '1px' }} />
 
-      {result && <ResultPanel result={result} showLogs={showLogs} onToggleLogs={() => setShowLogs(prev => !prev)} />}
+      {result && (
+        <EvaluationResultPanel 
+          result={result} 
+          showLogs={showLogs} 
+          onToggleLogs={() => setShowLogs(prev => !prev)} 
+        />
+      )}
 
       {validationErrors && validationErrors.length > 0 && (
         <ErrorBanner title={`Found ${validationErrors.length} constraint violation(s) or error(s)`}>

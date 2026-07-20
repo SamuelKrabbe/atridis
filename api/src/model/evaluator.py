@@ -84,7 +84,7 @@ class SolutionEvaluator:
         self.logger.log(f"Global Fragmentation (Obj 3)  : {metrics['result_obj_3']}")
         self.logger.log(f"Fragmentation Balance (Obj 4) : {metrics['result_obj_4']}")
 
-        # Save eval_model reference if needed to extract DataFrames later
+        eval_model.metrics = metrics
         self._last_eval_model = eval_model
         return metrics
 
