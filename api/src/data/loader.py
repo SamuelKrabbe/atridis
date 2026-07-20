@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.data.constants import Constants
-from src.data.validation import DataValidator
+from src.data.validator import DataValidator
 
 class IDataLoader(Protocol):
     default_max_TO: float

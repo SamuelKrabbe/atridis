@@ -4,10 +4,11 @@ import pandas as pd
 
 from src.utils.exceptions import DataValidationError, ModelStateError
 from src.utils.logger import ExecutionLogger
-from src.data.loader import DataLoader
 from src.utils.parser import Parser
-from src.model import TCCModel
+from src.utils.exporter import SolutionExporter
+from src.data.loader import DataLoader
 from src.data import Data
+from src.model import TCCModel, SolutionReporter, SolutionEvaluator
 
 BASE_DIR: Path = Path(__file__).resolve().parent
 DATA_DIR: Path = BASE_DIR / "data" / "raw"
@@ -72,10 +73,13 @@ def main():
             loosen_obj3=args.loosen_obj3
         )
 
-        model.export_to_csv()
-        latest_solution: pd.DataFrame = model.get_assignments_df()
+        reporter = SolutionReporter(model)
+        latest_solution: pd.DataFrame = reporter.get_assignments_df()
 
-        # === BENCHMARK ORIGINAL VS. LATEST ===
+        exporter = SolutionExporter(logger)
+        exporter.export_to_csv(latest_solution)
+
+        # === EVALUATE SOLUTIONS: ORIGINAL VS. LATEST ===
         solutions_to_compare: dict[str, pd.DataFrame] = {}
 
         if viable_solution is not None:
@@ -88,8 +92,11 @@ def main():
         logger.log("Added 'Latest Generated Solution' to comparison list.")
 
         if len(solutions_to_compare) >= 2:
-            model.export_comparison_to_csv(
-                solutions=solutions_to_compare,
+            evaluator = SolutionEvaluator(data, logger)
+            comparison_results = evaluator.compare_solutions(solutions_to_compare)
+            
+            exporter.export_comparison(
+                comparison_results=comparison_results,
                 prefix="latest_comp"
             )
         else:
@@ -114,4 +121,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

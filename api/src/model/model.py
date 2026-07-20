@@ -1,0 +1,278 @@
+from ortools.sat.python.cp_model import (
+    CpModel, CpSolver, CpSolverStatus, IntVar, LinearExpr, 
+    OPTIMAL, FEASIBLE, INFEASIBLE, UNKNOWN
+)
+from collections import defaultdict
+from typing import Any, cast
+import time
+
+from src.utils.exceptions import (
+    ModelStateError, DataValidationError, ModelInfeasibleError, SolverTimeLimitError
+)
+from src.utils.logger import ExecutionLogger
+from src.data.constants import Constants
+from src.data import Data
+
+class TCCModel:
+    EXCLUDED_PROF_TYPES: list[str] = ["SUBST", "VOLUNT", "EXTERNO"]
+    SCALE: int = 100
+
+    def __init__(self, data: Data, logger: ExecutionLogger) -> None:
+        self.data: Data = data
+        self.logger: ExecutionLogger = logger
+        self.model: CpModel = CpModel()
+        self.solver: CpSolver = CpSolver()
+
+        self.start_time: float = 0.0
+        self.solver_total_time: float = 0.0
+        self.solved_successfully: bool = False
+        self.final_status: str = "Model has not been solved yet."
+        self.metrics: dict[str, Any] = {}
+
+        # Variables will be populated in build()
+        self.x_cp: dict[tuple[Any, Any], IntVar] = {}
+        self.y_pd: dict[tuple[Any, Any], IntVar] = {}
+        self.STL_ps: dict[tuple[Any, Any], IntVar] = {}
+        self.ATL_p: dict[Any, IntVar] = {}
+        self.TO_p: dict[Any, IntVar] = {}
+        self.DELTA_p: dict[Any, IntVar] = {}
+        self.N_p: dict[Any, IntVar] = {}
+        self.W_p: dict[Any, IntVar] = {}
+        self.valid_profs: list[Any] = []
+        self.W_max: IntVar = cast(IntVar, None)
+        self.W_min: IntVar = cast(IntVar, None)
+        self.N_max: IntVar = cast(IntVar, None)
+        self.N_min: IntVar = cast(IntVar, None)
+
+    def build(self) -> None:
+        self._build_variables()
+        self._build_constraints()
+
+    def solve(
+        self, solver_max_time: float, solver_debug_mode: bool,
+        loosen_obj1: float, loosen_obj2: float, loosen_obj3: int
+    ) -> None:
+        model: CpModel = self.model
+        solver: CpSolver = self.solver
+
+        self.start_time = time.perf_counter()
+        self.solver_total_time = 0.0
+        self.solved_successfully = False
+        self.final_status = "Model has not been solved yet."
+        self.metrics = {
+            "solver_max_time": round(solver_max_time, 2),
+            "loosen_obj1": round((1 - loosen_obj1) * 100, 2),
+            "loosen_obj2": round((loosen_obj2 - 1) * 100, 2),
+            "loosen_obj3": loosen_obj3
+        }
+
+        self.logger.header("Initializing Optimization Solver")
+        if solver_max_time < 70.0:
+            self.logger.log("For best results, the max solver time should be at least 70s.", level="WARN")
+        
+        self.logger.log(f"Solver max time set to: {solver_max_time:.2f}s")
+        solver.parameters.log_search_progress = solver_debug_mode
+
+        objectives: list[dict[str, Any]] = [
+            {
+                "key": "1", "label": "Global satisfaction", "fraction": 0.4, "scale": self.SCALE,
+                "expr": lambda: sum(self.W_p[prof_id] for prof_id in self.valid_profs), "sense": "max",
+                "loosen": lambda expr, val: model.add(expr >= int(val * loosen_obj1))
+            },
+            {
+                "key": "2", "label": "Satisfaction balance", "fraction": 0.1, "scale": self.SCALE,
+                "expr": lambda: self.W_max - self.W_min, "sense": "min",
+                "loosen": lambda expr, val: model.add(expr <= int(val * loosen_obj2))
+            },
+            {
+                "key": "3", "label": "Global fragmentation", "fraction": 0.4, "scale": 1,
+                "expr": lambda: sum(self.N_p[prof_id] for prof_id in self.valid_profs), "sense": "min",
+                "loosen": lambda expr, val: model.add(expr <= val + loosen_obj3)
+            },
+            {
+                "key": "4", "label": "Fragmentation balance", "fraction": 0.1, "scale": 1,
+                "expr": lambda: self.N_max - self.N_min, "sense": "min", "loosen": None
+            },
+        ]
+
+        for objective in objectives:
+            expression: LinearExpr = objective["expr"]()
+            if objective["sense"] == "max":
+                model.maximize(expression)
+            else:
+                model.minimize(expression)
+
+            elapsed_time: float = time.perf_counter() - self.start_time
+            stage_time: float = max(1.0, min(solver_max_time * objective["fraction"], solver_max_time - elapsed_time))
+            solver.parameters.max_time_in_seconds = stage_time
+
+            self.metrics[f"max_time_obj_{objective['key']}"] = round(stage_time, 2)
+            self.logger.log(f"Solving stage {objective['key']}/{len(objectives)}: {objective['label']} ({stage_time:.2f}s allocated)")
+
+            stage_start_time: float = time.perf_counter()
+            status: CpSolverStatus = solver.solve(model)
+
+            self.metrics[f"time_obj_{objective['key']}"] = round(time.perf_counter() - stage_start_time, 2)
+            self.solver_total_time += solver.wall_time
+            self.final_status = solver.status_name(status)
+
+            if status not in (OPTIMAL, FEASIBLE):
+                if status == INFEASIBLE:
+                    msg = f"Stage {objective['key']} failed: Model is INFEASIBLE."
+                    self.logger.log(msg, level="ERROR")
+                    raise ModelInfeasibleError(msg)
+                elif status == UNKNOWN:
+                    msg = f"Stage {objective['key']} failed: Solver timed out after {stage_time:.2f}s."
+                    self.logger.log(msg, level="ERROR")
+                    raise SolverTimeLimitError(msg)
+                else:
+                    raise ModelStateError(f"Stage {objective['key']} terminated with status: {self.final_status}.")
+
+            best_value: float = solver.value(expression)
+            result: float = best_value / objective["scale"]
+            self.metrics[f"result_obj_{objective['key']}"] = round(result, 2)
+            self.logger.log(f"Stage {objective['key']} optimized successfully. Value recorded: {result:.2f}")
+
+            if objective["loosen"]:
+                objective["loosen"](expression, best_value)
+            
+            self._add_current_solution_as_hint()
+
+        self.solved_successfully = True
+        total_duration: float = time.perf_counter() - self.start_time
+        self.metrics["total_execution_time"] = round(total_duration, 2)
+        self.metrics["solver_total_time"] = round(self.solver_total_time, 2)
+
+        self.logger.header("Final Statistics")
+        self.logger.log(f"Status               : {self.final_status}")
+        self.logger.log(f"Solver total time    : {self.solver_total_time:.2f}s")
+        self.logger.log(f"Total execution time : {total_duration:.2f}s")
+
+    def _add_current_solution_as_hint(self) -> None:
+        self.model.clear_hints()
+        for _, variable in self.x_cp.items():
+            self.model.add_hint(variable, self.solver.value(variable))
+
+    def _build_variables(self) -> None:
+        data: Data = self.data
+        model: CpModel = self.model
+        
+        W_p_num_upper_bound_scaled: int = Constants.WEIGHT_MAX * len(data.classes) * self.SCALE
+        positive_ATL_profs = [p for p in data.profs.index if data.ATL_min_p[p] > 0]
+        if not positive_ATL_profs:
+            raise DataValidationError(["No valid professors found"])
+
+        W_p_upper_bound_scaled = max(W_p_num_upper_bound_scaled // data.ATL_min_p[p] for p in positive_ATL_profs)
+        classes_by_semester: dict[int, list[int]] = defaultdict(list)
+        for class_id, semester in data.s_c.items():
+            classes_by_semester[semester].append(class_id)
+
+        def weighted_H(class_ids: list[int], prof_id: int) -> int:
+            return sum(
+                data.H_d[data.d_c[class_id]]
+                for class_id in class_ids
+                if data.W_cp.get((class_id, prof_id), 0) > Constants.WEIGHT_ZERO
+            )
+
+        for prof_id in data.profs.index:
+            total_possible_ATL: int = weighted_H(list(data.classes.index), prof_id)
+            for class_id in data.classes.index:
+                if data.W_cp.get((class_id, prof_id), 0) > Constants.WEIGHT_ZERO:
+                    self.x_cp[class_id, prof_id] = model.new_bool_var(f"x_cp[{class_id}, {prof_id}]")
+
+            for disc_id in data.discs.index:
+                self.y_pd[prof_id, disc_id] = model.new_bool_var(f"y_pd[{prof_id}, {disc_id}]")
+
+            for semester in data.semesters:
+                class_ids: list[int] = classes_by_semester[semester]
+                total_possible_STL: int = weighted_H(class_ids, prof_id)
+                self.STL_ps[prof_id, semester] = model.new_int_var(0, total_possible_STL, f"STL_ps[{prof_id}, {semester}]")
+                model.add(
+                    self.STL_ps[prof_id, semester] == sum(
+                        data.H_d[data.d_c[class_id]] * self.x_cp[class_id, prof_id]
+                        for class_id in data.classes.index
+                        if data.s_c[class_id] == semester and (class_id, prof_id) in self.x_cp
+                    )
+                )
+
+            self.ATL_p[prof_id] = model.new_int_var(0, total_possible_ATL, f"ATL_p[{prof_id}]")
+            model.add(self.ATL_p[prof_id] == sum(self.STL_ps[prof_id, s] for s in data.semesters))
+
+            self.TO_p[prof_id] = model.new_int_var(0, data.TO_max_p[prof_id], f"TO_p[{prof_id}]")
+            model.add(self.TO_p[prof_id] == self.ATL_p[prof_id] - data.ATL_min_p[prof_id])
+
+            self.DELTA_p[prof_id] = model.new_int_var(0, total_possible_ATL, f"DELTA_p[{prof_id}]")
+            model.add_abs_equality(self.DELTA_p[prof_id], self.STL_ps[prof_id, 1] - self.STL_ps[prof_id, 2])
+
+            self.N_p[prof_id] = model.new_int_var(0, len(data.discs), f"N_p[{prof_id}]")
+            model.add(self.N_p[prof_id] == sum(self.y_pd[prof_id, disc_id] for disc_id in data.discs.index))
+
+            if data.ATL_min_p[prof_id] > 0:
+                numerator_scaled: IntVar = model.new_int_var(0, W_p_num_upper_bound_scaled, f"W_p_num[{prof_id}]")
+                model.add(
+                    numerator_scaled == self.SCALE * sum(
+                        data.W_cp[class_id, prof_id] * self.x_cp[class_id, prof_id]
+                        for class_id in data.classes.index
+                        if (class_id, prof_id) in self.x_cp
+                    )
+                )
+                self.W_p[prof_id] = model.new_int_var(0, W_p_upper_bound_scaled, f"W_p[{prof_id}]")
+                model.add_division_equality(self.W_p[prof_id], numerator_scaled, data.ATL_min_p[prof_id])
+
+        self.valid_profs = [
+            prof_id for prof_id in data.profs.index 
+            if data.ATL_min_p[prof_id] > 0 and not any(excl in data.id_to_prof[prof_id] for excl in self.EXCLUDED_PROF_TYPES)
+        ]
+
+        self.W_max = model.new_int_var(0, W_p_upper_bound_scaled, "W_max")
+        self.W_min = model.new_int_var(0, W_p_upper_bound_scaled, "W_min")
+        model.add_max_equality(self.W_max, [self.W_p[prof_id] for prof_id in self.valid_profs])
+        model.add_min_equality(self.W_min, [self.W_p[prof_id] for prof_id in self.valid_profs])
+
+        self.N_max = model.new_int_var(0, len(data.discs), "N_max")
+        self.N_min = model.new_int_var(0, len(data.discs), "N_min")
+        model.add_max_equality(self.N_max, [self.N_p[prof_id] for prof_id in self.valid_profs])
+        model.add_min_equality(self.N_min, [self.N_p[prof_id] for prof_id in self.valid_profs])
+
+    def _build_constraints(self) -> None:
+        data: Data = self.data
+        model: CpModel = self.model
+
+        for class_id in data.classes.index:
+            model.add_exactly_one([self.x_cp[class_id, prof_id] for prof_id in data.profs.index if (class_id, prof_id) in self.x_cp])
+
+        for prof_id in data.profs.index:
+            model.add(self.ATL_p[prof_id] >= data.ATL_min_p[prof_id])
+            model.add(self.TO_p[prof_id] <= data.TO_max_p[prof_id])
+
+            if data.A_ps[prof_id, 1] and data.A_ps[prof_id, 2]:
+                model.add(self.DELTA_p[prof_id] <= data.DELTA_max_p[prof_id])
+
+            for disc_id in data.discs.index:
+                disc_classes = [self.x_cp[c_id, prof_id] for c_id in data.classes.index if data.d_c[c_id] == disc_id and (c_id, prof_id) in self.x_cp]
+                if disc_classes:
+                    model.add_max_equality(self.y_pd[prof_id, disc_id], disc_classes)
+                else:
+                    model.add(self.y_pd[prof_id, disc_id] == 0)
+
+            if prof_id in self.valid_profs:
+                model.add(self.W_p[prof_id] <= self.W_max)
+                model.add(self.W_p[prof_id] >= self.W_min)
+                model.add(self.N_p[prof_id] <= self.N_max)
+                model.add(self.N_p[prof_id] >= self.N_min)
+
+            PDS1_id: int = data.disc_to_id["PDS1"]
+            PDS2_id: int = data.disc_to_id["PDS2"]
+
+            for semester in data.semesters:
+                PDS_classes = sum(
+                    self.x_cp[c_id, prof_id] for c_id in data.classes.index
+                    if data.s_c[c_id] == semester and data.d_c[c_id] in (PDS1_id, PDS2_id) and (c_id, prof_id) in self.x_cp
+                )
+                model.add(PDS_classes <= data.PDS_max_def)
+
+            for disc_id in data.discs.index:
+                if disc_id in (PDS1_id, PDS2_id):
+                    continue
+                disc_classes = [self.x_cp[c_id, prof_id] for c_id in data.classes.index if data.d_c[c_id] == disc_id and (c_id, prof_id) in self.x_cp]
+                model.add(sum(disc_classes) <= data.DR_max_p[prof_id])

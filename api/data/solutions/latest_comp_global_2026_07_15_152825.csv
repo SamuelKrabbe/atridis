@@ -1,3 +1,0 @@
-﻿Solution Name,Status,Global Satisfaction (Obj 1),Satisfaction Balance (Obj 2),Global Fragmentation (Obj 3),Fragmentation Balance (Obj 4),Max Weight (W_max),Min Weight (W_min),Max Disciplines (N_max),Min Disciplines (N_min),Evaluation Time [s]
-Original Viable Solution,FAILED: [MODEL INFEASIBLE] External so...,,,,,,,,,
-Latest Generated Solution,OPTIMAL,108.81,3.8,141.0,4.0,4.0,0.2,5.0,1.0,0.29
