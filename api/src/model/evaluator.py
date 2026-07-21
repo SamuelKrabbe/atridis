@@ -22,6 +22,7 @@ class SolutionEvaluator:
         self.data: Data = data
         self.logger: ExecutionLogger = logger
         self.final_status: str = "Not evaluated yet"
+        self.last_eval_model: TCCModel | None = None
 
     def evaluate_solution(self, solution: pd.DataFrame) -> dict[str, Any]:
         """
@@ -92,7 +93,7 @@ class SolutionEvaluator:
         self.logger.log(f"Fragmentation Balance (Obj 4) : {metrics['result_obj_4']}")
 
         eval_model.metrics = metrics
-        self._last_eval_model = eval_model
+        self.last_eval_model = eval_model
         return metrics
 
     def compare_solutions(self, solutions: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
@@ -113,7 +114,8 @@ class SolutionEvaluator:
             self.logger.log(f"Running evaluation pipeline for solution: '{name}'...")
             try:
                 metrics: dict[str, Any] = self.evaluate_solution(df_sol)
-                eval_model = self._last_eval_model
+                eval_model = self.last_eval_model
+                assert eval_model is not None
                 solver = eval_model.solver
 
                 try:

@@ -2,6 +2,7 @@ from argparse import Namespace
 from pathlib import Path
 import pandas as pd
 
+from src.config import DEFAULTS
 from src.utils.exceptions import DataValidationError, ModelStateError
 from src.utils.logger import ExecutionLogger
 from src.utils.parser import Parser
@@ -15,30 +16,7 @@ DATA_DIR: Path = BASE_DIR / "data" / "raw"
 SOLUTIONS_DIR: Path = BASE_DIR / "data" / "solutions"
 
 def main():
-    # Default values (can be changed via CLI)
-    default_solver_max_time: float = 70.0
-    default_solver_debug_mode: bool = False
-
-    default_max_TO: float = 4.0
-    default_max_DELTA: float = 4.0
-    default_max_DR: int = 2
-    default_max_PDS: int = 2
-
-    loosen_obj1: float = 0.99
-    loosen_obj2: float = 1.05
-    loosen_obj3: int = 2
-
-    parser: Parser = Parser(
-            default_solver_max_time,
-            default_solver_debug_mode,
-            default_max_TO,
-            default_max_DELTA,
-            default_max_DR,
-            default_max_PDS,
-            loosen_obj1,
-            loosen_obj2,
-            loosen_obj3
-            )
+    parser: Parser = Parser(DEFAULTS)
     args: Namespace = parser.parse_args()
 
     logger: ExecutionLogger = ExecutionLogger()
@@ -51,10 +29,10 @@ def main():
     try:
         loader = DataLoader.from_csvs(
             data_dir=DATA_DIR,
-            default_max_TO=default_max_TO,
-            default_max_DELTA=default_max_DELTA,
-            default_max_DR=default_max_DR,
-            default_max_PDS=default_max_PDS
+            default_max_TO=DEFAULTS.max_TO,
+            default_max_DELTA=DEFAULTS.max_DELTA,
+            default_max_DR=DEFAULTS.max_DR,
+            default_max_PDS=DEFAULTS.max_PDS
         )
         viable_solution: pd.DataFrame | None = loader.viable_solution
 

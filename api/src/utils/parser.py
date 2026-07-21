@@ -1,27 +1,18 @@
 import argparse
 
+from src.config import SolverDefaults
+
 class Parser:
-    def __init__(
-            self,
-            default_solver_max_time: float,
-            default_solver_debug_mode: bool,
-            default_max_TO: float,
-            default_max_DELTA: float,
-            default_max_DR: int,
-            default_max_PDS: int,
-            loosen_obj1: float,
-            loosen_obj2: float,
-            loosen_obj3: int,
-            ):
-        self.default_solver_max_time = default_solver_max_time
-        self.default_solver_debug_mode = default_solver_debug_mode
-        self.default_max_TO = default_max_TO
-        self.default_max_DELTA = default_max_DELTA
-        self.default_max_DR = default_max_DR
-        self.default_max_PDS = default_max_PDS
-        self.loosen_obj1 = loosen_obj1
-        self.loosen_obj2 = loosen_obj2
-        self.loosen_obj3 = loosen_obj3
+    def __init__(self, defaults: SolverDefaults):
+        self.default_solver_max_time = defaults.solver_max_time
+        self.default_solver_debug_mode = defaults.solver_debug_mode
+        self.default_max_TO = defaults.max_TO
+        self.default_max_DELTA = defaults.max_DELTA
+        self.default_max_DR = defaults.max_DR
+        self.default_max_PDS = defaults.max_PDS
+        self.loosen_obj1 = defaults.loosen_obj1
+        self.loosen_obj2 = defaults.loosen_obj2
+        self.loosen_obj3 = defaults.loosen_obj3
 
     def parse_args(self) -> argparse.Namespace:
         parser = argparse.ArgumentParser(description="TCC Model CLI")
