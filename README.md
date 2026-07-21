@@ -8,8 +8,10 @@ The problem consists of assigning classes to professors while respecting institu
 
 ## Requirements
 
-* Docker or Podman
-* Docker Compose or Podman Compose
+None. The runner script auto-detects Docker/Podman. If only one is installed it's used automatically; if both are installed, or neither is, you're prompted to pick which one to use/install.
+
+* **Linux** (apt, dnf, yum, zypper, pacman, or apk) and **macOS** (Homebrew): use `./run`
+* **Windows**: double-click `run.cmd`, or run `.\run.ps1` from PowerShell (installs via `winget`)
 
 ## Project Structure
 
@@ -19,12 +21,14 @@ The problem consists of assigning classes to professors while respecting institu
 ├── ui/
 ├── docker-compose.yaml
 ├── run
+├── run.ps1
+├── run.cmd
 └── README.md
 ```
 
 ## Running the Application
 
-The project includes a helper script that automatically detects whether Docker or Podman is installed and manages the application containers.
+The project includes helper scripts (`run` for Linux/macOS, `run.ps1`/`run.cmd` for Windows) that detect or install Docker/Podman and manage the application containers.
 
 Start the application:
 
@@ -36,6 +40,12 @@ or
 
 ```bash
 ./run up
+```
+
+On Windows:
+
+```powershell
+.\run.ps1 up
 ```
 
 ### Available Commands
