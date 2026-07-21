@@ -1,6 +1,7 @@
 import {
   useState,
   useEffect,
+  useMemo,
   useRef,
   type ReactNode,
   type Dispatch,
@@ -101,6 +102,58 @@ function Panel({ children }: { children: ReactNode }): JSX.Element {
     <Box bg="bg.subtle" border="1px solid" borderColor="border" borderRadius="md" px={4} mb={6}>
       {children}
     </Box>
+  );
+}
+
+// Uploaded filenames can be long; tables show short "S1"/"S2" aliases (in upload order)
+// and the legend below maps each alias back to its filename.
+function aliasForIndex(idx: number): string {
+  return `S${idx + 1}`;
+}
+
+// Professor-comparison columns are named "<Metric> [<solution name>]" by the API
+// (see evaluator.py); split that back into its parts so headers can show just the metric
+// and the alias can be shown once per group instead of once per column.
+function splitProfessorColumn(key: string): { metric: string; solution: string | null } {
+  const openIdx = key.lastIndexOf('[');
+  if (openIdx === -1 || !key.endsWith(']')) return { metric: key, solution: null };
+  return {
+    metric: key.slice(0, openIdx).trim(),
+    solution: key.slice(openIdx + 1, -1),
+  };
+}
+
+type ProfessorColumnGroup = {
+  solution: string;
+  alias: string;
+  columns: { key: string; metric: string }[];
+};
+
+function Legend({
+  solutionNames,
+  aliasOf,
+  statusOf,
+}: {
+  solutionNames: string[];
+  aliasOf: Map<string, string>;
+  statusOf: Map<string, string>;
+}): JSX.Element {
+  return (
+    <HStack gap={2} wrap="wrap" mb={-2}>
+      {solutionNames.map((name) => {
+        const failed = statusOf.get(name)?.includes('FAILED') ?? false;
+        return (
+          <HStack key={name} gap={1.5} bg="bg.subtle" border="1px solid" borderColor="border" borderRadius="full" pl={1} pr={3} py={1}>
+            <Badge colorPalette={failed ? 'red' : 'green'} variant="solid" size="sm" fontFamily="mono" borderRadius="full">
+              {aliasOf.get(name)}
+            </Badge>
+            <Text fontSize="xs" color="fg.muted" fontFamily="mono" title={name}>
+              {name}
+            </Text>
+          </HStack>
+        );
+      })}
+    </HStack>
   );
 }
 
@@ -312,6 +365,51 @@ export function ComparisonPage(): JSX.Element {
     }
   };
 
+  // Alias derivation: order of appearance in global_comparison is the canonical solution
+  // order (it includes FAILED solutions, which professors_comparison omits).
+  const solutionNames: string[] = useMemo(
+    () => result?.global_comparison.map(r => r["Solution Name"]) ?? [],
+    [result]
+  );
+  const aliasOf: Map<string, string> = useMemo(() => {
+    const map = new Map<string, string>();
+    solutionNames.forEach((name, idx) => map.set(name, aliasForIndex(idx)));
+    return map;
+  }, [solutionNames]);
+  const statusOf: Map<string, string> = useMemo(() => {
+    const map = new Map<string, string>();
+    result?.global_comparison.forEach(r => map.set(r["Solution Name"], r.Status));
+    return map;
+  }, [result]);
+
+  const professorColumns: string[] = useMemo(
+    () => (result?.professors_comparison[0] ? Object.keys(result.professors_comparison[0]) : []),
+    [result]
+  );
+  const professorGroups: ProfessorColumnGroup[] = useMemo(() => {
+    const groups: ProfessorColumnGroup[] = [];
+    const bySolution = new Map<string, ProfessorColumnGroup>();
+    for (const key of professorColumns) {
+      const { metric, solution } = splitProfessorColumn(key);
+      if (solution === null) continue;
+      let group = bySolution.get(solution);
+      if (!group) {
+        group = { solution, alias: aliasOf.get(solution) ?? solution, columns: [] };
+        bySolution.set(solution, group);
+        groups.push(group);
+      }
+      group.columns.push({ key, metric });
+    }
+    return groups;
+  }, [professorColumns, aliasOf]);
+  const groupIndexOfColumn: Map<string, number> = useMemo(() => {
+    const map = new Map<string, number>();
+    professorGroups.forEach((group, gIdx) => {
+      group.columns.forEach(col => map.set(col.key, gIdx));
+    });
+    return map;
+  }, [professorGroups]);
+
   return (
     <Box px={6} py={3} maxW="1800px">
       <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={1}>
@@ -439,7 +537,9 @@ export function ComparisonPage(): JSX.Element {
       {/* Upgraded UI/UX Section for Dashboard Tables */}
       {result && (
         <VStack align="stretch" gap={8} mb={12}>
-          
+
+          <Legend solutionNames={solutionNames} aliasOf={aliasOf} statusOf={statusOf} />
+
           {/* Table Card 1: Global Objectives (Purple Accent) */}
           <Box
             bg="bg.panel"
@@ -477,7 +577,7 @@ export function ComparisonPage(): JSX.Element {
               <Table.Root size="sm" interactive>
                 <Table.Header>
                   <Table.Row bg="bg.subtle">
-                    <Table.ColumnHeader px={5}>Solution Name</Table.ColumnHeader>
+                    <Table.ColumnHeader px={5}>Solution</Table.ColumnHeader>
                     <Table.ColumnHeader>Status</Table.ColumnHeader>
                     <Table.ColumnHeader textAlign="right">
                       Global Satisfaction (Obj 1)
@@ -497,7 +597,7 @@ export function ComparisonPage(): JSX.Element {
                   {result.global_comparison.map((row: GlobalComparisonRecord, idx: number) => (
                     <Table.Row key={idx}>
                       <Table.Cell px={5} fontWeight="bold" fontFamily="mono">
-                        {row["Solution Name"]}
+                        {aliasOf.get(row["Solution Name"]) ?? row["Solution Name"]}
                       </Table.Cell>
                       <Table.Cell
                         color={row.Status?.includes("FAILED") ? "red.500" : "green.500"}
@@ -575,34 +675,84 @@ export function ComparisonPage(): JSX.Element {
                 </HStack>
 
                 <Box overflowX="auto" maxH="550px">
-                  <Table.Root size="sm" stickyHeader striped>
+                  <Table.Root size="sm" minW="max-content">
                     <Table.Header>
+                      {/* Row 1: one spanning header per solution, tinted/divided to mark group boundaries */}
                       <Table.Row bg="bg.subtle">
-                        {Object.keys(result.professors_comparison[0]).map((key: string, idx: number, arr: string[]) => (
+                        <Table.ColumnHeader
+                          px={5}
+                          position="sticky"
+                          top={0}
+                          zIndex={3}
+                          bg="bg.subtle"
+                        />
+                        {professorGroups.map((group, gIdx) => (
                           <Table.ColumnHeader
-                            key={key}
-                            textAlign={key === "Professor" ? "left" : "right"}
-                            px={idx === 0 || idx === arr.length - 1 ? 5 : 3}
+                            key={group.solution}
+                            colSpan={group.columns.length}
+                            textAlign="center"
+                            fontFamily="mono"
+                            fontWeight="700"
+                            color="blue.600"
+                            borderLeft={gIdx > 0 ? "2px solid" : undefined}
+                            borderLeftColor="border.emphasized"
+                            position="sticky"
+                            top={0}
+                            zIndex={3}
+                            bg={gIdx % 2 === 1 ? "bg.muted" : "bg.subtle"}
+                            title={group.solution}
                           >
-                            {key}
+                            {group.alias}
                           </Table.ColumnHeader>
                         ))}
+                      </Table.Row>
+                      {/* Row 2: metric name only — the alias above already identifies the solution */}
+                      <Table.Row bg="bg.subtle">
+                        {professorColumns.map((key: string, idx: number, arr: string[]) => {
+                          const { metric } = splitProfessorColumn(key);
+                          const gIdx = groupIndexOfColumn.get(key);
+                          const isFirstOfGroup = gIdx !== undefined
+                            && professorGroups[gIdx].columns[0].key === key;
+                          return (
+                            <Table.ColumnHeader
+                              key={key}
+                              textAlign={key === "Professor" ? "left" : "right"}
+                              px={idx === 0 || idx === arr.length - 1 ? 5 : 3}
+                              borderLeft={gIdx !== undefined && gIdx > 0 && isFirstOfGroup ? "2px solid" : undefined}
+                              borderLeftColor="border.emphasized"
+                              position="sticky"
+                              top="33px"
+                              zIndex={2}
+                              bg={gIdx !== undefined && gIdx % 2 === 1 ? "bg.muted" : "bg.subtle"}
+                            >
+                              {metric}
+                            </Table.ColumnHeader>
+                          );
+                        })}
                       </Table.Row>
                     </Table.Header>
                     <Table.Body>
                       {result.professors_comparison.map((row: Record<string, RowPrimitiveValue>, idx: number) => (
                         <Table.Row key={idx}>
-                          {Object.entries(row).map(([key, val], cIdx, arr) => (
-                            <Table.Cell
-                              key={cIdx}
-                              textAlign={key === "Professor" ? "left" : "right"}
-                              fontFamily={key === "Professor" ? "mono" : "inherit"}
-                              fontWeight={key === "Professor" ? "600" : "normal"}
-                              px={cIdx === 0 || cIdx === arr.length - 1 ? 5 : 3}
-                            >
-                              {val !== null && val !== undefined ? String(val) : "—"}
-                            </Table.Cell>
-                          ))}
+                          {Object.entries(row).map(([key, val], cIdx, arr) => {
+                            const gIdx = groupIndexOfColumn.get(key);
+                            const isFirstOfGroup = gIdx !== undefined
+                              && professorGroups[gIdx].columns[0].key === key;
+                            return (
+                              <Table.Cell
+                                key={cIdx}
+                                textAlign={key === "Professor" ? "left" : "right"}
+                                fontFamily={key === "Professor" ? "mono" : "inherit"}
+                                fontWeight={key === "Professor" ? "600" : "normal"}
+                                px={cIdx === 0 || cIdx === arr.length - 1 ? 5 : 3}
+                                borderLeft={gIdx !== undefined && gIdx > 0 && isFirstOfGroup ? "2px solid" : undefined}
+                                borderLeftColor="border.emphasized"
+                                bg={gIdx !== undefined && gIdx % 2 === 1 ? "bg.subtle" : undefined}
+                              >
+                                {val !== null && val !== undefined ? String(val) : "—"}
+                              </Table.Cell>
+                            );
+                          })}
                         </Table.Row>
                       ))}
                     </Table.Body>

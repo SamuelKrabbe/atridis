@@ -7,6 +7,8 @@
 body {
     margin: 0;
     font-family: 'IBM Plex Sans', sans-serif;
+    background: var(--chakra-colors-bg);
+    color: var(--chakra-colors-fg);
 }
 
 .font-serif {
@@ -100,7 +102,7 @@ body {
 
 .cell-no:hover {
     background: rgba(99, 102, 241, 0.08);
-    color: #555;
+    color: var(--chakra-colors-fg-muted);
 }
 
 /* Preference bar */

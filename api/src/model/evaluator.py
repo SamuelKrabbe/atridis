@@ -33,7 +33,6 @@ class SolutionEvaluator:
         start_time = time.perf_counter()
         self.logger.header("Evaluating External Solution")
 
-        # Create a fresh isolated model instance for evaluation
         eval_model = TCCModel(self.data, self.logger)
         eval_model.build()
 
@@ -50,7 +49,6 @@ class SolutionEvaluator:
             except (KeyError, ValueError) as e:
                 raise DataValidationError([f"Row {idx} unrecognized mapping: {e}"])
 
-        # Fix variables to match external solution
         for (class_id, prof_id), var in eval_model.x_cp.items():
             if (class_id, prof_id) in active_assignments:
                 eval_model.model.add(var == 1)

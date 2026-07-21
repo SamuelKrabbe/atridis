@@ -1,10 +1,7 @@
 from typing import List
 
 class TCCModelError(Exception):
-    """
-    Base exception for all TCC Model and Solver errors.
-    Handles uniform tag formatting and messaging automatically.
-    """
+    """Base exception for all TCC Model and Solver errors. Prefixes messages with TAG."""
     TAG: str = "[ERROR]"
 
     def __init__(self, message: str) -> None:

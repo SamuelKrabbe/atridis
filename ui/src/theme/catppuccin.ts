@@ -1,0 +1,68 @@
+// Official Catppuccin palette values: https://catppuccin.com/palette
+export const latte = {
+  red: '#d20f39',
+  green: '#40a02b',
+  blue: '#1e66f5',
+  mauve: '#8839ef',
+  yellow: '#df8e1d',
+  text: '#4c4f69',
+  subtext0: '#6c6f85',
+  overlay1: '#8c8fa1',
+  surface2: '#acb0be',
+  surface1: '#bcc0cc',
+  surface0: '#ccd0da',
+  base: '#eff1f5',
+  mantle: '#e6e9ef',
+  crust: '#dce0e8',
+} as const;
+
+export const frappe = {
+  red: '#e78284',
+  green: '#a6d189',
+  blue: '#8caaee',
+  mauve: '#ca9ee6',
+  yellow: '#e5c890',
+  text: '#c6d0f5',
+  subtext0: '#a5adce',
+  overlay1: '#838ba7',
+  surface2: '#626880',
+  surface1: '#51576d',
+  surface0: '#414559',
+  base: '#303446',
+  mantle: '#292c3c',
+  crust: '#232634',
+} as const;
+
+export const macchiato = {
+  red: '#ed8796',
+  green: '#a6da95',
+  blue: '#8aadf4',
+  mauve: '#c6a0f6',
+  yellow: '#eed49f',
+  text: '#cad3f5',
+  subtext0: '#a5adcb',
+  overlay1: '#8087a2',
+  surface2: '#5b6078',
+  surface1: '#494d64',
+  surface0: '#363a4f',
+  base: '#24273a',
+  mantle: '#1e2030',
+  crust: '#181926',
+} as const;
+
+export const mocha = {
+  red: '#f38ba8',
+  green: '#a6e3a1',
+  blue: '#89b4fa',
+  mauve: '#cba6f7',
+  yellow: '#f9e2af',
+  text: '#cdd6f4',
+  subtext0: '#a6adc8',
+  overlay1: '#7f849c',
+  surface2: '#585b70',
+  surface1: '#45475a',
+  surface0: '#313244',
+  base: '#1e1e2e',
+  mantle: '#181825',
+  crust: '#11111b',
+} as const;

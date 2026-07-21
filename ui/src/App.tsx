@@ -7,6 +7,7 @@ import {
 import '@/index.css';
 import { DataProvider } from '@/DataContext';
 import { BulkImportModal } from '@/components/BulkImportModal';
+import { ThemeMenu } from '@/components/ui/color-mode';
 import { 
   ProfessorsPage, DisciplinesPage, ClassesPage, PreferencesPage,
   EligibilityPage, SolverSetupPage, EvaluationPage, ComparisonPage
@@ -76,6 +77,8 @@ function Inner(): JSX.Element {
 
         {/* System Operations Cluster */}
         <HStack gap={4}>
+          <ThemeMenu />
+
           {/* Global Batch Intake Component */}
           <BulkImportModal />
           
