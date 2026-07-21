@@ -1,5 +1,5 @@
 """
-Fixture-based validation tests, migrated from the former run_tests.py.
+Fixture-based validation tests.
 
 Each directory under data/tests/ is a full input dataset. The directory name prefix
 encodes the expectation:
