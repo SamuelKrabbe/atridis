@@ -28,11 +28,6 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
   const isSuccess = isOptimal || isFeasible;
 
   const statusPalette = isOptimal ? 'green' : isFeasible ? 'blue' : 'red';
-  const statusMessage = isOptimal
-    ? 'Mathematical optimum verified successfully.'
-    : isFeasible
-    ? 'Feasible operation roadmap found within parameters.'
-    : 'Model space exhausted. No valid assignment matches constraints.';
 
   return (
     <Card.Root 
@@ -75,7 +70,7 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
                   transition: 'transform 0.25s ease' 
                 }}
               />
-              {showLogs ? 'Hide Log Streams' : 'Inspect Log Streams'}
+              {showLogs ? 'Hide Execution Log' : 'Inspect Execution Log'}
             </Button>
           </HStack>
 
@@ -115,13 +110,6 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
               </HStack>
             </Box>
           </SimpleGrid>
-
-          {/* Context Explainer Alert */}
-          <HStack px={4} py={2.5} bg={`${statusPalette}.subtle`} justify="space-between" borderRadius="md" border="1px solid" borderColor={`${statusPalette}.emphasized`}>
-            <Text fontSize="xs" fontWeight="500" color={`${statusPalette}.semibold`}>
-              {statusMessage}
-            </Text>
-          </HStack>
 
           {/* Animated Terminal System Engine Logs Container */}
           <Box
