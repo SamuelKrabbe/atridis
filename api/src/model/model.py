@@ -136,7 +136,14 @@ class TCCModel:
 
             if status not in (OPTIMAL, FEASIBLE):
                 if status == INFEASIBLE:
-                    msg = f"Stage {objective['key']} failed: Model is INFEASIBLE."
+                    violations = self._diagnose_infeasibility()
+                    if violations:
+                        msg = (
+                            f"Stage {objective['key']} failed: Model is INFEASIBLE. "
+                            f"Conflicting hard constraint(s): " + " | ".join(violations)
+                        )
+                    else:
+                        msg = f"Stage {objective['key']} failed: Model is INFEASIBLE."
                     self.logger.log(msg, level="ERROR")
                     raise ModelInfeasibleError(msg)
                 elif status == UNKNOWN:
@@ -171,6 +178,127 @@ class TCCModel:
         self.model.clear_hints()
         for _, variable in self.x_cp.items():
             self.model.add_hint(variable, self.solver.value(variable))
+
+    def _diagnose_infeasibility(self) -> list[str]:
+        """
+        Pinpoints which hard bound(s) (R3/R4/R5/R9/R10) made the model INFEASIBLE.
+
+        Rebuilds a throwaway model with only the assignment (R1/R2) plus R3/R4/R5/R9/R10,
+        each gated behind its own assumption literal forced true. CP-SAT's assumption-based
+        core extraction then returns the minimal subset of those literals that can't all
+        hold at once -- the actual conflicting bounds.
+        """
+        data: Data = self.data
+        diag_model = CpModel()
+        x: dict[tuple[Any, Any], IntVar] = {}
+
+        for class_id in data.classes.index:
+            for prof_id in data.profs.index:
+                if data.W_cp.get((class_id, prof_id), 0) > 0:
+                    x[class_id, prof_id] = diag_model.new_bool_var(f"x[{class_id},{prof_id}]")
+
+        # (R1/R2) Same eligibility-restricted assignment as the main model.
+        for class_id in data.classes.index:
+            diag_model.add_exactly_one(
+                x[class_id, prof_id] for prof_id in data.profs.index if (class_id, prof_id) in x
+            )
+
+        PDS1_id: int = data.disc_to_id["PDS1"]
+        PDS2_id: int = data.disc_to_id["PDS2"]
+        literals: list[IntVar] = []
+        descriptions: dict[int, str] = {}
+
+        def register(literal: IntVar, description: str) -> None:
+            literals.append(literal)
+            descriptions[literal.index] = description
+
+        for prof_id in data.profs.index:
+            prof_name: str = data.id_to_prof[prof_id]
+            atl_expr = sum(
+                data.H_d[data.d_c[class_id]] * x[class_id, prof_id]
+                for class_id in data.classes.index if (class_id, prof_id) in x
+            )
+
+            r3_lit: IntVar = diag_model.new_bool_var(f"r3[{prof_id}]")
+            diag_model.add(atl_expr >= data.ATL_min_p[prof_id]).only_enforce_if(r3_lit)
+            register(
+                r3_lit,
+                f"[R3] Professor '{prof_name}': cannot reach the minimum annual load "
+                f"(ATL_min={data.ATL_min_p[prof_id]})."
+            )
+
+            r4_lit: IntVar = diag_model.new_bool_var(f"r4[{prof_id}]")
+            diag_model.add(
+                atl_expr - data.ATL_min_p[prof_id] <= data.TO_max_p[prof_id]
+            ).only_enforce_if(r4_lit)
+            register(
+                r4_lit,
+                f"[R4] Professor '{prof_name}': cannot stay within the overload limit "
+                f"(TO_max={data.TO_max_p[prof_id]})."
+            )
+
+            if data.A_ps[prof_id, 1] and data.A_ps[prof_id, 2]:
+                stl_1 = sum(
+                    data.H_d[data.d_c[class_id]] * x[class_id, prof_id]
+                    for class_id in data.classes.index
+                    if data.s_c[class_id] == 1 and (class_id, prof_id) in x
+                )
+                stl_2 = sum(
+                    data.H_d[data.d_c[class_id]] * x[class_id, prof_id]
+                    for class_id in data.classes.index
+                    if data.s_c[class_id] == 2 and (class_id, prof_id) in x
+                )
+                delta_ub = sum(data.H_d[d] for d in data.discs.index)
+                delta: IntVar = diag_model.new_int_var(0, delta_ub, f"delta[{prof_id}]")
+                diag_model.add_abs_equality(delta, stl_1 - stl_2)
+                r5_lit: IntVar = diag_model.new_bool_var(f"r5[{prof_id}]")
+                diag_model.add(delta <= data.DELTA_max_p[prof_id]).only_enforce_if(r5_lit)
+                register(
+                    r5_lit,
+                    f"[R5] Professor '{prof_name}': cannot stay within the semester imbalance "
+                    f"limit (DELTA_max={data.DELTA_max_p[prof_id]})."
+                )
+
+            for semester in data.semesters:
+                pds_expr = sum(
+                    x[class_id, prof_id] for class_id in data.classes.index
+                    if data.s_c[class_id] == semester
+                    and data.d_c[class_id] in (PDS1_id, PDS2_id) and (class_id, prof_id) in x
+                )
+                r9_lit: IntVar = diag_model.new_bool_var(f"r9[{prof_id},{semester}]")
+                diag_model.add(pds_expr <= data.PDS_max_def).only_enforce_if(r9_lit)
+                register(
+                    r9_lit,
+                    f"[R9] Professor '{prof_name}', semester {semester}: cannot stay within "
+                    f"the PDS1/PDS2 cap ({data.PDS_max_def})."
+                )
+
+            for disc_id in data.discs.index:
+                if disc_id in (PDS1_id, PDS2_id):
+                    continue
+                disc_expr = sum(
+                    x[class_id, prof_id] for class_id in data.classes.index
+                    if data.d_c[class_id] == disc_id and (class_id, prof_id) in x
+                )
+                r10_lit: IntVar = diag_model.new_bool_var(f"r10[{prof_id},{disc_id}]")
+                diag_model.add(disc_expr <= data.DR_max_p[prof_id]).only_enforce_if(r10_lit)
+                register(
+                    r10_lit,
+                    f"[R10] Professor '{prof_name}': cannot stay within the repeated-class cap "
+                    f"for '{data.id_to_disc[disc_id]}' ({data.DR_max_p[prof_id]})."
+                )
+
+        diag_model.add_assumptions(literals)
+
+        diag_solver = CpSolver()
+        diag_solver.parameters.max_time_in_seconds = 10.0
+        if diag_solver.solve(diag_model) != INFEASIBLE:
+            # R1/R2 + R3-R10 alone are satisfiable, so the conflict lies in R6-R8's
+            # fairness/fragmentation coupling, which this diagnostic omits.
+            return []
+
+        core = diag_solver.sufficient_assumptions_for_infeasibility()
+        return sorted({descriptions[lit_index] for lit_index in core if lit_index in descriptions})
 
     def _build_variables(self) -> None:
         """

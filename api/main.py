@@ -57,7 +57,7 @@ def main():
         exporter = SolutionExporter(logger)
         exporter.export_to_csv(latest_solution)
 
-        # === EVALUATE SOLUTIONS: ORIGINAL VS. LATEST ===
+        # Evaluate original vs. latest solution
         solutions_to_compare: dict[str, pd.DataFrame] = {}
 
         if viable_solution is not None:

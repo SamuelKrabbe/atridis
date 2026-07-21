@@ -260,9 +260,7 @@ class Data:
             for class_id in loader.classes.index
         )
 
-        # (V1) Total Minimum Annual Teaching Load vs Total Available Contact Hours
-        # Verifies that the total required minimum annual teaching load of all professors 
-        # is less than or equal to the total contact hours offered across all classes.
+        # (V1) total min ATL across all professors can't exceed total contact hours offered.
         if total_min_ATL > total_disc_h:
             errors.append(
                 f"Validation (V1) Failed: Total minimum annual teaching load of all professors "
@@ -270,9 +268,7 @@ class Data:
                 f"({total_disc_h} hrs). The system is under-demanded."
             )
 
-        # (V2) Total Contact Hours vs Total Max Potential Capacity
-        # Verifies that the total contact hours of all classes do not exceed 
-        # the absolute maximum capacity of the professors (Min ATL + Max TO).
+        # (V2) total contact hours can't exceed total professor capacity (min ATL + max TO).
         total_max_TO: int = sum(self.TO_max_p.values())
         abs_max_TL = total_min_ATL + total_max_TO
         if total_disc_h > abs_max_TL:
@@ -283,9 +279,7 @@ class Data:
                 f"[{total_max_TO} hrs]). The system is over-demanded."
             )
 
-        # (V3) class Assignability Check
-        # Verifies that every single class has at least one eligible professor 
-        # with an assignment weight greater than zero.
+        # (V3) every class needs at least one professor with W_cp > 0.
         for class_id in loader.classes.index:
             if not any(
                 self.W_cp.get((class_id, _prof_id), 0) > 0
@@ -299,9 +293,7 @@ class Data:
         for prof_id in loader.profs.index:
             prof_alias = self.id_to_prof[prof_id]
 
-            # (V4) Individual Annual Capability Check
-            # Verifies that each professor has enough eligible classes available 
-            # (where weight > 0) to potentially fulfill their minimum annual teaching load (ATL_min).
+            # (V4) each professor's eligible classes (W_cp > 0) must cover their own ATL_min.
             total_possible_ATL = weighted_H(list(loader.classes.index), prof_id)
             min_ATL: int = self.ATL_min_p[prof_id]
             if min_ATL > total_possible_ATL:
@@ -311,10 +303,8 @@ class Data:
                     f"they are eligible to teach ({total_possible_ATL} hrs)."
                 )
 
-            # (V5) Individual Semester Capability Considering Max Imbalance
-            # Verifies that for each active semester, the professor's minimum semester teaching
-            # load (STL_min) minus their maximum allowed imbalance (DELTA_max) does not 
-            # exceed the total contact hours of classes available to them in that specific semester.
+            # (V5) per active semester, STL_min - DELTA_max can't exceed the professor's
+            # available contact hours in that semester.
             max_DELTA: int = self.DELTA_max_p[prof_id]
             for semester, class_ids in classes_by_semester.items():
                 if not self.A_ps.get((prof_id, semester), 0):

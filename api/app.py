@@ -49,9 +49,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# === EXCEPTION HANDLERS ===
-# Response body shapes are a contract with the UI (see ui/src/types/solver.ts) -- do not
-# change them without updating every caller that reads `errorPayload.detail`.
+# Exception handlers. Response shapes are a contract with the UI (see
+# ui/src/types/solver.ts) -- don't change them without updating every reader of
+# `errorPayload.detail`.
 
 @app.exception_handler(DataValidationError)
 async def data_validation_error_handler(request: Request, exc: DataValidationError) -> JSONResponse:
@@ -78,7 +78,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     log.exception(f"Unexpected error handling {request.method} {request.url.path}")
     return JSONResponse(status_code=500, content={"detail": "Internal server error."})
 
-# === THREAD WORKER FUNCTIONS ===
+# Thread worker functions
 
 def solve_model_thread(
     data: Data,
@@ -121,7 +121,7 @@ def compare_solutions_thread(
     evaluator: SolutionEvaluator = SolutionEvaluator(data, logger)
     return evaluator.compare_solutions(solutions_dict)
 
-# === ENDPOINTS ===
+# Endpoints
 
 @app.get("/")
 async def root() -> dict[str, str]:
