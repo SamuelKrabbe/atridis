@@ -29,7 +29,7 @@ const ENGINE_TABS = [
 type TabId = typeof INPUT_TABS[number]['id'] | typeof ENGINE_TABS[number]['id'];
 
 function Inner(): JSX.Element {
-  const [active, setActive] = useState<TabId>('professors');
+  const [active, setActive] = useState<TabId>('solverSetup');
   const [healthStatus, setHealthStatus] = useState<'connecting' | 'on' | 'off'>('connecting');
 
   useEffect(() => {
