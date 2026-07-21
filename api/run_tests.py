@@ -42,7 +42,16 @@ def run_single_test(
         data = Data(loader)
         model = TCCModel(data, logger)
         model.build()
-        
+
+        # "infeasible_*" fixtures are structurally/logically valid (V1-V6 pass) on purpose --
+        # the violation they exercise (e.g. a hard R3/R4/R5/R9/R10 bound) is only provable by
+        # CP-SAT itself, so solve() has to run before we can say whether they were caught.
+        if test_dir.name.startswith("infeasible"):
+            model.solve(
+                solver_max_time=15.0, solver_debug_mode=False,
+                loosen_obj1=0.99, loosen_obj2=1.05, loosen_obj3=2
+            )
+
         if expect_validation_failure:
             msg = "FAILED: Data loaded and built successfully, but WAS EXPECTED TO FAIL."
             logger.log(msg, level="ERROR")

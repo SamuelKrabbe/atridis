@@ -3,6 +3,21 @@ import pandas as pd
 from src.data.constants import Constants
 from src.data import Data
 
+def parse_solution_row(data: Data, row: pd.Series) -> tuple[int, int]:
+    """
+    Parses one row of an externally supplied solution CSV into a (class_id, prof_id) pair.
+    Shared by SolutionChecker and SolutionEvaluator so both reject malformed rows the same way.
+    Raises KeyError for unrecognized aliases, ValueError for non-numeric Turma/Semestre.
+    """
+    prof_id: int = data.prof_to_id[str(row[Constants.SOLUTION_PROF_ASSIGNED]).strip()]
+    disc_id: int = data.disc_to_id[str(row[Constants.SOLUTION_DISC]).strip()]
+    # float() first so pandas' float-casting of int columns (e.g. "1.0" from an
+    # NaN-containing column) parses the same as a plain "1".
+    class_num: int = int(float(str(row[Constants.SOLUTION_CLASS_NUM]).strip()))
+    semester: int = int(float(str(row[Constants.SOLUTION_SEM]).strip()))
+    class_id: int = data.class_to_id[(class_num, disc_id, semester)]
+    return class_id, prof_id
+
 class SolutionChecker:
     """
     Checks a solution (class -> professor assignment) against constraints
@@ -22,16 +37,13 @@ class SolutionChecker:
 
         for idx, row in solution.iterrows():
             try:
-                prof_id: int = data.prof_to_id[str(row[Constants.SOLUTION_PROF_ASSIGNED]).strip()]
-                disc_id: int = data.disc_to_id[str(row[Constants.SOLUTION_DISC]).strip()]
-                class_num: int = int(str(row[Constants.SOLUTION_CLASS_NUM]).strip())
-                semester: int = int(str(row[Constants.SOLUTION_SEM]).strip())
-                class_id: int = data.class_to_id[(class_num, disc_id, semester)]
-            except KeyError as e:
+                class_id, prof_id = parse_solution_row(data, row)
+            except (KeyError, ValueError) as e:
                 errors.append(f"Row {idx}: unrecognized reference in the solution ({e}).")
                 continue
 
             if class_id in assignment:
+                class_num, disc_id, semester = data.id_to_class[class_id]
                 errors.append(
                     f"Row {idx}: class '{class_num}' ({data.id_to_disc[disc_id]}, "
                     f"semester {semester}) appears more than once in the solution."

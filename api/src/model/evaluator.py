@@ -5,19 +5,30 @@ import time
 
 from src.model.model import TCCModel
 from src.model.reporter import SolutionReporter
-from src.model.checker import SolutionChecker
+from src.model.checker import SolutionChecker, parse_solution_row
 from src.utils.exceptions import DataValidationError, ModelInfeasibleError
 from src.utils.logger import ExecutionLogger
-from src.data.constants import Constants
 from src.data import Data
 
 class SolutionEvaluator:
+    """
+    Scores an externally supplied solution on the same objectives the solver optimizes,
+    without letting CP-SAT choose any assignment itself -- this makes results directly
+    comparable to the solver's own output (e.g. "original spreadsheet solution" vs.
+    "freshly generated solution").
+    """
+
     def __init__(self, data: Data, logger: ExecutionLogger) -> None:
         self.data: Data = data
         self.logger: ExecutionLogger = logger
         self.final_status: str = "Not evaluated yet"
 
     def evaluate_solution(self, solution: pd.DataFrame) -> dict[str, Any]:
+        """
+        Builds a fresh TCCModel, rejects the solution outright if it breaks any hard
+        constraint (via SolutionChecker), then fixes every x_cp to match it and solves once
+        so the objective values can be read straight off the solver instead of recomputed by hand.
+        """
         start_time = time.perf_counter()
         self.logger.header("Evaluating External Solution")
 
@@ -33,13 +44,9 @@ class SolutionEvaluator:
         active_assignments: set[tuple[int, int]] = set()
         for idx, row in solution.iterrows():
             try:
-                prof_id: int = self.data.prof_to_id[str(row[Constants.SOLUTION_PROF_ASSIGNED]).strip()]
-                disc_id: int = self.data.disc_to_id[str(row[Constants.SOLUTION_DISC]).strip()]
-                class_num: int = int(str(row[Constants.SOLUTION_CLASS_NUM]).strip())
-                semester: int = int(str(row[Constants.SOLUTION_SEM]).strip())
-                class_id: int = self.data.class_to_id[(class_num, disc_id, semester)]
+                class_id, prof_id = parse_solution_row(self.data, row)
                 active_assignments.add((class_id, prof_id))
-            except KeyError as e:
+            except (KeyError, ValueError) as e:
                 raise DataValidationError([f"Row {idx} unrecognized mapping: {e}"])
 
         # Fix variables to match external solution
@@ -89,6 +96,11 @@ class SolutionEvaluator:
         return metrics
 
     def compare_solutions(self, solutions: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+        """
+        Runs evaluate_solution() for each named solution and assembles a side-by-side
+        comparison. A single solution failing (e.g. infeasible) is recorded as "FAILED" and
+        excluded from the professor-level table rather than aborting the whole comparison.
+        """
         if len(solutions) < 2:
             raise DataValidationError(["At least two solutions must be provided for comparison."])
 

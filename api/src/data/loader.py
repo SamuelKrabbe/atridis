@@ -30,7 +30,7 @@ class DataLoader:
         classes: pd.DataFrame,
         prefs: pd.DataFrame,
         eligibility: pd.DataFrame,
-        semesters: list[int] = [1, 2],
+        semesters: list[int] | None = None,
         viable_solution: pd.DataFrame | None = None,
     ) -> None:
         self.default_max_TO: float = default_max_TO
@@ -43,7 +43,7 @@ class DataLoader:
         self.classes: pd.DataFrame = classes
         self.prefs: pd.DataFrame = prefs
         self.eligibility: pd.DataFrame = eligibility
-        self.semesters: list[int] = semesters
+        self.semesters: list[int] = semesters if semesters is not None else [1, 2]
 
         self.viable_solution: pd.DataFrame | None = viable_solution
 

@@ -192,53 +192,43 @@ class Data:
             disc_name, semester = class_metadata[class_id]
             class_id_groups[(disc_name, semester)].append(class_id)
 
-        # For each professor ...
+        # Priority ladder for each (class, professor) pair: activity is a hard gate (an
+        # inactive professor can never be assigned, full stop); preassignment then overrides
+        # everything else, since it's a commitment made outside the model; an explicit
+        # preference comes next; a softer nudge favors professors who preferred a sibling
+        # class of the same discipline/semester (they're already willing to teach that slot);
+        # plain eligibility is the fallback when no preference signal exists at all.
         for prof_id in loader.profs.index:
-            # and each class
             for class_id in loader.classes.index:
 
-                # Get professor's p preference for class c and it's metadata
                 pref = self.prof_pref.get((prof_id, class_id), 0)
                 disc_name, semester = class_metadata[class_id]
 
-                # If professor p is not active in semester s ...
                 if not self.A_ps.get((prof_id, semester), 0):
-                    # then class c is not assigned to professor p
                     weight = Constants.WEIGHT_ZERO
 
-                # Else, if class c has a professor assigned to itself ...
                 elif class_id in self.preassigned:
-                    # and this assined professor is professor p ...
                     if self.preassigned[class_id] == prof_id:
-                        # then class c is assigned to professor p,
-                        # even if professor p can't teach it ...
                         weight = Constants.WEIGHT_PREASSIGNED
                     else:
-                        # otherwise, class c is not assigned to professor p
                         weight = Constants.WEIGHT_ZERO
 
-                # Else, if professor p "chose" class c ... 
                 elif pref > 0:
-                    # then class c is assigned to professor p, 
-                    # even if professor p can't teach it ...
+                    # Floored at WEIGHT_MIN_PREF so an explicit preference always outweighs
+                    # the sibling-class nudge below.
                     weight = max(pref, Constants.WEIGHT_MIN_PREF)
 
-                # Else ...
                 else:
                     classes_ids = class_id_groups[(disc_name, semester)]
-                    
+
                     prefer_other_class = any(
-                        self.prof_pref.get((prof_id, _class_id), 0) > 0 
+                        self.prof_pref.get((prof_id, _class_id), 0) > 0
                         for _class_id in classes_ids if _class_id != class_id
                     )
 
-                    # if professor p "chose" another class from the same discipline in semester s ...
                     if prefer_other_class:
-                        # class c might be assigned to professor p,
-                        # even if he doesn't prefer it ...
                         weight = Constants.WEIGHT_MIN_PREF
                     else:
-                        # otherwise, class c can be assigned to professor p if he can teach it
                         disc_id = self.disc_to_id[disc_name]
                         weight = self.E_pd.get((prof_id, disc_id), 0)
 
@@ -246,7 +236,7 @@ class Data:
 
     def _run_logical_validation(self) -> None:
         """
-        Runs validation checks (V1-V5) on the built parameters 
+        Runs validation checks (V1-V6) on the built parameters
         to catch infeasible or contradictory input data early.
         """
 
@@ -341,6 +331,25 @@ class Data:
                         f"exceeds the total contact hours of classes available for them in this "
                         f"semester ({total_possible_STL} hrs)."
                     )
+
+        # (V6) Preassignment vs. Semester Activity Conflict
+        # A preassigned class is exclusive to its assigned professor (W_cp is zero for
+        # everyone else, regardless of their own eligibility or activity) -- so if that
+        # professor is marked inactive in the class's semester, the class becomes
+        # unassignable to anyone. V3 would eventually catch that as "no eligible professor",
+        # but this check names the actual conflict directly instead of leaving it to be
+        # inferred from a generic unassignability error.
+        for class_id, prof_id in self.preassigned.items():
+            semester = self.s_c[class_id]
+            if not self.A_ps.get((prof_id, semester), 0):
+                prof_alias = self.id_to_prof[prof_id]
+                class_num, disc_id, _ = self.id_to_class[class_id]
+                errors.append(
+                    f"Validation (V6) Failed: class '{class_num}' ({self.id_to_disc[disc_id]}, "
+                    f"semester {semester}) is preassigned to professor '{prof_alias}', but that "
+                    f"professor is marked inactive in semester {semester}. Fix the preassignment "
+                    "or the professor's active-semester flag."
+                )
 
         if errors:
             raise DataValidationError(errors)
