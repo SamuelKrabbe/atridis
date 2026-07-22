@@ -67,10 +67,10 @@ function Inner(): JSX.Element {
           </Box>
           <VStack align="start" gap={0}>
             <Heading size="xs" fontWeight="700" letterSpacing="-0.01em">
-              TCC Assignment Solver
+              Ordo Docendi
             </Heading>
             <Text fontSize="10px" fontFamily="mono" color="fg.muted" textTransform="uppercase">
-              UFMS · Optimization Framework
+              UFMS · Class Assignment System
             </Text>
           </VStack>
         </HStack>
