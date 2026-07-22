@@ -36,7 +36,7 @@ box() {
   local i
   for (( i = 0; i < ${#text} + 2; i++ )); do line+="─"; done
   echo -e "${color}╭${line}╮${RESET}"
-  echo -e "${color}│ ${RESET}${BOLD}${text}${RESET} ${color}│${RESET}"
+  echo -e "${color}│ ${RESET}${BOLD}${text}${RESET}   ${color}│${RESET}"
   echo -e "${color}╰${line}╯${RESET}"
 }
 
@@ -110,8 +110,14 @@ install_docker() {
   esac
 
   if command -v systemctl &>/dev/null; then
-    sudo systemctl enable --now docker &>/dev/null
+    # Best-effort: enabling the service can fail in non-systemd-PID1
+    # environments (containers, WSL1, chroots) even though the package
+    # installed fine. check_daemon() handles starting/diagnosing the
+    # daemon afterward, so don't let this gate install success.
+    sudo systemctl enable --now docker &>/dev/null || true
   fi
+
+  return 0
 }
 
 # Install podman (+ podman-compose) using whatever package manager is available.
@@ -230,8 +236,9 @@ check_daemon() {
       sudo systemctl enable --now docker &>/dev/null
     fi
     if ! $RUNTIME info &>/dev/null && ! groups | grep -qw docker; then
-      warn "Adding $USER to the 'docker' group so it can run without sudo..."
-      sudo usermod -aG docker "$USER"
+      local current_user; current_user="${USER:-$(id -un)}"
+      warn "Adding $current_user to the 'docker' group so it can run without sudo..."
+      sudo usermod -aG docker "$current_user"
       error "Group membership updated. Please log out/in (or run 'newgrp docker') and re-run ./run."
     fi
   elif [[ "$RUNTIME" == "podman" ]] && [[ "$(uname -s)" == "Darwin" ]]; then
@@ -306,6 +313,7 @@ usage() {
 }
 
 main() {
+  clear
   detect_runtime
   echo -e "${SUBTEXT}runtime${RESET} ${BOLD}${TEAL}${RUNTIME}${RESET} ${SURFACE}·${RESET} ${SUBTEXT}compose${RESET} ${BOLD}${TEAL}${COMPOSE_CMD}${RESET}\n"
   check_daemon
@@ -321,7 +329,7 @@ main() {
   case "$action" in
     up | --up | -u)
       info "Building and starting containers..."
-      run "$@"
+      run "$@" || error "Failed to start containers."
       if [[ " $* " =~ " -d " || " $* " =~ " --detach " ]]; then
         success "Containers started in detached mode."
       else
@@ -330,14 +338,18 @@ main() {
       ;;
     down | --down | -d)
       warn "Stopping containers..."
-      $COMPOSE_CMD $COMPOSE_FILES down --remove-orphans
+      # Some podman-compose builds (the pip/apt-fallback one, unlike the
+      # native `podman compose` plugin) reject --remove-orphans on `down`
+      # even though they accept it on `up`; this project's dev/prod compose
+      # files share service names 1:1, so it has no effect here anyway.
+      $COMPOSE_CMD $COMPOSE_FILES down || error "Failed to stop containers."
       success "Containers stopped."
       ;;
     restart | --restart | -r)
       warn "Restarting containers..."
-      $COMPOSE_CMD $COMPOSE_FILES down --remove-orphans
+      $COMPOSE_CMD $COMPOSE_FILES down || error "Failed to stop containers before restart."
       info "Building and starting containers..."
-      run "$@"
+      run "$@" || error "Failed to restart containers."
       if [[ " $* " =~ " -d " || " $* " =~ " --detach " ]]; then
         success "Containers restarted in detached mode."
       else
