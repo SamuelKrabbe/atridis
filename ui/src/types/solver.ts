@@ -14,6 +14,18 @@ export type SolverResponse = {
   };
 };
 
+export type SolveSubmitResponse = {
+  job_id: string;
+  status: string;
+};
+
+export type SolveJobStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
+
+export type SolveJobStatusResponse = {
+  status: SolveJobStatus;
+  data?: SolverResponse | null;
+  error?: string | null;
+};
 
 export interface EvaluationResponse {
   status: 'EVALUATED' | string;

@@ -17,12 +17,16 @@ import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
 import { ResultPanel } from '@/components/results/ResultPanel';
 import { toaster } from '@/components/ui/toaster';
-import type { FastApiErrorResponse, SolverResponse } from '@/types/solver';
+import type { 
+  FastApiErrorResponse, 
+  SolverResponse, 
+  SolveSubmitResponse, 
+  SolveJobStatusResponse 
+} from '@/types/solver';
 import type { Class, Discipline, Preference, Professor } from '@/types';
 
 if (typeof window !== 'undefined') {
-  const nav = performance.getEntriesByType('navigation')[0] as
-    PerformanceNavigationTiming;
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
   if (nav?.type === 'reload') {
     Object.keys(sessionStorage).forEach((key: string) => {
       if (key.startsWith('solver_')) {
@@ -170,7 +174,18 @@ export function SolverSetupPage(): JSX.Element {
 
   const { professors, disciplines, classes, preferences, eligibility } = useData();
   
-  const [loading, setLoading] = useState<boolean>(false);
+  // Track long-running solver jobs
+  const [activeJobId, setActiveJobId] = usePersistentState<string | null>('solver_job_id', null);
+  const [jobStatus, setJobStatus] = useState<string>('PENDING');
+
+  // Initialize loading based on whether an unfinished job was saved in storage
+  const [loading, setLoading] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const stored = sessionStorage.getItem('solver_job_id');
+      return !!stored && stored !== 'null';
+    }
+    return false;
+  });
 
   // Persisted execution outputs
   const [result, setResult] = usePersistentState<SolverResponse | null>('solver_result', null);
@@ -250,6 +265,53 @@ export function SolverSetupPage(): JSX.Element {
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, []);
 
+  // Synchronize background polling with active job state
+  useEffect(() => {
+    if (!activeJobId) return;
+
+    let isSubscribed = true;
+
+    const pollJobStatus = async () => {
+      try {
+        const res = await fetch(`${SOLVER_ENDPOINT}/status/${activeJobId}`);
+        if (!res.ok) {
+          throw new Error(`Failed to fetch job status (HTTP ${res.status})`);
+        }
+
+        const data: SolveJobStatusResponse = await res.json();
+        if (!isSubscribed) return;
+
+        setJobStatus(data.status);
+
+        if (data.status === 'COMPLETED' && data.data) {
+          setResult(data.data);
+          setActiveJobId(null);
+          setLoading(false);
+        } else if (data.status === 'FAILED') {
+          setError(data.error || 'Optimization solver failed.');
+          setActiveJobId(null);
+          setLoading(false);
+        }
+      } catch (e: unknown) {
+        if (!isSubscribed) return;
+        setError(e instanceof Error ? e.message : String(e));
+        setActiveJobId(null);
+        setLoading(false);
+      }
+    };
+
+    // Immediate poll check
+    pollJobStatus();
+
+    // Poll every 3 seconds
+    const interval = setInterval(pollJobStatus, 3000);
+
+    return () => {
+      isSubscribed = false;
+      clearInterval(interval);
+    };
+  }, [activeJobId, setActiveJobId, setError, setResult]);
+
   useEffect(() => {
     if (result && !notifiedResult) {
       toaster.create({
@@ -297,6 +359,7 @@ export function SolverSetupPage(): JSX.Element {
     setResult(null);
     setError(null);
     setValidationErrors(null);
+    setJobStatus('PENDING');
     
     setNotifiedResult(false);
     setNotifiedVal(false);
@@ -340,6 +403,7 @@ export function SolverSetupPage(): JSX.Element {
 
         if (res.status === 422 && detail && typeof detail === 'object' && 'errors' in detail) {
           setValidationErrors(detail.errors);
+          setLoading(false);
           return;
         }
 
@@ -348,6 +412,7 @@ export function SolverSetupPage(): JSX.Element {
             (err) => `${err.loc.join(" -> ")}: ${err.msg}`
           );
           setValidationErrors(pydanticErrors);
+          setLoading(false);
           return;
         }
 
@@ -363,11 +428,11 @@ export function SolverSetupPage(): JSX.Element {
         throw new Error(fallbackMessage);
       }
 
-      const data: SolverResponse = await res.json();
-      setResult(data);
+      // 202 Accepted response containing job_id
+      const data: SolveSubmitResponse = await res.json();
+      setActiveJobId(data.job_id);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
-    } finally {
       setLoading(false);
     }
   };
@@ -476,7 +541,12 @@ export function SolverSetupPage(): JSX.Element {
         disabled={loading}
       >
         {loading ? (
-          <><Spinner size="sm" /> Generating Assignment…</>
+          <>
+            <Spinner size="sm" /> 
+            {jobStatus === 'RUNNING' 
+              ? 'Running…' 
+              : 'Queued in Background…'}
+          </>
         ) : (
           <><Icon as={Play} boxSize={4} /> Run Solver</>
         )}

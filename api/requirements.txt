@@ -3,6 +3,7 @@ ortools==9.15.6755
 pandas==3.0.3
 uvicorn[standard]==0.51.0
 python-multipart==0.0.30
+redis>=5.0.0
 
 # For sync scripts
 google_api_python_client==2.198.0

@@ -1,13 +1,17 @@
 import asyncio
+import json
 import logging
 import os
+import threading
+import uuid
 from contextlib import asynccontextmanager
 from io import BytesIO
 from typing import Any, AsyncGenerator
 
 import pandas as pd
+import redis
 import uvicorn
-from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -25,10 +29,25 @@ logging.basicConfig(
 log: logging.Logger = logging.getLogger("tcc_api")
 
 origins: list[str] = os.getenv("ALLOWED_ORIGINS", "").split(",")
-solver_semaphore: asyncio.Semaphore = asyncio.Semaphore(2)
+REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379")
+
+redis_client = redis.from_url(REDIS_URL, decode_responses=True)
+
+# Limit heavy solver runs running in parallel across worker threads
+solver_semaphore = threading.Semaphore(2)
+
+# Redis Key TTL (24 hours in seconds)
+JOB_TTL_SECONDS = 86400
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    try:
+        redis_client.ping()
+        log.info(f"Connected to Redis successfully at {REDIS_URL}")
+    except Exception as e:
+        log.error(f"Failed to connect to Redis at {REDIS_URL}: {e}")
+
     log.info(f"{app.title} v{app.version} starting. Allowed origins: {origins}")
     yield
     log.info(f"{app.title} shut down successfully.")
@@ -48,10 +67,6 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
-
-# Exception handlers. Response shapes are a contract with the UI (see
-# ui/src/types/solver.ts) -- don't change them without updating every reader of
-# `errorPayload.detail`.
 
 @app.exception_handler(DataValidationError)
 async def data_validation_error_handler(request: Request, exc: DataValidationError) -> JSONResponse:
@@ -82,6 +97,7 @@ async def solver_time_limit_error_handler(request: Request, exc: SolverTimeLimit
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     log.exception(f"Unexpected error handling {request.method} {request.url.path}")
     return JSONResponse(status_code=500, content={"detail": "Internal server error."})
+
 
 # Thread worker functions
 
@@ -126,7 +142,73 @@ def compare_solutions_thread(
     evaluator: SolutionEvaluator = SolutionEvaluator(data, logger)
     return evaluator.compare_solutions(solutions_dict)
 
-# Endpoints
+
+# Background Task Runner
+
+def run_solver_job(
+    job_id: str,
+    data: Data,
+    solver_max_time: float,
+    solver_debug_mode: bool,
+    loosen_obj1: float,
+    loosen_obj2: float,
+    loosen_obj3: int,
+) -> None:
+    """Executes the solve process in a worker thread and updates Redis state."""
+    key = f"job:{job_id}"
+    redis_client.setex(
+        key,
+        JOB_TTL_SECONDS,
+        json.dumps({"status": "RUNNING", "data": None, "error": None}),
+    )
+
+    logger: ExecutionLogger = ExecutionLogger()
+    logger.start()
+
+    try:
+        with solver_semaphore:
+            model, reporter = solve_model_thread(
+                data,
+                logger,
+                solver_max_time,
+                solver_debug_mode,
+                loosen_obj1,
+                loosen_obj2,
+                loosen_obj3,
+            )
+
+        payload = {
+            "status": "COMPLETED",
+            "data": {
+                "status": model.final_status,
+                "solver_time": f"{model.solver_total_time:.2f}s",
+                "log": logger.lines(),
+                "solution": reporter.solution(),
+                "reports": reporter.reports(),
+            },
+            "error": None,
+        }
+        redis_client.setex(key, JOB_TTL_SECONDS, json.dumps(payload))
+        log.info(f"Job {job_id} finished successfully.")
+
+    except (SolverTimeLimitError, ModelInfeasibleError, ModelStateError) as exc:
+        log.warning(f"Job {job_id} failed with business error: {exc}")
+        payload = {
+            "status": "FAILED",
+            "data": None,
+            "error": str(exc),
+        }
+        redis_client.setex(key, JOB_TTL_SECONDS, json.dumps(payload))
+
+    except Exception as exc:
+        log.exception(f"Job {job_id} unexpectedly failed")
+        payload = {
+            "status": "FAILED",
+            "data": None,
+            "error": "Internal server error during optimization.",
+        }
+        redis_client.setex(key, JOB_TTL_SECONDS, json.dumps(payload))
+
 
 @app.get("/")
 async def root() -> dict[str, str]:
@@ -136,8 +218,9 @@ async def root() -> dict[str, str]:
 async def health() -> dict[str, str]:
     return {"status": "ok"}
 
-@app.post("/solve")
+@app.post("/solve", status_code=202)
 async def solve(
+    background_tasks: BackgroundTasks,
     data: Data = Depends(build_data),
     solver_max_time: float = DEFAULTS.solver_max_time,
     solver_debug_mode: bool = DEFAULTS.solver_debug_mode,
@@ -145,35 +228,40 @@ async def solve(
     loosen_obj2: float = DEFAULTS.loosen_obj2,
     loosen_obj3: int = DEFAULTS.loosen_obj3,
 ) -> dict[str, Any]:
+    job_id = str(uuid.uuid4())
     log.info(
-        f"/solve request received (solver_max_time={solver_max_time}s, "
-        f"solver_debug_mode={solver_debug_mode})"
+        f"/solve request received -> Queued job {job_id} "
+        f"(solver_max_time={solver_max_time}s, solver_debug_mode={solver_debug_mode})"
     )
 
-    logger: ExecutionLogger = ExecutionLogger()
-    logger.start()
+    redis_client.setex(
+        f"job:{job_id}",
+        JOB_TTL_SECONDS,
+        json.dumps({"status": "PENDING", "data": None, "error": None}),
+    )
 
-    async with solver_semaphore:
-        model: TCCModel
-        reporter: SolutionReporter
-        model, reporter = await asyncio.to_thread(
-            solve_model_thread,
-            data,
-            logger,
-            solver_max_time,
-            solver_debug_mode,
-            loosen_obj1,
-            loosen_obj2,
-            loosen_obj3,
-        )
+    background_tasks.add_task(
+        run_solver_job,
+        job_id,
+        data,
+        solver_max_time,
+        solver_debug_mode,
+        loosen_obj1,
+        loosen_obj2,
+        loosen_obj3,
+    )
 
-    return {
-        "status": model.final_status,
-        "solver_time": f"{model.solver_total_time:.2f}s",
-        "log": logger.lines(),
-        "solution": reporter.solution(),
-        "reports": reporter.reports(),
-    }
+    return {"job_id": job_id, "status": "PENDING"}
+
+
+@app.get("/solve/status/{job_id}")
+async def get_solve_status(job_id: str) -> dict[str, Any]:
+    raw_job = redis_client.get(f"job:{job_id}")
+    if not raw_job:
+        raise HTTPException(status_code=404, detail="Job ID not found or expired.")
+
+    return json.loads(raw_job)
+
 
 @app.post("/evaluate")
 async def evaluate(
