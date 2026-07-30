@@ -36,8 +36,8 @@ redis_client = redis.from_url(REDIS_URL, decode_responses=True)
 # Limit heavy solver runs running in parallel across worker threads
 solver_semaphore = threading.Semaphore(2)
 
-# Redis Key TTL (24 hours in seconds)
-JOB_TTL_SECONDS = 86400
+# Redis Key TTL (1 hour in seconds)
+JOB_TTL_SECONDS = 3600
 
 
 @asynccontextmanager
