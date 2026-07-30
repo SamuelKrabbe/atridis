@@ -15,7 +15,7 @@ from src.api_deps import build_data
 from src.config import DEFAULTS
 from src.data import Data
 from src.model import SolutionEvaluator, SolutionReporter, TCCModel
-from src.utils.exceptions import DataValidationError, ModelInfeasibleError, ModelStateError
+from src.utils.exceptions import DataValidationError, ModelInfeasibleError, ModelStateError, SolverTimeLimitError
 from src.utils.logger import ExecutionLogger
 
 logging.basicConfig(
@@ -72,6 +72,11 @@ async def model_infeasible_error_handler(request: Request, exc: ModelInfeasibleE
 @app.exception_handler(ModelStateError)
 async def model_state_error_handler(request: Request, exc: ModelStateError) -> JSONResponse:
     return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+@app.exception_handler(SolverTimeLimitError)
+async def solver_time_limit_error_handler(request: Request, exc: SolverTimeLimitError) -> JSONResponse:
+    log.warning(f"Solver timed out: {exc}")
+    return JSONResponse(status_code=408, content={"detail": str(exc)})
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
