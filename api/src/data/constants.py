@@ -6,7 +6,6 @@ class Constants:
     DISC_NAME: str = "Nome"
     DISC_ALIAS: str = "Abreviação"
     DISC_H: str = "CH"
-    DISC_NUM_CLASSES: str = "No. turmas semestre"
 
     PROF_NAME: str = "Nome"
     PROF_ALIAS: str = "Abreviação"

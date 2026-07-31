@@ -14,8 +14,6 @@ export type Discipline = {
   "Nome": string;
   "Abreviação": string;
   "CH": number;
-  "No. turmas semestre 1": number | null;
-  "No. turmas semestre 2": number | null;
 }
 
 export type Class = {

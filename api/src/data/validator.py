@@ -68,7 +68,6 @@ class DataValidator:
                 "Disciplines",
                 self.loader.discs,
                 [Constants.DISC_NAME, Constants.DISC_ALIAS, Constants.DISC_H]
-                + [f"{Constants.DISC_NUM_CLASSES} {sem}" for sem in self.loader.semesters]
             ),
             (
                 "Professors",
@@ -159,8 +158,7 @@ class DataValidator:
                 "Disciplines",
                 self.loader.discs,
                 [Constants.DISC_NAME, Constants.DISC_ALIAS, Constants.DISC_H],
-                [Constants.DISC_H]
-                + [f"{Constants.DISC_NUM_CLASSES} {sem}" for sem in self.loader.semesters],
+                [Constants.DISC_H],
                 []
             ),
             (

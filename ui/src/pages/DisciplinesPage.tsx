@@ -9,21 +9,16 @@ const COLUMNS: Column<Discipline>[] = [
   { key: 'Nome', label: 'Name', primary: true },
   { key: 'Abreviação', label: 'Alias' },
   { key: 'CH', label: 'Contact Hours' },
-  { key: 'No. turmas semestre 1', label: 'Num Classes S1' },
-  { key: 'No. turmas semestre 2', label: 'Num Classes S2' },
 ];
 
 const FORM_FIELDS: FormField[] = [
   { key: 'Nome', label: 'Name', placeholder: 'Cálculo I' },
   { key: 'Abreviação', label: 'Alias', placeholder: 'CALC1' },
   { key: 'CH', label: 'Contact Hours', type: 'number' },
-  { key: 'No. turmas semestre 1', label: 'Num Classes S1', type: 'number' },
-  { key: 'No. turmas semestre 2', label: 'Num Classes S2', type: 'number' },
 ];
 
 const DEFAULT_ROW: Partial<Discipline> = {
   'Nome': '', 'Abreviação': '', 'CH': 0,
-  'No. turmas semestre 1': null, 'No. turmas semestre 2': null,
 };
 
 function renderCell(key: string, value: unknown): React.ReactNode {
@@ -37,7 +32,7 @@ export function DisciplinesPage() {
   const { disciplines, setDisciplines } = useData();
 
   return (
-    <PageShell title="Disciplines" description="Name, contact hours and number of classes per semester.">
+    <PageShell title="Disciplines" description="Name and contact hours.">
       <ImportBar<Discipline>
         onImport={rows => setDisciplines(rows)}
         label="disciplines.csv"
