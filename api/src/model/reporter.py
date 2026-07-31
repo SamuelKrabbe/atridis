@@ -26,7 +26,8 @@ class SolutionReporter:
             raise ModelStateError("No valid solution available: solver did not complete successfully.")
 
         return {
-            "global_results": self.get_global_results_df().to_csv(index=False),
+            "execution_time_results": self.get_execution_time_metrics_df().to_csv(index=False),
+            "global_results": self.get_global_result_metrics_df().to_csv(index=False),
             "professors_results": self.get_profs_results_df().to_csv(index=False),
             "distribution_results": self.get_distribution_results_df().to_csv(index=False)
         }
@@ -52,7 +53,26 @@ class SolutionReporter:
         df: pd.DataFrame = pd.DataFrame(results)
         return df.sort_values(by=[Constants.SOLUTION_SEM, Constants.SOLUTION_DISC, Constants.SOLUTION_CLASS_NUM])
 
-    def get_global_results_df(self) -> pd.DataFrame:
+    def get_execution_time_metrics_df(self) -> pd.DataFrame:
+        report_data: dict[str, list[Any]] = {
+            "Metric": [
+                "Solver max time (global) [s]", "Max time obj 1 [s]", "Max time obj 2 [s]",
+                "Max time obj 3 [s]", "Max time obj 4 [s]", "Solver total time (internal) [s]",
+                "Total execution time [s]", "Execution time obj 1 [s]", "Execution time obj 2 [s]",
+                "Execution time obj 3 [s]", "Execution time obj 4 [s]"
+            ],
+            "Value": [
+                self.model.metrics.get("solver_max_time"), self.model.metrics.get("max_time_obj_1"),
+                self.model.metrics.get("max_time_obj_2"), self.model.metrics.get("max_time_obj_3"),
+                self.model.metrics.get("max_time_obj_4"), self.model.metrics.get("solver_total_time"),
+                self.model.metrics.get("total_execution_time"), self.model.metrics.get("time_obj_1"),
+                self.model.metrics.get("time_obj_2"), self.model.metrics.get("time_obj_3"),
+                self.model.metrics.get("time_obj_4")
+            ]
+        }
+        return pd.DataFrame(report_data)
+
+    def get_global_result_metrics_df(self) -> pd.DataFrame:
         solver: CpSolver = self.model.solver
         try:
             max_weight: float | None = solver.value(self.model.W_max) / self.model.SCALE
@@ -64,22 +84,14 @@ class SolutionReporter:
 
         report_data: dict[str, list[Any]] = {
             "Metric": [
-                "Solver max time (global) [s]", "Max time obj 1 [s]", "Max time obj 2 [s]", 
-                "Max time obj 3 [s]", "Max time obj 4 [s]", "Solver total time (internal) [s]", 
-                "Total execution time [s]", "Execution time obj 1 [s]", "Execution time obj 2 [s]", 
-                "Execution time obj 3 [s]", "Execution time obj 4 [s]", "Max weight (W_max)", 
-                "Min weight (W_min)", "Max disciplines (N_max)", "Min disciplines (N_min)", 
-                "Loosen Factor obj 1 [%]", "Loosen Factor obj 2 [%]", "Loosen Factor obj 3", 
-                "Result obj 1 (Global satisfaction)", "Result obj 2 (Satisfaction balance)", 
-                "Result obj 3 (Global fragmentation)", "Result obj 4 (Fragmentation balance)"
+                "Max weight (W_max)", "Min weight (W_min)", "Max disciplines (N_max)",
+                "Min disciplines (N_min)", "Loosen Factor obj 1 [%]", "Loosen Factor obj 2 [%]",
+                "Loosen Factor obj 3", "Result obj 1 (Global satisfaction)",
+                "Result obj 2 (Satisfaction balance)", "Result obj 3 (Global fragmentation)",
+                "Result obj 4 (Fragmentation balance)"
             ],
             "Value": [
-                self.model.metrics.get("solver_max_time"), self.model.metrics.get("max_time_obj_1"),
-                self.model.metrics.get("max_time_obj_2"), self.model.metrics.get("max_time_obj_3"),
-                self.model.metrics.get("max_time_obj_4"), self.model.metrics.get("solver_total_time"),
-                self.model.metrics.get("total_execution_time"), self.model.metrics.get("time_obj_1"),
-                self.model.metrics.get("time_obj_2"), self.model.metrics.get("time_obj_3"),
-                self.model.metrics.get("time_obj_4"), max_weight, min_weight, max_discs, min_discs,
+                max_weight, min_weight, max_discs, min_discs,
                 self.model.metrics.get("loosen_obj1"), self.model.metrics.get("loosen_obj2"),
                 self.model.metrics.get("loosen_obj3"), self.model.metrics.get("result_obj_1"),
                 self.model.metrics.get("result_obj_2"), self.model.metrics.get("result_obj_3"),

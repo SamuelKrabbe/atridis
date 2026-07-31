@@ -10,7 +10,7 @@ import { ResultView } from '@/components/results/ResultView';
 import type { JSX } from 'react';
 
 const EVAL_TABS = [
-  { key: 'global_results', label: 'Global Metrics' },
+  { key: 'global_results', label: 'Global Result Metrics' },
   { key: 'professors_results', label: 'Professors Results' },
   { key: 'distribution_results', label: 'Distribution Results' },
 ] as const;

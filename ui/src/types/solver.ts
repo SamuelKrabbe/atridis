@@ -8,6 +8,7 @@ export type SolverResponse = {
     content: Content;
   };
   reports: {
+    execution_time_results: Content;
     global_results: Content;
     professors_results: Content;
     distribution_results: Content;
@@ -32,6 +33,7 @@ export interface EvaluationResponse {
   metrics: Content;
   log: string[];
   reports: {
+    execution_time_results: Content;
     global_results: Content;
     professors_results: Content;
     distribution_results: Content;
