@@ -54,8 +54,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 
 app: FastAPI = FastAPI(
-    title="TCC API",
-    description="Optimization system for discipline assignments using CP-SAT from OR-Tools.",
+    title="ATRIDIS API",
+    description=(
+        "ATRIDIS (Atribuição de Disciplinas) - optimization system for discipline "
+        "assignments using CP-SAT from OR-Tools."
+    ),
     version="1.0",
     lifespan=lifespan,
 )

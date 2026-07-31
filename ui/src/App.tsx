@@ -2,12 +2,13 @@ import { useEffect, useState, type JSX } from 'react';
 import { Box, HStack, VStack, Text, Heading, Separator, Icon } from '@chakra-ui/react';
 import {
   Users, BookOpen, CalendarDays, Star, Grid3X3,
-  Blocks, Settings2, ChartCandlestick, Scale
+  Blocks, Settings2, ChartCandlestick, Scale, Info
 } from 'lucide-react';
 import '@/index.css';
 import { DataProvider } from '@/DataContext';
 import { BulkImportModal } from '@/components/BulkImportModal';
 import { ThemeMenu } from '@/components/ui/color-mode';
+import { Tooltip } from '@/components/ui/tooltip';
 import { 
   ProfessorsPage, DisciplinesPage, ClassesPage, PreferencesPage,
   EligibilityPage, SolverSetupPage, EvaluationPage, ComparisonPage
@@ -66,9 +67,14 @@ function Inner(): JSX.Element {
             <Blocks size={22} />
           </Box>
           <VStack align="start" gap={0}>
-            <Heading size="xs" fontWeight="700" letterSpacing="-0.01em">
-              Ordo Docendi
-            </Heading>
+            <HStack gap={1.5}>
+              <Heading size="xs" fontWeight="700" letterSpacing="-0.01em">
+                ATRIDIS
+              </Heading>
+              <Tooltip content="ATRIDIS = Atribuição de Disciplinas" contentProps={{ fontSize: 'xs' }}>
+                <Icon as={Info} boxSize={3} color="fg.muted" cursor="help" />
+              </Tooltip>
+            </HStack>
             <Text fontSize="10px" fontFamily="mono" color="fg.muted" textTransform="uppercase">
               UFMS · Class Assignment System
             </Text>
