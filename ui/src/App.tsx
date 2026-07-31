@@ -25,7 +25,7 @@ const INPUT_TABS = [
 const ENGINE_TABS = [
   { id: 'solverSetup', label: 'Solver Setup', icon: Settings2 },
   { id: 'evaluation', label: 'Solution Evaluation', icon: ChartCandlestick },
-  { id: 'comparison', label: 'Multi-Comparison', icon: Scale },
+  { id: 'comparison', label: 'Solution Comparison', icon: Scale },
 ] as const;
 
 type TabId = typeof INPUT_TABS[number]['id'] | typeof ENGINE_TABS[number]['id'];

@@ -3,8 +3,6 @@ import {
   useEffect,
   useRef,
   type ReactNode,
-  type Dispatch,
-  type SetStateAction,
   type JSX,
 } from 'react';
 import {
@@ -13,6 +11,7 @@ import {
 } from '@chakra-ui/react';
 import { XCircle, Play } from 'lucide-react';
 import { useData } from '@/hooks/useData';
+import { usePersistentState } from '@/hooks/usePersistentState';
 import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
 import { ResultPanel } from '@/components/results/ResultPanel';
@@ -34,37 +33,6 @@ if (typeof window !== 'undefined') {
       }
     });
   }
-}
-
-function usePersistentState<T>(
-  key: string,
-  initialValue: T
-): [T, Dispatch<SetStateAction<T>>] {
-  const [state, setState] = useState<T>(() => {
-    if (typeof window === 'undefined') return initialValue;
-    try {
-      const item = sessionStorage.getItem(key);
-      return item ? JSON.parse(item) : initialValue;
-    } catch (error) {
-      console.error(`Error reading sessionStorage key "${key}":`, error);
-      return initialValue;
-    }
-  });
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      if (state === null || state === undefined) {
-        sessionStorage.removeItem(key);
-      } else {
-        sessionStorage.setItem(key, JSON.stringify(state));
-      }
-    } catch (error) {
-      console.error(`Error setting sessionStorage key "${key}":`, error);
-    }
-  }, [key, state]);
-
-  return [state, setState];
 }
 
 function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
@@ -172,8 +140,14 @@ function ParamInput({
 export function SolverSetupPage(): JSX.Element {
   const SOLVER_ENDPOINT = "/api/solve";
 
-  const { professors, disciplines, classes, preferences, eligibility } = useData();
-  
+  const {
+    professors, disciplines, classes, preferences, eligibility,
+    maxTeachingOverload, setMaxTeachingOverload,
+    maxImbalance, setMaxImbalance,
+    maxDisciplineRepetition, setMaxDisciplineRepetition,
+    maxPdsRepetition, setMaxPdsRepetition,
+  } = useData();
+
   // Track long-running solver jobs
   const [activeJobId, setActiveJobId] = usePersistentState<string | null>('solver_job_id', null);
   const [jobStatus, setJobStatus] = useState<string>('PENDING');
@@ -208,18 +182,6 @@ export function SolverSetupPage(): JSX.Element {
   const [solverMaxTime, setSolverMaxTime] = usePersistentState<number>('solver_max_time', 70);
   // Ref to track previous solverMaxTime value to prevent toast spamming
   const prevSolverMaxTimeRef = useRef<number>(solverMaxTime);
-
-  // Persisted constraint defaults
-  const [maxTeachingOverload, setMaxTeachingOverload] = usePersistentState<number>(
-    'solver_max_to',
-    4
-  );
-  const [maxImbalance, setMaxImbalance] = usePersistentState<number>('solver_max_delta', 4);
-  const [maxDisciplineRepetition, setMaxDisciplineRepetition] = usePersistentState<number>(
-    'solver_max_dr',
-    2
-  );
-  const [maxPdsRepetition, setMaxPdsRepetition] = usePersistentState<number>('solver_max_pds', 2);
 
   // Persisted objective loosening factors
   const [obj1LoosenFactor, setObj1LoosenFactor] = usePersistentState<number>(
@@ -466,10 +428,10 @@ export function SolverSetupPage(): JSX.Element {
   return (
     <Box px={6} py={3} maxW="1800px">
       <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={1}>
-        Solver Configuration
+        Solver Setup
       </Heading>
       <Text fontSize="sm" color="fg.muted" mb={6}>
-        Configure search timeouts, structural bounds, and objective relaxation metrics.
+        Configure search timeout, constraint bounds, and objective relaxation factors.
       </Text>
 
       <Separator mb={6} />
@@ -478,7 +440,6 @@ export function SolverSetupPage(): JSX.Element {
       <Panel>
         <ParamInput
           label="Solver Max Time"
-          hint="Search window cutoff threshold (Default: 70s)"
           value={solverMaxTime}
           onChange={setSolverMaxTime}
           min={0}
@@ -490,7 +451,6 @@ export function SolverSetupPage(): JSX.Element {
       <Panel>
         <ParamInput
           label="Max Teaching Overload (TO)"
-          hint="Default: 4h"
           value={maxTeachingOverload}
           onChange={setMaxTeachingOverload}
           min={0}
@@ -499,7 +459,6 @@ export function SolverSetupPage(): JSX.Element {
         <Separator />
         <ParamInput
           label="Max Imbalance (DELTA)"
-          hint="Default: 4h"
           value={maxImbalance}
           onChange={setMaxImbalance}
           min={0}
@@ -508,7 +467,6 @@ export function SolverSetupPage(): JSX.Element {
         <Separator />
         <ParamInput
           label="Max Discipline Repetition / Year (DR)"
-          hint="Default: 2"
           value={maxDisciplineRepetition}
           onChange={setMaxDisciplineRepetition}
           min={1}
@@ -517,7 +475,6 @@ export function SolverSetupPage(): JSX.Element {
         <Separator />
         <ParamInput
           label="Max PDS Repetition / Semester (PDS)"
-          hint="Default: 2"
           value={maxPdsRepetition}
           onChange={setMaxPdsRepetition}
           min={1}
@@ -529,7 +486,6 @@ export function SolverSetupPage(): JSX.Element {
       <Panel>
         <ParamInput
           label="Objective 1 (Satisfaction Factor)"
-          hint="Applied parameter ceiling bound: 1 − ε"
           value={obj1LoosenFactor}
           onChange={setObj1LoosenFactor}
           min={0}
@@ -540,7 +496,6 @@ export function SolverSetupPage(): JSX.Element {
         <Separator />
         <ParamInput
           label="Objective 2 (Balance Variance)"
-          hint="Applied parameter flooring bound: 1 + ε"
           value={obj2LoosenFactor}
           onChange={setObj2LoosenFactor}
           min={1}
@@ -550,7 +505,6 @@ export function SolverSetupPage(): JSX.Element {
         <Separator />
         <ParamInput
           label="Objective 3 (Fragmentation Slack)"
-          hint="Absolute structural fallback window gap"
           value={obj3LoosenFactor}
           onChange={setObj3LoosenFactor}
           min={0}

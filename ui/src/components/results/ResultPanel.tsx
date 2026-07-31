@@ -1,9 +1,8 @@
 import {
-  Card, VStack, HStack, Heading, Text, Badge, Button, Separator, Tabs, Box,
-  SimpleGrid, Icon,
+  Card, VStack, HStack, Heading, Text, Badge, Button, Tabs, Box, Icon
 } from '@chakra-ui/react';
 import {
-  CheckCircle2, AlertTriangle, Check, FileText, Terminal, Clock, Activity
+  CheckCircle2, AlertTriangle, Check, FileText, Terminal
 } from 'lucide-react';
 import type { SolverResponse } from '@/types/solver';
 import { ResultView } from '@/components/results/ResultView';
@@ -54,6 +53,9 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
               <Heading size="md">
                 Assignment Output Diagnostics
               </Heading>
+              <Badge size="md" colorPalette={statusPalette} variant="solid" fontFamily="mono">
+                {result.status}
+              </Badge>
             </HStack>
             
             <Button
@@ -74,43 +76,6 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
               {showLogs ? 'Hide Execution Log' : 'Inspect Execution Log'}
             </Button>
           </HStack>
-
-          {/* KPI Executive Scorecard Row */}
-          <SimpleGrid columns={{ base: 1, sm: 2 }} gap={4}>
-            <Box 
-              p={3} bg="bg.subtle" border="1px solid" borderColor="border" 
-              borderRadius="md" position="relative" overflow="hidden"
-            >
-              <HStack justify="space-between">
-                <VStack align="start" gap={0}>
-                  <Text fontSize="10px" fontFamily="mono" textTransform="uppercase" color="fg.muted">
-                    Optimization Engine Status
-                  </Text>
-                  <Badge size="md" colorPalette={statusPalette} variant="solid" mt={1} fontFamily="mono">
-                    {result.status}
-                  </Badge>
-                </VStack>
-                <Icon as={Activity} boxSize={5} color="fg.muted" opacity={0.4} />
-              </HStack>
-            </Box>
-
-            <Box 
-              p={3} bg="bg.subtle" border="1px solid" borderColor="border" 
-              borderRadius="md" position="relative" overflow="hidden"
-            >
-              <HStack justify="space-between">
-                <VStack align="start" gap={0}>
-                  <Text fontSize="10px" fontFamily="mono" textTransform="uppercase" color="fg.muted">
-                    Total Execution Time
-                  </Text>
-                  <Text fontSize="md" fontWeight="700" mt={0.5} fontFamily="mono" color="fg.important">
-                    {typeof result.solver_time === 'number' ? `${Number(result.solver_time).toFixed(3)}s` : String(result.solver_time)}
-                  </Text>
-                </VStack>
-                <Icon as={Clock} boxSize={5} color="fg.muted" opacity={0.4} />
-              </HStack>
-            </Box>
-          </SimpleGrid>
 
           {/* Animated Terminal System Engine Logs Container */}
           <Box
@@ -148,8 +113,6 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
               </Box>
             </VStack>
           </Box>
-
-          <Separator />
 
           {/* Tabs Control Area */}
           {isSuccess ? (

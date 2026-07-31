@@ -145,7 +145,7 @@ class SolutionEvaluator:
 
                 df_profs_subset.columns = [
                     "Professor", f"Weight [{name}]", f"Imbalance [{name}]",
-                    f"Disciplines [{name}]", f"Total ATL [{name}]"
+                    f"Disciplines [{name}]", f"ATL [{name}]"
                 ]
                 prof_dfs.append(df_profs_subset)
 

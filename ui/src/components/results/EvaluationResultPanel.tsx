@@ -1,9 +1,8 @@
 import {
-  Card, VStack, HStack, Heading, Text, Badge, Button, Separator, Tabs, Box,
-  SimpleGrid, Icon,
+  Card, VStack, HStack, Heading, Text, Badge, Button, Tabs, Box, Icon
 } from '@chakra-ui/react';
 import {
-  CheckCircle2, AlertTriangle, Check, FileText, Terminal, Activity, BarChart3
+  CheckCircle2, AlertTriangle, Check, FileText, Terminal
 } from 'lucide-react';
 import type { EvaluationResponse } from '@/types/solver';
 import { ResultView } from '@/components/results/ResultView';
@@ -28,9 +27,6 @@ export function EvaluationResultPanel({
 }: EvaluationResultPanelProps): JSX.Element {
   const isEvaluated = result.status === 'EVALUATED';
   const statusPalette = isEvaluated ? 'blue' : 'orange';
-  const statusMessage = isEvaluated
-    ? 'Solution assignment constraints and objective scores verified successfully.'
-    : `Evaluation finished with status: ${result.status}`;
 
   // Count total reports generated
   const availableReports = EVAL_TABS.filter((t) => result.reports?.[t.key] !== undefined);
@@ -59,6 +55,9 @@ export function EvaluationResultPanel({
               <Heading size="md">
                 Evaluation Output Diagnostics
               </Heading>
+              <Badge size="md" colorPalette={statusPalette} variant="solid" fontFamily="mono">
+                {result.status}
+              </Badge>
             </HStack>
             
             <Button
@@ -76,50 +75,6 @@ export function EvaluationResultPanel({
               />
               {showLogs ? 'Hide Log Streams' : 'Inspect Log Streams'}
             </Button>
-          </HStack>
-
-          {/* KPI Executive Scorecard Row */}
-          <SimpleGrid columns={{ base: 1, sm: 2 }} gap={4}>
-            <Box 
-              p={3} bg="bg.subtle" border="1px solid" borderColor="border" 
-              borderRadius="md" position="relative" overflow="hidden"
-            >
-              <HStack justify="space-between">
-                <VStack align="start" gap={0}>
-                  <Text fontSize="10px" fontFamily="mono" textTransform="uppercase" color="fg.muted">
-                    Engine Verification Status
-                  </Text>
-                  <Badge size="md" colorPalette={statusPalette} variant="solid" mt={1} fontFamily="mono">
-                    {result.status}
-                  </Badge>
-                </VStack>
-                <Icon as={Activity} boxSize={5} color="fg.muted" opacity={0.4} />
-              </HStack>
-            </Box>
-
-            <Box 
-              p={3} bg="bg.subtle" border="1px solid" borderColor="border" 
-              borderRadius="md" position="relative" overflow="hidden"
-            >
-              <HStack justify="space-between">
-                <VStack align="start" gap={0}>
-                  <Text fontSize="10px" fontFamily="mono" textTransform="uppercase" color="fg.muted">
-                    Generated Report Views
-                  </Text>
-                  <Text fontSize="md" fontWeight="700" mt={0.5} fontFamily="mono" color="fg.important">
-                    {availableReports.length} Active Tables
-                  </Text>
-                </VStack>
-                <Icon as={BarChart3} boxSize={5} color="fg.muted" opacity={0.4} />
-              </HStack>
-            </Box>
-          </SimpleGrid>
-
-          {/* Context Explainer Alert */}
-          <HStack px={4} py={2.5} bg={`${statusPalette}.subtle`} justify="space-between" borderRadius="md" border="1px solid" borderColor={`${statusPalette}.emphasized`}>
-            <Text fontSize="xs" fontWeight="500" color={`${statusPalette}.semibold`}>
-              {statusMessage}
-            </Text>
           </HStack>
 
           {/* Animated Terminal System Engine Logs Container */}
@@ -158,8 +113,6 @@ export function EvaluationResultPanel({
               </Box>
             </VStack>
           </Box>
-
-          <Separator />
 
           {/* Tabs Control Area */}
           {availableReports.length > 0 ? (

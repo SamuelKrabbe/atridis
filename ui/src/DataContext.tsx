@@ -1,6 +1,7 @@
 import type { Professor, Discipline, Class, Preference, EligibilityMatrix } from '@/types';
 import { useState, type ReactNode } from 'react';
 import { DataContext } from '@/hooks/useData';
+import { usePersistentState } from '@/hooks/usePersistentState';
 
 export interface DataContextValue {
   professors: Professor[];
@@ -13,6 +14,16 @@ export interface DataContextValue {
   setPreferences: React.Dispatch<React.SetStateAction<Preference[]>>;
   eligibility: EligibilityMatrix;
   setEligibility: React.Dispatch<React.SetStateAction<EligibilityMatrix>>;
+  // Shared solver constraint defaults, configured on the Solver Setup page and
+  // reused as-is by the Evaluation and Comparison pages so all three stay in sync.
+  maxTeachingOverload: number;
+  setMaxTeachingOverload: React.Dispatch<React.SetStateAction<number>>;
+  maxImbalance: number;
+  setMaxImbalance: React.Dispatch<React.SetStateAction<number>>;
+  maxDisciplineRepetition: number;
+  setMaxDisciplineRepetition: React.Dispatch<React.SetStateAction<number>>;
+  maxPdsRepetition: number;
+  setMaxPdsRepetition: React.Dispatch<React.SetStateAction<number>>;
 }
 
 const defaultProfessors: Professor[] = [];
@@ -28,6 +39,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [preferences, setPreferences] = useState<Preference[]>(defaultPreferences);
   const [eligibility, setEligibility] = useState<EligibilityMatrix>(defaultEligibility);
 
+  const [maxTeachingOverload, setMaxTeachingOverload] = usePersistentState<number>(
+    'solver_max_to',
+    4
+  );
+  const [maxImbalance, setMaxImbalance] = usePersistentState<number>('solver_max_delta', 4);
+  const [maxDisciplineRepetition, setMaxDisciplineRepetition] = usePersistentState<number>(
+    'solver_max_dr',
+    2
+  );
+  const [maxPdsRepetition, setMaxPdsRepetition] = usePersistentState<number>('solver_max_pds', 2);
+
   return (
     <DataContext.Provider value={{
       professors, setProfessors,
@@ -35,6 +57,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       classes, setClasses,
       preferences, setPreferences,
       eligibility, setEligibility,
+      maxTeachingOverload, setMaxTeachingOverload,
+      maxImbalance, setMaxImbalance,
+      maxDisciplineRepetition, setMaxDisciplineRepetition,
+      maxPdsRepetition, setMaxPdsRepetition,
     }}>
       {children}
     </DataContext.Provider>

@@ -4,21 +4,21 @@ import {
   useMemo,
   useRef,
   type ReactNode,
-  type Dispatch,
-  type SetStateAction,
   type ChangeEvent,
   type JSX,
 } from 'react';
 import {
   Box, VStack, HStack, Heading, Text, Button,
-  Spinner, Separator, NumberInput, Icon, Table, Badge,
+  Spinner, Separator, Icon, Table, Badge,
 } from '@chakra-ui/react';
 import {
-  GitCompare, XCircle, Upload, FileSpreadsheet, Trash2, BarChart2, Users
+  GitCompare, XCircle, Upload, FileSpreadsheet, Trash2, BarChart2, Users, Download, FileJson
 } from 'lucide-react';
 import { useData } from '@/hooks/useData';
+import { usePersistentState } from '@/hooks/usePersistentState';
 import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
+import { downloadText, timestamp } from '@/utils/solverResult';
 import { toaster } from '@/components/ui/toaster';
 import type { FastApiErrorResponse } from '@/types/solver';
 import type { Class, Discipline, Preference, Professor } from '@/types';
@@ -51,37 +51,6 @@ if (typeof window !== 'undefined') {
   }
 }
 
-function usePersistentState<T>(
-  key: string,
-  initialValue: T
-): [T, Dispatch<SetStateAction<T>>] {
-  const [state, setState] = useState<T>(() => {
-    if (typeof window === 'undefined') return initialValue;
-    try {
-      const item = sessionStorage.getItem(key);
-      return item ? JSON.parse(item) : initialValue;
-    } catch (error) {
-      console.error(`Error reading sessionStorage key "${key}":`, error);
-      return initialValue;
-    }
-  });
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      if (state === null || state === undefined) {
-        sessionStorage.removeItem(key);
-      } else {
-        sessionStorage.setItem(key, JSON.stringify(state));
-      }
-    } catch (error) {
-      console.error(`Error setting sessionStorage key "${key}":`, error);
-    }
-  }, [key, state]);
-
-  return [state, setState];
-}
-
 function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
   return (
     <Text
@@ -94,14 +63,6 @@ function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
     >
       {children}
     </Text>
-  );
-}
-
-function Panel({ children }: { children: ReactNode }): JSX.Element {
-  return (
-    <Box bg="bg.subtle" border="1px solid" borderColor="border" borderRadius="md" px={4} mb={6}>
-      {children}
-    </Box>
   );
 }
 
@@ -171,43 +132,13 @@ function ErrorBanner({ title, children }: { title: string; children: ReactNode }
   );
 }
 
-type ParamInputProps = {
-  label: string;
-  hint?: string;
-  value: number;
-  onChange: (v: number) => void;
-  min?: number;
-  max?: number;
-};
-
-function ParamInput({ label, hint, value, onChange, min, max }: ParamInputProps): JSX.Element {
-  return (
-    <HStack justify="space-between" align="center" py={3}>
-      <VStack align="start" gap={0}>
-        <Text fontSize="sm" fontWeight="500">{label}</Text>
-        {hint && <Text fontSize="xs" color="fg.muted">{hint}</Text>}
-      </VStack>
-      <NumberInput.Root
-        value={String(value)}
-        onValueChange={(e) => onChange(e.valueAsNumber)}
-        min={min}
-        max={max}
-        width="140px"
-      >
-        <NumberInput.Input />
-        <NumberInput.Control>
-          <NumberInput.IncrementTrigger />
-          <NumberInput.DecrementTrigger />
-        </NumberInput.Control>
-      </NumberInput.Root>
-    </HStack>
-  );
-}
-
 export function ComparisonPage(): JSX.Element {
   const COMP_ENDPOINT = "/api/compare";
-  const { professors, disciplines, classes, preferences, eligibility } = useData();
-  
+  const {
+    professors, disciplines, classes, preferences, eligibility,
+    maxTeachingOverload, maxImbalance, maxDisciplineRepetition, maxPdsRepetition,
+  } = useData();
+
   const [loading, setLoading] = useState<boolean>(false);
   const [solutionFiles, setSolutionFiles] = useState<File[]>([]);
 
@@ -221,14 +152,6 @@ export function ComparisonPage(): JSX.Element {
   const [notifiedResult, setNotifiedResult] = usePersistentState<boolean>('comp_notified_res', false);
   const [notifiedVal, setNotifiedVal] = usePersistentState<boolean>('comp_notified_val', false);
   const [notifiedErr, setNotifiedErr] = usePersistentState<boolean>('comp_notified_err', false);
-
-  const [maxTeachingOverload, setMaxTeachingOverload] = usePersistentState<number>('comp_max_to', 4);
-  const [maxImbalance, setMaxImbalance] = usePersistentState<number>('comp_max_delta', 4);
-  const [maxDisciplineRepetition, setMaxDisciplineRepetition] = usePersistentState<number>(
-    'comp_max_dr',
-    2
-  );
-  const [maxPdsRepetition, setMaxPdsRepetition] = usePersistentState<number>('comp_max_pds', 2);
 
   const profKeys: string[] = professors.map(p => p.Abreviação).filter(Boolean);
   const discKeys: string[] = disciplines.map(d => d.Abreviação).filter(Boolean);
@@ -410,6 +333,24 @@ export function ComparisonPage(): JSX.Element {
     return map;
   }, [professorGroups]);
 
+  const handleProfessorsDownload = (downloadFormat: 'csv' | 'json'): void => {
+    if (!result?.professors_comparison.length) return;
+    const text = downloadFormat === 'csv'
+      ? toCSV(result.professors_comparison)
+      : JSON.stringify(result.professors_comparison, null, 2);
+    const mime = downloadFormat === 'csv' ? 'text/csv;charset=utf-8;' : 'application/json;charset=utf-8;';
+    const filename = `professors_comparison_${timestamp()}.${downloadFormat}`;
+    downloadText(text, filename, mime);
+
+    toaster.create({
+      title: 'Professor Distributions Comparison Exported',
+      description: `Successfully downloaded ${filename}`,
+      type: 'success',
+      duration: 3000,
+      closable: true,
+    });
+  };
+
   return (
     <Box px={6} py={3} maxW="1800px">
       <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={1}>
@@ -481,41 +422,6 @@ export function ComparisonPage(): JSX.Element {
           </VStack>
         )}
       </Box>
-
-      <ClassLabel>Constraint Defaults</ClassLabel>
-      <Panel>
-        <ParamInput
-          label="Max Teaching Overload (TO)"
-          hint="Default: 4h"
-          value={maxTeachingOverload}
-          onChange={setMaxTeachingOverload}
-          min={0}
-        />
-        <Separator />
-        <ParamInput
-          label="Max Imbalance (DELTA)"
-          hint="Default: 4h"
-          value={maxImbalance}
-          onChange={setMaxImbalance}
-          min={0}
-        />
-        <Separator />
-        <ParamInput
-          label="Max Discipline Repetition / Year (DR)"
-          hint="Default: 2"
-          value={maxDisciplineRepetition}
-          onChange={setMaxDisciplineRepetition}
-          min={1}
-        />
-        <Separator />
-        <ParamInput
-          label="Max PDS Repetition / Semester (PDS)"
-          hint="Default: 2"
-          value={maxPdsRepetition}
-          onChange={setMaxPdsRepetition}
-          min={1}
-        />
-      </Panel>
 
       <Button
         size="lg"
@@ -669,15 +575,33 @@ export function ComparisonPage(): JSX.Element {
                       </Text>
                     </VStack>
                   </HStack>
-                  <Badge colorPalette="blue" variant="subtle" size="sm" fontFamily="mono">
-                    {result.professors_comparison.length} Professors
-                  </Badge>
+                  <HStack gap={2}>
+                    <Badge colorPalette="blue" variant="subtle" size="sm" fontFamily="mono">
+                      {result.professors_comparison.length} Professors
+                    </Badge>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      colorPalette="gray"
+                      onClick={() => handleProfessorsDownload('csv')}
+                    >
+                      <Icon as={Download} boxSize={3} /> CSV
+                    </Button>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      colorPalette="gray"
+                      onClick={() => handleProfessorsDownload('json')}
+                    >
+                      <Icon as={FileJson} boxSize={3} /> JSON
+                    </Button>
+                  </HStack>
                 </HStack>
 
                 <Box overflowX="auto" maxH="550px">
-                  <Table.Root size="sm" minW="max-content">
+                  <Table.Root size="sm" minW="max-content" striped>
                     <Table.Header>
-                      {/* Row 1: one spanning header per solution, tinted/divided to mark group boundaries */}
+                      {/* Row 1: one spanning header per solution, divided by a separator to mark group boundaries */}
                       <Table.Row bg="bg.subtle">
                         <Table.ColumnHeader
                           px={5}
@@ -699,7 +623,7 @@ export function ComparisonPage(): JSX.Element {
                             position="sticky"
                             top={0}
                             zIndex={3}
-                            bg={gIdx % 2 === 1 ? "bg.muted" : "bg.subtle"}
+                            bg="bg.subtle"
                             title={group.solution}
                           >
                             {group.alias}
@@ -723,7 +647,7 @@ export function ComparisonPage(): JSX.Element {
                               position="sticky"
                               top="33px"
                               zIndex={2}
-                              bg={gIdx !== undefined && gIdx % 2 === 1 ? "bg.muted" : "bg.subtle"}
+                              bg="bg.subtle"
                             >
                               {metric}
                             </Table.ColumnHeader>
@@ -747,7 +671,6 @@ export function ComparisonPage(): JSX.Element {
                                 px={cIdx === 0 || cIdx === arr.length - 1 ? 5 : 3}
                                 borderLeft={gIdx !== undefined && gIdx > 0 && isFirstOfGroup ? "2px solid" : undefined}
                                 borderLeftColor="border.emphasized"
-                                bg={gIdx !== undefined && gIdx % 2 === 1 ? "bg.subtle" : undefined}
                               >
                                 {val !== null && val !== undefined ? String(val) : "—"}
                               </Table.Cell>

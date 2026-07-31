@@ -1,10 +1,11 @@
-import { useState, useEffect, useRef, type ReactNode, type Dispatch, type SetStateAction, type ChangeEvent } from 'react';
+import { useState, useEffect, useRef, type ReactNode, type ChangeEvent } from 'react';
 import {
   Box, VStack, HStack, Heading, Text, Button,
-  Spinner, Separator, NumberInput, Icon,
+  Spinner, Separator, Icon,
 } from '@chakra-ui/react';
 import { XCircle, Upload, FileSpreadsheet, Trash2, CheckCircle2 } from 'lucide-react';
 import { useData } from '@/hooks/useData';
+import { usePersistentState } from '@/hooks/usePersistentState';
 import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
 import { toaster } from '@/components/ui/toaster';
@@ -22,47 +23,11 @@ if (typeof window !== 'undefined') {
   }
 }
 
-function usePersistentState<T>(key: string, initialValue: T): [T, Dispatch<SetStateAction<T>>] {
-  const [state, setState] = useState<T>(() => {
-    if (typeof window === 'undefined') return initialValue;
-    try {
-      const item = sessionStorage.getItem(key);
-      return item ? JSON.parse(item) : initialValue;
-    } catch (error) {
-      console.error(`Error reading sessionStorage key "${key}":`, error);
-      return initialValue;
-    }
-  });
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      if (state === null || state === undefined) {
-        sessionStorage.removeItem(key);
-      } else {
-        sessionStorage.setItem(key, JSON.stringify(state));
-      }
-    } catch (error) {
-      console.error(`Error setting sessionStorage key "${key}":`, error);
-    }
-  }, [key, state]);
-
-  return [state, setState];
-}
-
 function ClassLabel({ children }: { children: ReactNode }) {
   return (
     <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wide" color="fg.muted" mb={2}>
       {children}
     </Text>
-  );
-}
-
-function Panel({ children }: { children: ReactNode }) {
-  return (
-    <Box bg="bg.subtle" border="1px solid" borderColor="border" borderRadius="md" px={4} mb={6}>
-      {children}
-    </Box>
   );
 }
 
@@ -78,45 +43,13 @@ function ErrorBanner({ title, children }: { title: string; children: ReactNode }
   );
 }
 
-type ParamInputProps = {
-  label: string;
-  hint?: string;
-  value: number;
-  onChange: (value: number) => void;
-  min?: number;
-  max?: number;
-  step?: number;
-};
-
-function ParamInput({ label, hint, value, onChange, min, max, step = 1 }: ParamInputProps) {
-  return (
-    <HStack justify="space-between" align="center" py={3}>
-      <VStack align="start" gap={0}>
-        <Text fontSize="sm" fontWeight="500">{label}</Text>
-        {hint && <Text fontSize="xs" color="fg.muted">{hint}</Text>}
-      </VStack>
-      <NumberInput.Root
-        value={String(value)}
-        onValueChange={(e) => onChange(e.valueAsNumber)}
-        min={min}
-        max={max}
-        step={step}
-        width="140px"
-      >
-        <NumberInput.Input />
-        <NumberInput.Control>
-          <NumberInput.IncrementTrigger />
-          <NumberInput.DecrementTrigger />
-        </NumberInput.Control>
-      </NumberInput.Root>
-    </HStack>
-  );
-}
-
 export function EvaluationPage() {
   const EVAL_ENDPOINT = "/api/evaluate";
-  const { professors, disciplines, classes, preferences, eligibility } = useData();
-  
+  const {
+    professors, disciplines, classes, preferences, eligibility,
+    maxTeachingOverload, maxImbalance, maxDisciplineRepetition, maxPdsRepetition,
+  } = useData();
+
   const [loading, setLoading] = useState(false);
   const [solutionFile, setSolutionFile] = useState<File | null>(null);
 
@@ -130,12 +63,6 @@ export function EvaluationPage() {
   const [notifiedResult, setNotifiedResult] = usePersistentState<boolean>('eval_notified_res', false);
   const [notifiedVal, setNotifiedVal] = usePersistentState<boolean>('eval_notified_val', false);
   const [notifiedErr, setNotifiedErr] = usePersistentState<boolean>('eval_notified_err', false);
-
-  // Persisted constraint defaults
-  const [maxTeachingOverload, setMaxTeachingOverload] = usePersistentState<number>('eval_max_to', 4);
-  const [maxImbalance, setMaxImbalance] = usePersistentState<number>('eval_max_delta', 4);
-  const [maxDisciplineRepetition, setMaxDisciplineRepetition] = usePersistentState<number>('eval_max_dr', 2);
-  const [maxPdsRepetition, setMaxPdsRepetition] = usePersistentState<number>('eval_max_pds', 2);
 
   const profKeys = professors.map(p => p.Abreviação).filter(Boolean);
   const discKeys = disciplines.map(d => d.Abreviação).filter(Boolean);
@@ -311,17 +238,6 @@ export function EvaluationPage() {
           </HStack>
         )}
       </Box>
-
-      <ClassLabel>Constraint Defaults</ClassLabel>
-      <Panel>
-        <ParamInput label="Max Teaching Overload (TO)" hint="Default: 4h" value={maxTeachingOverload} onChange={setMaxTeachingOverload} min={0} />
-        <Separator />
-        <ParamInput label="Max Imbalance (DELTA)" hint="Default: 4h" value={maxImbalance} onChange={setMaxImbalance} min={0} />
-        <Separator />
-        <ParamInput label="Max Discipline Repetition / Year (DR)" hint="Default: 2" value={maxDisciplineRepetition} onChange={setMaxDisciplineRepetition} min={1} />
-        <Separator />
-        <ParamInput label="Max PDS Repetition / Semester (PDS)" hint="Default: 2" value={maxPdsRepetition} onChange={setMaxPdsRepetition} min={1} />
-      </Panel>
 
       <Button size="lg" width="100%" mb={5} colorPalette="blue" onClick={handleRun} disabled={loading || !solutionFile}>
         {loading ? <><Spinner size="sm" /> Evaluating…</> : <><CheckCircle2 size={16} /> Evaluate Solution</>}
