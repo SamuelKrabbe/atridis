@@ -125,7 +125,7 @@ class SolutionEvaluator:
                     W_max = W_min = N_max = N_min = None
 
                 global_records.append({
-                    "Solution Name": name, "Status": self.final_status,
+                    "Solution Name": name, "Status": "EVALUATED",
                     "Global Satisfaction (Obj 1)": metrics.get("result_obj_1"),
                     "Satisfaction Balance (Obj 2)": metrics.get("result_obj_2"),
                     "Global Fragmentation (Obj 3)": metrics.get("result_obj_3"),
