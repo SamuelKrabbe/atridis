@@ -14,6 +14,7 @@ class SolutionReporter:
 
     def __init__(self, model: TCCModel) -> None:
         self.model: TCCModel = model
+        self._weight_bounds: tuple[float, float] | None = None
 
     def solution(self) -> dict[str, Any]:
         if not self.model.solved_successfully:
@@ -79,6 +80,7 @@ class SolutionReporter:
             min_weight: float | None = solver.value(self.model.W_min) / self.model.SCALE
             max_discs: int | None = solver.value(self.model.N_max)
             min_discs: int | None = solver.value(self.model.N_min)
+
         except Exception:
             max_weight = min_weight = max_discs = min_discs = None
 
@@ -91,7 +93,10 @@ class SolutionReporter:
                 "Result obj 4 (Fragmentation balance)"
             ],
             "Value": [
-                max_weight, min_weight, max_discs, min_discs,
+                f"{max_weight:g} → 10" if max_weight is not None else None,
+                f"{min_weight:g} → 1" if min_weight is not None else None,
+                str(max_discs) if max_discs is not None else None,
+                str(min_discs) if min_discs is not None else None,
                 self.model.metrics.get("loosen_obj1"), self.model.metrics.get("loosen_obj2"),
                 self.model.metrics.get("loosen_obj3"), self.model.metrics.get("result_obj_1"),
                 self.model.metrics.get("result_obj_2"), self.model.metrics.get("result_obj_3"),
@@ -107,7 +112,7 @@ class SolutionReporter:
 
         for prof_id in data.profs.index:
             prof_alias: str = data.id_to_prof[prof_id]
-            total_ATL: int = data.ATL_min_p[prof_id] + data.TO_max_p[prof_id]
+            total_ATL: int = data.ATL_min_p[prof_id]
             
             assigned_STL_1: int = solver.value(self.model.STL_ps[prof_id, 1]) if (prof_id, 1) in self.model.STL_ps else 0
             assigned_STL_2: int = solver.value(self.model.STL_ps[prof_id, 2]) if (prof_id, 2) in self.model.STL_ps else 0
@@ -118,19 +123,19 @@ class SolutionReporter:
             W_p: float = (solver.value(self.model.W_p[prof_id]) / self.model.SCALE) if prof_id in self.model.W_p else 0.0
 
             results.append({
-                "Professor": prof_alias, "Max Imbalance": data.DELTA_max_p[prof_id],
+                "Professor": prof_alias, 
+                "Max Imbalance": data.DELTA_max_p[prof_id],
                 "Min Semester 1 Teaching Load": data.STL_min_ps[prof_id, 1],
                 "Min Semester 2 Teaching Load": data.STL_min_ps[prof_id, 2],
                 "Max Annual Teaching Overload": data.TO_max_p[prof_id],
-                "Total Annual Teaching Load": total_ATL,
-                "Average Annual Teaching Load": round(total_ATL / 2.0, 2),
-                "Imbalance (∆_p)": DELTA_p,
+                "Average Teaching Load": round(total_ATL / 2.0, 2),
                 "Assigned Semester 1 Teaching Load (STL_p1)": assigned_STL_1,
                 "Assigned Semester 2 Teaching Load (STL_p2)": assigned_STL_2,
                 "Teaching Overload (TO_p)": TO_p,
-                "Assigned Total Annual Teaching Load (ATL_p)": assigned_total_ATL,
-                "Assigned Average Annual Teaching Load": round(assigned_total_ATL / 2.0, 2),
-                "Different disciplines (N_p)": N_p, "Weight (W_p)": round(W_p, 2)
+                "Assigned Average Teaching Load": round(assigned_total_ATL / 2.0, 2),
+                "Imbalance (∆_p)": DELTA_p,
+                "Different disciplines (N_p)": N_p, 
+                "Weight (W_p)": self.normalize_weight(W_p)
             })
         return pd.DataFrame(results)
 
@@ -147,10 +152,39 @@ class SolutionReporter:
                     pref: int | None = data.prof_pref.get((prof_id, class_id))
                     
                     results.append({
-                        "Professor": prof_alias, "Semester": semester,
-                        "Discipline": data.id_to_disc[disc_id], "Class Number": class_num,
+                        "Professor": prof_alias, 
+                        "Semester": semester,
+                        "Discipline": data.id_to_disc[disc_id], 
+                        "Class Number": class_num,
                         "Discipline Contact Hours (H_d)": data.H_d[disc_id],
-                        "Weight (W_cp)": data.W_cp[class_id, prof_id], "Preference": pref
+                        "Weight (W_cp)": data.W_cp[class_id, prof_id], 
+                        "Preference": str(int(pref)) if pref is not None else None,
                     })
         df: pd.DataFrame = pd.DataFrame(results)
         return df.sort_values(by=["Professor", "Semester", "Discipline", "Class Number"])
+
+    def normalize_weight(self, weight: float | None) -> float | None:
+        """
+        Normalizes a weight to the interval [1, 10], where:
+            W_min -> 1
+            W_max -> 10
+
+        Returns None when the weight is zero or undefined.
+        """
+
+        if weight is None or weight == 0:
+            return None
+
+        if self._weight_bounds is None:
+            self._weight_bounds = (
+                self.model.solver.value(self.model.W_min) / self.model.SCALE,
+                self.model.solver.value(self.model.W_max) / self.model.SCALE,
+            )
+
+        min_weight, max_weight = self._weight_bounds
+
+        if max_weight == min_weight:
+            return 10.0
+
+        normalized = 1 + (weight - min_weight) * 9 / (max_weight - min_weight)
+        return round(normalized, 2)

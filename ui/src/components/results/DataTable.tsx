@@ -1,7 +1,7 @@
 import { Box, Text, Table } from '@chakra-ui/react';
 
 export function DataTable({ rows, columns }: { rows: Record<string, unknown>[]; columns: string[] }) {
-  const maxRows = 100;
+  const maxRows = rows.length;
 
   if (!rows.length) {
     return (
