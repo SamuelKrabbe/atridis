@@ -1,7 +1,7 @@
-from src.model.model import TCCModel
 from src.model.checker import SolutionChecker
-from src.model.reporter import SolutionReporter
 from src.model.evaluator import SolutionEvaluator
+from src.model.model import TCCModel
+from src.model.reporter import SolutionReporter
 
 __all__ = [
     "TCCModel",

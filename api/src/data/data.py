@@ -1,10 +1,12 @@
 from collections import defaultdict
 from typing import Any, cast
+
 import pandas as pd
 
-from src.utils.exceptions import DataValidationError
 from src.data.constants import Constants
 from src.data.loader import IDataLoader
+from src.utils.exceptions import DataValidationError
+
 
 class Data:
     """
@@ -85,8 +87,9 @@ class Data:
                 loader.prefs[Constants.PREF_CLASS_NUM],
                 loader.prefs[Constants.PREF_VALUE]
             )
-            if str(prof_name) in self.prof_to_id 
-            and (int(class_num), self.disc_to_id[str(disc_alias)], int(semester)) in self.class_to_id
+            if str(prof_name) in self.prof_to_id
+            and (int(class_num), self.disc_to_id[str(disc_alias)], int(semester))
+            in self.class_to_id
         }
 
     def _build_params(self) -> None:
@@ -137,7 +140,9 @@ class Data:
         self.TO_max_p: dict[int, int] = loader.profs[Constants.PROF_MAX_TO].astype(int).to_dict()
 
         # ∆^(max)_p – maximum imbalance allowed for professor p
-        self.DELTA_max_p: dict[int, int] = loader.profs[Constants.PROF_MAX_DELTA].astype(int).to_dict()
+        self.DELTA_max_p: dict[int, int] = (
+            loader.profs[Constants.PROF_MAX_DELTA].astype(int).to_dict()
+        )
 
         # DR^(max)_p ∈ N – maximum discipline repetition per year allowed for professor p
         self.DR_max_p: dict[int, int] = (
@@ -274,9 +279,10 @@ class Data:
         if total_disc_h > abs_max_TL:
             errors.append(
                 f"Validation (V2) Failed: Total contact hours of all classes ({total_disc_h} hrs) "
-                f"exceeds the maximum possible capacity of the professors ({abs_max_TL} hrs, calculated as "
-                f"total minimum annual teaching load [{total_min_ATL} hrs] + total maximum teaching overload "
-                f"[{total_max_TO} hrs]). The system is over-demanded."
+                f"exceeds the maximum possible capacity of the professors "
+                f"({abs_max_TL} hrs, calculated as total minimum annual teaching load "
+                f"[{total_min_ATL} hrs] + total maximum teaching overload [{total_max_TO} hrs]). "
+                f"The system is over-demanded."
             )
 
         # (V3) every class needs at least one professor with W_cp > 0.
@@ -298,9 +304,9 @@ class Data:
             min_ATL: int = self.ATL_min_p[prof_id]
             if min_ATL > total_possible_ATL:
                 errors.append(
-                    f"Validation (V4) Failed: Professor '{prof_alias}' has a minimum annual teaching load "
-                    f"requirement ({min_ATL} hrs) that exceeds the total contact hours of all classes "
-                    f"they are eligible to teach ({total_possible_ATL} hrs)."
+                    f"Validation (V4) Failed: Professor '{prof_alias}' has a minimum annual "
+                    f"teaching load requirement ({min_ATL} hrs) that exceeds the total contact "
+                    f"hours of all classes they are eligible to teach ({total_possible_ATL} hrs)."
                 )
 
             # (V5) per active semester, STL_min - DELTA_max can't exceed the professor's
@@ -315,11 +321,11 @@ class Data:
                 difference: int = min_STL - max_DELTA
                 if difference > total_possible_STL:
                     errors.append(
-                        f"Validation (V5) Failed: For professor '{prof_alias}' in semester {semester}, "
-                        f"the required math bound ({difference} hrs, calculated as minimum semester "
-                        f"teaching load [{min_STL} hrs] - maximum imbalance [{max_DELTA} hrs]) "
-                        f"exceeds the total contact hours of classes available for them in this "
-                        f"semester ({total_possible_STL} hrs)."
+                        f"Validation (V5) Failed: For professor '{prof_alias}' in semester "
+                        f"{semester}, the required math bound ({difference} hrs, calculated as "
+                        f"minimum semester teaching load [{min_STL} hrs] - maximum imbalance "
+                        f"[{max_DELTA} hrs]) exceeds the total contact hours of classes available "
+                        f"for them in this semester ({total_possible_STL} hrs)."
                     )
 
         # (V6) Preassignment vs. Semester Activity Conflict

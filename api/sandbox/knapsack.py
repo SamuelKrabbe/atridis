@@ -1,5 +1,6 @@
 from ortools.sat.python import cp_model
 
+
 def knapsack():
     PESOS = [4, 2, 8, 3, 7, 5, 9, 6]
     VALORES = [19, 17, 30, 13, 25, 29, 23, 10]

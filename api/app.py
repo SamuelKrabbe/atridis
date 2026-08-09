@@ -4,9 +4,10 @@ import logging
 import os
 import threading
 import uuid
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from io import BytesIO
-from typing import Any, AsyncGenerator
+from typing import Any
 
 import pandas as pd
 import redis
@@ -19,7 +20,12 @@ from src.api_deps import build_data
 from src.config import DEFAULTS
 from src.data import Data
 from src.model import SolutionEvaluator, SolutionReporter, TCCModel
-from src.utils.exceptions import DataValidationError, ModelInfeasibleError, ModelStateError, SolverTimeLimitError
+from src.utils.exceptions import (
+    DataValidationError,
+    ModelInfeasibleError,
+    ModelStateError,
+    SolverTimeLimitError,
+)
 from src.utils.logger import ExecutionLogger
 
 logging.basicConfig(
@@ -84,7 +90,9 @@ async def data_validation_error_handler(request: Request, exc: DataValidationErr
     )
 
 @app.exception_handler(ModelInfeasibleError)
-async def model_infeasible_error_handler(request: Request, exc: ModelInfeasibleError) -> JSONResponse:
+async def model_infeasible_error_handler(
+    request: Request, exc: ModelInfeasibleError
+) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 @app.exception_handler(ModelStateError)
@@ -92,7 +100,9 @@ async def model_state_error_handler(request: Request, exc: ModelStateError) -> J
     return JSONResponse(status_code=409, content={"detail": str(exc)})
 
 @app.exception_handler(SolverTimeLimitError)
-async def solver_time_limit_error_handler(request: Request, exc: SolverTimeLimitError) -> JSONResponse:
+async def solver_time_limit_error_handler(
+    request: Request, exc: SolverTimeLimitError
+) -> JSONResponse:
     log.warning(f"Solver timed out: {exc}")
     return JSONResponse(status_code=408, content={"detail": str(exc)})
 
@@ -203,7 +213,7 @@ def run_solver_job(
         }
         redis_client.setex(key, JOB_TTL_SECONDS, json.dumps(payload))
 
-    except Exception as exc:
+    except Exception:
         log.exception(f"Job {job_id} unexpectedly failed")
         payload = {
             "status": "FAILED",

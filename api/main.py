@@ -1,15 +1,16 @@
 from argparse import Namespace
 from pathlib import Path
+
 import pandas as pd
 
 from src.config import DEFAULTS
+from src.data import Data
+from src.data.loader import DataLoader
+from src.model import SolutionEvaluator, SolutionReporter, TCCModel
 from src.utils.exceptions import DataValidationError, ModelStateError
+from src.utils.exporter import SolutionExporter
 from src.utils.logger import ExecutionLogger
 from src.utils.parser import Parser
-from src.utils.exporter import SolutionExporter
-from src.data.loader import DataLoader
-from src.data import Data
-from src.model import TCCModel, SolutionReporter, SolutionEvaluator
 
 BASE_DIR: Path = Path(__file__).resolve().parent
 DATA_DIR: Path = BASE_DIR / "data" / "raw"

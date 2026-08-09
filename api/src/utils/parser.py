@@ -2,6 +2,7 @@ import argparse
 
 from src.config import SolverDefaults
 
+
 class Parser:
     def __init__(self, defaults: SolverDefaults):
         self.default_solver_max_time = defaults.solver_max_time

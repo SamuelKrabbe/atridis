@@ -1,4 +1,4 @@
-from typing import List
+
 
 class TCCModelError(Exception):
     """Base exception for all TCC Model and Solver errors. Prefixes messages with TAG."""
@@ -16,8 +16,8 @@ class DataValidationError(TCCModelError):
     """
     TAG: str = "[DATA ERROR]"
 
-    def __init__(self, errors: List[str]) -> None:
-        self.errors: List[str] = errors
+    def __init__(self, errors: list[str]) -> None:
+        self.errors: list[str] = errors
         super().__init__("; ".join(errors))
 
 class ModelStateError(TCCModelError):

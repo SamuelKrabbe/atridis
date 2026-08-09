@@ -1,11 +1,13 @@
 from typing import Any
+
 import pandas as pd
 from ortools.sat.python.cp_model import CpSolver
 
+from src.data import Data
+from src.data.constants import Constants
 from src.model.model import TCCModel
 from src.utils.exceptions import ModelStateError
-from src.data.constants import Constants
-from src.data import Data
+
 
 class SolutionReporter:
     """
@@ -18,13 +20,17 @@ class SolutionReporter:
 
     def solution(self) -> dict[str, Any]:
         if not self.model.solved_successfully:
-            raise ModelStateError("No valid solution available: solver did not complete successfully.")
+            raise ModelStateError(
+                "No valid solution available: solver did not complete successfully."
+            )
         df: pd.DataFrame = self.get_assignments_df()
         return {"content": df.to_csv(index=False)}
 
     def reports(self) -> dict[str, Any]:
         if not self.model.solved_successfully:
-            raise ModelStateError("No valid solution available: solver did not complete successfully.")
+            raise ModelStateError(
+                "No valid solution available: solver did not complete successfully."
+            )
 
         return {
             "execution_time_results": self.get_execution_time_metrics_df().to_csv(index=False),
@@ -43,7 +49,11 @@ class SolutionReporter:
             disc_alias: str = data.id_to_disc[disc_id]
 
             for prof_id in data.profs.index:
-                if (class_id, prof_id) in self.model.x_cp and solver.value(self.model.x_cp[class_id, prof_id]) == 1:
+                is_assigned = (
+                    (class_id, prof_id) in self.model.x_cp
+                    and solver.value(self.model.x_cp[class_id, prof_id]) == 1
+                )
+                if is_assigned:
                     results.append({
                         Constants.SOLUTION_SEM: semester,
                         Constants.SOLUTION_DISC: disc_alias,
@@ -52,7 +62,9 @@ class SolutionReporter:
                     })
 
         df: pd.DataFrame = pd.DataFrame(results)
-        return df.sort_values(by=[Constants.SOLUTION_SEM, Constants.SOLUTION_DISC, Constants.SOLUTION_CLASS_NUM])
+        return df.sort_values(
+            by=[Constants.SOLUTION_SEM, Constants.SOLUTION_DISC, Constants.SOLUTION_CLASS_NUM]
+        )
 
     def get_execution_time_metrics_df(self) -> pd.DataFrame:
         report_data: dict[str, list[Any]] = {
@@ -63,11 +75,16 @@ class SolutionReporter:
                 "Execution time obj 3 [s]", "Execution time obj 4 [s]"
             ],
             "Value": [
-                self.model.metrics.get("solver_max_time"), self.model.metrics.get("max_time_obj_1"),
-                self.model.metrics.get("max_time_obj_2"), self.model.metrics.get("max_time_obj_3"),
-                self.model.metrics.get("max_time_obj_4"), self.model.metrics.get("solver_total_time"),
-                self.model.metrics.get("total_execution_time"), self.model.metrics.get("time_obj_1"),
-                self.model.metrics.get("time_obj_2"), self.model.metrics.get("time_obj_3"),
+                self.model.metrics.get("solver_max_time"),
+                self.model.metrics.get("max_time_obj_1"),
+                self.model.metrics.get("max_time_obj_2"),
+                self.model.metrics.get("max_time_obj_3"),
+                self.model.metrics.get("max_time_obj_4"),
+                self.model.metrics.get("solver_total_time"),
+                self.model.metrics.get("total_execution_time"),
+                self.model.metrics.get("time_obj_1"),
+                self.model.metrics.get("time_obj_2"),
+                self.model.metrics.get("time_obj_3"),
                 self.model.metrics.get("time_obj_4")
             ]
         }
@@ -114,13 +131,16 @@ class SolutionReporter:
             prof_alias: str = data.id_to_prof[prof_id]
             total_ATL: int = data.ATL_min_p[prof_id]
             
-            assigned_STL_1: int = solver.value(self.model.STL_ps[prof_id, 1]) if (prof_id, 1) in self.model.STL_ps else 0
-            assigned_STL_2: int = solver.value(self.model.STL_ps[prof_id, 2]) if (prof_id, 2) in self.model.STL_ps else 0
-            assigned_total_ATL: int = solver.value(self.model.ATL_p[prof_id]) if prof_id in self.model.ATL_p else 0
-            DELTA_p: int = solver.value(self.model.DELTA_p[prof_id]) if prof_id in self.model.DELTA_p else 0
-            TO_p: int = solver.value(self.model.TO_p[prof_id]) if prof_id in self.model.TO_p else 0
-            N_p: int = solver.value(self.model.N_p[prof_id]) if prof_id in self.model.N_p else 0
-            W_p: float = (solver.value(self.model.W_p[prof_id]) / self.model.SCALE) if prof_id in self.model.W_p else 0.0
+            m: TCCModel = self.model
+            in_STL_1 = (prof_id, 1) in m.STL_ps
+            in_STL_2 = (prof_id, 2) in m.STL_ps
+            assigned_STL_1: int = solver.value(m.STL_ps[prof_id, 1]) if in_STL_1 else 0
+            assigned_STL_2: int = solver.value(m.STL_ps[prof_id, 2]) if in_STL_2 else 0
+            assigned_total_ATL: int = solver.value(m.ATL_p[prof_id]) if prof_id in m.ATL_p else 0
+            DELTA_p: int = solver.value(m.DELTA_p[prof_id]) if prof_id in m.DELTA_p else 0
+            TO_p: int = solver.value(m.TO_p[prof_id]) if prof_id in m.TO_p else 0
+            N_p: int = solver.value(m.N_p[prof_id]) if prof_id in m.N_p else 0
+            W_p: float = (solver.value(m.W_p[prof_id]) / m.SCALE) if prof_id in m.W_p else 0.0
 
             results.append({
                 "Professor": prof_alias, 
@@ -147,7 +167,11 @@ class SolutionReporter:
         for prof_id in data.profs.index:
             prof_alias: str = data.id_to_prof[prof_id]
             for class_id in data.classes.index:
-                if (class_id, prof_id) in self.model.x_cp and solver.value(self.model.x_cp[class_id, prof_id]) == 1:
+                is_assigned = (
+                    (class_id, prof_id) in self.model.x_cp
+                    and solver.value(self.model.x_cp[class_id, prof_id]) == 1
+                )
+                if is_assigned:
                     class_num, disc_id, semester = data.id_to_class[class_id]
                     pref: int | None = data.prof_pref.get((prof_id, class_id))
                     
