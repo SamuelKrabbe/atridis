@@ -1,5 +1,6 @@
 from collections import defaultdict
-from typing import Any, TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
+
 import numpy as np
 import pandas as pd
 
@@ -11,21 +12,47 @@ if TYPE_CHECKING:
 
 class DataValidator:
     def __init__(self, loader: "IDataLoader") -> None:
-        self.loader: "IDataLoader" = loader
+        self.loader: IDataLoader = loader
         self.errors: list[str] = []
+
+    def validate_structure(self) -> None:
+        """
+        Verifies each schema-driven sheet has exactly the expected number of columns,
+        before any column is addressed by position (see DataLoader._rename_columns_by_position).
+        Column TEXT is intentionally not checked here -- a header typo/rewording no
+        longer breaks parsing, only a missing/extra column does.
+        """
+        n_sem: int = len(self.loader.semesters)
+        expected: list[tuple[str, pd.DataFrame, int]] = [
+            ("Disciplines", self.loader.discs, Constants.DISC_COLUMN_COUNT),
+            (
+                "Professors", self.loader.profs,
+                Constants.PROF_FIXED_COLUMN_COUNT + 2 * n_sem
+            ),
+            ("Classes", self.loader.classes, Constants.CLASS_COLUMN_COUNT),
+            ("Preferences", self.loader.prefs, Constants.PREF_COLUMN_COUNT),
+        ]
+
+        sheet_name: str
+        df: pd.DataFrame
+        expected_count: int
+        for sheet_name, df, expected_count in expected:
+            actual_count: int = len(df.columns)
+            if actual_count != expected_count:
+                self.errors.append(
+                    f"Schema Validation Failed: The '{sheet_name}' spreadsheet has "
+                    f"{actual_count} column(s), expected exactly {expected_count}."
+                )
+
+        if self.errors:
+            raise DataValidationError(self.errors)
 
     def validate(self) -> None:
         """Runs the complete suite of schema, data type, and referential checks."""
 
-        self._validate_unique_headers(self.loader.profs, "Professors")
-        self._validate_unique_headers(self.loader.discs, "Disciplines")
-        self._validate_unique_headers(self.loader.classes, "Classes")
-        self._validate_unique_headers(self.loader.prefs, "Preferences")
         self._validate_unique_headers(self.loader.eligibility, "Eligibility")
 
-        self._validate_columns_existence()
-
-        # Fail fast if headers are duplicate or columns are missing
+        # Fail fast if eligibility headers are duplicate
         if self.errors:
             raise DataValidationError(self.errors)
 
@@ -61,52 +88,6 @@ class DataValidator:
                 f"Duplicate column header '{col_name}' found in the '{sheet_name}' "
                 f"spreadsheet at column positions: {', '.join(positions)}"
             )
-
-    def _validate_columns_existence(self) -> None:
-        expected_schema: list[tuple[str, pd.DataFrame, list[str]]] = [
-            (
-                "Disciplines",
-                self.loader.discs,
-                [Constants.DISC_NAME, Constants.DISC_ALIAS, Constants.DISC_H]
-            ),
-            (
-                "Professors",
-                self.loader.profs,
-                [
-                    Constants.PROF_NAME,
-                    Constants.PROF_ALIAS,
-                    Constants.PROF_MAX_TO,
-                    Constants.PROF_MAX_DELTA,
-                    Constants.PROF_MAX_DR,
-                ]
-                + [f"{Constants.PROF_ACTIVE} {sem}" for sem in self.loader.semesters]
-                + [f"{Constants.PROF_MIN_TL} {sem}" for sem in self.loader.semesters]
-            ),
-            (
-                "Classes",
-                self.loader.classes,
-                [Constants.CLASS_SEM, Constants.CLASS_DISC, Constants.CLASS_NUM,
-                 Constants.CLASS_PREASSIGNED]
-            ),
-            (
-                "Preferences",
-                self.loader.prefs,
-                [Constants.PREF_PROF, Constants.PREF_SEM, Constants.PREF_DISC,
-                 Constants.PREF_CLASS_NUM, Constants.PREF_VALUE]
-            ),
-        ]
-
-        sheet_name: str
-        df: pd.DataFrame
-        required_columns: list[str]
-        for sheet_name, df, required_columns in expected_schema:
-            missing_cols: list[str] = [col for col in required_columns if col not in df.columns]
-            if missing_cols:
-                formatted_cols: str = ", ".join(f"'{col}'" for col in missing_cols)
-                self.errors.append(
-                    f"Schema Validation Failed: The '{sheet_name}' spreadsheet is missing "
-                    f"required column(s): {formatted_cols}."
-                )
 
     def _validate_data_schema(self) -> None:
         def is_empty(val: Any) -> bool:
@@ -338,7 +319,9 @@ class DataValidator:
                 )
 
         if df.columns.is_unique:
-            cleaned_columns: pd.Index = df.columns.astype(str).str.replace(r'\.\d+$', '', regex=True)
+            cleaned_columns: pd.Index = df.columns.astype(str).str.replace(
+                r'\.\d+$', '', regex=True
+            )
             invalid_discs: set[str] = set(cleaned_columns) - valid_discs
             if invalid_discs:
                 self.errors.append(

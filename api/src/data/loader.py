@@ -1,9 +1,11 @@
-from typing import Protocol
 from pathlib import Path
+from typing import Protocol
+
 import pandas as pd
 
 from src.data.constants import Constants
 from src.data.validator import DataValidator
+
 
 class IDataLoader(Protocol):
     default_max_TO: float
@@ -47,7 +49,10 @@ class DataLoader:
 
         self.viable_solution: pd.DataFrame | None = viable_solution
 
-        DataValidator(self).validate()
+        validator = DataValidator(self)
+        validator.validate_structure()
+        self._rename_columns_by_position()
+        validator.validate()
 
         self._clean_data(
             default_max_TO,
@@ -97,6 +102,35 @@ class DataLoader:
             eligibility=pd.read_csv(elig_path, index_col=0),
             viable_solution=pd.read_csv(solution_path) if solution_path != "" else None,
         )
+
+    def _rename_columns_by_position(self) -> None:
+        """
+        Renames each schema-driven sheet's columns to their canonical Constants labels
+        by POSITION, not by matching header text -- a typo'd/reworded header in the
+        source file no longer breaks parsing. Only runs once validate_structure() has
+        confirmed the column count matches, so every position below is guaranteed to
+        exist. Eligibility is left untouched: its columns are discipline aliases (data,
+        not schema), matched by name elsewhere.
+        """
+        self.discs.columns = [Constants.DISC_NAME, Constants.DISC_ALIAS, Constants.DISC_H]
+
+        prof_columns: list[str] = [Constants.PROF_NAME, Constants.PROF_ALIAS]
+        prof_columns += [f"{Constants.PROF_ACTIVE} {sem}" for sem in self.semesters]
+        prof_columns += [f"{Constants.PROF_MIN_TL} {sem}" for sem in self.semesters]
+        prof_columns += [Constants.PROF_MAX_TO, Constants.PROF_MAX_DELTA, Constants.PROF_MAX_DR]
+        self.profs.columns = prof_columns
+
+        class_columns: list[str] = list(self.classes.columns)
+        class_columns[0] = Constants.CLASS_SEM
+        class_columns[1] = Constants.CLASS_DISC
+        class_columns[2] = Constants.CLASS_NUM
+        class_columns[Constants.CLASS_PREASSIGNED_IDX] = Constants.CLASS_PREASSIGNED
+        self.classes.columns = class_columns
+
+        self.prefs.columns = [
+            Constants.PREF_PROF, Constants.PREF_SEM, Constants.PREF_DISC,
+            Constants.PREF_CLASS_NUM, Constants.PREF_VALUE
+        ]
 
     def _clean_data(
         self,

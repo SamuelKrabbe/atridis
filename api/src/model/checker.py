@@ -1,20 +1,24 @@
 import pandas as pd
 
-from src.data.constants import Constants
 from src.data import Data
+from src.data.constants import Constants
+
 
 def parse_solution_row(data: Data, row: pd.Series) -> tuple[int, int]:
     """
     Parses one row of an externally supplied solution CSV into a (class_id, prof_id) pair.
     Shared by SolutionChecker and SolutionEvaluator so both reject malformed rows the same way.
-    Raises KeyError for unrecognized aliases, ValueError for non-numeric Turma/Semestre.
+    Columns are read by position (see Constants.SOLUTION_*_IDX), not by header text, so a
+    typo'd/reworded header in the source file doesn't break parsing.
+    Raises IndexError for a row with too few columns, KeyError for unrecognized aliases,
+    ValueError for non-numeric Turma/Semestre.
     """
-    prof_id: int = data.prof_to_id[str(row[Constants.SOLUTION_PROF_ASSIGNED]).strip()]
-    disc_id: int = data.disc_to_id[str(row[Constants.SOLUTION_DISC]).strip()]
+    prof_id: int = data.prof_to_id[str(row.iloc[Constants.SOLUTION_PROF_ASSIGNED_IDX]).strip()]
+    disc_id: int = data.disc_to_id[str(row.iloc[Constants.SOLUTION_DISC_IDX]).strip()]
     # float() first so pandas' float-casting of int columns (e.g. "1.0" from an
     # NaN-containing column) parses the same as a plain "1".
-    class_num: int = int(float(str(row[Constants.SOLUTION_CLASS_NUM]).strip()))
-    semester: int = int(float(str(row[Constants.SOLUTION_SEM]).strip()))
+    class_num: int = int(float(str(row.iloc[Constants.SOLUTION_CLASS_NUM_IDX]).strip()))
+    semester: int = int(float(str(row.iloc[Constants.SOLUTION_SEM_IDX]).strip()))
     class_id: int = data.class_to_id[(class_num, disc_id, semester)]
     return class_id, prof_id
 
@@ -38,7 +42,7 @@ class SolutionChecker:
         for idx, row in solution.iterrows():
             try:
                 class_id, prof_id = parse_solution_row(data, row)
-            except (KeyError, ValueError) as e:
+            except (KeyError, ValueError, IndexError) as e:
                 errors.append(f"Row {idx}: unrecognized reference in the solution ({e}).")
                 continue
 
@@ -104,16 +108,25 @@ class SolutionChecker:
             ATL_p: int = sum(STL_ps.values())
 
             if ATL_p < data.ATL_min_p[prof_id]:
-                errors.append(f"[R3 ] Professor '{prof_name}': ATL={ATL_p} below the minimum ({data.ATL_min_p[prof_id]}).")
+                errors.append(
+                    f"[R3 ] Professor '{prof_name}': ATL={ATL_p} below the minimum "
+                    f"({data.ATL_min_p[prof_id]})."
+                )
 
             TO_p: int = ATL_p - data.ATL_min_p[prof_id]
             if TO_p > data.TO_max_p[prof_id]:
-                errors.append(f"[R4 ] Professor '{prof_name}': overload TO={TO_p} above the limit ({data.TO_max_p[prof_id]}).")
+                errors.append(
+                    f"[R4 ] Professor '{prof_name}': overload TO={TO_p} above the limit "
+                    f"({data.TO_max_p[prof_id]})."
+                )
 
             if data.A_ps[prof_id, 1] and data.A_ps[prof_id, 2]:
                 DELTA_p: int = abs(STL_ps[1] - STL_ps[2])
                 if DELTA_p > data.DELTA_max_p[prof_id]:
-                    errors.append(f"[R5 ] Professor '{prof_name}': imbalance ∆={DELTA_p} above the limit ({data.DELTA_max_p[prof_id]}).")
+                    errors.append(
+                        f"[R5 ] Professor '{prof_name}': imbalance ∆={DELTA_p} above the limit "
+                        f"({data.DELTA_max_p[prof_id]})."
+                    )
 
             for semester in data.semesters:
                 pds_count: int = sum(
@@ -121,17 +134,23 @@ class SolutionChecker:
                     if data.s_c[class_id] == semester and data.d_c[class_id] in (PDS1_id, PDS2_id)
                 )
                 if pds_count > data.PDS_max_def:
-                    errors.append(f"[R9 ] Professor '{prof_name}', semester {semester}: {pds_count} PDS1/PDS2 classes above the limit ({data.PDS_max_def}).")
+                    errors.append(
+                        f"[R9 ] Professor '{prof_name}', semester {semester}: {pds_count} "
+                        f"PDS1/PDS2 classes above the limit ({data.PDS_max_def})."
+                    )
 
             disc_counts: dict[int, int] = {}
             for class_id in prof_classes:
-                disc_id: int = data.d_c[class_id]
+                disc_id = data.d_c[class_id]
                 if disc_id in (PDS1_id, PDS2_id):
                     continue
                 disc_counts[disc_id] = disc_counts.get(disc_id, 0) + 1
 
             for disc_id, count in disc_counts.items():
                 if count > data.DR_max_p[prof_id]:
-                    errors.append(f"[R10] Professor '{prof_name}': {count} classes of '{data.id_to_disc[disc_id]}' above the limit ({data.DR_max_p[prof_id]}).")
+                    errors.append(
+                        f"[R10] Professor '{prof_name}': {count} classes of "
+                        f"'{data.id_to_disc[disc_id]}' above the limit ({data.DR_max_p[prof_id]})."
+                    )
 
         return errors

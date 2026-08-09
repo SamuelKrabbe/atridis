@@ -1,8 +1,17 @@
-from dataclasses import dataclass
-
-@dataclass
 class Constants:
-    # Sheet's columns' names
+    """
+    Canonical column labels used internally throughout the codebase. These are NOT
+    matched against the raw CSV header text -- DataLoader renames every schema-driven
+    sheet's columns to these labels purely by POSITION (see
+    DataLoader._rename_columns_by_position), so a typo or rewording in the source
+    header no longer breaks parsing. Only the column COUNT and order matter, and
+    those are enforced by DataValidator.validate_structure() before renaming happens.
+
+    The eligibility sheet is the one exception: its columns are themselves data
+    (discipline aliases, in no fixed order/count), so it stays matched by name.
+    """
+
+    # Sheet's canonical column labels
     DISC_NAME: str = "Nome"
     DISC_ALIAS: str = "Abreviação"
     DISC_H: str = "CH"
@@ -26,9 +35,12 @@ class Constants:
     PREF_CLASS_NUM: str = "Turma"
     PREF_VALUE: str = "Preferência"
 
-    SOLUTION_SEM = "Semestre"
-    SOLUTION_DISC = "Disciplina"
-    SOLUTION_CLASS_NUM = "Turma"
+    # Only used as output header text when writing our own solution/report CSVs
+    # (see SolutionReporter) -- reading an externally supplied solution uses the
+    # SOLUTION_*_IDX positions below instead.
+    SOLUTION_SEM: str = "Semestre"
+    SOLUTION_DISC: str = "Disciplina"
+    SOLUTION_CLASS_NUM: str = "Turma"
     SOLUTION_PROF_ASSIGNED: str = "Professor atribuído"
 
     WEIGHT_MAX: int = 10
@@ -36,3 +48,29 @@ class Constants:
     WEIGHT_MIN_PREF: int = 2
     WEIGHT_ZERO: int = 0
 
+    # --- Raw input column layout (0-indexed position in the source CSV) ---
+
+    # Disciplines: Nome, Abreviação, CH
+    DISC_COLUMN_COUNT: int = 3
+
+    # Professors: Nome, Abreviação, [Ativo semestre <s>]*, [CH mínima semestre <s>]*,
+    # CH excedente ano máxima, Desbalanceamento máximo, Repetição ano máxima.
+    # Total column count depends on len(semesters): PROF_FIXED_COLUMN_COUNT + 2 * n_sem.
+    PROF_FIXED_COLUMN_COUNT: int = 5
+
+    # Classes: Semestre, Disciplina, Turma, Turno, Cursos, Professor pré-atribuído.
+    # "Turno"/"Cursos" (positions 3-4) are descriptive-only and unused by the solver,
+    # but still occupy fixed slots so "Professor pré-atribuído" stays at position 5.
+    CLASS_COLUMN_COUNT: int = 6
+    CLASS_PREASSIGNED_IDX: int = 5
+
+    # Preferences: Professor, Semestre, Disciplina, Turma, Preferência
+    PREF_COLUMN_COUNT: int = 5
+
+    # Solution (external upload, parsed row-by-row by
+    # SolutionChecker/SolutionEvaluator.parse_solution_row): Semestre, Disciplina,
+    # Turma, Professor atribuído
+    SOLUTION_SEM_IDX: int = 0
+    SOLUTION_DISC_IDX: int = 1
+    SOLUTION_CLASS_NUM_IDX: int = 2
+    SOLUTION_PROF_ASSIGNED_IDX: int = 3
