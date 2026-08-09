@@ -1,14 +1,16 @@
-from ortools.sat.python.cp_model import CpSolverStatus, OPTIMAL, FEASIBLE
-from typing import Any
-import pandas as pd
 import time
+from typing import Any
 
+import pandas as pd
+from ortools.sat.python.cp_model import FEASIBLE, OPTIMAL, CpSolverStatus
+
+from src.data import Data
+from src.model.checker import SolutionChecker, parse_solution_row
 from src.model.model import TCCModel
 from src.model.reporter import SolutionReporter
-from src.model.checker import SolutionChecker, parse_solution_row
 from src.utils.exceptions import DataValidationError, ModelInfeasibleError
 from src.utils.logger import ExecutionLogger
-from src.data import Data
+
 
 class SolutionEvaluator:
     """
@@ -46,7 +48,7 @@ class SolutionEvaluator:
             try:
                 class_id, prof_id = parse_solution_row(self.data, row)
                 active_assignments.add((class_id, prof_id))
-            except (KeyError, ValueError) as e:
+            except (KeyError, ValueError, IndexError) as e:
                 raise DataValidationError([f"Row {idx} unrecognized mapping: {e}"])
 
         for (class_id, prof_id), var in eval_model.x_cp.items():
@@ -60,16 +62,23 @@ class SolutionEvaluator:
         self.final_status = eval_model.solver.status_name(status)
 
         if status not in (OPTIMAL, FEASIBLE):
-            msg = f"Evaluation failed with status: {self.final_status}. Solution violates constraints."
+            msg = (
+                f"Evaluation failed with status: {self.final_status}. "
+                "Solution violates constraints."
+            )
             self.logger.log(msg, level="ERROR")
             raise ModelInfeasibleError(msg)
 
         eval_model.solved_successfully = True
         solver = eval_model.solver
 
-        obj1_val: float = sum(solver.value(eval_model.W_p[p]) for p in eval_model.valid_profs) / eval_model.SCALE
-        obj2_val: float = (solver.value(eval_model.W_max) - solver.value(eval_model.W_min)) / eval_model.SCALE
-        obj3_val: int = sum(solver.value(eval_model.N_p[p]) for p in eval_model.valid_profs)
+        obj1_val: float = (
+            sum(solver.value(eval_model.W_p[p]) for p in eval_model.valid_profs) / eval_model.SCALE
+        )
+        obj2_val: float = (
+            solver.value(eval_model.W_max) - solver.value(eval_model.W_min)
+        ) / eval_model.SCALE
+        obj3_val: int = sum(solver.value(eval_model.N_p[p]) for p in eval_model.frag_profs)
         obj4_val: int = solver.value(eval_model.N_max) - solver.value(eval_model.N_min)
 
         metrics = {
@@ -117,10 +126,11 @@ class SolutionEvaluator:
                 solver = eval_model.solver
 
                 try:
-                    W_max = round(solver.value(eval_model.W_max) / eval_model.SCALE, 2)
-                    W_min = round(solver.value(eval_model.W_min) / eval_model.SCALE, 2)
-                    N_max = solver.value(eval_model.N_max)
-                    N_min = solver.value(eval_model.N_min)
+                    scale = eval_model.SCALE
+                    W_max: float | None = round(solver.value(eval_model.W_max) / scale, 2)
+                    W_min: float | None = round(solver.value(eval_model.W_min) / scale, 2)
+                    N_max: int | None = solver.value(eval_model.N_max)
+                    N_min: int | None = solver.value(eval_model.N_min)
                 except Exception:
                     W_max = W_min = N_max = N_min = None
 
@@ -152,7 +162,7 @@ class SolutionEvaluator:
             except Exception as e:
                 self.logger.log(f"Failed to evaluate solution '{name}': {str(e)}", level="ERROR")
                 global_records.append({
-                    "Solution Name": name, "Status": f"FAILED",
+                    "Solution Name": name, "Status": "FAILED",
                     "Global Satisfaction (Obj 1)": None, "Satisfaction Balance (Obj 2)": None,
                     "Global Fragmentation (Obj 3)": None, "Fragmentation Balance (Obj 4)": None,
                     "Max Weight (W_max)": None, "Min Weight (W_min)": None,

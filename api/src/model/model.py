@@ -1,17 +1,29 @@
-from ortools.sat.python.cp_model import (
-    CpModel, CpSolver, CpSolverStatus, IntVar, LinearExpr, 
-    OPTIMAL, FEASIBLE, INFEASIBLE, UNKNOWN
-)
+import time
 from collections import defaultdict
 from typing import Any, cast
-import time
 
+from ortools.sat.python.cp_model import (
+    FEASIBLE,
+    INFEASIBLE,
+    OPTIMAL,
+    UNKNOWN,
+    CpModel,
+    CpSolver,
+    CpSolverStatus,
+    IntVar,
+    LinearExpr,
+)
+
+from src.data import Data
+from src.data.constants import Constants
 from src.utils.exceptions import (
-    ModelStateError, DataValidationError, ModelInfeasibleError, SolverTimeLimitError
+    DataValidationError,
+    ModelInfeasibleError,
+    ModelStateError,
+    SolverTimeLimitError,
 )
 from src.utils.logger import ExecutionLogger
-from src.data.constants import Constants
-from src.data import Data
+
 
 class TCCModel:
     """
@@ -50,6 +62,7 @@ class TCCModel:
         self.N_p: dict[Any, IntVar] = {}
         self.W_p: dict[Any, IntVar] = {}
         self.valid_profs: list[Any] = []
+        self.frag_profs: list[Any] = []
         self.W_max: IntVar = cast(IntVar, None)
         self.W_min: IntVar = cast(IntVar, None)
         self.N_max: IntVar = cast(IntVar, None)
@@ -86,15 +99,18 @@ class TCCModel:
 
         self.logger.header("Initializing Optimization Solver")
         if solver_max_time < 70.0:
-            self.logger.log("For best results, the max solver time should be at least 70s.", level="WARN")
-        
+            self.logger.log(
+                "For best results, the max solver time should be at least 70s.", level="WARN"
+            )
+
         self.logger.log(f"Solver max time set to: {solver_max_time:.2f}s")
         solver.parameters.log_search_progress = solver_debug_mode
 
         objectives: list[dict[str, Any]] = [
             {
                 "key": "1", "label": "Global satisfaction", "fraction": 0.4, "scale": self.SCALE,
-                "expr": lambda: sum(self.W_p[prof_id] for prof_id in self.valid_profs), "sense": "max",
+                "expr": lambda: sum(self.W_p[prof_id] for prof_id in self.valid_profs),
+                "sense": "max",
                 "loosen": lambda expr, val: model.add(expr >= int(val * loosen_obj1))
             },
             {
@@ -104,7 +120,8 @@ class TCCModel:
             },
             {
                 "key": "3", "label": "Global fragmentation", "fraction": 0.4, "scale": 1,
-                "expr": lambda: sum(self.N_p[prof_id] for prof_id in self.valid_profs), "sense": "min",
+                "expr": lambda: sum(self.N_p[prof_id] for prof_id in self.frag_profs),
+                "sense": "min",
                 "loosen": lambda expr, val: model.add(expr <= val + loosen_obj3)
             },
             {
@@ -121,16 +138,23 @@ class TCCModel:
                 model.minimize(expression)
 
             elapsed_time: float = time.perf_counter() - self.start_time
-            stage_time: float = max(1.0, min(solver_max_time * objective["fraction"], solver_max_time - elapsed_time))
+            stage_time: float = max(
+                1.0, min(solver_max_time * objective["fraction"], solver_max_time - elapsed_time)
+            )
             solver.parameters.max_time_in_seconds = stage_time
 
             self.metrics[f"max_time_obj_{objective['key']}"] = round(stage_time, 2)
-            self.logger.log(f"Solving stage {objective['key']}/{len(objectives)}: {objective['label']} ({stage_time:.2f}s allocated)")
+            self.logger.log(
+                f"Solving stage {objective['key']}/{len(objectives)}: {objective['label']} "
+                f"({stage_time:.2f}s allocated)"
+            )
 
             stage_start_time: float = time.perf_counter()
             status: CpSolverStatus = solver.solve(model)
 
-            self.metrics[f"time_obj_{objective['key']}"] = round(time.perf_counter() - stage_start_time, 2)
+            self.metrics[f"time_obj_{objective['key']}"] = round(
+                time.perf_counter() - stage_start_time, 2
+            )
             self.solver_total_time += solver.wall_time
             self.final_status = solver.status_name(status)
 
@@ -147,20 +171,27 @@ class TCCModel:
                     self.logger.log(msg, level="ERROR")
                     raise ModelInfeasibleError(msg)
                 elif status == UNKNOWN:
-                    msg = f"Stage {objective['key']} failed: Solver timed out after {stage_time:.2f}s."
+                    msg = (
+                        f"Stage {objective['key']} failed: "
+                        f"Solver timed out after {stage_time:.2f}s."
+                    )
                     self.logger.log(msg, level="ERROR")
                     raise SolverTimeLimitError(msg)
                 else:
-                    raise ModelStateError(f"Stage {objective['key']} terminated with status: {self.final_status}.")
+                    raise ModelStateError(
+                        f"Stage {objective['key']} terminated with status: {self.final_status}."
+                    )
 
             best_value: float = solver.value(expression)
             result: float = best_value / objective["scale"]
             self.metrics[f"result_obj_{objective['key']}"] = round(result, 2)
-            self.logger.log(f"Stage {objective['key']} optimized successfully. Value recorded: {result:.2f}")
+            self.logger.log(
+                f"Stage {objective['key']} optimized successfully. Value recorded: {result:.2f}"
+            )
 
             if objective["loosen"]:
                 objective["loosen"](expression, best_value)
-            
+
             self._add_current_solution_as_hint()
 
         self.solved_successfully = True
@@ -174,7 +205,8 @@ class TCCModel:
         self.logger.log(f"Total execution time : {total_duration:.2f}s")
 
     def _add_current_solution_as_hint(self) -> None:
-        """Warm-starts the next stage from the previous stage's solution instead of resolving cold."""
+        """Warm-starts the next stage from the previous stage's solution, instead of resolving
+        cold."""
         self.model.clear_hints()
         for _, variable in self.x_cp.items():
             self.model.add_hint(variable, self.solver.value(variable))
@@ -314,7 +346,9 @@ class TCCModel:
         if not positive_ATL_profs:
             raise DataValidationError(["No valid professors found"])
 
-        W_p_upper_bound_scaled = max(W_p_num_upper_bound_scaled // data.ATL_min_p[p] for p in positive_ATL_profs)
+        W_p_upper_bound_scaled = max(
+            W_p_num_upper_bound_scaled // data.ATL_min_p[p] for p in positive_ATL_profs
+        )
         classes_by_semester: dict[int, list[int]] = defaultdict(list)
         for class_id, semester in data.s_c.items():
             classes_by_semester[semester].append(class_id)
@@ -330,7 +364,9 @@ class TCCModel:
             total_possible_ATL: int = weighted_H(list(data.classes.index), prof_id)
             for class_id in data.classes.index:
                 if data.W_cp.get((class_id, prof_id), 0) > Constants.WEIGHT_ZERO:
-                    self.x_cp[class_id, prof_id] = model.new_bool_var(f"x_cp[{class_id}, {prof_id}]")
+                    self.x_cp[class_id, prof_id] = model.new_bool_var(
+                        f"x_cp[{class_id}, {prof_id}]"
+                    )
 
             for disc_id in data.discs.index:
                 self.y_pd[prof_id, disc_id] = model.new_bool_var(f"y_pd[{prof_id}, {disc_id}]")
@@ -338,7 +374,9 @@ class TCCModel:
             for semester in data.semesters:
                 class_ids: list[int] = classes_by_semester[semester]
                 total_possible_STL: int = weighted_H(class_ids, prof_id)
-                self.STL_ps[prof_id, semester] = model.new_int_var(0, total_possible_STL, f"STL_ps[{prof_id}, {semester}]")
+                self.STL_ps[prof_id, semester] = model.new_int_var(
+                    0, total_possible_STL, f"STL_ps[{prof_id}, {semester}]"
+                )
                 model.add(
                     self.STL_ps[prof_id, semester] == sum(
                         data.H_d[data.d_c[class_id]] * self.x_cp[class_id, prof_id]
@@ -354,13 +392,20 @@ class TCCModel:
             model.add(self.TO_p[prof_id] == self.ATL_p[prof_id] - data.ATL_min_p[prof_id])
 
             self.DELTA_p[prof_id] = model.new_int_var(0, total_possible_ATL, f"DELTA_p[{prof_id}]")
-            model.add_abs_equality(self.DELTA_p[prof_id], self.STL_ps[prof_id, 1] - self.STL_ps[prof_id, 2])
+            model.add_abs_equality(
+                self.DELTA_p[prof_id], self.STL_ps[prof_id, 1] - self.STL_ps[prof_id, 2]
+            )
 
             self.N_p[prof_id] = model.new_int_var(0, len(data.discs), f"N_p[{prof_id}]")
-            model.add(self.N_p[prof_id] == sum(self.y_pd[prof_id, disc_id] for disc_id in data.discs.index))
+            model.add(
+                self.N_p[prof_id]
+                == sum(self.y_pd[prof_id, disc_id] for disc_id in data.discs.index)
+            )
 
             if data.ATL_min_p[prof_id] > 0:
-                numerator_scaled: IntVar = model.new_int_var(0, W_p_num_upper_bound_scaled, f"W_p_num[{prof_id}]")
+                numerator_scaled: IntVar = model.new_int_var(
+                    0, W_p_num_upper_bound_scaled, f"W_p_num[{prof_id}]"
+                )
                 model.add(
                     numerator_scaled == self.SCALE * sum(
                         data.W_cp[class_id, prof_id] * self.x_cp[class_id, prof_id]
@@ -369,11 +414,21 @@ class TCCModel:
                     )
                 )
                 self.W_p[prof_id] = model.new_int_var(0, W_p_upper_bound_scaled, f"W_p[{prof_id}]")
-                model.add_division_equality(self.W_p[prof_id], numerator_scaled, data.ATL_min_p[prof_id])
+                model.add_division_equality(
+                    self.W_p[prof_id], numerator_scaled, data.ATL_min_p[prof_id]
+                )
 
         self.valid_profs = [
-            prof_id for prof_id in data.profs.index 
-            if data.ATL_min_p[prof_id] > 0 and not any(excl in data.id_to_prof[prof_id] for excl in self.EXCLUDED_PROF_TYPES)
+            prof_id for prof_id in data.profs.index
+            if data.ATL_min_p[prof_id] > 0
+            and not any(excl in data.id_to_prof[prof_id] for excl in self.EXCLUDED_PROF_TYPES)
+        ]
+        # Professors with a non-default DR_max_p have a custom repeated-class cap, so their
+        # fragmentation is a deliberate outlier -- excluded from N_p aggregation (N_max/N_min,
+        # objective 3/4) but still counted for satisfaction (W_p/W_max/W_min).
+        self.frag_profs = [
+            prof_id for prof_id in self.valid_profs
+            if data.DR_max_p[prof_id] == data.DR_max_def
         ]
 
         self.W_max = model.new_int_var(0, W_p_upper_bound_scaled, "W_max")
@@ -383,8 +438,8 @@ class TCCModel:
 
         self.N_max = model.new_int_var(0, len(data.discs), "N_max")
         self.N_min = model.new_int_var(0, len(data.discs), "N_min")
-        model.add_max_equality(self.N_max, [self.N_p[prof_id] for prof_id in self.valid_profs])
-        model.add_min_equality(self.N_min, [self.N_p[prof_id] for prof_id in self.valid_profs])
+        model.add_max_equality(self.N_max, [self.N_p[prof_id] for prof_id in self.frag_profs])
+        model.add_min_equality(self.N_min, [self.N_p[prof_id] for prof_id in self.frag_profs])
 
     def _build_constraints(self) -> None:
         """
@@ -398,7 +453,10 @@ class TCCModel:
 
         # (R1) Every class goes to exactly one professor.
         for class_id in data.classes.index:
-            model.add_exactly_one([self.x_cp[class_id, prof_id] for prof_id in data.profs.index if (class_id, prof_id) in self.x_cp])
+            model.add_exactly_one([
+                self.x_cp[class_id, prof_id]
+                for prof_id in data.profs.index if (class_id, prof_id) in self.x_cp
+            ])
 
         for prof_id in data.profs.index:
             # (R3) Minimum annual teaching load.
@@ -406,13 +464,18 @@ class TCCModel:
             # (R4) Maximum annual teaching overload.
             model.add(self.TO_p[prof_id] <= data.TO_max_p[prof_id])
 
-            # (R5) Semester imbalance cap -- only meaningful for professors active in both semesters.
+            # (R5) Semester imbalance cap -- only meaningful for professors active in both
+            # semesters.
             if data.A_ps[prof_id, 1] and data.A_ps[prof_id, 2]:
                 model.add(self.DELTA_p[prof_id] <= data.DELTA_max_p[prof_id])
 
-            # (R6) y_pd tracks whether professor p teaches discipline d at all, feeding N_p (fragmentation).
+            # (R6) y_pd tracks whether professor p teaches discipline d at all, feeding N_p
+            # (fragmentation).
             for disc_id in data.discs.index:
-                disc_classes = [self.x_cp[c_id, prof_id] for c_id in data.classes.index if data.d_c[c_id] == disc_id and (c_id, prof_id) in self.x_cp]
+                disc_classes = [
+                    self.x_cp[c_id, prof_id] for c_id in data.classes.index
+                    if data.d_c[c_id] == disc_id and (c_id, prof_id) in self.x_cp
+                ]
                 if disc_classes:
                     model.add_max_equality(self.y_pd[prof_id, disc_id], disc_classes)
                 else:
@@ -422,6 +485,8 @@ class TCCModel:
                 # (R7) W_max/W_min bound the fairness spread used by objective 2.
                 model.add(self.W_p[prof_id] <= self.W_max)
                 model.add(self.W_p[prof_id] >= self.W_min)
+
+            if prof_id in self.frag_profs:
                 # (R8) N_max/N_min bound the fragmentation spread used by objective 4.
                 model.add(self.N_p[prof_id] <= self.N_max)
                 model.add(self.N_p[prof_id] >= self.N_min)
@@ -433,13 +498,18 @@ class TCCModel:
             for semester in data.semesters:
                 PDS_classes = sum(
                     self.x_cp[c_id, prof_id] for c_id in data.classes.index
-                    if data.s_c[c_id] == semester and data.d_c[c_id] in (PDS1_id, PDS2_id) and (c_id, prof_id) in self.x_cp
+                    if data.s_c[c_id] == semester and data.d_c[c_id] in (PDS1_id, PDS2_id)
+                    and (c_id, prof_id) in self.x_cp
                 )
                 model.add(PDS_classes <= data.PDS_max_def)
 
-            # (R10) Cap on repeated classes of the same (non-PDS) discipline per professor per year.
+            # (R10) Cap on repeated classes of the same (non-PDS) discipline per professor per
+            # year.
             for disc_id in data.discs.index:
                 if disc_id in (PDS1_id, PDS2_id):
                     continue
-                disc_classes = [self.x_cp[c_id, prof_id] for c_id in data.classes.index if data.d_c[c_id] == disc_id and (c_id, prof_id) in self.x_cp]
+                disc_classes = [
+                    self.x_cp[c_id, prof_id] for c_id in data.classes.index
+                    if data.d_c[c_id] == disc_id and (c_id, prof_id) in self.x_cp
+                ]
                 model.add(sum(disc_classes) <= data.DR_max_p[prof_id])
