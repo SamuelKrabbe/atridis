@@ -2,7 +2,7 @@ import { useEffect, useState, type JSX } from 'react';
 import { Box, HStack, VStack, Text, Heading, Separator, Icon } from '@chakra-ui/react';
 import {
   Users, BookOpen, CalendarDays, Star, Grid3X3,
-  Blocks, Settings2, ChartCandlestick, Scale, Info
+  Settings2, ChartCandlestick, Scale, Info
 } from 'lucide-react';
 import '@/index.css';
 import { DataProvider } from '@/DataContext';
@@ -48,7 +48,7 @@ function Inner(): JSX.Element {
 
   const statusConfig = {
     connecting: { label: 'Connecting...', color: 'yellow.500' },
-    on: { label: 'API Operational', color: 'green.500' },
+    on: { label: 'API Online', color: 'green.500' },
     off: { label: 'API Offline', color: 'red.500' },
   };
 
@@ -63,15 +63,26 @@ function Inner(): JSX.Element {
         position="sticky" top={0} zIndex={100}
       >
         <HStack gap={3}>
-          <Box display="flex" alignItems="center" justifyContent="center" color="blue.600">
-            <Blocks size={22} />
+          <Box
+            display="flex"
+            alignItems="center"
+            justifyContent="center"
+            w="64px"
+            h="64px"
+          >
+            <img
+              src="/favicon.svg"
+              alt="Atridis"
+              width="64"
+              height="64"
+            />
           </Box>
           <VStack align="start" gap={0}>
             <HStack gap={1.5}>
-              <Heading size="xs" fontWeight="700" letterSpacing="-0.01em">
-                ATRIDIS
+              <Heading size="sm" fontWeight="700" letterSpacing="-0.01em">
+                Atridis
               </Heading>
-              <Tooltip content="ATRIDIS = Atribuição de Disciplinas" contentProps={{ fontSize: 'xs' }}>
+              <Tooltip content="Atridis = Atribuição de Disciplinas" contentProps={{ fontSize: 'xs' }}>
                 <Icon as={Info} boxSize={3} color="fg.muted" cursor="help" />
               </Tooltip>
             </HStack>
