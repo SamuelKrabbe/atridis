@@ -180,8 +180,6 @@ export function SolverSetupPage(): JSX.Element {
 
   // Persisted solver settings
   const [solverMaxTime, setSolverMaxTime] = usePersistentState<number>('solver_max_time', 70);
-  // Ref to track previous solverMaxTime value to prevent toast spamming
-  const prevSolverMaxTimeRef = useRef<number>(solverMaxTime);
 
   // Persisted objective loosening factors
   const [obj1LoosenFactor, setObj1LoosenFactor] = usePersistentState<number>(
@@ -228,20 +226,6 @@ export function SolverSetupPage(): JSX.Element {
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, []);
-
-  // Warn when user changes solver time below 70s
-  useEffect(() => {
-    if (solverMaxTime < 70 && prevSolverMaxTimeRef.current >= 70) {
-      toaster.create({
-        title: "Short Time Limit Warning",
-        description: "Setting solver max time below 70 seconds may cause the optimization engine to produce suboptimal assignments.",
-        type: "warning",
-        duration: 5000,
-        closable: true,
-      });
-    }
-    prevSolverMaxTimeRef.current = solverMaxTime;
-  }, [solverMaxTime]);
 
   // Synchronize background polling with active job state
   useEffect(() => {
@@ -342,16 +326,6 @@ export function SolverSetupPage(): JSX.Element {
     setNotifiedResult(false);
     setNotifiedVal(false);
     setNotifiedErr(false);
-
-    if (solverMaxTime < 70) {
-      toaster.create({
-        title: "Running with Reduced Time Limit",
-        description: `Solver time is set to ${solverMaxTime}s (below recommended 70s threshold).`,
-        type: "warning",
-        duration: 5000,
-        closable: true,
-      });
-    }
 
     try {
       const formData: FormData = new FormData();

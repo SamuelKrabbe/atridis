@@ -98,11 +98,6 @@ class TCCModel:
         }
 
         self.logger.header("Initializing Optimization Solver")
-        if solver_max_time < 70.0:
-            self.logger.log(
-                "For best results, the max solver time should be at least 70s.", level="WARN"
-            )
-
         self.logger.log(f"Solver max time set to: {solver_max_time:.2f}s")
         solver.parameters.log_search_progress = solver_debug_mode
 
