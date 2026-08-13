@@ -11,7 +11,7 @@ import type { JSX } from 'react';
 const RESULT_TABS = [
   { key: 'solution', label: 'Solution' },
   { key: 'execution_time_results', label: 'Execution Time Metrics' },
-  { key: 'global_results', label: 'Global Result Metrics' },
+  { key: 'global_results', label: 'Global Results' },
   { key: 'professors_results', label: 'Professors Results' },
   { key: 'distribution_results', label: 'Distribution Results' },
 ] as const;

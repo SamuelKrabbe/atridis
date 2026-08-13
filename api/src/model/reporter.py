@@ -140,7 +140,7 @@ class SolutionReporter:
             DELTA_p: int = solver.value(m.DELTA_p[prof_id]) if prof_id in m.DELTA_p else 0
             TO_p: int = solver.value(m.TO_p[prof_id]) if prof_id in m.TO_p else 0
             N_p: int = solver.value(m.N_p[prof_id]) if prof_id in m.N_p else 0
-            W_p: float = (solver.value(m.W_p[prof_id]) / m.SCALE) if prof_id in m.W_p else 0.0
+            W_p: float = (solver.value(m.W_p[prof_id]) / m.SCALE) if prof_id in (m.W_p and m.valid_profs) else 0.0
 
             results.append({
                 "Professor": prof_alias, 
