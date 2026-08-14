@@ -42,6 +42,8 @@ type ComparisonResponse = {
   professors_comparison: Record<string, RowPrimitiveValue>[];
 };
 
+// A reload is treated as a fresh start: the uploaded File objects cannot survive it, so keeping
+// their results around would show a comparison with no way to tell which files produced it.
 if (typeof window !== 'undefined') {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
   if (nav?.type === 'reload') {
@@ -66,15 +68,19 @@ function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
   );
 }
 
-// Uploaded filenames can be long; tables show short "S1"/"S2" aliases (in upload order)
-// and the legend below maps each alias back to its filename.
+// The picker re-delivers files that are still highlighted from a previous pick, so the same
+// file can arrive twice and must be recognised as already selected.
+function fileIdentity(file: File): string {
+  return `${file.name}:${file.size}:${file.lastModified}`;
+}
+
+// Uploaded filenames are too long for table headers; the legend maps each alias back.
 function aliasForIndex(idx: number): string {
   return `S${idx + 1}`;
 }
 
-// Professor-comparison columns are named "<Metric> [<solution name>]" by the API
-// (see evaluator.py); split that back into its parts so headers can show just the metric
-// and the alias can be shown once per group instead of once per column.
+// The API names professor-comparison columns "<Metric> [<solution name>]" (see evaluator.py).
+// Splitting them lets the solution be named once per group instead of on every column.
 function splitProfessorColumn(key: string): { metric: string; solution: string | null } {
   const openIdx = key.lastIndexOf('[');
   if (openIdx === -1 || !key.endsWith(']')) return { metric: key, solution: null };
@@ -149,7 +155,7 @@ export function ComparisonPage(): JSX.Element {
     null
   );
   
-  const [notifiedResult, setNotifiedResult] = usePersistentState<boolean>('comp_notified_res', false);
+  const [scrolledToResult, setScrolledToResult] = usePersistentState<boolean>('comp_scrolled_res', false);
   const [notifiedVal, setNotifiedVal] = usePersistentState<boolean>('comp_notified_val', false);
   const [notifiedErr, setNotifiedErr] = usePersistentState<boolean>('comp_notified_err', false);
 
@@ -167,19 +173,11 @@ export function ComparisonPage(): JSX.Element {
   };
 
   useEffect(() => {
-    if (result && !notifiedResult) {
-      const count: number = result.global_comparison.length;
-      toaster.create({
-        title: "Comparison Completed",
-        description: `The comparison engine successfully compared ${count} solutions.`,
-        type: "success",
-        duration: 5000,
-        closable: true,
-      });
-      setNotifiedResult(true);
+    if (result && !scrolledToResult) {
+      setScrolledToResult(true);
       scrollToBottom();
     }
-  }, [result, notifiedResult, setNotifiedResult]);
+  }, [result, scrolledToResult, setScrolledToResult]);
 
   useEffect(() => {
     if (validationErrors && validationErrors.length > 0 && !notifiedVal) {
@@ -210,12 +208,18 @@ export function ComparisonPage(): JSX.Element {
   }, [error, notifiedErr, setNotifiedErr]);
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>): void => {
-    if (e.target.files) {
-      const newFiles: File[] = Array.from(e.target.files);
-      setSolutionFiles(prev => [...prev, ...newFiles]);
+    const input = e.target;
+    if (input.files && input.files.length > 0) {
+      const picked: File[] = Array.from(input.files);
+      setSolutionFiles(prev => {
+        const seen = new Set(prev.map(fileIdentity));
+        return [...prev, ...picked.filter(f => !seen.has(fileIdentity(f)))];
+      });
       setResult(null);
       setError(null);
     }
+    // Reset so re-picking a file that was removed still fires a change event.
+    input.value = '';
   };
 
   const removeFile = (index: number): void => {
@@ -233,7 +237,7 @@ export function ComparisonPage(): JSX.Element {
     setResult(null);
     setError(null);
     setValidationErrors(null);
-    setNotifiedResult(false);
+    setScrolledToResult(false);
     setNotifiedErr(false);
 
     try {
@@ -288,8 +292,8 @@ export function ComparisonPage(): JSX.Element {
     }
   };
 
-  // Alias derivation: order of appearance in global_comparison is the canonical solution
-  // order (it includes FAILED solutions, which professors_comparison omits).
+  // global_comparison drives the alias order because it is the only table that lists every
+  // solution — professors_comparison omits the ones that failed to evaluate.
   const solutionNames: string[] = useMemo(
     () => result?.global_comparison.map(r => r["Solution Name"]) ?? [],
     [result]
@@ -341,14 +345,6 @@ export function ComparisonPage(): JSX.Element {
     const mime = downloadFormat === 'csv' ? 'text/csv;charset=utf-8;' : 'application/json;charset=utf-8;';
     const filename = `professors_comparison_${timestamp()}.${downloadFormat}`;
     downloadText(text, filename, mime);
-
-    toaster.create({
-      title: 'Professor Distributions Comparison Exported',
-      description: `Successfully downloaded ${filename}`,
-      type: 'success',
-      duration: 3000,
-      closable: true,
-    });
   };
 
   return (
@@ -440,13 +436,11 @@ export function ComparisonPage(): JSX.Element {
 
       <div ref={bottomRef} style={{ paddingBottom: '1px' }} />
 
-      {/* Upgraded UI/UX Section for Dashboard Tables */}
       {result && (
         <VStack align="stretch" gap={8} mb={12}>
 
           <Legend solutionNames={solutionNames} aliasOf={aliasOf} statusOf={statusOf} />
 
-          {/* Table Card 1: Global Objectives (Purple Accent) */}
           <Box
             bg="bg.panel"
             border="1px solid"
@@ -530,7 +524,6 @@ export function ComparisonPage(): JSX.Element {
             </Box>
           </Box>
 
-          {/* Visual Breakwater between sections */}
           {result.professors_comparison && result.professors_comparison.length > 0 && (
             <>
               <HStack gap={3} my={1}>
@@ -547,7 +540,6 @@ export function ComparisonPage(): JSX.Element {
                 <Separator flex="1" />
               </HStack>
 
-              {/* Table Card 2: Professor Load Matrix (Blue Accent) */}
               <Box
                 bg="bg.panel"
                 border="1px solid"
@@ -601,7 +593,6 @@ export function ComparisonPage(): JSX.Element {
                 <Box overflowX="auto" maxH="550px">
                   <Table.Root size="sm" minW="max-content" striped>
                     <Table.Header>
-                      {/* Row 1: one spanning header per solution, divided by a separator to mark group boundaries */}
                       <Table.Row bg="bg.subtle">
                         <Table.ColumnHeader
                           px={5}
@@ -630,7 +621,6 @@ export function ComparisonPage(): JSX.Element {
                           </Table.ColumnHeader>
                         ))}
                       </Table.Row>
-                      {/* Row 2: metric name only — the alias above already identifies the solution */}
                       <Table.Row bg="bg.subtle">
                         {professorColumns.map((key: string, idx: number, arr: string[]) => {
                           const { metric } = splitProfessorColumn(key);

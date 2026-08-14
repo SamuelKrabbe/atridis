@@ -56,7 +56,6 @@ function Inner(): JSX.Element {
 
   return (
     <Box h="100vh" bg="bg.panel" display="grid" gridTemplateRows="60px minmax(0, 1fr)">
-      {/* Global Application Header */}
       <Box
         as="header" bg="bg.subtle" borderBottom="1px solid" borderColor="border"
         px={6} h="60px" display="flex" alignItems="center" justifyContent="space-between"
@@ -92,11 +91,9 @@ function Inner(): JSX.Element {
           </VStack>
         </HStack>
 
-        {/* System Operations Cluster */}
         <HStack gap={4}>
           <ThemeMenu />
 
-          {/* Global Batch Intake Component */}
           <BulkImportModal />
           
           <HStack 
@@ -114,14 +111,11 @@ function Inner(): JSX.Element {
         </HStack>
       </Box>
 
-      {/* Workspace Core */}
       <Box display="grid" gridTemplateColumns="240px minmax(0, 1fr)" minH={0}>
-        {/* Navigation Sidebar */}
         <Box
           as="nav" bg="bg.subtle" borderRight="1px solid" borderColor="border"
           p={4} display="flex" flexDir="column" gap={1.5} overflowY="auto"
         >
-          {/* Section 1: Structural Repositories */}
           <Text
             fontSize="10px" fontFamily="mono" textTransform="uppercase"
             letterSpacing="widest" color="fg.muted" px={2} pt={1} pb={2}
@@ -151,7 +145,6 @@ function Inner(): JSX.Element {
 
           <Separator my={4} />
 
-          {/* Section 2: Engines & Operations */}
           <Text
             fontSize="10px" fontFamily="mono" textTransform="uppercase"
             letterSpacing="widest" color="fg.muted" px={2} pb={2}
@@ -180,7 +173,6 @@ function Inner(): JSX.Element {
           })}
         </Box>
 
-        {/* Content Viewport */}
         <Box overflowY="auto" minH={0} bg="bg.panel">
           {active === 'professors'  && <ProfessorsPage />}
           {active === 'disciplines' && <DisciplinesPage />}

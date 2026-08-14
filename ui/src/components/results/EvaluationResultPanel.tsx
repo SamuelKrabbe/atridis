@@ -28,7 +28,6 @@ export function EvaluationResultPanel({
   const isEvaluated = result.status === 'EVALUATED';
   const statusPalette = isEvaluated ? 'blue' : 'orange';
 
-  // Count total reports generated
   const availableReports = EVAL_TABS.filter((t) => result.reports?.[t.key] !== undefined);
 
   return (
@@ -44,7 +43,6 @@ export function EvaluationResultPanel({
       <Card.Body p={5}>
         <VStack align="stretch" gap={5}>
           
-          {/* Header Dashboard Bar */}
           <HStack justify="space-between" align="center" flexWrap="wrap" gap={3}>
             <HStack gap={2.5}>
               <Icon 
@@ -77,7 +75,6 @@ export function EvaluationResultPanel({
             </Button>
           </HStack>
 
-          {/* Animated Terminal System Engine Logs Container */}
           <Box
             maxH={showLogs ? "450px" : "0px"}
             opacity={showLogs ? 1 : 0}
@@ -114,7 +111,6 @@ export function EvaluationResultPanel({
             </VStack>
           </Box>
 
-          {/* Tabs Control Area */}
           {availableReports.length > 0 ? (
             <Tabs.Root defaultValue="global_results" variant="enclosed" size="sm">
               <Tabs.List bg="bg.subtle" p={1} borderRadius="md" border="1px solid" borderColor="border">

@@ -14,6 +14,8 @@ import type { EvaluationResponse } from '@/types/solver';
 import { EvaluationResultPanel } from '@/components/results/EvaluationResultPanel';
 import type { Class, Discipline, Preference, Professor } from '@/types';
 
+// Results survive tab switches but not a reload: the uploaded File is gone after one, leaving
+// results that can no longer be traced back to their input.
 if (typeof window !== 'undefined') {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
   if (nav?.type === 'reload') {
@@ -53,14 +55,12 @@ export function EvaluationPage() {
   const [loading, setLoading] = useState(false);
   const [solutionFile, setSolutionFile] = useState<File | null>(null);
 
-  // Persisted execution outputs
   const [result, setResult] = usePersistentState<EvaluationResponse | null>('eval_result', null);
   const [error, setError] = usePersistentState<string | null>('eval_error', null);
   const [validationErrors, setValidationErrors] = usePersistentState<string[] | null>('eval_val_errors', null);
   const [showLogs, setShowLogs] = usePersistentState<boolean>('eval_show_logs', false);
 
-  // Persisted notification flags
-  const [notifiedResult, setNotifiedResult] = usePersistentState<boolean>('eval_notified_res', false);
+  const [scrolledToResult, setScrolledToResult] = usePersistentState<boolean>('eval_scrolled_res', false);
   const [notifiedVal, setNotifiedVal] = usePersistentState<boolean>('eval_notified_val', false);
   const [notifiedErr, setNotifiedErr] = usePersistentState<boolean>('eval_notified_err', false);
 
@@ -78,18 +78,11 @@ export function EvaluationPage() {
   };
 
   useEffect(() => {
-    if (result && !notifiedResult) {
-      toaster.create({
-        title: "Evaluation Completed",
-        description: "The evaluation engine successfully verified your assignment.",
-        type: "success",
-        duration: 5000,
-        closable: true,
-      });
-      setNotifiedResult(true);
+    if (result && !scrolledToResult) {
+      setScrolledToResult(true);
       scrollToBottom();
     }
-  }, [result, notifiedResult, setNotifiedResult]);
+  }, [result, scrolledToResult, setScrolledToResult]);
 
   useEffect(() => {
     if (validationErrors && validationErrors.length > 0 && !notifiedVal) {
@@ -138,7 +131,7 @@ export function EvaluationPage() {
     setResult(null);
     setError(null);
     setValidationErrors(null);
-    setNotifiedResult(false);
+    setScrolledToResult(false);
     setNotifiedVal(false);
     setNotifiedErr(false);
 

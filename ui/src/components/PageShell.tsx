@@ -11,7 +11,6 @@ interface PageShellProps {
 export function PageShell({ title, description, children, actions }: PageShellProps): JSX.Element {
   return (
     <Box p={6} maxW="1800px">
-      {/* Page Header Bar */}
       <HStack justify="space-between" align="flex-start" mb={4} flexWrap="wrap" gap={4}>
         <Box>
           <Heading size="xl" className="font-serif" mb={1} letterSpacing="-0.03em">
@@ -28,7 +27,6 @@ export function PageShell({ title, description, children, actions }: PageShellPr
 
       <Separator mb={6} />
 
-      {/* Main Content Workspace */}
       <Box>{children}</Box>
     </Box>
   );

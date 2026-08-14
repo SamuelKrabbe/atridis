@@ -78,13 +78,16 @@ export function BulkImportModal(): JSX.Element {
       }
 
       setStatus(newStatus);
-      toaster.create({
-        title: "Batch Import Completed",
-        description: `Successfully parsed and loaded ${importCount} data file(s).`,
-        type: "success",
-        duration: 4000,
-        closable: true,
-      });
+      // Files are routed by filename; nothing recognised means nothing was loaded at all.
+      if (importCount === 0) {
+        toaster.create({
+          title: "No Files Recognised",
+          description: "Filenames must contain professors, disciplines, classes, preferences or eligibility.",
+          type: "warning",
+          duration: 6000,
+          closable: true,
+        });
+      }
     } catch {
       toaster.create({
         title: "Batch Import System Error",
@@ -141,7 +144,6 @@ export function BulkImportModal(): JSX.Element {
             </Dialog.Header>
 
             <Dialog.Body>
-              {/* Drag and Drop Zone */}
               <Box
                 bg={loading ? 'bg.muted' : 'bg.subtle'}
                 border="2px dashed"
@@ -177,7 +179,6 @@ export function BulkImportModal(): JSX.Element {
                 </Text>
               </Box>
 
-              {/* Status Checklist */}
               <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" mb={3} color="fg.muted">
                 Intake Status Checklist
               </Text>

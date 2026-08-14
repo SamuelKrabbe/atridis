@@ -24,6 +24,8 @@ import type {
 } from '@/types/solver';
 import type { Class, Discipline, Preference, Professor } from '@/types';
 
+// State survives tab switches but not a reload: a reload is the user's way of starting over,
+// which also means abandoning any job still running on the server.
 if (typeof window !== 'undefined') {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
   if (nav?.type === 'reload') {
@@ -148,11 +150,11 @@ export function SolverSetupPage(): JSX.Element {
     maxPdsRepetition, setMaxPdsRepetition,
   } = useData();
 
-  // Track long-running solver jobs
   const [activeJobId, setActiveJobId] = usePersistentState<string | null>('solver_job_id', null);
   const [jobStatus, setJobStatus] = useState<string>('PENDING');
 
-  // Initialize loading based on whether an unfinished job was saved in storage
+  // A solve outlives the page, so a job id left in storage means one is still running and the
+  // page must come back up in its loading state rather than looking idle.
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       const stored = sessionStorage.getItem('solver_job_id');
@@ -161,7 +163,6 @@ export function SolverSetupPage(): JSX.Element {
     return false;
   });
 
-  // Persisted execution outputs
   const [result, setResult] = usePersistentState<SolverResponse | null>('solver_result', null);
   const [error, setError] = usePersistentState<string | null>('solver_error', null);
   const [validationErrors, setValidationErrors] = usePersistentState<string[] | null>(
@@ -170,18 +171,16 @@ export function SolverSetupPage(): JSX.Element {
   );
   const [showLogs, setShowLogs] = usePersistentState<boolean>('solver_show_logs', false);
 
-  // Persisted notification flags to prevent toast spam when switching tabs
-  const [notifiedResult, setNotifiedResult] = usePersistentState<boolean>(
-    'solver_notified_res',
+  // Tab switches remount the page; these flags keep it from scrolling or re-alerting every time.
+  const [scrolledToResult, setScrolledToResult] = usePersistentState<boolean>(
+    'solver_scrolled_res',
     false
   );
   const [notifiedVal, setNotifiedVal] = usePersistentState<boolean>('solver_notified_val', false);
   const [notifiedErr, setNotifiedErr] = usePersistentState<boolean>('solver_notified_err', false);
 
-  // Persisted solver settings
   const [solverMaxTime, setSolverMaxTime] = usePersistentState<number>('solver_max_time', 70);
 
-  // Persisted objective loosening factors
   const [obj1LoosenFactor, setObj1LoosenFactor] = usePersistentState<number>(
     'solver_obj1_factor',
     0.99
@@ -202,6 +201,8 @@ export function SolverSetupPage(): JSX.Element {
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const pendingScrollRef = useRef<boolean>(false);
 
+  // Solves run long enough that users switch away; scrolling a hidden tab does nothing, so the
+  // scroll is deferred until they come back and can actually see the result.
   const scrollToBottom = (): void => {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
       pendingScrollRef.current = true;
@@ -227,7 +228,6 @@ export function SolverSetupPage(): JSX.Element {
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, []);
 
-  // Synchronize background polling with active job state
   useEffect(() => {
     if (!activeJobId) return;
 
@@ -262,10 +262,8 @@ export function SolverSetupPage(): JSX.Element {
       }
     };
 
-    // Immediate poll check
     pollJobStatus();
 
-    // Poll every 3 seconds
     const interval = setInterval(pollJobStatus, 3000);
 
     return () => {
@@ -275,18 +273,11 @@ export function SolverSetupPage(): JSX.Element {
   }, [activeJobId, setActiveJobId, setError, setResult]);
 
   useEffect(() => {
-    if (result && !notifiedResult) {
-      toaster.create({
-        title: "Optimization Completed",
-        description: "The optimization engine successfully generated your assignment.",
-        type: "success",
-        duration: 5000,
-        closable: true,
-      });
-      setNotifiedResult(true);
+    if (result && !scrolledToResult) {
+      setScrolledToResult(true);
       scrollToBottom();
     }
-  }, [result, notifiedResult, setNotifiedResult]);
+  }, [result, scrolledToResult, setScrolledToResult]);
 
   useEffect(() => {
     if (validationErrors && validationErrors.length > 0 && !notifiedVal) {
@@ -323,7 +314,7 @@ export function SolverSetupPage(): JSX.Element {
     setValidationErrors(null);
     setJobStatus('PENDING');
     
-    setNotifiedResult(false);
+    setScrolledToResult(false);
     setNotifiedVal(false);
     setNotifiedErr(false);
 
@@ -390,7 +381,6 @@ export function SolverSetupPage(): JSX.Element {
         throw new Error(fallbackMessage);
       }
 
-      // 202 Accepted response containing job_id
       const data: SolveSubmitResponse = await res.json();
       setActiveJobId(data.job_id);
     } catch (e: unknown) {

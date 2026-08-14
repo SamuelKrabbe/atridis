@@ -8,13 +8,13 @@ import type { Professor } from '@/types';
 const COLUMNS: Column<Professor>[] = [
   { key: 'Nome', label: 'Name', primary: true },
   { key: 'Abreviação', label: 'Alias' },
-  { key: 'Ativo semestre 1', label: 'Active S1' },
-  { key: 'Ativo semestre 2', label: 'Active S2' },
-  { key: 'CH mínima semestre 1', label: 'Min Teaching Load S1 (STL 1)' },
-  { key: 'CH mínima semestre 2', label: 'Min Teaching Load S2 (STL 2)' },
-  { key: 'CH excedente ano máxima', label: 'Max Teaching Overload (TO)' },
-  { key: 'Desbalanceamento máximo', label: 'Max Imbalance (DELTA)' },
-  { key: 'Repetição ano máxima', label: 'Max Discipline Repetition (DR)' },
+  { key: 'Ativo semestre 1', group: 'Active', label: 'S1' },
+  { key: 'Ativo semestre 2', group: 'Active', label: 'S2' },
+  { key: 'CH mínima semestre 1', group: 'Min Teaching Load (STL_min)', label: 'S1' },
+  { key: 'CH mínima semestre 2', group: 'Min Teaching Load (STL_min)', label: 'S2' },
+  { key: 'CH excedente ano máxima', group: 'Max Teaching Overload', label: '(TO_max)' },
+  { key: 'Desbalanceamento máximo', group: 'Max Imbalance', label: '(Δ_max)' },
+  { key: 'Repetição ano máxima', group: 'Max Discipline Repetition', label: '(DR_max)' },
 ];
 
 const FORM_FIELDS: FormField[] = [

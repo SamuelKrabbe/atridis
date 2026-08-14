@@ -8,9 +8,30 @@ import { Search, Plus, Trash2, X, Table as TableIcon } from 'lucide-react';
 export interface Column<T> {
   key: keyof T | string;
   label: string;
+  /** Header shared with adjacent columns, so related fields read as one block. */
+  group?: string;
   primary?: boolean;
   width?: string;
 }
+
+interface HeaderGroup {
+  label: string;
+  span: number;
+  grouped: boolean;
+}
+
+function buildHeaderGroups<T>(columns: Column<T>[]): HeaderGroup[] {
+  const groups: HeaderGroup[] = [];
+  for (const c of columns) {
+    const label = c.group ?? c.label;
+    const last = groups[groups.length - 1];
+    if (last && c.group && last.grouped && last.label === label) last.span += 1;
+    else groups.push({ label, span: 1, grouped: Boolean(c.group) });
+  }
+  return groups;
+}
+
+const HEADER_ROW_HEIGHT = '34px';
 
 export interface FormField {
   key: string;
@@ -65,6 +86,9 @@ export function DataTable<T extends Record<string, unknown>>({
 
   const realIndex = (filteredIdx: number): number => data.indexOf(filtered[filteredIdx]);
 
+  const hasGroups: boolean = columns.some((c: Column<T>) => Boolean(c.group));
+  const headerGroups: HeaderGroup[] = buildHeaderGroups(columns);
+
   return (
     <Box
       bg="bg.panel"
@@ -77,7 +101,6 @@ export function DataTable<T extends Record<string, unknown>>({
       overflow="hidden"
       width="100%"
     >
-      {/* Table Header Bar */}
       <HStack
         justify="space-between"
         bg="bg.subtle"
@@ -124,7 +147,6 @@ export function DataTable<T extends Record<string, unknown>>({
         </HStack>
       </HStack>
 
-      {/* Expandable New Record Form */}
       {showForm && formFields && (
         <Box bg="bg.muted" p={5} borderBottom="1px solid" borderColor="border">
           <Text fontWeight="600" fontSize="sm" mb={3} color="blue.600">
@@ -203,28 +225,73 @@ export function DataTable<T extends Record<string, unknown>>({
         </Box>
       )}
 
-      {/* Table Workspace */}
       <Box overflowX="auto" maxH={maxHeight}>
-        <Table.Root size="sm" stickyHeader striped>
+        <Table.Root size="sm" striped>
           <Table.Header>
             <Table.Row bg="bg.subtle">
-              {columns.map((c: Column<T>, idx: number) => (
+              {headerGroups.map((g: HeaderGroup, idx: number) => (
                 <Table.ColumnHeader
-                  key={String(c.key)}
-                  width={c.width}
+                  key={`${g.label}-${idx}`}
+                  colSpan={g.span}
+                  textAlign={g.span > 1 ? 'center' : 'left'}
                   fontSize="xs"
                   fontFamily="mono"
                   textTransform="uppercase"
                   letterSpacing="wide"
                   color="fg.muted"
-                  py={3}
+                  whiteSpace="nowrap"
+                  h={HEADER_ROW_HEIGHT}
                   px={idx === 0 ? 5 : 3}
+                  position="sticky"
+                  top={0}
+                  zIndex={3}
+                  bg="bg.subtle"
                 >
-                  {c.label}
+                  {g.label}
                 </Table.ColumnHeader>
               ))}
-              <Table.ColumnHeader width="50px" px={5} />
+              <Table.ColumnHeader
+                width="50px"
+                px={5}
+                position="sticky"
+                top={0}
+                zIndex={3}
+                bg="bg.subtle"
+              />
             </Table.Row>
+            {hasGroups && (
+              <Table.Row bg="bg.subtle">
+                {columns.map((c: Column<T>, idx: number) => (
+                  <Table.ColumnHeader
+                    key={String(c.key)}
+                    width={c.width}
+                    textAlign={c.group ? 'center' : 'left'}
+                    fontSize="xs"
+                    fontFamily="mono"
+                    textTransform="uppercase"
+                    letterSpacing="wide"
+                    color="fg.muted"
+                    whiteSpace="nowrap"
+                    h={HEADER_ROW_HEIGHT}
+                    px={idx === 0 ? 5 : 3}
+                    position="sticky"
+                    top={HEADER_ROW_HEIGHT}
+                    zIndex={2}
+                    bg="bg.subtle"
+                  >
+                    {c.group ? c.label : ''}
+                  </Table.ColumnHeader>
+                ))}
+                <Table.ColumnHeader
+                  width="50px"
+                  px={5}
+                  position="sticky"
+                  top={HEADER_ROW_HEIGHT}
+                  zIndex={2}
+                  bg="bg.subtle"
+                />
+              </Table.Row>
+            )}
           </Table.Header>
           <Table.Body>
             {filtered.length === 0 ? (

@@ -150,12 +150,12 @@ class SolutionEvaluator:
                 
                 df_profs_subset: pd.DataFrame | pd.Series = df_profs[[
                     "Professor", "Weight (W_p)", "Imbalance (∆_p)", 
-                    "Different disciplines (N_p)", "Assigned Total Annual Teaching Load (ATL_p)"
+                    "Different disciplines (N_p)", "Assigned Average Teaching Load"
                 ]].copy()
 
                 df_profs_subset.columns = [
                     "Professor", f"Weight [{name}]", f"Imbalance [{name}]",
-                    f"Disciplines [{name}]", f"ATL [{name}]"
+                    f"Disciplines [{name}]", f"Avg Load [{name}]"
                 ]
                 prof_dfs.append(df_profs_subset)
 

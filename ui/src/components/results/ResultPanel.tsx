@@ -42,7 +42,6 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
       <Card.Body p={5}>
         <VStack align="stretch" gap={5}>
           
-          {/* Header Dashboard Bar */}
           <HStack justify="space-between" align="center" flexWrap="wrap" gap={3}>
             <HStack gap={2.5}>
               <Icon 
@@ -77,7 +76,6 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
             </Button>
           </HStack>
 
-          {/* Animated Terminal System Engine Logs Container */}
           <Box
             maxH={showLogs ? "450px" : "0px"}
             opacity={showLogs ? 1 : 0}
@@ -114,7 +112,6 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
             </VStack>
           </Box>
 
-          {/* Tabs Control Area */}
           {isSuccess ? (
             <Tabs.Root defaultValue="solution" variant="enclosed" size="sm">
               <Tabs.List bg="bg.subtle" p={1} borderRadius="md" border="1px solid" borderColor="border">
