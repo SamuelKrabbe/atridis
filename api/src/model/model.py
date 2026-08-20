@@ -401,6 +401,9 @@ class TCCModel:
                 numerator_scaled: IntVar = model.new_int_var(
                     0, W_p_num_upper_bound_scaled, f"W_p_num[{prof_id}]"
                 )
+                denominator: IntVar = model.new_int_var(
+                        1, len(self.data.classes), f"W_p_den[{prof_id}]" 
+                        )
                 model.add(
                     numerator_scaled == self.SCALE * sum(
                         data.W_cp[class_id, prof_id] * self.x_cp[class_id, prof_id]
@@ -408,9 +411,16 @@ class TCCModel:
                         if (class_id, prof_id) in self.x_cp
                     )
                 )
+                model.add(
+                    denominator == sum(
+                        self.x_cp[class_id, prof_id]
+                        for class_id in data.classes.index
+                        if (class_id, prof_id) in self.x_cp
+                    )
+                )
                 self.W_p[prof_id] = model.new_int_var(0, W_p_upper_bound_scaled, f"W_p[{prof_id}]")
                 model.add_division_equality(
-                    self.W_p[prof_id], numerator_scaled, data.ATL_min_p[prof_id]
+                    self.W_p[prof_id], numerator_scaled, denominator
                 )
 
         self.valid_profs = [
