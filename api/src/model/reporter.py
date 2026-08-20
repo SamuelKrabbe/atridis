@@ -110,8 +110,8 @@ class SolutionReporter:
                 "Result obj 4 (Fragmentation balance)"
             ],
             "Value": [
-                f"{max_weight:g} → 10" if max_weight is not None else None,
-                f"{min_weight:g} → 1" if min_weight is not None else None,
+                f"{max_weight:g}" if max_weight is not None else None,
+                f"{min_weight:g}" if min_weight is not None else None,
                 str(max_discs) if max_discs is not None else None,
                 str(min_discs) if min_discs is not None else None,
                 self.model.metrics.get("loosen_obj1"), self.model.metrics.get("loosen_obj2"),
@@ -155,7 +155,7 @@ class SolutionReporter:
                 "Assigned Average Teaching Load": round(assigned_total_ATL / 2.0, 2),
                 "Imbalance (∆_p)": DELTA_p,
                 "Different disciplines (N_p)": N_p, 
-                "Weight (W_p)": self.normalize_weight(W_p)
+                "Weight (W_p)": W_p
             })
         return pd.DataFrame(results)
 
@@ -187,6 +187,7 @@ class SolutionReporter:
         df: pd.DataFrame = pd.DataFrame(results)
         return df.sort_values(by=["Professor", "Semester", "Discipline", "Class Number"])
 
+    # UNUSED
     def normalize_weight(self, weight: float | None) -> float | None:
         """
         Normalizes a weight to the interval [1, 10], where:

@@ -179,7 +179,11 @@ class TCCModel:
 
             best_value: float = solver.value(expression)
             result: float = best_value / objective["scale"]
+
             self.metrics[f"result_obj_{objective['key']}"] = round(result, 2)
+            if objective["key"] == "3" or objective["key"] == "4":
+                self.metrics[f"result_obj_{objective['key']}"] = int(result)
+
             self.logger.log(
                 f"Stage {objective['key']} optimized successfully. Value recorded: {result:.2f}"
             )
