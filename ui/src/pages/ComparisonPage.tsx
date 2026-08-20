@@ -462,10 +462,7 @@ export function ComparisonPage(): JSX.Element {
               <HStack gap={2.5}>
                 <Icon as={BarChart2} boxSize={5} color="green.500" />
                 <VStack align="start" gap={0}>
-                  <Text fontWeight="600" fontSize="sm">Global Objectives Comparison</Text>
-                  <Text fontSize="xs" color="fg.muted">
-                    High-level satisfaction and fragmentation KPIs
-                  </Text>
+                  <Text fontWeight="600" fontSize="sm">Global Results Comparison</Text>
                 </VStack>
               </HStack>
               <Badge colorPalette="green" variant="subtle" size="sm" fontFamily="mono">
@@ -561,10 +558,7 @@ export function ComparisonPage(): JSX.Element {
                   <HStack gap={2.5}>
                     <Icon as={Users} boxSize={5} color="blue.500" />
                     <VStack align="start" gap={0}>
-                      <Text fontWeight="600" fontSize="sm">Professor Distributions Comparison</Text>
-                      <Text fontSize="xs" color="fg.muted">
-                        Individual teaching allocations and teaching load distribution
-                      </Text>
+                      <Text fontWeight="600" fontSize="sm">Professor Results Comparison</Text>
                     </VStack>
                   </HStack>
                   <HStack gap={2}>
