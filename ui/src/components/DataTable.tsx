@@ -392,7 +392,7 @@ export function DataTable<T extends Record<string, unknown>>({
                   <Table.ColumnHeader
                     key={String(c.key)}
                     width={c.width}
-                    textAlign={c.group ? 'center' : c.align ?? 'left'}
+                    textAlign={c.align ?? 'left'}
                     fontSize="xs"
                     fontFamily="mono"
                     textTransform="uppercase"

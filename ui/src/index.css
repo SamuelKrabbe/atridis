@@ -81,16 +81,20 @@ body {
     border-left: 1px solid var(--chakra-colors-border);
 }
 
+/* Flavor tokens, not fixed hex: the accent green is picked per flavor to carry
+   the flavor's own foreground contrast, which a fixed emerald cannot do across
+   a light and three dark themes. */
 .cell-yes {
-    background: rgba(52, 211, 153, 0.12);
-    color: #34d399;
+    background: var(--chakra-colors-green-subtle);
+    color: var(--chakra-colors-green-fg);
+    font-weight: 600;
     text-align: center;
     cursor: pointer;
     padding: 4px 8px;
 }
 
 .cell-yes:hover {
-    background: rgba(52, 211, 153, 0.22);
+    background: var(--chakra-colors-green-muted);
 }
 
 .cell-no {
@@ -101,7 +105,7 @@ body {
 }
 
 .cell-no:hover {
-    background: rgba(99, 102, 241, 0.08);
+    background: var(--chakra-colors-blue-subtle);
     color: var(--chakra-colors-fg-muted);
 }
 

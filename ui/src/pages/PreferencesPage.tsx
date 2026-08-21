@@ -16,7 +16,11 @@ const COLUMNS: Column<Preference>[] = [
 
 function PrefBar({ value }: { value: number }) {
   const pct = (value / 10) * 100;
-  const color = value >= 8 ? '#34d399' : value >= 5 ? '#fbbf24' : '#f87171';
+  // Flavor tokens rather than fixed hex, which washes out against the light theme.
+  const color =
+    value >= 8 ? 'var(--chakra-colors-green-fg)'
+      : value >= 5 ? 'var(--chakra-colors-yellow-fg)'
+        : 'var(--chakra-colors-red-fg)';
   return (
     <HStack gap={2} align="center">
       <div className="pref-bar-track">

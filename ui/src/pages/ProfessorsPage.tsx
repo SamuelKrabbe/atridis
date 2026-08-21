@@ -41,8 +41,8 @@ function renderCell(key: string, value: unknown): React.ReactNode {
   if (key === 'Abreviação') return <MonoCell>{String(value)}</MonoCell>;
   if (key === 'Ativo semestre 1' || key === 'Ativo semestre 2') {
     return value === 1
-      ? <DotCell color="green.500" label="Yes" />
-      : <DotCell color="fg.subtle" label="No" />;
+      ? <DotCell color="green.solid" label="Yes" />
+      : <DotCell color="red.solid" label="No" />;
   }
   return String(value);
 }
