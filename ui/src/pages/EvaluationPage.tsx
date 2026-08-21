@@ -11,7 +11,12 @@ import { buildEligibilityCSV } from '@/utils/eligibility';
 import { toaster } from '@/components/ui/toaster-instance';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { describeException, readApiError, type ApiFailure } from '@/utils/apiError';
-import { getReadinessIssues, hasBlockingIssues, type ReadinessIssue } from '@/utils/dataReadiness';
+import {
+  getReadinessIssues,
+  hasBlockingIssues,
+  isDatasetEmpty,
+  type ReadinessIssue,
+} from '@/utils/dataReadiness';
 import type { EvaluationResponse } from '@/types/solver';
 import { EvaluationResultPanel } from '@/components/results/EvaluationResultPanel';
 import type { Class, Discipline, Preference, Professor } from '@/types';
@@ -75,6 +80,13 @@ export function EvaluationPage() {
   });
   const dataIncomplete: boolean = hasBlockingIssues(readinessIssues);
 
+  // On an untouched session everything is missing by definition; the list only becomes useful
+  // once the user has entered data or actually tried to run.
+  const [runAttempted, setRunAttempted] = usePersistentState<boolean>('eval_run_attempted', false);
+  const showReadiness: boolean = runAttempted || !isDatasetEmpty({
+    professors, disciplines, classes, preferences, eligibility,
+  });
+
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -130,6 +142,8 @@ export function EvaluationPage() {
   };
 
   const handleRun = async () => {
+    setRunAttempted(true);
+
     if (!solutionFile) {
       setError("No solution file selected. Choose the assignment CSV you want to evaluate.");
       return;
@@ -240,7 +254,7 @@ export function EvaluationPage() {
         )}
       </Box>
 
-      <DataReadinessNotice issues={readinessIssues} action="evaluation" />
+      {showReadiness && <DataReadinessNotice issues={readinessIssues} action="evaluation" />}
 
       <Button
         size="lg"

@@ -18,7 +18,12 @@ import { ResultPanel } from '@/components/results/ResultPanel';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { toaster } from '@/components/ui/toaster-instance';
 import { describeException, readApiError, type ApiFailure } from '@/utils/apiError';
-import { getReadinessIssues, hasBlockingIssues, type ReadinessIssue } from '@/utils/dataReadiness';
+import {
+  getReadinessIssues,
+  hasBlockingIssues,
+  isDatasetEmpty,
+  type ReadinessIssue,
+} from '@/utils/dataReadiness';
 import type {
   SolverResponse,
   SolveSubmitResponse,
@@ -205,6 +210,16 @@ export function SolverSetupPage(): JSX.Element {
   });
   const dataIncomplete: boolean = hasBlockingIssues(readinessIssues);
 
+  // On an untouched session everything is missing by definition; the list only becomes useful
+  // once the user has entered data or actually tried to run.
+  const [runAttempted, setRunAttempted] = usePersistentState<boolean>(
+    'solver_run_attempted',
+    false
+  );
+  const showReadiness: boolean = runAttempted || !isDatasetEmpty({
+    professors, disciplines, classes, preferences, eligibility,
+  });
+
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const pendingScrollRef = useRef<boolean>(false);
 
@@ -327,6 +342,8 @@ export function SolverSetupPage(): JSX.Element {
   }, [error, notifiedErr, setNotifiedErr]);
 
   const handleRun = async (): Promise<void> => {
+    setRunAttempted(true);
+
     if (dataIncomplete) {
       toaster.create({
         title: "Input data missing",
@@ -480,7 +497,7 @@ export function SolverSetupPage(): JSX.Element {
         />
       </Panel>
 
-      <DataReadinessNotice issues={readinessIssues} action="solve" />
+      {showReadiness && <DataReadinessNotice issues={readinessIssues} action="solve" />}
 
       <Button
         size="lg"

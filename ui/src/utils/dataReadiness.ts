@@ -104,6 +104,21 @@ export function getReadinessIssues(data: ReadinessInput): ReadinessIssue[] {
   return issues;
 }
 
+/**
+ * Nothing loaded at all — a fresh session where the user has not started entering data yet,
+ * so listing everything that is missing reads as an error the user caused.
+ */
+export function isDatasetEmpty(data: ReadinessInput): boolean {
+  const { professors, disciplines, classes, preferences, eligibility } = data;
+  return (
+    professors.length === 0
+    && disciplines.length === 0
+    && classes.length === 0
+    && preferences.length === 0
+    && Object.keys(eligibility).length === 0
+  );
+}
+
 export function hasBlockingIssues(issues: ReadinessIssue[]): boolean {
   return issues.some(issue => issue.blocking);
 }

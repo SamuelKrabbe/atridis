@@ -72,8 +72,8 @@ function buildStages(
   statuses: Record<string, string>,
 ): Stage[] {
   return OBJECTIVES.map(({ key, label, sense, budget }) => {
-    const optimum = num(metrics[`Stage optimum obj ${key} (${label})`]);
-    const final = num(metrics[`Result obj ${key} (${label})`]);
+    const optimum = num(metrics[`Optimum value obj ${key} (${label})`]);
+    const final = num(metrics[`Final value obj ${key} (${label})`]);
     const scale = optimum === null || optimum === 0 ? null : Math.abs(optimum);
 
     const deviation =
@@ -216,7 +216,7 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
                 Status
               </Table.ColumnHeader>
               <Table.ColumnHeader w="150px" fontSize="xs" textTransform="uppercase" letterSpacing="wider" color="fg.muted" textAlign="end">
-                Stage optimum
+                Optimum value
               </Table.ColumnHeader>
               <Table.ColumnHeader w="120px" fontSize="xs" textTransform="uppercase" letterSpacing="wider" color="fg.muted" textAlign="end">
                 Final value

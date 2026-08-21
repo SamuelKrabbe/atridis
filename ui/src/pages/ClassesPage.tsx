@@ -15,7 +15,7 @@ const COLUMNS: Column<Class>[] = [
   { key: 'Professor pré-atribuído', label: 'Preassigned' },
 ];
 
-const SHIFT_LABEL: Record<string, string> = { M: 'Morning', V: 'Evening', N: 'Night' };
+const SHIFT_LABEL: Record<string, string> = { M: 'Morning', V: 'Afternoon', N: 'Night' };
 const SHIFT_DOT: Record<string, string> = { M: 'yellow.solid', V: 'orange.solid', N: 'blue.solid' };
 
 function CourseList({ value }: { value: string }) {

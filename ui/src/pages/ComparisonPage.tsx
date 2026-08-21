@@ -22,7 +22,12 @@ import { downloadText, timestamp } from '@/utils/solverResult';
 import { toaster } from '@/components/ui/toaster-instance';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { describeException, readApiError, type ApiFailure } from '@/utils/apiError';
-import { getReadinessIssues, hasBlockingIssues, type ReadinessIssue } from '@/utils/dataReadiness';
+import {
+  getReadinessIssues,
+  hasBlockingIssues,
+  isDatasetEmpty,
+  type ReadinessIssue,
+} from '@/utils/dataReadiness';
 import type { Class, Discipline, Preference, Professor } from '@/types';
 
 type GlobalComparisonRecord = {
@@ -170,6 +175,13 @@ export function ComparisonPage(): JSX.Element {
   });
   const dataIncomplete: boolean = hasBlockingIssues(readinessIssues);
 
+  // On an untouched session everything is missing by definition; the list only becomes useful
+  // once the user has entered data or actually tried to run.
+  const [runAttempted, setRunAttempted] = usePersistentState<boolean>('comp_run_attempted', false);
+  const showReadiness: boolean = runAttempted || !isDatasetEmpty({
+    professors, disciplines, classes, preferences, eligibility,
+  });
+
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -236,6 +248,8 @@ export function ComparisonPage(): JSX.Element {
   };
 
   const handleRun = async (): Promise<void> => {
+    setRunAttempted(true);
+
     if (solutionFiles.length < 2) {
       setError(
         `Only ${solutionFiles.length} solution file(s) selected. A comparison needs at least 2.`
@@ -434,7 +448,7 @@ export function ComparisonPage(): JSX.Element {
         )}
       </Box>
 
-      <DataReadinessNotice issues={readinessIssues} action="comparison" />
+      {showReadiness && <DataReadinessNotice issues={readinessIssues} action="comparison" />}
 
       <Button
         size="lg"

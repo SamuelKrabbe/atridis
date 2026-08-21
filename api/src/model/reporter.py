@@ -128,14 +128,14 @@ class SolutionReporter:
             names.append(f"Status obj {key} ({label})")
             values.append(metrics.get(f"status_obj_{key}"))
 
-        # Stage optimum vs final result: the gap between them is what the loosen factors
+        # Optimum value vs final value: the gap between them is what the loosen factors
         # bought, so both are reported side by side.
         for key, label in labels.items():
-            names.append(f"Stage optimum obj {key} ({label})")
+            names.append(f"Optimum value obj {key} ({label})")
             values.append(metrics.get(f"stage_result_obj_{key}"))
 
         for key, label in labels.items():
-            names.append(f"Result obj {key} ({label})")
+            names.append(f"Final value obj {key} ({label})")
             values.append(metrics.get(f"result_obj_{key}"))
 
         return pd.DataFrame({"Metric": names, "Value": values})
