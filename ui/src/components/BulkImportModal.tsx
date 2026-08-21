@@ -1,4 +1,4 @@
-import { useState, useRef, type ChangeEvent, type JSX } from 'react';
+import { useState, useRef, useEffect, type ChangeEvent, type JSX } from 'react';
 import {
   Box, VStack, HStack, Text, Button, Icon, Badge, Dialog, Portal, Spinner
 } from '@chakra-ui/react';
@@ -39,6 +39,9 @@ export function BulkImportModal(): JSX.Element {
   } = useData();
 
   const fileRef = useRef<HTMLInputElement>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
 
   const handleBatchUpload = async (e: ChangeEvent<HTMLInputElement>): Promise<void> => {
     const files = e.target.files;
@@ -78,6 +81,13 @@ export function BulkImportModal(): JSX.Element {
       }
 
       setStatus(newStatus);
+
+      // Hold the dialog open long enough for the last checklist row to flip to Loaded,
+      // otherwise the confirmation the checklist exists to give is never seen.
+      if (Object.values(newStatus).every(Boolean)) {
+        closeTimer.current = window.setTimeout(() => setOpen(false), 900);
+      }
+
       // Files are routed by filename; nothing recognised means nothing was loaded at all.
       if (importCount === 0) {
         toaster.create({
@@ -111,7 +121,14 @@ export function BulkImportModal(): JSX.Element {
   ];
 
   return (
-    <Dialog.Root open={open} onOpenChange={(e) => setOpen(e.open)}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(e) => {
+        // A pending auto-close must not fire onto a dialog the user just reopened.
+        window.clearTimeout(closeTimer.current);
+        setOpen(e.open);
+      }}
+    >
       <Dialog.Trigger asChild>
         <Button size="sm" colorPalette="blue" variant="solid" disabled={loading}>
           {loading ? (
