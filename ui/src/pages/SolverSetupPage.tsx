@@ -15,17 +15,19 @@ import { usePersistentState } from '@/hooks/usePersistentState';
 import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
 import { ResultPanel } from '@/components/results/ResultPanel';
+import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { toaster } from '@/components/ui/toaster';
-import type { 
-  FastApiErrorResponse, 
-  SolverResponse, 
-  SolveSubmitResponse, 
-  SolveJobStatusResponse 
+import { describeException, readApiError, type ApiFailure } from '@/utils/apiError';
+import { getReadinessIssues, hasBlockingIssues, type ReadinessIssue } from '@/utils/dataReadiness';
+import type {
+  SolverResponse,
+  SolveSubmitResponse,
+  SolveJobStatusResponse
 } from '@/types/solver';
 import type { Class, Discipline, Preference, Professor } from '@/types';
 
-// State survives tab switches but not a reload: a reload is the user's way of starting over,
-// which also means abandoning any job still running on the server.
+// A reload means "start over", so it also drops any job still running on the server.
+// Tab switches, which remount this page, keep their state.
 if (typeof window !== 'undefined') {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
   if (nav?.type === 'reload') {
@@ -153,8 +155,8 @@ export function SolverSetupPage(): JSX.Element {
   const [activeJobId, setActiveJobId] = usePersistentState<string | null>('solver_job_id', null);
   const [jobStatus, setJobStatus] = useState<string>('PENDING');
 
-  // A solve outlives the page, so a job id left in storage means one is still running and the
-  // page must come back up in its loading state rather than looking idle.
+  // A job id left in storage means a solve is still running, so the page must come back up
+  // loading instead of idle.
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       const stored = sessionStorage.getItem('solver_job_id');
@@ -171,7 +173,7 @@ export function SolverSetupPage(): JSX.Element {
   );
   const [showLogs, setShowLogs] = usePersistentState<boolean>('solver_show_logs', false);
 
-  // Tab switches remount the page; these flags keep it from scrolling or re-alerting every time.
+  // Remounting on every tab switch would otherwise re-scroll and re-toast.
   const [scrolledToResult, setScrolledToResult] = usePersistentState<boolean>(
     'solver_scrolled_res',
     false
@@ -198,11 +200,15 @@ export function SolverSetupPage(): JSX.Element {
   const discKeys: string[] = disciplines.map(d => d.Abreviação).filter(Boolean);
   const eligibilityCSV: string = buildEligibilityCSV(eligibility, profKeys, discKeys);
 
+  const readinessIssues: ReadinessIssue[] = getReadinessIssues({
+    professors, disciplines, classes, preferences, eligibility,
+  });
+  const dataIncomplete: boolean = hasBlockingIssues(readinessIssues);
+
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const pendingScrollRef = useRef<boolean>(false);
 
-  // Solves run long enough that users switch away; scrolling a hidden tab does nothing, so the
-  // scroll is deferred until they come back and can actually see the result.
+  // Scrolling a hidden tab does nothing, so defer it until the user comes back.
   const scrollToBottom = (): void => {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
       pendingScrollRef.current = true;
@@ -237,7 +243,16 @@ export function SolverSetupPage(): JSX.Element {
       try {
         const res = await fetch(`${SOLVER_ENDPOINT}/status/${activeJobId}`);
         if (!res.ok) {
-          throw new Error(`Failed to fetch job status (HTTP ${res.status})`);
+          if (res.status === 404) {
+            throw new Error(
+              'This solve is no longer tracked by the API — it expired or the backend '
+              + 'restarted. Run the solver again.'
+            );
+          }
+          const failure: ApiFailure = await readApiError(res);
+          throw new Error(
+            failure.kind === 'validation' ? failure.errors.join('; ') : failure.message
+          );
         }
 
         const data: SolveJobStatusResponse = await res.json();
@@ -250,13 +265,16 @@ export function SolverSetupPage(): JSX.Element {
           setActiveJobId(null);
           setLoading(false);
         } else if (data.status === 'FAILED') {
-          setError(data.error || 'Optimization solver failed.');
+          setError(
+            data.error
+            || 'The solver stopped without producing a solution and reported no reason.'
+          );
           setActiveJobId(null);
           setLoading(false);
         }
       } catch (e: unknown) {
         if (!isSubscribed) return;
-        setError(e instanceof Error ? e.message : String(e));
+        setError(describeException(e));
         setActiveJobId(null);
         setLoading(false);
       }
@@ -282,10 +300,11 @@ export function SolverSetupPage(): JSX.Element {
   useEffect(() => {
     if (validationErrors && validationErrors.length > 0 && !notifiedVal) {
       toaster.create({
-        title: "Validation Failed",
-        description: "Data validation checks failed. Please review the errors below.",
+        title: `Input data rejected (${validationErrors.length} problem(s))`,
+        description: "The API could not use this data. Each problem is listed below the "
+          + "Run button — fix them in the Data Management tabs and run again.",
         type: "error",
-        duration: 5000,
+        duration: 6000,
         closable: true,
       });
       setNotifiedVal(true);
@@ -296,10 +315,10 @@ export function SolverSetupPage(): JSX.Element {
   useEffect(() => {
     if (error && !notifiedErr) {
       toaster.create({
-        title: "System Error",
-        description: "An unexpected error occurred. Please check the diagnostics below.",
+        title: "Solver run failed",
+        description: error,
         type: "error",
-        duration: 5000,
+        duration: 8000,
         closable: true,
       });
       setNotifiedErr(true);
@@ -308,6 +327,18 @@ export function SolverSetupPage(): JSX.Element {
   }, [error, notifiedErr, setNotifiedErr]);
 
   const handleRun = async (): Promise<void> => {
+    if (dataIncomplete) {
+      toaster.create({
+        title: "Input data missing",
+        description: "The solver needs professors, disciplines, classes and eligibility data "
+          + "before it can run. See the details above the Run button.",
+        type: "error",
+        duration: 6000,
+        closable: true,
+      });
+      return;
+    }
+
     setLoading(true);
     setResult(null);
     setError(null);
@@ -345,46 +376,19 @@ export function SolverSetupPage(): JSX.Element {
       });
 
       if (!res.ok) {
-        let errorPayload: FastApiErrorResponse;
-        try {
-          errorPayload = await res.json();
-        } catch {
-          throw new Error(`HTTP ${res.status}: ${res.statusText}`);
-        }
-
-        const detail = errorPayload.detail;
-
-        if (res.status === 422 && detail && typeof detail === 'object' && 'errors' in detail) {
-          setValidationErrors(detail.errors);
+        const failure: ApiFailure = await readApiError(res);
+        if (failure.kind === 'validation') {
+          setValidationErrors(failure.errors);
           setLoading(false);
           return;
         }
-
-        if (res.status === 422 && Array.isArray(detail)) {
-          const pydanticErrors: string[] = detail.map(
-            (err) => `${err.loc.join(" -> ")}: ${err.msg}`
-          );
-          setValidationErrors(pydanticErrors);
-          setLoading(false);
-          return;
-        }
-
-        if (typeof detail === "string") {
-          throw new Error(detail);
-        }
-
-        const fallbackMessage = 
-          detail && typeof detail === 'object' && 'message' in detail
-            ? detail.message 
-            : `An unexpected error occurred (HTTP ${res.status})`;
-
-        throw new Error(fallbackMessage);
+        throw new Error(failure.message);
       }
 
       const data: SolveSubmitResponse = await res.json();
       setActiveJobId(data.job_id);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(describeException(e));
       setLoading(false);
     }
   };
@@ -476,6 +480,8 @@ export function SolverSetupPage(): JSX.Element {
         />
       </Panel>
 
+      <DataReadinessNotice issues={readinessIssues} action="solve" />
+
       <Button
         size="lg"
         width="100%"
@@ -483,6 +489,7 @@ export function SolverSetupPage(): JSX.Element {
         colorPalette="green"
         onClick={handleRun}
         disabled={loading}
+        title={dataIncomplete ? 'Input data is missing — see the list above.' : undefined}
       >
         {loading ? (
           <>

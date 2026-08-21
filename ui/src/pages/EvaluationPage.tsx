@@ -9,13 +9,15 @@ import { usePersistentState } from '@/hooks/usePersistentState';
 import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
 import { toaster } from '@/components/ui/toaster';
-import type { FastApiErrorResponse } from '@/types/solver';
+import { DataReadinessNotice } from '@/components/DataReadinessNotice';
+import { describeException, readApiError, type ApiFailure } from '@/utils/apiError';
+import { getReadinessIssues, hasBlockingIssues, type ReadinessIssue } from '@/utils/dataReadiness';
 import type { EvaluationResponse } from '@/types/solver';
 import { EvaluationResultPanel } from '@/components/results/EvaluationResultPanel';
 import type { Class, Discipline, Preference, Professor } from '@/types';
 
-// Results survive tab switches but not a reload: the uploaded File is gone after one, leaving
-// results that can no longer be traced back to their input.
+// A reload drops the uploaded File, so results kept across it could not be traced back to
+// the input that produced them.
 if (typeof window !== 'undefined') {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
   if (nav?.type === 'reload') {
@@ -68,6 +70,11 @@ export function EvaluationPage() {
   const discKeys = disciplines.map(d => d.Abreviação).filter(Boolean);
   const eligibilityCSV = buildEligibilityCSV(eligibility, profKeys, discKeys);
 
+  const readinessIssues: ReadinessIssue[] = getReadinessIssues({
+    professors, disciplines, classes, preferences, eligibility,
+  });
+  const dataIncomplete: boolean = hasBlockingIssues(readinessIssues);
+
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -87,10 +94,11 @@ export function EvaluationPage() {
   useEffect(() => {
     if (validationErrors && validationErrors.length > 0 && !notifiedVal) {
       toaster.create({
-        title: "Validation Failed",
-        description: "Data validation checks failed. Please review the errors below.",
+        title: `Solution rejected (${validationErrors.length} problem(s))`,
+        description: "The uploaded solution or the base data failed validation. Each problem "
+          + "is listed below.",
         type: "error",
-        duration: 5000,
+        duration: 6000,
         closable: true,
       });
       setNotifiedVal(true);
@@ -101,10 +109,10 @@ export function EvaluationPage() {
   useEffect(() => {
     if (error && !notifiedErr) {
       toaster.create({
-        title: "System Error",
-        description: "An unexpected error occurred. Please check the diagnostics below.",
+        title: "Evaluation failed",
+        description: error,
         type: "error",
-        duration: 5000,
+        duration: 8000,
         closable: true,
       });
       setNotifiedErr(true);
@@ -123,7 +131,20 @@ export function EvaluationPage() {
 
   const handleRun = async () => {
     if (!solutionFile) {
-      setError("Please select a solution CSV file to evaluate.");
+      setError("No solution file selected. Choose the assignment CSV you want to evaluate.");
+      return;
+    }
+
+    if (dataIncomplete) {
+      toaster.create({
+        title: "Input data missing",
+        description: "Evaluation compares the solution against the base data (professors, "
+          + "disciplines, classes, eligibility), which is not loaded yet. See the details "
+          + "above the Evaluate button.",
+        type: "error",
+        duration: 6000,
+        closable: true,
+      });
       return;
     }
 
@@ -159,31 +180,18 @@ export function EvaluationPage() {
       });
 
       if (!res.ok) {
-        let errorPayload: FastApiErrorResponse;
-        try {
-          errorPayload = await res.json();
-        } catch {
-          throw new Error(`HTTP ${res.status}: ${res.statusText}`);
-        }
-
-        const detail = errorPayload.detail;
-        if (res.status === 422 && detail && typeof detail === 'object' && 'errors' in detail) {
-          setValidationErrors(detail.errors);
+        const failure: ApiFailure = await readApiError(res);
+        if (failure.kind === 'validation') {
+          setValidationErrors(failure.errors);
           return;
         }
-        if (res.status === 422 && detail && typeof detail === 'object' && 'details' in detail && typeof detail.details === 'string') {
-          setValidationErrors(detail.details.split("\n"));
-          return;
-        }
-        if (typeof detail === "string") throw new Error(detail);
-        
-        throw new Error(`An unexpected error occurred (HTTP ${res.status})`);
+        throw new Error(failure.message);
       }
 
       const data: EvaluationResponse = await res.json();
       setResult(data);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(describeException(e));
     } finally {
       setLoading(false);
     }
@@ -232,7 +240,23 @@ export function EvaluationPage() {
         )}
       </Box>
 
-      <Button size="lg" width="100%" mb={5} colorPalette="blue" onClick={handleRun} disabled={loading || !solutionFile}>
+      <DataReadinessNotice issues={readinessIssues} action="evaluation" />
+
+      <Button
+        size="lg"
+        width="100%"
+        mb={5}
+        colorPalette="blue"
+        onClick={handleRun}
+        disabled={loading || !solutionFile}
+        title={
+          !solutionFile
+            ? 'Select a solution CSV first.'
+            : dataIncomplete
+              ? 'Input data is missing — see the list above.'
+              : undefined
+        }
+      >
         {loading ? <><Spinner size="sm" /> Evaluating…</> : <><CheckCircle2 size={16} /> Evaluate Solution</>}
       </Button>
 

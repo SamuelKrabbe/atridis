@@ -20,7 +20,9 @@ import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
 import { downloadText, timestamp } from '@/utils/solverResult';
 import { toaster } from '@/components/ui/toaster';
-import type { FastApiErrorResponse } from '@/types/solver';
+import { DataReadinessNotice } from '@/components/DataReadinessNotice';
+import { describeException, readApiError, type ApiFailure } from '@/utils/apiError';
+import { getReadinessIssues, hasBlockingIssues, type ReadinessIssue } from '@/utils/dataReadiness';
 import type { Class, Discipline, Preference, Professor } from '@/types';
 
 type GlobalComparisonRecord = {
@@ -42,8 +44,8 @@ type ComparisonResponse = {
   professors_comparison: Record<string, RowPrimitiveValue>[];
 };
 
-// A reload is treated as a fresh start: the uploaded File objects cannot survive it, so keeping
-// their results around would show a comparison with no way to tell which files produced it.
+// A reload drops the uploaded Files, so results kept across it could not be traced back to
+// the inputs that produced them.
 if (typeof window !== 'undefined') {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
   if (nav?.type === 'reload') {
@@ -68,8 +70,8 @@ function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
   );
 }
 
-// The picker re-delivers files that are still highlighted from a previous pick, so the same
-// file can arrive twice and must be recognised as already selected.
+// The picker re-delivers files still highlighted from an earlier pick, so identity is by
+// name and size rather than by object.
 function fileIdentity(file: File): string {
   return `${file.name}:${file.size}:${file.lastModified}`;
 }
@@ -163,6 +165,11 @@ export function ComparisonPage(): JSX.Element {
   const discKeys: string[] = disciplines.map(d => d.Abreviação).filter(Boolean);
   const eligibilityCSV: string = buildEligibilityCSV(eligibility, profKeys, discKeys);
 
+  const readinessIssues: ReadinessIssue[] = getReadinessIssues({
+    professors, disciplines, classes, preferences, eligibility,
+  });
+  const dataIncomplete: boolean = hasBlockingIssues(readinessIssues);
+
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -182,10 +189,11 @@ export function ComparisonPage(): JSX.Element {
   useEffect(() => {
     if (validationErrors && validationErrors.length > 0 && !notifiedVal) {
       toaster.create({
-        title: "Validation Failed",
-        description: "Data validation checks failed. Please review the errors below.",
+        title: `Comparison rejected (${validationErrors.length} problem(s))`,
+        description: "The uploaded solutions or the base data failed validation. Each problem "
+          + "is listed below.",
         type: "error",
-        duration: 5000,
+        duration: 6000,
         closable: true,
       });
       setNotifiedVal(true);
@@ -196,10 +204,10 @@ export function ComparisonPage(): JSX.Element {
   useEffect(() => {
     if (error && !notifiedErr) {
       toaster.create({
-        title: "System Error",
-        description: "An unexpected error occurred. Please check the diagnostics below.",
+        title: "Comparison failed",
+        description: error,
         type: "error",
-        duration: 5000,
+        duration: 8000,
         closable: true,
       });
       setNotifiedErr(true);
@@ -229,7 +237,22 @@ export function ComparisonPage(): JSX.Element {
 
   const handleRun = async (): Promise<void> => {
     if (solutionFiles.length < 2) {
-      setError("Please select at least 2 solution CSV files to perform a comparison.");
+      setError(
+        `Only ${solutionFiles.length} solution file(s) selected. A comparison needs at least 2.`
+      );
+      return;
+    }
+
+    if (dataIncomplete) {
+      toaster.create({
+        title: "Input data missing",
+        description: "Comparison scores each solution against the base data (professors, "
+          + "disciplines, classes, eligibility), which is not loaded yet. See the details "
+          + "above the Run Comparison button.",
+        type: "error",
+        duration: 6000,
+        closable: true,
+      });
       return;
     }
 
@@ -267,33 +290,25 @@ export function ComparisonPage(): JSX.Element {
       });
 
       if (!res.ok) {
-        let errorPayload: FastApiErrorResponse;
-        try {
-          errorPayload = await res.json();
-        } catch {
-          throw new Error(`HTTP ${res.status}: ${res.statusText}`);
-        }
-
-        const detail = errorPayload.detail;
-        if (res.status === 422 && detail && typeof detail === 'object' && 'errors' in detail) {
-          setValidationErrors(detail.errors);
+        const failure: ApiFailure = await readApiError(res);
+        if (failure.kind === 'validation') {
+          setValidationErrors(failure.errors);
           return;
         }
-        if (typeof detail === "string") throw new Error(detail);
-        throw new Error(`An unexpected error occurred (HTTP ${res.status})`);
+        throw new Error(failure.message);
       }
 
       const data: ComparisonResponse = await res.json();
       setResult(data);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(describeException(e));
     } finally {
       setLoading(false);
     }
   };
 
-  // global_comparison drives the alias order because it is the only table that lists every
-  // solution — professors_comparison omits the ones that failed to evaluate.
+  // Aliases follow global_comparison: it is the only table listing every solution, since
+  // professors_comparison omits the ones that failed.
   const solutionNames: string[] = useMemo(
     () => result?.global_comparison.map(r => r["Solution Name"]) ?? [],
     [result]
@@ -419,6 +434,8 @@ export function ComparisonPage(): JSX.Element {
         )}
       </Box>
 
+      <DataReadinessNotice issues={readinessIssues} action="comparison" />
+
       <Button
         size="lg"
         width="100%"
@@ -426,6 +443,13 @@ export function ComparisonPage(): JSX.Element {
         colorPalette="purple"
         onClick={handleRun}
         disabled={loading || solutionFiles.length < 2}
+        title={
+          solutionFiles.length < 2
+            ? 'Select at least 2 solution CSVs first.'
+            : dataIncomplete
+              ? 'Input data is missing — see the list above.'
+              : undefined
+        }
       >
         {loading ? (
           <><Spinner size="sm" /> Comparing…</>

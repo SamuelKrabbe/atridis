@@ -7,6 +7,29 @@ from fastapi import File, UploadFile
 from src.config import DEFAULTS
 from src.data import Data
 from src.data.loader import DataLoader
+from src.utils.exceptions import DataValidationError
+
+
+def read_uploaded_csv(raw: bytes, label: str, index_col: int | None = None) -> pd.DataFrame:
+    """
+    Parses one uploaded CSV, converting an empty or unreadable upload into a
+    DataValidationError so the caller gets a 422 naming the sheet instead of a 500.
+    """
+    if not raw.strip():
+        raise DataValidationError(
+            [f"No {label} data was sent: the '{label}' file is empty."]
+        )
+
+    try:
+        return pd.read_csv(BytesIO(raw), index_col=index_col)
+    except pd.errors.EmptyDataError as exc:
+        raise DataValidationError(
+            [f"No {label} data was sent: the '{label}' file has no rows."]
+        ) from exc
+    except pd.errors.ParserError as exc:
+        raise DataValidationError(
+            [f"The '{label}' file is not valid CSV: {exc}"]
+        ) from exc
 
 
 async def build_data(
@@ -21,9 +44,8 @@ async def build_data(
     eligibility: UploadFile = File(...),
 ) -> Data:
     """
-    Shared FastAPI dependency for /solve, /evaluate, /compare: reads the 5 base CSV
-    uploads, builds a DataLoader, and returns a validated Data instance. Any
-    DataValidationError raised here is caught by app.py's exception handler.
+    Dependency shared by /solve, /evaluate and /compare: reads the five base CSV uploads and
+    returns a validated Data. Validation errors surface as 422 through app.py's handler.
     """
     profs_bytes: bytes
     discs_bytes: bytes
@@ -49,10 +71,10 @@ async def build_data(
         default_max_DELTA=default_max_DELTA,
         default_max_DR=default_max_DR,
         default_max_PDS=default_max_PDS,
-        profs=pd.read_csv(BytesIO(profs_bytes)),
-        discs=pd.read_csv(BytesIO(discs_bytes)),
-        classes=pd.read_csv(BytesIO(classes_bytes)),
-        prefs=pd.read_csv(BytesIO(prefs_bytes)),
-        eligibility=pd.read_csv(BytesIO(eligibility_bytes), index_col=0),
+        profs=read_uploaded_csv(profs_bytes, "professors"),
+        discs=read_uploaded_csv(discs_bytes, "disciplines"),
+        classes=read_uploaded_csv(classes_bytes, "classes"),
+        prefs=read_uploaded_csv(prefs_bytes, "preferences"),
+        eligibility=read_uploaded_csv(eligibility_bytes, "eligibility", index_col=0),
     )
     return Data(loader)
