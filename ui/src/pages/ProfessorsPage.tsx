@@ -1,8 +1,8 @@
-import { Badge } from '@chakra-ui/react';
 import { useData } from '@/hooks/useData';
 import { PageShell } from '@/components/PageShell';
 import { ImportBar } from '@/components/ImportBar';
 import { DataTable, type Column, type FormField } from '@/components/DataTable';
+import { MonoCell, DotCell } from '@/components/cells';
 import type { Professor } from '@/types';
 
 const COLUMNS: Column<Professor>[] = [
@@ -38,11 +38,11 @@ const DEFAULT_ROW: Partial<Professor> = {
 
 function renderCell(key: string, value: unknown): React.ReactNode {
   if (value === null || value === undefined) return '—';
-  if (key === 'Abreviação') return <Badge colorPalette="blue" variant="subtle" fontFamily="mono">{String(value)}</Badge>;
+  if (key === 'Abreviação') return <MonoCell>{String(value)}</MonoCell>;
   if (key === 'Ativo semestre 1' || key === 'Ativo semestre 2') {
     return value === 1
-      ? <Badge colorPalette="green" variant="subtle">Active</Badge>
-      : <Badge colorPalette="red" variant="subtle">Inactive</Badge>;
+      ? <DotCell color="green.500" label="Yes" />
+      : <DotCell color="fg.subtle" label="No" />;
   }
   return String(value);
 }

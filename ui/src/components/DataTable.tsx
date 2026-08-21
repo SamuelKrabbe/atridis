@@ -1,9 +1,17 @@
-import { useState, type JSX, type ReactNode } from 'react';
+import { useState, useRef, useEffect, type JSX, type ReactNode } from 'react';
 import {
   Box, HStack, Input, InputGroup, Table, Button, Text,
   IconButton, Flex, Badge, Icon, Separator,
 } from '@chakra-ui/react';
-import { Search, Plus, Trash2, X, Table as TableIcon } from 'lucide-react';
+import { Search, Plus, Trash2, X, Table as TableIcon, CornerDownLeft } from 'lucide-react';
+
+/**
+ * The API reports validation failures by CSV line, counting the header as line 1
+ * (see `Validator._validate_*`, which formats `idx + 2`). Rows are held in import
+ * order, so a row's line number is its unfiltered index plus two.
+ */
+const CSV_LINE_OFFSET = 2;
+const HIGHLIGHT_MS = 2500;
 
 export interface Column<T> {
   key: keyof T | string;
@@ -12,6 +20,7 @@ export interface Column<T> {
   group?: string;
   primary?: boolean;
   width?: string;
+  align?: 'left' | 'right';
 }
 
 interface HeaderGroup {
@@ -67,6 +76,16 @@ export function DataTable<T extends Record<string, unknown>>({
   const [search, setSearch] = useState<string>('');
   const [showForm, setShowForm] = useState<boolean>(false);
   const [newRow, setNewRow] = useState<Record<string, unknown>>({ ...defaultNewRow });
+  const [lineQuery, setLineQuery] = useState<string>('');
+  const [lineError, setLineError] = useState<string>('');
+  const [highlighted, setHighlighted] = useState<number | null>(null);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const highlightTimer = useRef<number | undefined>(undefined);
+  // A jump while a search is active has to wait for the cleared filter to render the row.
+  const pendingLine = useRef<number | null>(null);
+
+  useEffect(() => () => window.clearTimeout(highlightTimer.current), []);
 
   const filtered = data.filter((row: T) =>
     columns.some((col: Column<T>) => {
@@ -85,6 +104,44 @@ export function DataTable<T extends Record<string, unknown>>({
   };
 
   const realIndex = (filteredIdx: number): number => data.indexOf(filtered[filteredIdx]);
+
+  const scrollToLine = (line: number): void => {
+    const row = scrollRef.current?.querySelector(`[data-csv-line="${line}"]`);
+    row?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setHighlighted(line);
+    window.clearTimeout(highlightTimer.current);
+    highlightTimer.current = window.setTimeout(() => setHighlighted(null), HIGHLIGHT_MS);
+  };
+
+  useEffect(() => {
+    if (pendingLine.current === null) return;
+    const line = pendingLine.current;
+    pendingLine.current = null;
+    scrollToLine(line);
+  });
+
+  const handleGoToLine = (): void => {
+    const line = Number(lineQuery);
+    const lastLine = data.length + CSV_LINE_OFFSET - 1;
+
+    if (!Number.isInteger(line) || line < CSV_LINE_OFFSET) {
+      setLineError(`Line 1 is the CSV header. Enter ${CSV_LINE_OFFSET}–${lastLine}.`);
+      return;
+    }
+    if (line > lastLine) {
+      setLineError(`This file ends at line ${lastLine}.`);
+      return;
+    }
+
+    setLineError('');
+    // Clearing the search first guarantees the target row exists in the rendered body.
+    if (search) {
+      setSearch('');
+      pendingLine.current = line;
+    } else {
+      scrollToLine(line);
+    }
+  };
 
   const hasGroups: boolean = columns.some((c: Column<T>) => Boolean(c.group));
   const headerGroups: HeaderGroup[] = buildHeaderGroups(columns);
@@ -119,7 +176,41 @@ export function DataTable<T extends Record<string, unknown>>({
           </Badge>
         </HStack>
 
-        <HStack gap={2.5}>
+        <HStack gap={2.5} align="start">
+          <Box>
+            <InputGroup
+              w="170px"
+              startElement={
+                <Text fontSize="xs" fontFamily="mono" color="fg.muted">L</Text>
+              }
+              endElement={
+                <Icon
+                  as={CornerDownLeft}
+                  boxSize={3.5}
+                  color={lineQuery ? 'blue.500' : 'fg.subtle'}
+                />
+              }
+            >
+              <Input
+                size="sm"
+                type="number"
+                placeholder="Go to line"
+                value={lineQuery}
+                bg="bg.panel"
+                borderColor={lineError ? 'red.500' : undefined}
+                aria-label="Go to CSV line"
+                aria-invalid={Boolean(lineError)}
+                onChange={(e) => { setLineQuery(e.target.value); setLineError(''); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleGoToLine(); }}
+              />
+            </InputGroup>
+            {lineError && (
+              <Text fontSize="xs" color="red.500" mt={1} maxW="220px">
+                {lineError}
+              </Text>
+            )}
+          </Box>
+
           <InputGroup
             maxW="260px"
             startElement={<Icon as={Search} boxSize={3.5} color="fg.muted" />}
@@ -225,15 +316,37 @@ export function DataTable<T extends Record<string, unknown>>({
         </Box>
       )}
 
-      <Box overflowX="auto" maxH={maxHeight}>
-        <Table.Root size="sm" striped>
+      <Box overflowX="auto" maxH={maxHeight} ref={scrollRef}>
+        {/* No zebra striping: the stripe tone sits close to the badge fills used in cells, which
+            costs the badges their contrast. Row dividers plus a hover tint separate rows instead. */}
+        <Table.Root size="sm">
           <Table.Header>
             <Table.Row bg="bg.subtle">
+              <Table.ColumnHeader
+                width="56px"
+                textAlign="right"
+                fontSize="xs"
+                fontFamily="mono"
+                textTransform="uppercase"
+                letterSpacing="wide"
+                color="fg.muted"
+                h={HEADER_ROW_HEIGHT}
+                px={3}
+                position="sticky"
+                top={0}
+                zIndex={3}
+                bg="bg.subtle"
+                borderBottomWidth={hasGroups ? '1px' : '2px'}
+                borderColor={hasGroups ? 'border' : 'border.emphasized'}
+                title="CSV line number, matching the line the API reports in errors"
+              >
+                Line
+              </Table.ColumnHeader>
               {headerGroups.map((g: HeaderGroup, idx: number) => (
                 <Table.ColumnHeader
                   key={`${g.label}-${idx}`}
                   colSpan={g.span}
-                  textAlign={g.span > 1 ? 'center' : 'left'}
+                  textAlign={g.span > 1 ? 'center' : (!hasGroups && columns[idx]?.align) || 'left'}
                   fontSize="xs"
                   fontFamily="mono"
                   textTransform="uppercase"
@@ -246,6 +359,8 @@ export function DataTable<T extends Record<string, unknown>>({
                   top={0}
                   zIndex={3}
                   bg="bg.subtle"
+                  borderBottomWidth={hasGroups ? '1px' : '2px'}
+                  borderColor={hasGroups ? 'border' : 'border.emphasized'}
                 >
                   {g.label}
                 </Table.ColumnHeader>
@@ -257,15 +372,27 @@ export function DataTable<T extends Record<string, unknown>>({
                 top={0}
                 zIndex={3}
                 bg="bg.subtle"
+                borderBottomWidth={hasGroups ? '1px' : '2px'}
+                borderColor={hasGroups ? 'border' : 'border.emphasized'}
               />
             </Table.Row>
             {hasGroups && (
               <Table.Row bg="bg.subtle">
+                <Table.ColumnHeader
+                  width="56px"
+                  px={3}
+                  position="sticky"
+                  top={HEADER_ROW_HEIGHT}
+                  zIndex={2}
+                  bg="bg.subtle"
+                  borderBottomWidth="2px"
+                  borderColor="border.emphasized"
+                />
                 {columns.map((c: Column<T>, idx: number) => (
                   <Table.ColumnHeader
                     key={String(c.key)}
                     width={c.width}
-                    textAlign={c.group ? 'center' : 'left'}
+                    textAlign={c.group ? 'center' : c.align ?? 'left'}
                     fontSize="xs"
                     fontFamily="mono"
                     textTransform="uppercase"
@@ -278,6 +405,8 @@ export function DataTable<T extends Record<string, unknown>>({
                     top={HEADER_ROW_HEIGHT}
                     zIndex={2}
                     bg="bg.subtle"
+                    borderBottomWidth="2px"
+                    borderColor="border.emphasized"
                   >
                     {c.group ? c.label : ''}
                   </Table.ColumnHeader>
@@ -289,6 +418,8 @@ export function DataTable<T extends Record<string, unknown>>({
                   top={HEADER_ROW_HEIGHT}
                   zIndex={2}
                   bg="bg.subtle"
+                  borderBottomWidth="2px"
+                  borderColor="border.emphasized"
                 />
               </Table.Row>
             )}
@@ -297,7 +428,7 @@ export function DataTable<T extends Record<string, unknown>>({
             {filtered.length === 0 ? (
               <Table.Row>
                 <Table.Cell
-                  colSpan={columns.length + 1}
+                  colSpan={columns.length + 2}
                   textAlign="center"
                   py={12}
                   color="fg.muted"
@@ -307,37 +438,70 @@ export function DataTable<T extends Record<string, unknown>>({
                 </Table.Cell>
               </Table.Row>
             ) : (
-              filtered.map((row: T, i: number) => (
-                <Table.Row key={i}>
+              filtered.map((row: T, i: number) => {
+                const csvLine = realIndex(i) + CSV_LINE_OFFSET;
+                const isHighlighted = highlighted === csvLine;
+                return (
+                <Table.Row
+                  key={i}
+                  data-csv-line={csvLine}
+                  bg={isHighlighted ? 'blue.subtle' : undefined}
+                  _hover={{ bg: isHighlighted ? 'blue.subtle' : 'bg.subtle', '& .row-delete': { opacity: 1 } }}
+                  _focusWithin={{ '& .row-delete': { opacity: 1 } }}
+                  transition="background 0.12s ease"
+                >
+                  <Table.Cell
+                    px={3}
+                    py={1.5}
+                    textAlign="right"
+                    fontFamily="mono"
+                    fontSize="xs"
+                    color={isHighlighted ? 'blue.fg' : 'fg.subtle'}
+                    fontVariantNumeric="tabular-nums"
+                  >
+                    {csvLine}
+                  </Table.Cell>
                   {columns.map((c: Column<T>, idx: number) => (
                     <Table.Cell
                       key={String(c.key)}
                       fontWeight={c.primary ? '600' : 'normal'}
-                      color={c.primary ? 'fg' : 'fg.muted'}
+                      color="fg"
                       fontFamily={c.key === 'Abreviação' ? 'mono' : 'inherit'}
                       fontSize="sm"
+                      py={1.5}
+                      textAlign={c.align ?? 'left'}
+                      fontVariantNumeric={c.align === 'right' ? 'tabular-nums' : undefined}
                       px={idx === 0 ? 5 : 3}
                     >
                       {renderCell
                         ? renderCell(String(c.key), row[c.key as string], row)
                         : row[c.key as string] !== null && row[c.key as string] !== undefined
                         ? String(row[c.key as string])
-                        : <Text as="span" color="border.emphasized">—</Text>}
+                        : <Text as="span" color="fg.subtle">—</Text>}
                     </Table.Cell>
                   ))}
-                  <Table.Cell textAlign="right" px={5}>
+                  <Table.Cell textAlign="right" px={5} py={1.5}>
                     <IconButton
+                      className="row-delete"
                       size="xs"
                       variant="ghost"
-                      aria-label="Delete Record"
-                      colorPalette="red"
+                      // The button's own min height, not the cell padding, sets the row height.
+                      boxSize="22px"
+                      minW="22px"
+                      aria-label={`Delete record on CSV line ${csvLine}`}
+                      color="fg.muted"
+                      opacity={0}
+                      transition="opacity 0.12s ease, color 0.12s ease"
+                      _hover={{ color: 'red.500', bg: 'red.subtle' }}
+                      _focusVisible={{ opacity: 1 }}
                       onClick={() => onDelete(realIndex(i))}
                     >
                       <Icon as={Trash2} boxSize={3.5} />
                     </IconButton>
                   </Table.Cell>
                 </Table.Row>
-              ))
+                );
+              })
             )}
           </Table.Body>
         </Table.Root>

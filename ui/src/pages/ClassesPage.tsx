@@ -1,31 +1,30 @@
-import { Badge, HStack, Text } from '@chakra-ui/react';
+import { HStack, Text } from '@chakra-ui/react';
 import { useData } from '@/hooks/useData';
 import { PageShell } from '@/components/PageShell';
 import { ImportBar } from '@/components/ImportBar';
 import { DataTable, type Column, type FormField } from '@/components/DataTable';
+import { MonoCell, DotCell, ChipCell } from '@/components/cells';
 import type { Class } from '@/types';
 
 const COLUMNS: Column<Class>[] = [
   { key: 'Semestre', label: 'Semester', width: '60px' },
   { key: 'Disciplina', label: 'Discipline', primary: true },
-  { key: 'Turma', label: 'Class Number', width: '70px' },
+  { key: 'Turma', label: 'Class Number', width: '110px', align: 'right' },
   { key: 'Turno', label: 'Shift', width: '90px' },
   { key: 'Cursos', label: 'Courses' },
   { key: 'Professor pré-atribuído', label: 'Preassigned' },
 ];
 
 const SHIFT_LABEL: Record<string, string> = { M: 'Morning', V: 'Evening', N: 'Night' };
-const SHIFT_COLOR: Record<string, string> = { M: 'yellow', V: 'orange', N: 'blue' };
+const SHIFT_DOT: Record<string, string> = { M: 'yellow.solid', V: 'orange.solid', N: 'blue.solid' };
 
-function CourseTags({ value }: { value: string }) {
+function CourseList({ value }: { value: string }) {
   const parts = value.split('+').filter(Boolean);
   const visible = parts.slice(0, 3);
   const rest = parts.length - 3;
   return (
-    <HStack gap={1} flexWrap="wrap">
-      {visible.map(p => (
-        <Badge key={p} size="sm" variant="outline" colorPalette="gray" fontFamily="mono" fontSize="xs">{p}</Badge>
-      ))}
+    <HStack gap={2} flexWrap="wrap">
+      <MonoCell>{visible.join(' ')}</MonoCell>
       {rest > 0 && <Text fontSize="xs" color="fg.muted">+{rest}</Text>}
     </HStack>
   );
@@ -33,14 +32,15 @@ function CourseTags({ value }: { value: string }) {
 
 function renderCell(key: string, value: unknown): React.ReactNode {
   if (value === null || value === undefined) return '—';
-  if (key === 'Disciplina') return <Badge colorPalette="purple" variant="subtle" fontFamily="mono">{String(value)}</Badge>;
-  if (key === 'Semestre') return <Badge colorPalette="gray" variant="subtle" fontFamily="mono">S{Number(value)}</Badge>;
+  if (key === 'Disciplina') return <MonoCell>{String(value)}</MonoCell>;
+  if (key === 'Semestre') return <MonoCell>S{Number(value)}</MonoCell>;
   if (key === 'Turno') {
     const v = String(value);
-    return <Badge colorPalette={SHIFT_COLOR[v] || 'gray'} variant="subtle">{SHIFT_LABEL[v] || v}</Badge>;
+    return <DotCell color={SHIFT_DOT[v] ?? 'fg.muted'} label={SHIFT_LABEL[v] ?? v} />;
   }
-  if (key === 'Professor pré-atribuído') return <Badge colorPalette="green" variant="subtle" fontFamily="mono">{String(value)}</Badge>;
-  if (key === 'Cursos') return <CourseTags value={String(value)} />;
+  // Preassignment is the exception in this column — most classes are free for the solver.
+  if (key === 'Professor pré-atribuído') return <ChipCell>{String(value)}</ChipCell>;
+  if (key === 'Cursos') return <CourseList value={String(value)} />;
   return String(value);
 }
 

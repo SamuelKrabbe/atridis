@@ -1,15 +1,16 @@
-import { Badge, HStack, Text } from '@chakra-ui/react';
+import { HStack, Text } from '@chakra-ui/react';
 import { useData } from '@/hooks/useData';
 import { PageShell } from '@/components/PageShell';
 import { ImportBar } from '@/components/ImportBar';
 import { DataTable, type Column, type FormField } from '@/components/DataTable';
+import { MonoCell } from '@/components/cells';
 import type { Preference } from '@/types';
 
 const COLUMNS: Column<Preference>[] = [
   { key: 'Professor', label: 'Professor', primary: true },
   { key: 'Semestre', label: 'Semester', width: '70px' },
   { key: 'Disciplina', label: 'Discipline' },
-  { key: 'Turma', label: 'Class Number', width: '70px' },
+  { key: 'Turma', label: 'Class Number', width: '110px', align: 'right' },
   { key: 'Preferência', label: 'Preference', width: '130px' },
 ];
 
@@ -28,9 +29,9 @@ function PrefBar({ value }: { value: number }) {
 
 function renderCell(key: string, value: unknown): React.ReactNode {
   if (value === null || value === undefined) return '—';
-  if (key === 'Professor') return <Badge colorPalette="blue" variant="subtle" fontFamily="mono">{String(value)}</Badge>;
-  if (key === 'Disciplina') return <Badge colorPalette="purple" variant="subtle" fontFamily="mono">{String(value)}</Badge>;
-  if (key === 'Semestre') return <Badge colorPalette="gray" variant="subtle" fontFamily="mono">S{Number(value)}</Badge>;
+  if (key === 'Professor') return <MonoCell>{String(value)}</MonoCell>;
+  if (key === 'Disciplina') return <MonoCell>{String(value)}</MonoCell>;
+  if (key === 'Semestre') return <MonoCell>S{Number(value)}</MonoCell>;
   if (key === 'Preferência') return <PrefBar value={Number(value)} />;
   return String(value);
 }
