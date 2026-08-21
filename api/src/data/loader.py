@@ -21,6 +21,13 @@ class IDataLoader(Protocol):
     semesters: list[int]
 
 class DataLoader:
+    """
+    Holds the five input sheets as DataFrames and runs DataValidator over them.
+
+    Callers either build it from DataFrames (the API path, which reads uploads) or from a
+    directory of CSVs (from_csvs, the CLI path).
+    """
+
     def __init__(
         self,
         default_max_TO: float,
@@ -105,12 +112,11 @@ class DataLoader:
 
     def _rename_columns_by_position(self) -> None:
         """
-        Renames each schema-driven sheet's columns to their canonical Constants labels
-        by POSITION, not by matching header text -- a typo'd/reworded header in the
-        source file no longer breaks parsing. Only runs once validate_structure() has
-        confirmed the column count matches, so every position below is guaranteed to
-        exist. Eligibility is left untouched: its columns are discipline aliases (data,
-        not schema), matched by name elsewhere.
+        Renames columns to the canonical Constants labels by position, never by header text,
+        so a typo or a reworded header in the source spreadsheet is harmless.
+
+        Safe to index blindly: validate_structure() has already checked the column counts.
+        Eligibility is skipped because its columns are discipline aliases, that is data.
         """
         self.discs.columns = [Constants.DISC_NAME, Constants.DISC_ALIAS, Constants.DISC_H]
 
@@ -138,6 +144,10 @@ class DataLoader:
         default_max_DELTA: float,
         default_max_DR: int
     ) -> None:
+        """
+        Fills blanks. The three per-professor caps fall back to the run-wide defaults, so an
+        empty cell means "use the default", not zero. Everywhere else blank means zero.
+        """
         for attr in ["discs", "classes", "prefs"]:
             setattr(self, attr, getattr(self, attr).fillna(0))
 

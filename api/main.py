@@ -17,6 +17,11 @@ DATA_DIR: Path = BASE_DIR / "data" / "raw"
 SOLUTIONS_DIR: Path = BASE_DIR / "data" / "solutions"
 
 def main():
+    """
+    CLI entry point: solves the instance in data/raw, writes the assignment to
+    data/solutions and, when data/raw also holds a viable_solution CSV, benchmarks the new
+    solution against it.
+    """
     parser: Parser = Parser(DEFAULTS)
     args: Namespace = parser.parse_args()
 
@@ -58,7 +63,6 @@ def main():
         exporter = SolutionExporter(logger)
         exporter.export_to_csv(latest_solution)
 
-        # Evaluate original vs. latest solution
         solutions_to_compare: dict[str, pd.DataFrame] = {}
 
         if viable_solution is not None:

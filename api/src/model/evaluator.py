@@ -14,10 +14,11 @@ from src.utils.logger import ExecutionLogger
 
 class SolutionEvaluator:
     """
-    Scores an externally supplied solution on the same objectives the solver optimizes,
-    without letting CP-SAT choose any assignment itself -- this makes results directly
-    comparable to the solver's own output (e.g. "original spreadsheet solution" vs.
-    "freshly generated solution").
+    Scores a solution produced elsewhere (typically the coordination's own spreadsheet) on
+    the same four objectives the solver optimizes.
+
+    CP-SAT chooses nothing here: every x_cp is fixed to the given assignment, so the numbers
+    are directly comparable with a generated solution.
     """
 
     def __init__(self, data: Data, logger: ExecutionLogger) -> None:
@@ -28,9 +29,11 @@ class SolutionEvaluator:
 
     def evaluate_solution(self, solution: pd.DataFrame) -> dict[str, Any]:
         """
-        Builds a fresh TCCModel, rejects the solution outright if it breaks any hard
-        constraint (via SolutionChecker), then fixes every x_cp to match it and solves once
-        so the objective values can be read straight off the solver instead of recomputed by hand.
+        Checks the solution against R1-R10, fixes every x_cp to it, and solves once.
+
+        Solving a fully fixed model is just constraint propagation, so the objective values
+        come from the same expressions the solver optimizes rather than a parallel
+        hand-written computation that could drift from the model.
         """
         start_time = time.perf_counter()
         self.logger.header("Evaluating External Solution")
@@ -105,9 +108,10 @@ class SolutionEvaluator:
 
     def compare_solutions(self, solutions: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
         """
-        Runs evaluate_solution() for each named solution and assembles a side-by-side
-        comparison. A single solution failing (e.g. infeasible) is recorded as "FAILED" and
-        excluded from the professor-level table rather than aborting the whole comparison.
+        Evaluates each named solution and assembles the two comparison tables.
+
+        A solution that fails (violates a hard rule, say) is marked "FAILED" and left out of
+        the per-professor table, so one bad file does not sink the whole benchmark.
         """
         if len(solutions) < 2:
             raise DataValidationError(["At least two solutions must be provided for comparison."])
@@ -125,6 +129,8 @@ class SolutionEvaluator:
                 assert eval_model is not None
                 solver = eval_model.solver
 
+                # W_max/W_min/N_max/N_min are absent when the instance has no valid
+                # professors; the comparison still reports the objectives.
                 try:
                     scale = eval_model.SCALE
                     W_max: float | None = round(solver.value(eval_model.W_max) / scale, 2)

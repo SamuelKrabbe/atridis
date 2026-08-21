@@ -6,17 +6,18 @@ from src.data.constants import Constants
 
 def parse_solution_row(data: Data, row: pd.Series) -> tuple[int, int]:
     """
-    Parses one row of an externally supplied solution CSV into a (class_id, prof_id) pair.
-    Shared by SolutionChecker and SolutionEvaluator so both reject malformed rows the same way.
-    Columns are read by position (see Constants.SOLUTION_*_IDX), not by header text, so a
-    typo'd/reworded header in the source file doesn't break parsing.
-    Raises IndexError for a row with too few columns, KeyError for unrecognized aliases,
-    ValueError for non-numeric Turma/Semestre.
+    Reads one row of a solution CSV as a (class_id, prof_id) pair.
+
+    Columns are taken by position (Constants.SOLUTION_*_IDX), not by header text. Shared by
+    SolutionChecker and SolutionEvaluator so both reject the same rows.
+
+    Raises IndexError (row too short), KeyError (unknown alias) or ValueError (non-numeric
+    Turma/Semestre).
     """
     prof_id: int = data.prof_to_id[str(row.iloc[Constants.SOLUTION_PROF_ASSIGNED_IDX]).strip()]
     disc_id: int = data.disc_to_id[str(row.iloc[Constants.SOLUTION_DISC_IDX]).strip()]
-    # float() first so pandas' float-casting of int columns (e.g. "1.0" from an
-    # NaN-containing column) parses the same as a plain "1".
+    # via float() because pandas turns an int column containing blanks into floats, so the
+    # same class number can arrive as "1" or "1.0".
     class_num: int = int(float(str(row.iloc[Constants.SOLUTION_CLASS_NUM_IDX]).strip()))
     semester: int = int(float(str(row.iloc[Constants.SOLUTION_SEM_IDX]).strip()))
     class_id: int = data.class_to_id[(class_num, disc_id, semester)]
@@ -24,11 +25,11 @@ def parse_solution_row(data: Data, row: pd.Series) -> tuple[int, int]:
 
 class SolutionChecker:
     """
-    Checks a solution (class -> professor assignment) against constraints
-    R1-R10 of TCCModel, without invoking CP-SAT. Since the solution is
-    already a fixed assignment, every constraint can be recomputed directly
-    from the data -- this allows reporting ALL violations at once, with
-    detail on which constraint was broken and by how much.
+    Checks a finished assignment against R1-R10 without CP-SAT.
+
+    The assignment is fixed, so each rule is recomputed arithmetically. That is what lets
+    the report list every violation at once, with the offending value, instead of the single
+    "INFEASIBLE" a solver would return.
     """
 
     def __init__(self, data: Data) -> None:
@@ -56,7 +57,7 @@ class SolutionChecker:
 
             assignment[class_id] = prof_id
 
-        # R1: every class must be assigned to exactly one professor
+        # (R1) every class assigned exactly once; duplicates were already caught above
         for class_id in data.classes.index:
             if class_id not in assignment:
                 class_num, disc_id, semester = data.id_to_class[class_id]
@@ -65,7 +66,7 @@ class SolutionChecker:
                     f"{semester}) was not assigned to any professor."
                 )
 
-        # R2: professor must be eligible (W_cp > 0) for the class
+        # (R2) the pair must carry a positive weight
         for class_id, prof_id in assignment.items():
             if data.W_cp.get((class_id, prof_id), 0) <= Constants.WEIGHT_ZERO:
                 class_num, disc_id, semester = data.id_to_class[class_id]
@@ -74,7 +75,8 @@ class SolutionChecker:
                     f"class '{class_num}' ({data.id_to_disc[disc_id]}, semester {semester})."
                 )
 
-        # Preassignment defined in the Classes sheet
+        # Preassignments are not a numbered rule: they enter the model through W_cp, so a
+        # solution built elsewhere has to be checked against the Classes sheet directly.
         for class_id in data.classes.index:
             preassigned = data.classes.loc[class_id, Constants.CLASS_PREASSIGNED]
             if pd.isna(preassigned) or str(preassigned).strip() in ("0", "0.0", ""):

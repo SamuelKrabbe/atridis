@@ -10,7 +10,11 @@ from src.utils.exceptions import DataValidationError
 
 class Data:
     """
-    Loads raw scheduling data and derives all indexes and parameters used by the solver.
+    Turns the validated CSVs into the indexes and parameters of the mathematical model.
+
+    Everything downstream addresses professors, disciplines and classes by integer id; the
+    string aliases from the CSVs only survive in the id<->alias maps built here. The model
+    parameters (A_ps, STL_min_ps, H_d, E_pd, W_cp, ...) keep the names used in the thesis.
     """
 
     def __init__(self, loader: IDataLoader) -> None:
@@ -30,9 +34,11 @@ class Data:
 
     def _build_indexes(self) -> None:
         """
-        Builds id<->alias lookup tables for profs, discs, 
-        and classes, plus the professor preference map.
-        Guaranteed to run safely because DataValidator has already cleaned and verified the data.
+        Builds the id<->alias maps for professors, disciplines and classes, plus the
+        preassignment and preference lookups.
+
+        A class is identified by the triple (class number, discipline id, semester). No
+        defensive lookups here: DataValidator already checked the referenced aliases exist.
         """
         loader: IDataLoader = self._loader
 
@@ -94,8 +100,7 @@ class Data:
 
     def _build_params(self) -> None:
         """
-        Derives all solver parameters (capacities, loads, eligibility, assignment weights) 
-        from the raw data and indexes.
+        Derives the model parameters. Comments below use the thesis notation.
         """
 
         loader: IDataLoader = self._loader
@@ -182,7 +187,7 @@ class Data:
         semester: int
         disc_id: int
 
-        # Lookup dictionary for classes' discipline and semester
+        # class id -> (discipline alias, semester)
         class_metadata: dict[int, tuple[str, int]] = {
             class_id: (
                 self.id_to_disc[self.id_to_class[class_id][1]],
@@ -191,18 +196,22 @@ class Data:
             for class_id in loader.classes.index
         }
 
-        # Lookup dictionary for classes of the same discipline and semester
+        # (discipline alias, semester) -> sibling classes, used for the nudge below
         class_id_groups: dict[tuple[str, int], list] = defaultdict(list)
         for class_id in loader.classes.index:
             disc_name, semester = class_metadata[class_id]
             class_id_groups[(disc_name, semester)].append(class_id)
 
-        # Priority ladder for each (class, professor) pair: activity is a hard gate (an
-        # inactive professor can never be assigned, full stop); preassignment then overrides
-        # everything else, since it's a commitment made outside the model; an explicit
-        # preference comes next; a softer nudge favors professors who preferred a sibling
-        # class of the same discipline/semester (they're already willing to teach that slot);
-        # plain eligibility is the fallback when no preference signal exists at all.
+        # W_cp, the weight of assigning class c to professor p, decided by the first rule
+        # that applies:
+        #   1. p inactive in the class semester            -> 0 (hard gate)
+        #   2. class preassigned                           -> 10 to that p, 0 to everyone else
+        #   3. p stated a preference for this class        -> that preference, at least 2
+        #   4. p preferred a sibling class of the same
+        #      discipline and semester                     -> 2 (already willing to teach it)
+        #   5. otherwise                                   -> E_pd (1 if eligible, else 0)
+        # Weight 0 means "cannot be assigned": TCCModel never creates x_cp for such pairs,
+        # which is how R2 is enforced.
         for prof_id in loader.profs.index:
             for class_id in loader.classes.index:
 
@@ -219,8 +228,8 @@ class Data:
                         weight = Constants.WEIGHT_ZERO
 
                 elif pref > 0:
-                    # Floored at WEIGHT_MIN_PREF so an explicit preference always outweighs
-                    # the sibling-class nudge below.
+                    # Floor at WEIGHT_MIN_PREF so a stated preference is never worth less
+                    # than the sibling-class nudge in the branch below.
                     weight = max(pref, Constants.WEIGHT_MIN_PREF)
 
                 else:
@@ -241,8 +250,10 @@ class Data:
 
     def _run_logical_validation(self) -> None:
         """
-        Runs validation checks (V1-V6) on the built parameters
-        to catch infeasible or contradictory input data early.
+        Runs checks V1-V6 on the derived parameters.
+
+        These catch input that is provably unsolvable before CP-SAT is even built, so the
+        user gets a specific message instead of a bare INFEASIBLE.
         """
 
         loader: IDataLoader = self._loader
@@ -328,13 +339,9 @@ class Data:
                         f"for them in this semester ({total_possible_STL} hrs)."
                     )
 
-        # (V6) Preassignment vs. Semester Activity Conflict
-        # A preassigned class is exclusive to its assigned professor (W_cp is zero for
-        # everyone else, regardless of their own eligibility or activity) -- so if that
-        # professor is marked inactive in the class's semester, the class becomes
-        # unassignable to anyone. V3 would eventually catch that as "no eligible professor",
-        # but this check names the actual conflict directly instead of leaving it to be
-        # inferred from a generic unassignability error.
+        # (V6) a preassigned class is exclusive to its professor (W_cp = 0 for everyone
+        # else), so if that professor is inactive in the semester nobody can take the class.
+        # V3 catches it too, but only as a generic "no eligible professor".
         for class_id, prof_id in self.preassigned.items():
             semester = self.s_c[class_id]
             if not self.A_ps.get((prof_id, semester), 0):

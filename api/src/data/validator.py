@@ -11,16 +11,23 @@ if TYPE_CHECKING:
     from src.data.loader import IDataLoader
 
 class DataValidator:
+    """
+    Structural and referential checks on the raw sheets, run by DataLoader before any value
+    is used. Errors are collected instead of raised one by one, so the user sees every
+    problem in a single report (V1-V6, which need derived parameters, live in Data).
+    """
+
     def __init__(self, loader: "IDataLoader") -> None:
         self.loader: IDataLoader = loader
         self.errors: list[str] = []
 
     def validate_structure(self) -> None:
         """
-        Verifies each schema-driven sheet has exactly the expected number of columns,
-        before any column is addressed by position (see DataLoader._rename_columns_by_position).
-        Column TEXT is intentionally not checked here -- a header typo/rewording no
-        longer breaks parsing, only a missing/extra column does.
+        Checks the column count of each schema-driven sheet.
+
+        Must run before DataLoader._rename_columns_by_position(), which addresses columns by
+        position. Header text is deliberately not checked: a typo or a reworded header is
+        harmless, only a missing or extra column is not.
         """
         n_sem: int = len(self.loader.semesters)
         expected: list[tuple[str, pd.DataFrame, int]] = [
@@ -48,23 +55,18 @@ class DataValidator:
             raise DataValidationError(self.errors)
 
     def validate(self) -> None:
-        """Runs the complete suite of schema, data type, and referential checks."""
+        """Runs every cell, row and cross-sheet check, reporting all failures at once."""
 
         self._validate_unique_headers(self.loader.eligibility, "Eligibility")
 
-        # Fail fast if eligibility headers are duplicate
+        # Duplicate discipline columns would make the later matrix checks ambiguous, so this
+        # one failure stops the run instead of joining the report.
         if self.errors:
             raise DataValidationError(self.errors)
 
-        # Missing Required Cells & Invalid Types Check
         self._validate_data_schema()
-
-        # Row Integrity & Duplicate Rows within Spreadsheets
         self._validate_table_row_uniqueness()
-
-        # Referential Integrity (Cross-spreadsheet links)
         self._validate_referential_integrity()
-
         self._validate_eligibility_matrix()
 
         if self.errors:
@@ -125,6 +127,7 @@ class DataValidator:
                     return False
             return False
 
+        # (sheet name, frame, columns that must be filled, integer columns, numeric columns)
         schema_rules: list[tuple[str, pd.DataFrame, list[str], list[str], list[str]]] = [
             (
                 "Professors",
@@ -176,6 +179,8 @@ class DataValidator:
                 idx: int
                 val: Any
                 for idx, val in enumerate(df[col]):
+                    # +2: the CSV header occupies line 1 and pandas indexes from 0, so error
+                    # messages point at the line the user sees in the spreadsheet.
                     line_num: int = idx + 2
 
                     if is_empty(val):
@@ -241,10 +246,7 @@ class DataValidator:
         )
 
     def _validate_referential_integrity(self) -> None:
-        """
-        Validates foreign key constraints between different sheets 
-        (e.g., Classes referencing Disciplines).
-        """
+        """Checks that aliases used in Classes and Preferences exist in their own sheets."""
 
         valid_profs: set[str] = set(self.loader.profs[Constants.PROF_ALIAS].dropna().astype(str))
         valid_discs: set[str] = set(self.loader.discs[Constants.DISC_ALIAS].dropna().astype(str))
@@ -252,7 +254,7 @@ class DataValidator:
         line_num: int
         row: pd.Series
 
-        # Check classes integrity
+        # Classes point at a discipline and, optionally, at a preassigned professor.
         for line_num, (_, row) in enumerate(self.loader.classes.iterrows(), start=2):
             disc_val: Any = row[Constants.CLASS_DISC]
             disc: str = str(disc_val)
@@ -273,7 +275,7 @@ class DataValidator:
                         "in the Professors spreadsheet."
                     )
 
-        # Check preferences integrity
+        # Preferences point at a professor and a discipline.
         for line_num, (_, row) in enumerate(self.loader.prefs.iterrows(), start=2):
             prof_val: Any = row[Constants.PREF_PROF]
             prof: str = str(prof_val)
@@ -296,7 +298,8 @@ class DataValidator:
     def _validate_eligibility_matrix(self) -> None:
         df: pd.DataFrame = self.loader.eligibility
 
-        # Row Index Uniqueness
+        # The matrix is indexed by professor alias and its columns are discipline aliases,
+        # so both axes are data and are validated as such.
         df_reset: pd.DataFrame = df.reset_index()
         index_col: str = str(df_reset.columns[0])
         self._validate_unique_rows(
@@ -308,7 +311,8 @@ class DataValidator:
         valid_profs: set[str] = set(self.loader.profs[Constants.PROF_ALIAS].dropna().astype(str))
         valid_discs: set[str] = set(self.loader.discs[Constants.DISC_ALIAS].dropna().astype(str))
 
-        # Referential Integrity
+        # Skip when an axis has duplicates: the check above already reported that, and the
+        # set difference would produce misleading extra errors.
         if df.index.is_unique:
             invalid_profs: set[str] = set(df.index.astype(str)) - valid_profs
             if invalid_profs:
@@ -330,7 +334,8 @@ class DataValidator:
                     f"{', '.join(sorted(map(str, invalid_discs)))}"
                 )
 
-        # Vectorized Binary Value Check (0 or 1)
+        # Cells must be blank, 0 or 1. E_pd is used directly as the fallback W_cp weight, so
+        # an unnoticed 5 here would quietly outrank a stated preference.
         valid_values: set[Any] = {0, 1, 0.0, 1.0, '0', '1'}
 
         col: Any
