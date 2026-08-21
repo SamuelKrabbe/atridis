@@ -131,18 +131,23 @@ class TCCModel:
             },
         ]
 
-        for objective in objectives:
+        for stage_index, objective in enumerate(objectives):
             expression: LinearExpr = objective["expr"]()
             if objective["sense"] == "max":
                 model.maximize(expression)
             else:
                 model.minimize(expression)
 
-            # Never give a stage more than the time left in the whole budget, and never less
-            # than 1s (CP-SAT returns UNKNOWN immediately on a zero budget).
-            elapsed_time: float = time.perf_counter() - self.start_time
+            # Split the time still available among the stages still to run, in proportion to
+            # their fractions. A stage that proves optimality early therefore hands its
+            # leftover time to the following ones instead of wasting it. Floor of 1s because
+            # CP-SAT returns UNKNOWN immediately on a zero budget.
+            remaining_fraction: float = sum(
+                other["fraction"] for other in objectives[stage_index:]
+            )
+            time_left: float = solver_max_time - (time.perf_counter() - self.start_time)
             stage_time: float = max(
-                1.0, min(solver_max_time * objective["fraction"], solver_max_time - elapsed_time)
+                1.0, time_left * objective["fraction"] / remaining_fraction
             )
             solver.parameters.max_time_in_seconds = stage_time
 
