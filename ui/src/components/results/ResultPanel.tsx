@@ -6,14 +6,8 @@ import {
 } from 'lucide-react';
 import type { SolverResponse } from '@/types/solver';
 import { ResultView } from '@/components/results/ResultView';
+import { ObjectiveLadder } from '@/components/results/ObjectiveLadder';
 import type { JSX } from 'react';
-
-const OBJECTIVE_LABELS: Record<string, string> = {
-  '1': 'Global satisfaction',
-  '2': 'Satisfaction balance',
-  '3': 'Global fragmentation',
-  '4': 'Fragmentation balance',
-};
 
 const RESULT_TABS = [
   { key: 'solution', label: 'Solution' },
@@ -35,10 +29,6 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
   const isSuccess = isOptimal || isFeasible;
 
   const statusPalette = isOptimal ? 'green' : isFeasible ? 'blue' : 'red';
-
-  const objectiveStatuses = Object.entries(result.objective_statuses ?? {}).sort(
-    ([a], [b]) => a.localeCompare(b)
-  );
 
   return (
     <Card.Root 
@@ -68,23 +58,6 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
               </Badge>
             </HStack>
 
-            {objectiveStatuses.length > 0 && (
-              <HStack gap={1.5} flexWrap="wrap">
-                {objectiveStatuses.map(([key, status]) => (
-                  <Badge
-                    key={key}
-                    size="sm"
-                    variant="subtle"
-                    fontFamily="mono"
-                    colorPalette={status === 'OPTIMAL' ? 'green' : 'blue'}
-                    title={OBJECTIVE_LABELS[key] ?? `Objective ${key}`}
-                  >
-                    {`obj ${key}: ${status}`}
-                  </Badge>
-                ))}
-              </HStack>
-            )}
-            
             <Button
               size="xs"
               variant={showLogs ? 'solid' : 'outline'}
@@ -139,6 +112,13 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
               </Box>
             </VStack>
           </Box>
+
+          {isSuccess && (
+            <ObjectiveLadder
+              globalResults={result.reports.global_results}
+              statuses={result.objective_statuses ?? {}}
+            />
+          )}
 
           {isSuccess ? (
             <Tabs.Root defaultValue="solution" variant="enclosed" size="sm">
