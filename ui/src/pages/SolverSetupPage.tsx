@@ -16,7 +16,7 @@ import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
 import { ResultPanel } from '@/components/results/ResultPanel';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
-import { toaster } from '@/components/ui/toaster';
+import { toaster } from '@/components/ui/toaster-instance';
 import { describeException, readApiError, type ApiFailure } from '@/utils/apiError';
 import { getReadinessIssues, hasBlockingIssues, type ReadinessIssue } from '@/utils/dataReadiness';
 import type {

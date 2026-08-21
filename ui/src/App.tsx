@@ -30,20 +30,33 @@ const ENGINE_TABS = [
 
 type TabId = typeof INPUT_TABS[number]['id'] | typeof ENGINE_TABS[number]['id'];
 
+const HEALTH_POLL_MS = 10_000;
+
 function Inner(): JSX.Element {
   const [active, setActive] = useState<TabId>('solverSetup');
   const [healthStatus, setHealthStatus] = useState<'connecting' | 'on' | 'off'>('connecting');
 
   useEffect(() => {
+    let cancelled = false;
+
     async function checkAPIHealth(): Promise<void> {
       try {
-        const resp = await fetch("/api/health", { method: 'GET' });
-        setHealthStatus(resp.ok ? 'on' : 'off');
+        const resp = await fetch("/api/health", { method: 'GET', cache: 'no-store' });
+        if (!cancelled) setHealthStatus(resp.ok ? 'on' : 'off');
       } catch {
-        setHealthStatus('off');
+        if (!cancelled) setHealthStatus('off');
       }
     }
+
     checkAPIHealth();
+    const timer = window.setInterval(checkAPIHealth, HEALTH_POLL_MS);
+    window.addEventListener('focus', checkAPIHealth);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', checkAPIHealth);
+    };
   }, []);
 
   const statusConfig = {

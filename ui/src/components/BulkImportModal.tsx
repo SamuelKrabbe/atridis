@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { readFileAsText, parseCSV } from '@/utils/csv';
-import { toaster } from '@/components/ui/toaster';
+import { toaster } from '@/components/ui/toaster-instance';
 import type { Professor, Discipline, Class, Preference } from '@/types';
 import { buildEligibilityFromCSV } from '@/utils/eligibility';
 
