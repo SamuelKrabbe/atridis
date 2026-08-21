@@ -27,17 +27,19 @@ from src.utils.logger import ExecutionLogger
 
 class TCCModel:
     """
-    Builds and solves the CP-SAT assignment model in 4 sequential lexicographic stages
-    (global satisfaction, satisfaction balance, global fragmentation, fragmentation balance).
-    Each stage's optimum is locked in, within a tolerance, before the next stage runs, so a
-    lower-priority objective can never undo a higher-priority one.
+    CP-SAT formulation of the class assignment problem.
+
+    Solves the 4 objectives lexicographically: global satisfaction, satisfaction balance,
+    global fragmentation, fragmentation balance. Each stage fixes its own optimum as a
+    constraint (with a tolerance) before the next one runs, so a lower-priority objective
+    cannot undo a higher-priority one.
     """
 
-    # Substitutes/volunteers/external hires carry no base workload obligation, so they're
-    # excluded from the fairness objectives (W_max/W_min, N_max/N_min) below.
+    # Substitutes, volunteers and external hires have no minimum load obligation, so the
+    # fairness objectives ignore them (see the ATENÇÃO notes on R7/R8 and objectives 1-4).
     EXCLUDED_PROF_TYPES: list[str] = ["SUBST", "VOLUNT", "EXTERNO"]
-    # CP-SAT is integer-only; scaling preserves 2 decimal places when W_p divides a
-    # weighted sum by ATL_min_p.
+    # CP-SAT works on integers only. W_p is a ratio, so it is stored multiplied by SCALE,
+    # which keeps 2 decimal places.
     SCALE: int = 100
 
     def __init__(self, data: Data, logger: ExecutionLogger) -> None:
@@ -69,7 +71,7 @@ class TCCModel:
         self.N_min: IntVar = cast(IntVar, None)
 
     def build(self) -> None:
-        """Creates all decision variables and hard constraints (R1-R10). Must run before solve()."""
+        """Declares the variables and posts constraints R1-R10. Must run before solve()."""
         self._build_variables()
         self._build_constraints()
 
@@ -78,10 +80,11 @@ class TCCModel:
         loosen_obj1: float, loosen_obj2: float, loosen_obj3: int
     ) -> None:
         """
-        Solves the 4 objectives in priority order, splitting solver_max_time across stages
-        by a fixed fraction. After each stage, its optimum is fixed as a constraint for the
-        remaining stages -- loosened by loosen_obj{1,2,3} so a later, lower-priority objective
-        has room to move without silently regressing an earlier one.
+        Runs the 4 objectives in priority order, each with its own slice of solver_max_time.
+
+        After a stage finishes, its optimum becomes a constraint for the following stages,
+        relaxed by loosen_obj{1,2,3}: a strict lock often leaves the lower-priority
+        objectives no room at all, so the caller trades a little satisfaction for balance.
         """
         model: CpModel = self.model
         solver: CpSolver = self.solver
@@ -101,25 +104,28 @@ class TCCModel:
         self.logger.log(f"Solver max time set to: {solver_max_time:.2f}s")
         solver.parameters.log_search_progress = solver_debug_mode
 
+        # One entry per objective, in lexicographic order. "fraction" is the share of
+        # solver_max_time given to the stage; "scale" undoes the SCALE factor when the value
+        # is logged; "loosen" posts the constraint that carries this stage's result forward.
         objectives: list[dict[str, Any]] = [
-            {
+            {  # (29) max sum(W_p)
                 "key": "1", "label": "Global satisfaction", "fraction": 0.4, "scale": self.SCALE,
                 "expr": lambda: sum(self.W_p[prof_id] for prof_id in self.valid_profs),
                 "sense": "max",
                 "loosen": lambda expr, val: model.add(expr >= int(val * loosen_obj1))
             },
-            {
+            {  # (30) min (W_max - W_min)
                 "key": "2", "label": "Satisfaction balance", "fraction": 0.1, "scale": self.SCALE,
                 "expr": lambda: self.W_max - self.W_min, "sense": "min",
                 "loosen": lambda expr, val: model.add(expr <= int(val * loosen_obj2))
             },
-            {
+            {  # (31) min sum(N_p)
                 "key": "3", "label": "Global fragmentation", "fraction": 0.4, "scale": 1,
                 "expr": lambda: sum(self.N_p[prof_id] for prof_id in self.frag_profs),
                 "sense": "min",
                 "loosen": lambda expr, val: model.add(expr <= val + loosen_obj3)
             },
-            {
+            {  # (32) min (N_max - N_min)
                 "key": "4", "label": "Fragmentation balance", "fraction": 0.1, "scale": 1,
                 "expr": lambda: self.N_max - self.N_min, "sense": "min", "loosen": None
             },
@@ -132,6 +138,8 @@ class TCCModel:
             else:
                 model.minimize(expression)
 
+            # Never give a stage more than the time left in the whole budget, and never less
+            # than 1s (CP-SAT returns UNKNOWN immediately on a zero budget).
             elapsed_time: float = time.perf_counter() - self.start_time
             stage_time: float = max(
                 1.0, min(solver_max_time * objective["fraction"], solver_max_time - elapsed_time)
@@ -181,6 +189,7 @@ class TCCModel:
             result: float = best_value / objective["scale"]
 
             self.metrics[f"result_obj_{objective['key']}"] = round(result, 2)
+            # Objectives 3 and 4 count disciplines, so they are reported as plain integers.
             if objective["key"] == "3" or objective["key"] == "4":
                 self.metrics[f"result_obj_{objective['key']}"] = int(result)
 
@@ -204,20 +213,19 @@ class TCCModel:
         self.logger.log(f"Total execution time : {total_duration:.2f}s")
 
     def _add_current_solution_as_hint(self) -> None:
-        """Warm-starts the next stage from the previous stage's solution, instead of resolving
-        cold."""
+        """Warm-starts the next stage with the current assignment instead of solving cold."""
         self.model.clear_hints()
         for _, variable in self.x_cp.items():
             self.model.add_hint(variable, self.solver.value(variable))
 
     def _diagnose_infeasibility(self) -> list[str]:
         """
-        Pinpoints which hard bound(s) (R3/R4/R5/R9/R10) made the model INFEASIBLE.
+        Names the per-professor bounds (R3, R4, R5, R9, R10) that make the model INFEASIBLE.
 
-        Rebuilds a throwaway model with only the assignment (R1/R2) plus R3/R4/R5/R9/R10,
-        each gated behind its own assumption literal forced true. CP-SAT's assumption-based
-        core extraction then returns the minimal subset of those literals that can't all
-        hold at once -- the actual conflicting bounds.
+        CP-SAT only reports "INFEASIBLE", never which constraint is at fault. So a throwaway
+        model is rebuilt with R1/R2 plus one assumption literal per bound; asking the solver
+        for the unsat core of those assumptions gives back the smallest set of bounds that
+        cannot hold together, which is what the user is told to fix.
         """
         data: Data = self.data
         diag_model = CpModel()
@@ -228,7 +236,7 @@ class TCCModel:
                 if data.W_cp.get((class_id, prof_id), 0) > 0:
                     x[class_id, prof_id] = diag_model.new_bool_var(f"x[{class_id},{prof_id}]")
 
-        # (R1/R2) Same eligibility-restricted assignment as the main model.
+        # (R1/R2) Same assignment core as the main model.
         for class_id in data.classes.index:
             diag_model.add_exactly_one(
                 x[class_id, prof_id] for prof_id in data.profs.index if (class_id, prof_id) in x
@@ -324,8 +332,9 @@ class TCCModel:
         diag_solver = CpSolver()
         diag_solver.parameters.max_time_in_seconds = 10.0
         if diag_solver.solve(diag_model) != INFEASIBLE:
-            # R1/R2 + R3-R10 alone are satisfiable, so the conflict lies in R6-R8's
-            # fairness/fragmentation coupling, which this diagnostic omits.
+            # The bounds tested here are satisfiable on their own, so the conflict comes from
+            # R6-R8, which this diagnostic does not reproduce. Report nothing rather than
+            # blame the wrong constraint.
             return []
 
         core = diag_solver.sufficient_assumptions_for_infeasibility()
@@ -333,9 +342,10 @@ class TCCModel:
 
     def _build_variables(self) -> None:
         """
-        Declares decision variables. Only (class, professor) pairs with W_cp > 0 get an
-        x_cp variable -- ineligible/inactive/blocked pairs are left out of the model entirely
-        (R2) rather than added and constrained to 0, keeping the model sparse.
+        Declares x_cp, y_pd and the derived variables of equations (3)-(16).
+
+        R2 is enforced structurally: x_cp exists only for pairs with W_cp > 0, so ineligible,
+        inactive or blocked pairs are absent from the model instead of being fixed to 0.
         """
         data: Data = self.data
         model: CpModel = self.model
@@ -345,13 +355,15 @@ class TCCModel:
         if not positive_ATL_profs:
             raise DataValidationError(["No valid professors found"])
 
-        W_p_upper_bound_scaled = max(
-            W_p_num_upper_bound_scaled // data.ATL_min_p[p] for p in positive_ATL_profs
-        )
+        # W_p averages W_cp over the classes assigned to p, so it can never exceed the
+        # largest single weight -- any bound derived from ATL_min_p instead would be too
+        # tight on small instances and cut off the true optimum.
+        W_p_upper_bound_scaled: int = Constants.WEIGHT_MAX * self.SCALE
         classes_by_semester: dict[int, list[int]] = defaultdict(list)
         for class_id, semester in data.s_c.items():
             classes_by_semester[semester].append(class_id)
 
+        # Tightest load bound available per professor: only classes p may actually receive.
         def weighted_H(class_ids: list[int], prof_id: int) -> int:
             return sum(
                 data.H_d[data.d_c[class_id]]
@@ -387,6 +399,8 @@ class TCCModel:
             self.ATL_p[prof_id] = model.new_int_var(0, total_possible_ATL, f"ATL_p[{prof_id}]")
             model.add(self.ATL_p[prof_id] == sum(self.STL_ps[prof_id, s] for s in data.semesters))
 
+            # (7)/(8). The [0, TO_max_p] domain already encodes R3 and R4; the explicit
+            # constraints in _build_constraints() restate them for readability.
             self.TO_p[prof_id] = model.new_int_var(0, data.TO_max_p[prof_id], f"TO_p[{prof_id}]")
             model.add(self.TO_p[prof_id] == self.ATL_p[prof_id] - data.ATL_min_p[prof_id])
 
@@ -401,13 +415,18 @@ class TCCModel:
                 == sum(self.y_pd[prof_id, disc_id] for disc_id in data.discs.index)
             )
 
+            # (14) W_p = sum(W_cp * x_cp) / sum(x_cp), as an integer division by SCALE.
+            # Professors with ATL_min_p = 0 have every class preassigned, so they get no W_p.
             if data.ATL_min_p[prof_id] > 0:
                 numerator_scaled: IntVar = model.new_int_var(
                     0, W_p_num_upper_bound_scaled, f"W_p_num[{prof_id}]"
                 )
+                # add_division_equality rejects a denominator whose domain contains 0, hence
+                # the lower bound of 1. Safe because R3 forces at least one class on every
+                # professor reaching this branch (ATL_p >= ATL_min_p > 0).
                 denominator: IntVar = model.new_int_var(
-                        1, len(self.data.classes), f"W_p_den[{prof_id}]" 
-                        )
+                    1, len(self.data.classes), f"W_p_den[{prof_id}]"
+                )
                 model.add(
                     numerator_scaled == self.SCALE * sum(
                         data.W_cp[class_id, prof_id] * self.x_cp[class_id, prof_id]
@@ -432,14 +451,16 @@ class TCCModel:
             if data.ATL_min_p[prof_id] > 0
             and not any(excl in data.id_to_prof[prof_id] for excl in self.EXCLUDED_PROF_TYPES)
         ]
-        # Professors with a non-default DR_max_p have a custom repeated-class cap, so their
-        # fragmentation is a deliberate outlier -- excluded from N_p aggregation (N_max/N_min,
-        # objective 3/4) but still counted for satisfaction (W_p/W_max/W_min).
+        # A non-default DR_max_p means the repeated-class cap was widened on purpose, so that
+        # professor's fragmentation is an intended outlier: dropped from objectives 3 and 4,
+        # but still counted in the satisfaction ones.
         self.frag_profs = [
             prof_id for prof_id in self.valid_profs
             if data.DR_max_p[prof_id] == data.DR_max_def
         ]
 
+        # (15)/(16). Exact max/min equalities, stronger than the inequalities in R7/R8: they
+        # pin the extremes even in the stages where objective 2 or 4 is not being optimized.
         self.W_max = model.new_int_var(0, W_p_upper_bound_scaled, "W_max")
         self.W_min = model.new_int_var(0, W_p_upper_bound_scaled, "W_min")
         model.add_max_equality(self.W_max, [self.W_p[prof_id] for prof_id in self.valid_profs])
@@ -452,10 +473,10 @@ class TCCModel:
 
     def _build_constraints(self) -> None:
         """
-        Wires the hard business rules (R1-R10, cross-referenced by the same tags in
-        SolutionChecker) onto the variables declared in _build_variables(). R2 (eligibility)
-        has no constraint here -- it's already enforced structurally, since x_cp only exists
-        for pairs with W_cp > 0.
+        Posts hard rules R1-R10 on the variables from _build_variables().
+
+        The same R-tags label the equivalent checks in SolutionChecker, so a rule can be read
+        in both places. R2 is absent on purpose: it holds by construction of x_cp.
         """
         data: Data = self.data
         model: CpModel = self.model
@@ -473,13 +494,12 @@ class TCCModel:
             # (R4) Maximum annual teaching overload.
             model.add(self.TO_p[prof_id] <= data.TO_max_p[prof_id])
 
-            # (R5) Semester imbalance cap -- only meaningful for professors active in both
-            # semesters.
+            # (R5) Imbalance cap. Only applies when p is active in both semesters; otherwise
+            # the whole load sits in one semester and DELTA_p is trivially large.
             if data.A_ps[prof_id, 1] and data.A_ps[prof_id, 2]:
                 model.add(self.DELTA_p[prof_id] <= data.DELTA_max_p[prof_id])
 
-            # (R6) y_pd tracks whether professor p teaches discipline d at all, feeding N_p
-            # (fragmentation).
+            # (R6) y_pd = 1 iff p teaches at least one class of d. Feeds N_p.
             for disc_id in data.discs.index:
                 disc_classes = [
                     self.x_cp[c_id, prof_id] for c_id in data.classes.index
@@ -491,12 +511,12 @@ class TCCModel:
                     model.add(self.y_pd[prof_id, disc_id] == 0)
 
             if prof_id in self.valid_profs:
-                # (R7) W_max/W_min bound the fairness spread used by objective 2.
+                # (R7) Spread minimized by objective 2.
                 model.add(self.W_p[prof_id] <= self.W_max)
                 model.add(self.W_p[prof_id] >= self.W_min)
 
             if prof_id in self.frag_profs:
-                # (R8) N_max/N_min bound the fragmentation spread used by objective 4.
+                # (R8) Spread minimized by objective 4.
                 model.add(self.N_p[prof_id] <= self.N_max)
                 model.add(self.N_p[prof_id] >= self.N_min)
 
@@ -512,8 +532,8 @@ class TCCModel:
                 )
                 model.add(PDS_classes <= data.PDS_max_def)
 
-            # (R10) Cap on repeated classes of the same (non-PDS) discipline per professor per
-            # year.
+            # (R10) Cap on classes of the same discipline per year. PDS1/PDS2 are excluded
+            # here because R9 already caps them, per semester.
             for disc_id in data.discs.index:
                 if disc_id in (PDS1_id, PDS2_id):
                     continue

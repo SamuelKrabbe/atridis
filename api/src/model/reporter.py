@@ -11,7 +11,8 @@ from src.utils.exceptions import ModelStateError
 
 class SolutionReporter:
     """
-    Extracts and formats DataFrames and reports from a solved TCCModel.
+    Turns a solved TCCModel into the CSV tables the API and the CLI hand back: the
+    assignment itself plus the timing, global, per-professor and per-class reports.
     """
 
     def __init__(self, model: TCCModel) -> None:
@@ -92,6 +93,8 @@ class SolutionReporter:
 
     def get_global_result_metrics_df(self) -> pd.DataFrame:
         solver: CpSolver = self.model.solver
+        # The bound variables are missing on instances with no valid professors, and reading
+        # them then raises. The report still carries the objective values, so blank them out.
         try:
             max_weight: float | None = solver.value(self.model.W_max) / self.model.SCALE
             min_weight: float | None = solver.value(self.model.W_min) / self.model.SCALE
@@ -140,7 +143,10 @@ class SolutionReporter:
             DELTA_p: int = solver.value(m.DELTA_p[prof_id]) if prof_id in m.DELTA_p else 0
             TO_p: int = solver.value(m.TO_p[prof_id]) if prof_id in m.TO_p else 0
             N_p: int = solver.value(m.N_p[prof_id]) if prof_id in m.N_p else 0
-            W_p: float = (solver.value(m.W_p[prof_id]) / m.SCALE) if prof_id in (m.W_p and m.valid_profs) else 0.0
+            # W_p only exists for professors kept in the satisfaction objectives.
+            W_p: float = (
+                solver.value(m.W_p[prof_id]) / m.SCALE if prof_id in m.valid_profs else 0.0
+            )
 
             results.append({
                 "Professor": prof_alias, 
@@ -148,6 +154,7 @@ class SolutionReporter:
                 "Min Semester 1 Teaching Load": data.STL_min_ps[prof_id, 1],
                 "Min Semester 2 Teaching Load": data.STL_min_ps[prof_id, 2],
                 "Max Annual Teaching Overload": data.TO_max_p[prof_id],
+                # Annual loads divided by 2 to read as a per-semester average.
                 "Average Teaching Load": round(total_ATL / 2.0, 2),
                 "Assigned Semester 1 Teaching Load (STL_p1)": assigned_STL_1,
                 "Assigned Semester 2 Teaching Load (STL_p2)": assigned_STL_2,
@@ -187,15 +194,9 @@ class SolutionReporter:
         df: pd.DataFrame = pd.DataFrame(results)
         return df.sort_values(by=["Professor", "Semester", "Discipline", "Class Number"])
 
-    # UNUSED
+    # Currently unused: kept for reports that need W_p on a fixed 1-10 scale.
     def normalize_weight(self, weight: float | None) -> float | None:
-        """
-        Normalizes a weight to the interval [1, 10], where:
-            W_min -> 1
-            W_max -> 10
-
-        Returns None when the weight is zero or undefined.
-        """
+        """Rescales a weight linearly so W_min maps to 1 and W_max to 10, None if unset."""
 
         if weight is None or weight == 0:
             return None
