@@ -52,6 +52,10 @@ class TCCModel:
         self.solver_total_time: float = 0.0
         self.solved_successfully: bool = False
         self.final_status: str = "Model has not been solved yet."
+        # One CP-SAT status per objective, keyed "1".."4". final_status is derived from these,
+        # never overwritten stage by stage: a FEASIBLE stage means that objective was not
+        # proved optimal, and that has to stay visible after the later stages run.
+        self.stage_statuses: dict[str, str] = {}
         self.metrics: dict[str, Any] = {}
 
         # Variables will be populated in build()
@@ -93,6 +97,7 @@ class TCCModel:
         self.solver_total_time = 0.0
         self.solved_successfully = False
         self.final_status = "Model has not been solved yet."
+        self.stage_statuses = {}
         self.metrics = {
             "solver_max_time": round(solver_max_time, 2),
             "loosen_obj1": round((1 - loosen_obj1) * 100, 2),
@@ -164,7 +169,9 @@ class TCCModel:
                 time.perf_counter() - stage_start_time, 2
             )
             self.solver_total_time += solver.wall_time
-            self.final_status = solver.status_name(status)
+            stage_status: str = solver.status_name(status)
+            self.stage_statuses[objective["key"]] = stage_status
+            self.metrics[f"status_obj_{objective['key']}"] = stage_status
 
             if status not in (OPTIMAL, FEASIBLE):
                 if status == INFEASIBLE:
@@ -187,16 +194,15 @@ class TCCModel:
                     raise SolverTimeLimitError(msg)
                 else:
                     raise ModelStateError(
-                        f"Stage {objective['key']} terminated with status: {self.final_status}."
+                        f"Stage {objective['key']} terminated with status: {stage_status}."
                     )
 
             best_value: float = solver.value(expression)
             result: float = best_value / objective["scale"]
 
-            self.metrics[f"result_obj_{objective['key']}"] = round(result, 2)
-            # Objectives 3 and 4 count disciplines, so they are reported as plain integers.
-            if objective["key"] == "3" or objective["key"] == "4":
-                self.metrics[f"result_obj_{objective['key']}"] = int(result)
+            self.metrics[f"stage_result_obj_{objective['key']}"] = self._format_objective(
+                objective["key"], result
+            )
 
             self.logger.log(
                 f"Stage {objective['key']} optimized successfully. Value recorded: {result:.2f}"
@@ -208,14 +214,46 @@ class TCCModel:
             self._add_current_solution_as_hint()
 
         self.solved_successfully = True
+
+        # A stage's optimum is only a snapshot: the following stages may move objective N
+        # anywhere inside its loosen tolerance. Re-read all four expressions from the solver
+        # so result_obj_N describes the solution actually returned, not an intermediate one.
+        for objective in objectives:
+            final_value: float = solver.value(objective["expr"]()) / objective["scale"]
+            self.metrics[f"result_obj_{objective['key']}"] = self._format_objective(
+                objective["key"], final_value
+            )
+
+        # OPTIMAL only when every stage proved optimality; a single FEASIBLE stage means part
+        # of the lexicographic order was decided under a time limit.
+        self.final_status = (
+            solver.status_name(OPTIMAL)
+            if all(s == solver.status_name(OPTIMAL) for s in self.stage_statuses.values())
+            else solver.status_name(FEASIBLE)
+        )
+        self.metrics["final_status"] = self.final_status
+
         total_duration: float = time.perf_counter() - self.start_time
         self.metrics["total_execution_time"] = round(total_duration, 2)
         self.metrics["solver_total_time"] = round(self.solver_total_time, 2)
 
         self.logger.header("Final Statistics")
-        self.logger.log(f"Status               : {self.final_status}")
+        self.logger.log(f"Status (overall)     : {self.final_status}")
+        for objective in objectives:
+            key = objective["key"]
+            self.logger.log(
+                f"Objective {key} ({objective['label']}): "
+                f"status={self.stage_statuses[key]}, "
+                f"stage optimum={self.metrics[f'stage_result_obj_{key}']}, "
+                f"final={self.metrics[f'result_obj_{key}']}"
+            )
         self.logger.log(f"Solver total time    : {self.solver_total_time:.2f}s")
         self.logger.log(f"Total execution time : {total_duration:.2f}s")
+
+    @staticmethod
+    def _format_objective(key: str, value: float) -> float | int:
+        """Objectives 3 and 4 count disciplines, so they are reported as plain integers."""
+        return int(value) if key in ("3", "4") else round(value, 2)
 
     def _add_current_solution_as_hint(self) -> None:
         """Warm-starts the next stage with the current assignment instead of solving cold."""

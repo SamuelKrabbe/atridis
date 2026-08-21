@@ -8,6 +8,13 @@ import type { SolverResponse } from '@/types/solver';
 import { ResultView } from '@/components/results/ResultView';
 import type { JSX } from 'react';
 
+const OBJECTIVE_LABELS: Record<string, string> = {
+  '1': 'Global satisfaction',
+  '2': 'Satisfaction balance',
+  '3': 'Global fragmentation',
+  '4': 'Fragmentation balance',
+};
+
 const RESULT_TABS = [
   { key: 'solution', label: 'Solution' },
   { key: 'execution_time_results', label: 'Execution Time Metrics' },
@@ -28,6 +35,10 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
   const isSuccess = isOptimal || isFeasible;
 
   const statusPalette = isOptimal ? 'green' : isFeasible ? 'blue' : 'red';
+
+  const objectiveStatuses = Object.entries(result.objective_statuses ?? {}).sort(
+    ([a], [b]) => a.localeCompare(b)
+  );
 
   return (
     <Card.Root 
@@ -56,6 +67,23 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
                 {result.status}
               </Badge>
             </HStack>
+
+            {objectiveStatuses.length > 0 && (
+              <HStack gap={1.5} flexWrap="wrap">
+                {objectiveStatuses.map(([key, status]) => (
+                  <Badge
+                    key={key}
+                    size="sm"
+                    variant="subtle"
+                    fontFamily="mono"
+                    colorPalette={status === 'OPTIMAL' ? 'green' : 'blue'}
+                    title={OBJECTIVE_LABELS[key] ?? `Objective ${key}`}
+                  >
+                    {`obj ${key}: ${status}`}
+                  </Badge>
+                ))}
+              </HStack>
+            )}
             
             <Button
               size="xs"

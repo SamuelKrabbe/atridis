@@ -104,26 +104,41 @@ class SolutionReporter:
         except Exception:
             max_weight = min_weight = max_discs = min_discs = None
 
-        report_data: dict[str, list[Any]] = {
-            "Metric": [
-                "Max weight (W_max)", "Min weight (W_min)", "Max disciplines (N_max)",
-                "Min disciplines (N_min)", "Loosen Factor obj 1 [%]", "Loosen Factor obj 2 [%]",
-                "Loosen Factor obj 3", "Result obj 1 (Global satisfaction)",
-                "Result obj 2 (Satisfaction balance)", "Result obj 3 (Global fragmentation)",
-                "Result obj 4 (Fragmentation balance)"
-            ],
-            "Value": [
-                f"{max_weight:g}" if max_weight is not None else None,
-                f"{min_weight:g}" if min_weight is not None else None,
-                str(max_discs) if max_discs is not None else None,
-                str(min_discs) if min_discs is not None else None,
-                self.model.metrics.get("loosen_obj1"), self.model.metrics.get("loosen_obj2"),
-                self.model.metrics.get("loosen_obj3"), self.model.metrics.get("result_obj_1"),
-                self.model.metrics.get("result_obj_2"), self.model.metrics.get("result_obj_3"),
-                self.model.metrics.get("result_obj_4")
-            ]
+        metrics = self.model.metrics
+        labels: dict[str, str] = {
+            "1": "Global satisfaction", "2": "Satisfaction balance",
+            "3": "Global fragmentation", "4": "Fragmentation balance"
         }
-        return pd.DataFrame(report_data)
+
+        names: list[str] = [
+            "Max weight (W_max)", "Min weight (W_min)", "Max disciplines (N_max)",
+            "Min disciplines (N_min)", "Loosen Factor obj 1 [%]", "Loosen Factor obj 2 [%]",
+            "Loosen Factor obj 3", "Status (overall)"
+        ]
+        values: list[Any] = [
+            f"{max_weight:g}" if max_weight is not None else None,
+            f"{min_weight:g}" if min_weight is not None else None,
+            str(max_discs) if max_discs is not None else None,
+            str(min_discs) if min_discs is not None else None,
+            metrics.get("loosen_obj1"), metrics.get("loosen_obj2"),
+            metrics.get("loosen_obj3"), metrics.get("final_status")
+        ]
+
+        for key, label in labels.items():
+            names.append(f"Status obj {key} ({label})")
+            values.append(metrics.get(f"status_obj_{key}"))
+
+        # Stage optimum vs final result: the gap between them is what the loosen factors
+        # bought, so both are reported side by side.
+        for key, label in labels.items():
+            names.append(f"Stage optimum obj {key} ({label})")
+            values.append(metrics.get(f"stage_result_obj_{key}"))
+
+        for key, label in labels.items():
+            names.append(f"Result obj {key} ({label})")
+            values.append(metrics.get(f"result_obj_{key}"))
+
+        return pd.DataFrame({"Metric": names, "Value": values})
 
     def get_profs_results_df(self) -> pd.DataFrame:
         data: Data = self.model.data

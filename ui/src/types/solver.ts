@@ -2,6 +2,9 @@ export type Content = string | Record<string, unknown>[];
 
 export type SolverResponse = {
   status: string;
+  // CP-SAT status per lexicographic objective, keyed "1".."4". `status` is derived from
+  // these: OPTIMAL only when every stage proved optimality.
+  objective_statuses?: Record<string, string>;
   solver_time: string;
   log: string[];
   solution: {

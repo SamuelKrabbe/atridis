@@ -84,17 +84,26 @@ class SolutionEvaluator:
         obj3_val: int = sum(solver.value(eval_model.N_p[p]) for p in eval_model.frag_profs)
         obj4_val: int = solver.value(eval_model.N_max) - solver.value(eval_model.N_min)
 
-        metrics = {
+        metrics: dict[str, Any] = {
             "solver_max_time": 0.0, "loosen_obj1": 0.0, "loosen_obj2": 0.0, "loosen_obj3": 0,
             "result_obj_1": round(obj1_val, 2), "result_obj_2": round(obj2_val, 2),
             "result_obj_3": obj3_val, "result_obj_4": obj4_val,
+            "final_status": self.final_status,
             "total_execution_time": round(time.perf_counter() - start_time, 2),
             "solver_total_time": round(solver.wall_time, 2)
         }
 
+        # No lexicographic stages here: one fixed-variable solve produces all four values at
+        # once, so every objective carries that solve's status and its stage value is the
+        # final value. Keeps the metrics dict the same shape the solve path reports.
         for i in range(1, 5):
             metrics[f"max_time_obj_{i}"] = 0.0
             metrics[f"time_obj_{i}"] = 0.0
+            metrics[f"status_obj_{i}"] = self.final_status
+            metrics[f"stage_result_obj_{i}"] = metrics[f"result_obj_{i}"]
+            eval_model.stage_statuses[str(i)] = self.final_status
+
+        eval_model.final_status = self.final_status
 
         self.logger.header("Evaluation Complete")
         self.logger.log(f"Global Satisfaction (Obj 1)   : {metrics['result_obj_1']}")

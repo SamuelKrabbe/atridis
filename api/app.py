@@ -200,6 +200,7 @@ def run_solver_job(
             "status": "COMPLETED",
             "data": {
                 "status": model.final_status,
+                "objective_statuses": model.stage_statuses,
                 "solver_time": f"{model.solver_total_time:.2f}s",
                 "log": logger.lines(),
                 "solution": reporter.solution(),
