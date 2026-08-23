@@ -50,7 +50,7 @@ type ComparisonResponse = {
 };
 
 // A reload drops the uploaded Files, so results kept across it could not be traced back to
-// the inputs that produced them.
+// the inputs that produced them
 if (typeof window !== 'undefined') {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
   if (nav?.type === 'reload') {
@@ -76,18 +76,18 @@ function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
 }
 
 // The picker re-delivers files still highlighted from an earlier pick, so identity is by
-// name and size rather than by object.
+// name and size rather than by object
 function fileIdentity(file: File): string {
   return `${file.name}:${file.size}:${file.lastModified}`;
 }
 
-// Uploaded filenames are too long for table headers; the legend maps each alias back.
+// Uploaded filenames are too long for table headers; the legend maps each alias back
 function aliasForIndex(idx: number): string {
   return `S${idx + 1}`;
 }
 
-// The API names professor-comparison columns "<Metric> [<solution name>]" (see evaluator.py).
-// Splitting them lets the solution be named once per group instead of on every column.
+// The API names professor-comparison columns "<Metric> [<solution name>]" (see evaluator.py)
+// Splitting them lets the solution be named once per group instead of on every column
 function splitProfessorColumn(key: string): { metric: string; solution: string | null } {
   const openIdx = key.lastIndexOf('[');
   if (openIdx === -1 || !key.endsWith(']')) return { metric: key, solution: null };
@@ -176,7 +176,7 @@ export function ComparisonPage(): JSX.Element {
   const dataIncomplete: boolean = hasBlockingIssues(readinessIssues);
 
   // On an untouched session everything is missing by definition; the list only becomes useful
-  // once the user has entered data or actually tried to run.
+  // once the user has entered data or actually tried to run
   const [runAttempted, setRunAttempted] = usePersistentState<boolean>('comp_run_attempted', false);
   const showReadiness: boolean = runAttempted || !isDatasetEmpty({
     professors, disciplines, classes, preferences, eligibility,
@@ -238,7 +238,7 @@ export function ComparisonPage(): JSX.Element {
       setResult(null);
       setError(null);
     }
-    // Reset so re-picking a file that was removed still fires a change event.
+    // Reset so re-picking a file that was removed still fires a change event
     input.value = '';
   };
 
@@ -322,7 +322,7 @@ export function ComparisonPage(): JSX.Element {
   };
 
   // Aliases follow global_comparison: it is the only table listing every solution, since
-  // professors_comparison omits the ones that failed.
+  // professors_comparison omits the ones that failed
   const solutionNames: string[] = useMemo(
     () => result?.global_comparison.map(r => r["Solution Name"]) ?? [],
     [result]

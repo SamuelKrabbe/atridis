@@ -39,10 +39,10 @@ REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379")
 redis_client = redis.from_url(REDIS_URL, decode_responses=True)
 
 # A solve pins a CPU for as long as its time budget allows, so only two run at a time; the
-# rest wait in the background queue instead of starving the request handlers.
+# rest wait in the background queue instead of starving the request handlers
 solver_semaphore = threading.Semaphore(2)
 
-# How long a finished job stays readable in Redis before expiring (1 hour).
+# How long a finished job stays readable in Redis before expiring (1 hour)
 JOB_TTL_SECONDS = 3600
 
 
@@ -79,7 +79,7 @@ app.add_middleware(
 
 # Each domain exception maps to one status code: 422 for input the user must fix, 409 for a
 # solver left in a bad state, 408 for a timeout. Anything else is logged and returned as a
-# bare 500, so internals never reach the client.
+# bare 500, so internals never reach the client
 @app.exception_handler(DataValidationError)
 async def data_validation_error_handler(request: Request, exc: DataValidationError) -> JSONResponse:
     return JSONResponse(
@@ -115,7 +115,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     return JSONResponse(status_code=500, content={"detail": "Internal server error."})
 
 
-# Solver entry points, run off the event loop: CP-SAT blocks, so it must not hold it.
+# Solver entry points, run off the event loop: CP-SAT blocks, so it must not hold it
 
 def solve_model_thread(
     data: Data,

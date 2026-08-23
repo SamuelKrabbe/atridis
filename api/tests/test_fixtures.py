@@ -53,7 +53,7 @@ def test_fixture(test_dir: Path) -> None:
 
     with pytest.raises(TCCModelError):
         model = _load_and_build(test_dir, logger)
-        # "infeasible_*" fixtures are only provably wrong once CP-SAT runs.
+        # "infeasible_*" fixtures are only provably wrong once CP-SAT runs
         if test_dir.name.startswith("infeasible"):
             model.solve(
                 solver_max_time=15.0,

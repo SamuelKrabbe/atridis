@@ -59,7 +59,7 @@ export async function readApiError(res: Response): Promise<ApiFailure> {
 
   if (typeof detail === 'string' && detail.trim()) {
     // The API returns this generic string for anything it did not anticipate; the status-based
-    // message says more about what the user can do next.
+    // message says more about what the user can do next
     if (detail === 'Internal server error.') {
       return { kind: 'error', message: statusMessage(res.status, res.statusText) };
     }

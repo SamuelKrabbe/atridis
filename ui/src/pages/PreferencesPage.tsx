@@ -16,7 +16,7 @@ const COLUMNS: Column<Preference>[] = [
 
 function PrefBar({ value }: { value: number }) {
   const pct = (value / 10) * 100;
-  // Flavor tokens rather than fixed hex, which washes out against the light theme.
+  // Flavor tokens rather than fixed hex, which washes out against the light theme
   const color =
     value >= 8 ? 'var(--chakra-colors-green-fg)'
       : value >= 5 ? 'var(--chakra-colors-yellow-fg)'

@@ -93,7 +93,7 @@ class SolutionReporter:
     def get_global_result_metrics_df(self) -> pd.DataFrame:
         solver: CpSolver = self.model.solver
         # The bound variables are missing on instances with no valid professors, and reading
-        # them then raises. The report still carries the objective values, so blank them out.
+        # them then raises. The report still carries the objective values, so blank them out
         try:
             min_weight: float | None = solver.value(self.model.W_min) / self.model.SCALE
             max_discs: int | None = solver.value(self.model.N_max)
@@ -124,7 +124,7 @@ class SolutionReporter:
             values.append(metrics.get(f"status_obj_{key}"))
 
         # Optimum value vs final value: the gap between them is what the loosen factors
-        # bought, so both are reported side by side.
+        # bought, so both are reported side by side
         for key, label in labels.items():
             names.append(f"Optimum value obj {key} ({label})")
             values.append(metrics.get(f"stage_result_obj_{key}"))
@@ -153,7 +153,7 @@ class SolutionReporter:
             DELTA_p: int = solver.value(m.DELTA_p[prof_id]) if prof_id in m.DELTA_p else 0
             TO_p: int = solver.value(m.TO_p[prof_id]) if prof_id in m.TO_p else 0
             N_p: int = solver.value(m.N_p[prof_id]) if prof_id in m.N_p else 0
-            # W_p only exists for professors kept in the satisfaction objectives.
+            # W_p only exists for professors kept in the satisfaction objectives
             W_p: float = (
                 solver.value(m.W_p[prof_id]) / m.SCALE if prof_id in m.valid_profs else 0.0
             )
@@ -164,7 +164,7 @@ class SolutionReporter:
                 "Min Semester 1 Teaching Load": data.STL_min_ps[prof_id, 1],
                 "Min Semester 2 Teaching Load": data.STL_min_ps[prof_id, 2],
                 "Max Annual Teaching Overload": data.TO_max_p[prof_id],
-                # Annual loads divided by 2 to read as a per-semester average.
+                # Annual loads divided by 2 to read as a per-semester average
                 "Average Teaching Load": round(total_ATL / 2.0, 2),
                 "Assigned Semester 1 Teaching Load (STL_p1)": assigned_STL_1,
                 "Assigned Semester 2 Teaching Load (STL_p2)": assigned_STL_2,

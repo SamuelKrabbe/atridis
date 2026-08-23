@@ -82,7 +82,7 @@ export function DataTable<T extends Record<string, unknown>>({
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const highlightTimer = useRef<number | undefined>(undefined);
-  // A jump while a search is active has to wait for the cleared filter to render the row.
+  // A jump while a search is active has to wait for the cleared filter to render the row
   const pendingLine = useRef<number | null>(null);
 
   useEffect(() => () => window.clearTimeout(highlightTimer.current), []);
@@ -134,7 +134,7 @@ export function DataTable<T extends Record<string, unknown>>({
     }
 
     setLineError('');
-    // Clearing the search first guarantees the target row exists in the rendered body.
+    // Clearing the search first guarantees the target row exists in the rendered body
     if (search) {
       setSearch('');
       pendingLine.current = line;
@@ -485,7 +485,7 @@ export function DataTable<T extends Record<string, unknown>>({
                       className="row-delete"
                       size="xs"
                       variant="ghost"
-                      // The button's own min height, not the cell padding, sets the row height.
+                      // The button's own min height, not the cell padding, sets the row height
                       boxSize="22px"
                       minW="22px"
                       aria-label={`Delete record on CSV line ${csvLine}`}

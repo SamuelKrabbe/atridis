@@ -15,7 +15,7 @@ export interface DataContextValue {
   eligibility: EligibilityMatrix;
   setEligibility: React.Dispatch<React.SetStateAction<EligibilityMatrix>>;
   // Shared solver constraint defaults, configured on the Solver Setup page and
-  // reused as-is by the Evaluation and Comparison pages so all three stay in sync.
+  // reused as-is by the Evaluation and Comparison pages so all three stay in sync
   maxTeachingOverload: number;
   setMaxTeachingOverload: React.Dispatch<React.SetStateAction<number>>;
   maxImbalance: number;

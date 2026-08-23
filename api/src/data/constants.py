@@ -37,7 +37,7 @@ class Constants:
 
     # Only used as output header text when writing our own solution/report CSVs
     # (see SolutionReporter) -- reading an externally supplied solution uses the
-    # SOLUTION_*_IDX positions below instead.
+    # SOLUTION_*_IDX positions below instead
     SOLUTION_SEM: str = "Semestre"
     SOLUTION_DISC: str = "Disciplina"
     SOLUTION_CLASS_NUM: str = "Turma"
@@ -49,7 +49,7 @@ class Constants:
     WEIGHT_ZERO: int = 0
 
     # Disciplines that are one course split across the two semesters: R9 caps them per
-    # semester, R10 skips them, and N_p counts them as a single discipline.
+    # semester, R10 skips them, and N_p counts them as a single discipline
     PDS_DISC_ALIASES: tuple[str, ...] = ("PDS1", "PDS2")
 
     # --- Raw input column layout (0-indexed position in the source CSV) ---
@@ -58,13 +58,13 @@ class Constants:
     DISC_COLUMN_COUNT: int = 3
 
     # Professors: Nome, Abreviação, [Ativo semestre <s>]*, [CH mínima semestre <s>]*,
-    # CH excedente ano máxima, Desbalanceamento máximo, Repetição ano máxima.
-    # Total column count depends on len(semesters): PROF_FIXED_COLUMN_COUNT + 2 * n_sem.
+    # CH excedente ano máxima, Desbalanceamento máximo, Repetição ano máxima
+    # Total column count depends on len(semesters): PROF_FIXED_COLUMN_COUNT + 2 * n_sem
     PROF_FIXED_COLUMN_COUNT: int = 5
 
-    # Classes: Semestre, Disciplina, Turma, Turno, Cursos, Professor pré-atribuído.
+    # Classes: Semestre, Disciplina, Turma, Turno, Cursos, Professor pré-atribuído
     # "Turno"/"Cursos" (positions 3-4) are descriptive-only and unused by the solver,
-    # but still occupy fixed slots so "Professor pré-atribuído" stays at position 5.
+    # but still occupy fixed slots so "Professor pré-atribuído" stays at position 5
     CLASS_COLUMN_COUNT: int = 6
     CLASS_PREASSIGNED_IDX: int = 5
 

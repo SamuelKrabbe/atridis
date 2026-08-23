@@ -44,7 +44,7 @@ function accentNode(hex: string, contrast: string): ColorNode {
 
 // Latte's accents are dark/saturated enough for white text; the three dark
 // flavors use pastel accents that need dark text instead. Yellow is dim in
-// every flavor, so it always gets dark text.
+// every flavor, so it always gets dark text
 function accentContrast(flavor: Flavor): string {
   return flavor.mode === 'light' ? 'white' : flavor.palette.crust;
 }
@@ -74,7 +74,7 @@ export function colorTree(flavor: Flavor): ColorTree {
 }
 
 // Mirrors Chakra's own token->CSS-var naming (styled-system/css-var.js):
-// join the path with "-", then insert a "-" before every uppercase letter.
+// join the path with "-", then insert a "-" before every uppercase letter
 function dashCase(s: string): string {
   return s.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 }

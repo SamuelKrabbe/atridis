@@ -1,7 +1,7 @@
 import type { ResultColumn } from '@/components/results/DataTable';
 
 // Report columns arrive from the API with long self-describing names that make the table far
-// too wide. Keys must match SolutionReporter's output (api/src/model/reporter.py).
+// too wide. Keys must match SolutionReporter's output (api/src/model/reporter.py)
 const PROFESSORS_RESULTS: ResultColumn[] = [
   { key: 'Professor', label: 'Professor' },
   { key: 'Min Semester 1 Teaching Load', group: 'Min Teaching Load (STL_min)', label: 'S1' },

@@ -17,7 +17,7 @@ def parse_solution_row(data: Data, row: pd.Series) -> tuple[int, int]:
     prof_id: int = data.prof_to_id[str(row.iloc[Constants.SOLUTION_PROF_ASSIGNED_IDX]).strip()]
     disc_id: int = data.disc_to_id[str(row.iloc[Constants.SOLUTION_DISC_IDX]).strip()]
     # via float() because pandas turns an int column containing blanks into floats, so the
-    # same class number can arrive as "1" or "1.0".
+    # same class number can arrive as "1" or "1.0"
     class_num: int = int(float(str(row.iloc[Constants.SOLUTION_CLASS_NUM_IDX]).strip()))
     semester: int = int(float(str(row.iloc[Constants.SOLUTION_SEM_IDX]).strip()))
     class_id: int = data.class_to_id[(class_num, disc_id, semester)]
@@ -76,7 +76,7 @@ class SolutionChecker:
                 )
 
         # Preassignments are not a numbered rule: they enter the model through W_cp, so a
-        # solution built elsewhere has to be checked against the Classes sheet directly.
+        # solution built elsewhere has to be checked against the Classes sheet directly
         for class_id in data.classes.index:
             preassigned = data.classes.loc[class_id, Constants.CLASS_PREASSIGNED]
             if pd.isna(preassigned) or str(preassigned).strip() in ("0", "0.0", ""):

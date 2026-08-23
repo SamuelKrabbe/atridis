@@ -22,7 +22,7 @@ import { EvaluationResultPanel } from '@/components/results/EvaluationResultPane
 import type { Class, Discipline, Preference, Professor } from '@/types';
 
 // A reload drops the uploaded File, so results kept across it could not be traced back to
-// the input that produced them.
+// the input that produced them
 if (typeof window !== 'undefined') {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
   if (nav?.type === 'reload') {
@@ -81,7 +81,7 @@ export function EvaluationPage() {
   const dataIncomplete: boolean = hasBlockingIssues(readinessIssues);
 
   // On an untouched session everything is missing by definition; the list only becomes useful
-  // once the user has entered data or actually tried to run.
+  // once the user has entered data or actually tried to run
   const [runAttempted, setRunAttempted] = usePersistentState<boolean>('eval_run_attempted', false);
   const showReadiness: boolean = runAttempted || !isDatasetEmpty({
     professors, disciplines, classes, preferences, eligibility,

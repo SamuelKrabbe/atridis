@@ -6,7 +6,7 @@ type ConditionalTree = ConditionalColor | { [key: string]: ConditionalTree };
 
 // Latte/Mocha are compiled in as the default light/dark pair so the app has
 // correct colors before the ColorModeProvider effect runs (see color-mode.tsx,
-// which overrides these CSS vars at runtime for the full 4-flavor picker).
+// which overrides these CSS vars at runtime for the full 4-flavor picker)
 function zipConditional(light: ColorNode, dark: ColorNode): ConditionalTree {
   if (typeof light === 'string' && typeof dark === 'string') {
     return { value: { _light: light, _dark: dark } };

@@ -38,7 +38,7 @@ function renderCell(key: string, value: unknown): React.ReactNode {
     const v = String(value);
     return <DotCell color={SHIFT_DOT[v] ?? 'fg.muted'} label={SHIFT_LABEL[v] ?? v} />;
   }
-  // Preassignment is the exception in this column — most classes are free for the solver.
+  // Preassignment is the exception in this column — most classes are free for the solver
   if (key === 'Professor pré-atribuído') return <ChipCell>{String(value)}</ChipCell>;
   if (key === 'Cursos') return <CourseList value={String(value)} />;
   return String(value);

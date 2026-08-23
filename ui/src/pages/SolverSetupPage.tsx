@@ -31,8 +31,8 @@ import type {
 } from '@/types/solver';
 import type { Class, Discipline, Preference, Professor } from '@/types';
 
-// A reload means "start over", so it also drops any job still running on the server.
-// Tab switches, which remount this page, keep their state.
+// A reload means "start over", so it also drops any job still running on the server
+// Tab switches, which remount this page, keep their state
 if (typeof window !== 'undefined') {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
   if (nav?.type === 'reload') {
@@ -161,7 +161,7 @@ export function SolverSetupPage(): JSX.Element {
   const [jobStatus, setJobStatus] = useState<string>('PENDING');
 
   // A job id left in storage means a solve is still running, so the page must come back up
-  // loading instead of idle.
+  // loading instead of idle
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       const stored = sessionStorage.getItem('solver_job_id');
@@ -178,7 +178,7 @@ export function SolverSetupPage(): JSX.Element {
   );
   const [showLogs, setShowLogs] = usePersistentState<boolean>('solver_show_logs', false);
 
-  // Remounting on every tab switch would otherwise re-scroll and re-toast.
+  // Remounting on every tab switch would otherwise re-scroll and re-toast
   const [scrolledToResult, setScrolledToResult] = usePersistentState<boolean>(
     'solver_scrolled_res',
     false
@@ -193,7 +193,7 @@ export function SolverSetupPage(): JSX.Element {
     0.99
   );
   // Key bumped to _v2: objective 2 turned into a maximization, so its factor moved from a
-  // >1 multiplier to a <1 fraction and any value persisted under the old key is now invalid.
+  // >1 multiplier to a <1 fraction and any value persisted under the old key is now invalid
   const [obj2LoosenFactor, setObj2LoosenFactor] = usePersistentState<number>(
     'solver_obj2_factor_v2',
     0.95
@@ -213,7 +213,7 @@ export function SolverSetupPage(): JSX.Element {
   const dataIncomplete: boolean = hasBlockingIssues(readinessIssues);
 
   // On an untouched session everything is missing by definition; the list only becomes useful
-  // once the user has entered data or actually tried to run.
+  // once the user has entered data or actually tried to run
   const [runAttempted, setRunAttempted] = usePersistentState<boolean>(
     'solver_run_attempted',
     false
@@ -225,7 +225,7 @@ export function SolverSetupPage(): JSX.Element {
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const pendingScrollRef = useRef<boolean>(false);
 
-  // Scrolling a hidden tab does nothing, so defer it until the user comes back.
+  // Scrolling a hidden tab does nothing, so defer it until the user comes back
   const scrollToBottom = (): void => {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
       pendingScrollRef.current = true;

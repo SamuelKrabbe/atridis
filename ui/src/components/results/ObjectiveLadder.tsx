@@ -7,8 +7,8 @@ import { parseCSV, toCSVString } from '@/utils/solverResult';
 type Sense = 'max' | 'min';
 
 // `budget` names the metric carrying this objective's loosen factor and how to read it:
-// 'percent' factors are a share of the stage optimum, 'absolute' ones are raw objective units.
-// Objective 4 has no entry — nothing runs after it, so it is never loosened.
+// 'percent' factors are a share of the stage optimum, 'absolute' ones are raw objective units
+// Objective 4 has no entry — nothing runs after it, so it is never loosened
 const OBJECTIVES: {
   key: string;
   label: string;
@@ -151,7 +151,7 @@ function DeviationCell({ stage }: { stage: Stage }): JSX.Element {
   }
 
   // Lead with whichever unit the loosen factor was set in, so the headline matches the knob on
-  // the solver setup page; the other unit follows on the detail line.
+  // the solver setup page; the other unit follows on the detail line
   const headline = budgetIsPercent && deviationPercent !== null
     ? `${pct(deviationPercent)} worse`
     : `${fmt(deviation)} worse`;
