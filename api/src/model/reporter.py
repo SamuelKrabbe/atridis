@@ -17,7 +17,6 @@ class SolutionReporter:
 
     def __init__(self, model: TCCModel) -> None:
         self.model: TCCModel = model
-        self._weight_bounds: tuple[float, float] | None = None
 
     def solution(self) -> dict[str, Any]:
         if not self.model.solved_successfully:
@@ -96,13 +95,11 @@ class SolutionReporter:
         # The bound variables are missing on instances with no valid professors, and reading
         # them then raises. The report still carries the objective values, so blank them out.
         try:
-            max_weight: float | None = solver.value(self.model.W_max) / self.model.SCALE
             min_weight: float | None = solver.value(self.model.W_min) / self.model.SCALE
             max_discs: int | None = solver.value(self.model.N_max)
-            min_discs: int | None = solver.value(self.model.N_min)
 
         except Exception:
-            max_weight = min_weight = max_discs = min_discs = None
+            min_weight = max_discs = None
 
         metrics = self.model.metrics
         labels: dict[str, str] = {
@@ -111,15 +108,13 @@ class SolutionReporter:
         }
 
         names: list[str] = [
-            "Max weight (W_max)", "Min weight (W_min)", "Max disciplines (N_max)",
-            "Min disciplines (N_min)", "Loosen Factor obj 1 [%]", "Loosen Factor obj 2 [%]",
+            "Min weight (W_min)", "Max disciplines (N_max)",
+            "Loosen Factor obj 1 [%]", "Loosen Factor obj 2 [%]",
             "Loosen Factor obj 3", "Status (overall)"
         ]
         values: list[Any] = [
-            f"{max_weight:g}" if max_weight is not None else None,
             f"{min_weight:g}" if min_weight is not None else None,
             str(max_discs) if max_discs is not None else None,
-            str(min_discs) if min_discs is not None else None,
             metrics.get("loosen_obj1"), metrics.get("loosen_obj2"),
             metrics.get("loosen_obj3"), metrics.get("final_status")
         ]
@@ -208,24 +203,3 @@ class SolutionReporter:
                     })
         df: pd.DataFrame = pd.DataFrame(results)
         return df.sort_values(by=["Professor", "Semester", "Discipline", "Class Number"])
-
-    # Currently unused: kept for reports that need W_p on a fixed 1-10 scale.
-    def normalize_weight(self, weight: float | None) -> float | None:
-        """Rescales a weight linearly so W_min maps to 1 and W_max to 10, None if unset."""
-
-        if weight is None or weight == 0:
-            return None
-
-        if self._weight_bounds is None:
-            self._weight_bounds = (
-                self.model.solver.value(self.model.W_min) / self.model.SCALE,
-                self.model.solver.value(self.model.W_max) / self.model.SCALE,
-            )
-
-        min_weight, max_weight = self._weight_bounds
-
-        if max_weight == min_weight:
-            return 10.0
-
-        normalized = 1 + (weight - min_weight) * 9 / (max_weight - min_weight)
-        return round(normalized, 2)

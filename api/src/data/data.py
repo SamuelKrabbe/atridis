@@ -70,6 +70,13 @@ class Data:
             v: k for k, v in self.id_to_class.items()
         }
 
+        # Ids of the PDS disciplines. Empty if the instance offers none.
+        self.PDS_disc_ids: frozenset[int] = frozenset(
+            self.disc_to_id[alias]
+            for alias in Constants.PDS_DISC_ALIASES
+            if alias in self.disc_to_id
+        )
+
         self.preassigned: dict[int, int] = {
             int(class_id): self.prof_to_id[str(prof_alias)]
             for class_id, prof_alias in zip(

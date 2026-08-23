@@ -78,11 +78,9 @@ class SolutionEvaluator:
         obj1_val: float = (
             sum(solver.value(eval_model.W_p[p]) for p in eval_model.valid_profs) / eval_model.SCALE
         )
-        obj2_val: float = (
-            solver.value(eval_model.W_max) - solver.value(eval_model.W_min)
-        ) / eval_model.SCALE
+        obj2_val: float = solver.value(eval_model.W_min) / eval_model.SCALE
         obj3_val: int = sum(solver.value(eval_model.N_p[p]) for p in eval_model.frag_profs)
-        obj4_val: int = solver.value(eval_model.N_max) - solver.value(eval_model.N_min)
+        obj4_val: int = solver.value(eval_model.N_max)
 
         metrics: dict[str, Any] = {
             "solver_max_time": 0.0, "loosen_obj1": 0.0, "loosen_obj2": 0.0, "loosen_obj3": 0,
@@ -138,16 +136,15 @@ class SolutionEvaluator:
                 assert eval_model is not None
                 solver = eval_model.solver
 
-                # W_max/W_min/N_max/N_min are absent when the instance has no valid
-                # professors; the comparison still reports the objectives.
+                # W_min/N_max are absent when the instance has no valid professors; the
+                # comparison still reports the objectives.
                 try:
-                    scale = eval_model.SCALE
-                    W_max: float | None = round(solver.value(eval_model.W_max) / scale, 2)
-                    W_min: float | None = round(solver.value(eval_model.W_min) / scale, 2)
+                    W_min: float | None = round(
+                        solver.value(eval_model.W_min) / eval_model.SCALE, 2
+                    )
                     N_max: int | None = solver.value(eval_model.N_max)
-                    N_min: int | None = solver.value(eval_model.N_min)
                 except Exception:
-                    W_max = W_min = N_max = N_min = None
+                    W_min = N_max = None
 
                 global_records.append({
                     "Solution Name": name, "Status": "EVALUATED",
@@ -155,8 +152,7 @@ class SolutionEvaluator:
                     "Satisfaction Balance (Obj 2)": metrics.get("result_obj_2"),
                     "Global Fragmentation (Obj 3)": metrics.get("result_obj_3"),
                     "Fragmentation Balance (Obj 4)": metrics.get("result_obj_4"),
-                    "Max Weight (W_max)": W_max, "Min Weight (W_min)": W_min,
-                    "Max Disciplines (N_max)": N_max, "Min Disciplines (N_min)": N_min,
+                    "Min Weight (W_min)": W_min, "Max Disciplines (N_max)": N_max,
                     "Evaluation Time [s]": metrics.get("total_execution_time")
                 })
 
@@ -180,8 +176,7 @@ class SolutionEvaluator:
                     "Solution Name": name, "Status": "FAILED",
                     "Global Satisfaction (Obj 1)": None, "Satisfaction Balance (Obj 2)": None,
                     "Global Fragmentation (Obj 3)": None, "Fragmentation Balance (Obj 4)": None,
-                    "Max Weight (W_max)": None, "Min Weight (W_min)": None,
-                    "Max Disciplines (N_max)": None, "Min Disciplines (N_min)": None,
+                    "Min Weight (W_min)": None, "Max Disciplines (N_max)": None,
                     "Evaluation Time [s]": None
                 })
 

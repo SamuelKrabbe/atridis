@@ -19,10 +19,10 @@ Semestre,Disciplina,Turma,Turno,Cursos,Professor pré-atribuído
 1,ANSISIS,1,M,EC,MILTON
 1,APSOO,1,V,ES,
 1,APSOO,2,N,SI,SUBST3
-1,APSOO,3,V,CC+EC+ES+SI,
+1,APSOO,3,EAD,CC+EC+ES+SI,JANE
 1,ARQ1,1,M,CC,
 1,ARQ2,1,M,EC,
-1,ARQSOFT,1,N,ES,
+1,ARQSOFT,1,EAD,ES,JANE
 1,BD,1,M,CC,
 1,BD,2,V,CC+EC+ES+SI,SUBST3
 1,BD,3,N,ES+SI,SUBST3
@@ -36,7 +36,7 @@ Semestre,Disciplina,Turma,Turno,Cursos,Professor pré-atribuído
 1,CTD,1,M,EC,
 1,CONSERV,1,V,EC,VICTOR
 1,ER,1,V,ES,
-1,ER,2,N,CC+EC+SI,VOLUNT1
+1,ER,2,EAD,CC+EC+SI,VOLUNT1
 1,ES,1,M,EC,
 1,ES,2,N,SI,SUBST1
 1,ED,1,M,CC,
@@ -51,7 +51,7 @@ Semestre,Disciplina,Turma,Turno,Cursos,Professor pré-atribuído
 1,FMC,2,N,SI,
 1,FMC,3,N,ES+SI,SUBST2
 1,GCS,1,N,ES,
-1,GCS,2,N,SI,
+1,GCS,2,EAD,SI,JANE
 1,GP,1,V,ES,SUBST1
 1,GP,2,N,ES+SI,SUBST1
 1,GTI,1,N,SI,

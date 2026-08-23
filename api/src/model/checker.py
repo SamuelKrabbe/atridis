@@ -97,8 +97,7 @@ class SolutionChecker:
         for class_id, prof_id in assignment.items():
             classes_by_prof.setdefault(prof_id, []).append(class_id)
 
-        PDS1_id: int = data.disc_to_id["PDS1"]
-        PDS2_id: int = data.disc_to_id["PDS2"]
+        PDS_ids: frozenset[int] = data.PDS_disc_ids
 
         for prof_id in data.profs.index:
             prof_classes: list[int] = classes_by_prof.get(prof_id, [])
@@ -133,18 +132,19 @@ class SolutionChecker:
             for semester in data.semesters:
                 pds_count: int = sum(
                     1 for class_id in prof_classes
-                    if data.s_c[class_id] == semester and data.d_c[class_id] in (PDS1_id, PDS2_id)
+                    if data.s_c[class_id] == semester and data.d_c[class_id] in PDS_ids
                 )
                 if pds_count > data.PDS_max_def:
+                    pds_names = "/".join(Constants.PDS_DISC_ALIASES)
                     errors.append(
                         f"[R9 ] Professor '{prof_name}', semester {semester}: {pds_count} "
-                        f"PDS1/PDS2 classes above the limit ({data.PDS_max_def})."
+                        f"{pds_names} classes above the limit ({data.PDS_max_def})."
                     )
 
             disc_counts: dict[int, int] = {}
             for class_id in prof_classes:
                 disc_id = data.d_c[class_id]
-                if disc_id in (PDS1_id, PDS2_id):
+                if disc_id in PDS_ids:
                     continue
                 disc_counts[disc_id] = disc_counts.get(disc_id, 0) + 1
 
