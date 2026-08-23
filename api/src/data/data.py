@@ -70,7 +70,7 @@ class Data:
             v: k for k, v in self.id_to_class.items()
         }
 
-        # Ids of the PDS disciplines. Empty if the instance offers none.
+        # Ids of the PDS disciplines. Empty if the instance offers none
         self.PDS_disc_ids: frozenset[int] = frozenset(
             self.disc_to_id[alias]
             for alias in Constants.PDS_DISC_ALIASES
@@ -100,9 +100,6 @@ class Data:
                 loader.prefs[Constants.PREF_CLASS_NUM],
                 loader.prefs[Constants.PREF_VALUE]
             )
-            if str(prof_name) in self.prof_to_id
-            and (int(class_num), self.disc_to_id[str(disc_alias)], int(semester))
-            in self.class_to_id
         }
 
     def _build_params(self) -> None:
@@ -218,7 +215,7 @@ class Data:
         #      discipline and semester                     -> 2 (already willing to teach it)
         #   5. otherwise                                   -> E_pd (1 if eligible, else 0)
         # Weight 0 means "cannot be assigned": TCCModel never creates x_cp for such pairs,
-        # which is how R2 is enforced.
+        # which is how R2 is enforced
         for prof_id in loader.profs.index:
             for class_id in loader.classes.index:
 
@@ -236,7 +233,7 @@ class Data:
 
                 elif pref > 0:
                     # Floor at WEIGHT_MIN_PREF so a stated preference is never worth less
-                    # than the sibling-class nudge in the branch below.
+                    # than the sibling-class nudge in the branch below
                     weight = max(pref, Constants.WEIGHT_MIN_PREF)
 
                 else:
@@ -283,7 +280,7 @@ class Data:
             for class_id in loader.classes.index
         )
 
-        # (V1) total min ATL across all professors can't exceed total contact hours offered.
+        # (V1) total min ATL across all professors can't exceed total contact hours offered
         if total_min_ATL > total_disc_h:
             errors.append(
                 f"Validation (V1) Failed: Total minimum annual teaching load of all professors "
@@ -291,7 +288,7 @@ class Data:
                 f"({total_disc_h} hrs). The system is under-demanded."
             )
 
-        # (V2) total contact hours can't exceed total professor capacity (min ATL + max TO).
+        # (V2) total contact hours can't exceed total professor capacity (min ATL + max TO)
         total_max_TO: int = sum(self.TO_max_p.values())
         abs_max_TL = total_min_ATL + total_max_TO
         if total_disc_h > abs_max_TL:
@@ -303,7 +300,7 @@ class Data:
                 f"The system is over-demanded."
             )
 
-        # (V3) every class needs at least one professor with W_cp > 0.
+        # (V3) every class needs at least one professor with W_cp > 0
         for class_id in loader.classes.index:
             if not any(
                 self.W_cp.get((class_id, _prof_id), 0) > 0
@@ -317,7 +314,7 @@ class Data:
         for prof_id in loader.profs.index:
             prof_alias = self.id_to_prof[prof_id]
 
-            # (V4) each professor's eligible classes (W_cp > 0) must cover their own ATL_min.
+            # (V4) each professor's eligible classes (W_cp > 0) must cover their own ATL_min
             total_possible_ATL = weighted_H(list(loader.classes.index), prof_id)
             min_ATL: int = self.ATL_min_p[prof_id]
             if min_ATL > total_possible_ATL:
@@ -328,7 +325,7 @@ class Data:
                 )
 
             # (V5) per active semester, STL_min - DELTA_max can't exceed the professor's
-            # available contact hours in that semester.
+            # available contact hours in that semester
             max_DELTA: int = self.DELTA_max_p[prof_id]
             for semester, class_ids in classes_by_semester.items():
                 if not self.A_ps.get((prof_id, semester), 0):
@@ -347,8 +344,8 @@ class Data:
                     )
 
         # (V6) a preassigned class is exclusive to its professor (W_cp = 0 for everyone
-        # else), so if that professor is inactive in the semester nobody can take the class.
-        # V3 catches it too, but only as a generic "no eligible professor".
+        # else), so if that professor is inactive in the semester nobody can take the class
+        # V3 catches it too, but only as a generic "no eligible professor"
         for class_id, prof_id in self.preassigned.items():
             semester = self.s_c[class_id]
             if not self.A_ps.get((prof_id, semester), 0):

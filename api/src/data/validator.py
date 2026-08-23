@@ -60,7 +60,7 @@ class DataValidator:
         self._validate_unique_headers(self.loader.eligibility, "Eligibility")
 
         # Duplicate discipline columns would make the later matrix checks ambiguous, so this
-        # one failure stops the run instead of joining the report.
+        # one failure stops the run instead of joining the report
         if self.errors:
             raise DataValidationError(self.errors)
 
@@ -180,7 +180,7 @@ class DataValidator:
                 val: Any
                 for idx, val in enumerate(df[col]):
                     # +2: the CSV header occupies line 1 and pandas indexes from 0, so error
-                    # messages point at the line the user sees in the spreadsheet.
+                    # messages point at the line the user sees in the spreadsheet
                     line_num: int = idx + 2
 
                     if is_empty(val):
@@ -245,16 +245,37 @@ class DataValidator:
             "preference"
         )
 
+    @staticmethod
+    def _as_int(val: Any) -> int | None:
+        """Reads a cell as an int. None when it is not one, which _validate_data_schema
+        already reported."""
+        if pd.isna(val):
+            return None
+        try:
+            return int(float(str(val).strip()))
+        except ValueError:
+            return None
+
     def _validate_referential_integrity(self) -> None:
         """Checks that aliases used in Classes and Preferences exist in their own sheets."""
 
         valid_profs: set[str] = set(self.loader.profs[Constants.PROF_ALIAS].dropna().astype(str))
         valid_discs: set[str] = set(self.loader.discs[Constants.DISC_ALIAS].dropna().astype(str))
 
+        # The same triple Data.class_to_id is keyed by
+        valid_classes: set[tuple[int, str, int]] = set()
+        for _, class_row in self.loader.classes.iterrows():
+            class_semester: int | None = self._as_int(class_row[Constants.CLASS_SEM])
+            class_number: int | None = self._as_int(class_row[Constants.CLASS_NUM])
+            if class_semester is not None and class_number is not None:
+                valid_classes.add(
+                    (class_semester, str(class_row[Constants.CLASS_DISC]), class_number)
+                )
+
         line_num: int
         row: pd.Series
 
-        # Classes point at a discipline and, optionally, at a preassigned professor.
+        # Classes point at a discipline and, optionally, at a preassigned professor
         for line_num, (_, row) in enumerate(self.loader.classes.iterrows(), start=2):
             disc_val: Any = row[Constants.CLASS_DISC]
             disc: str = str(disc_val)
@@ -275,7 +296,7 @@ class DataValidator:
                         "in the Professors spreadsheet."
                     )
 
-        # Preferences point at a professor and a discipline.
+        # Preferences point at a professor and a discipline
         for line_num, (_, row) in enumerate(self.loader.prefs.iterrows(), start=2):
             prof_val: Any = row[Constants.PREF_PROF]
             prof: str = str(prof_val)
@@ -294,12 +315,27 @@ class DataValidator:
                     f"Referential Integrity Failed: Preference refers to non-existent "
                     f"discipline alias '{disc}' on CSV line {line_num}."
                 )
+                continue
+
+            # Unmatched here means no class id in Data, which would drop the row unreported
+            pref_semester: int | None = self._as_int(row[Constants.PREF_SEM])
+            pref_class_num: int | None = self._as_int(row[Constants.PREF_CLASS_NUM])
+            if (
+                pref_semester is not None
+                and pref_class_num is not None
+                and (pref_semester, disc, pref_class_num) not in valid_classes
+            ):
+                self.errors.append(
+                    f"Referential Integrity Failed: Preference on CSV line {line_num} refers "
+                    f"to class number '{pref_class_num}' of discipline '{disc}' in semester "
+                    f"{pref_semester}, which is not offered in the Classes spreadsheet."
+                )
 
     def _validate_eligibility_matrix(self) -> None:
         df: pd.DataFrame = self.loader.eligibility
 
         # The matrix is indexed by professor alias and its columns are discipline aliases,
-        # so both axes are data and are validated as such.
+        # so both axes are data and are validated as such
         df_reset: pd.DataFrame = df.reset_index()
         index_col: str = str(df_reset.columns[0])
         self._validate_unique_rows(
@@ -312,7 +348,7 @@ class DataValidator:
         valid_discs: set[str] = set(self.loader.discs[Constants.DISC_ALIAS].dropna().astype(str))
 
         # Skip when an axis has duplicates: the check above already reported that, and the
-        # set difference would produce misleading extra errors.
+        # set difference would produce misleading extra errors
         if df.index.is_unique:
             invalid_profs: set[str] = set(df.index.astype(str)) - valid_profs
             if invalid_profs:
@@ -335,7 +371,7 @@ class DataValidator:
                 )
 
         # Cells must be blank, 0 or 1. E_pd is used directly as the fallback W_cp weight, so
-        # an unnoticed 5 here would quietly outrank a stated preference.
+        # an unnoticed 5 here would quietly outrank a stated preference
         valid_values: set[Any] = {0, 1, 0.0, 1.0, '0', '1'}
 
         col: Any
