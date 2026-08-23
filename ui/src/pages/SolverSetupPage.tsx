@@ -192,9 +192,11 @@ export function SolverSetupPage(): JSX.Element {
     'solver_obj1_factor',
     0.99
   );
+  // Key bumped to _v2: objective 2 turned into a maximization, so its factor moved from a
+  // >1 multiplier to a <1 fraction and any value persisted under the old key is now invalid.
   const [obj2LoosenFactor, setObj2LoosenFactor] = usePersistentState<number>(
-    'solver_obj2_factor',
-    1.05
+    'solver_obj2_factor_v2',
+    0.95
   );
   const [obj3LoosenFactor, setObj3LoosenFactor] = usePersistentState<number>(
     'solver_obj3_factor',
@@ -480,12 +482,13 @@ export function SolverSetupPage(): JSX.Element {
         />
         <Separator />
         <ParamInput
-          label="Objective 2 (Balance Variance)"
+          label="Objective 2 (Minimum Satisfaction Factor)"
           value={obj2LoosenFactor}
           onChange={setObj2LoosenFactor}
-          min={1}
+          min={0}
+          max={1}
           step={0.01}
-          formatHint={(v: number) => `${((v - 1) * 100).toFixed(1)}% slack`}
+          formatHint={(v: number) => `${((1 - v) * 100).toFixed(1)}% slack`}
         />
         <Separator />
         <ParamInput

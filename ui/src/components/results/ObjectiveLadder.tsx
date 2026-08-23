@@ -20,7 +20,7 @@ const OBJECTIVES: {
     budget: { metric: 'Loosen Factor obj 1 [%]', unit: 'percent' },
   },
   {
-    key: '2', label: 'Satisfaction balance', sense: 'min',
+    key: '2', label: 'Satisfaction balance', sense: 'max',
     budget: { metric: 'Loosen Factor obj 2 [%]', unit: 'percent' },
   },
   {

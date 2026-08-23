@@ -112,4 +112,7 @@ temp/
 # Google credentials
 api/scripts/**/credentials.json
 
+# Bundle analyzer output
+ui/stats.html
+
 CLAUDE.md
