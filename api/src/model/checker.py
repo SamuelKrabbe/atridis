@@ -75,8 +75,8 @@ class SolutionChecker:
                     f"class '{class_num}' ({data.id_to_disc[disc_id]}, semester {semester})."
                 )
 
-        # Preassignments are not a numbered rule: they enter the model through W_cp, so a
-        # solution built elsewhere has to be checked against the Classes sheet directly
+        # Preassignments enter the model through W_cp, so a solution built elsewhere 
+        # has to be checked against the Classes sheet directly
         for class_id in data.classes.index:
             preassigned = data.classes.loc[class_id, Constants.CLASS_PREASSIGNED]
             if pd.isna(preassigned) or str(preassigned).strip() in ("0", "0.0", ""):

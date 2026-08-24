@@ -268,7 +268,7 @@ class TCCModel:
 
         CP-SAT reports only "INFEASIBLE", never which constraint is at fault. A throwaway model
         is rebuilt with R1/R2 plus one assumption literal per bound; the solver's unsat core of
-        those assumptions is the smallest set of bounds that cannot hold together.
+        those assumptions is a subset of bounds sufficient to make the model infeasible.
         """
         data: Data = self.data
         diag_model = CpModel()
@@ -401,14 +401,12 @@ class TCCModel:
         if not positive_ATL_profs:
             raise DataValidationError(["No valid professors found"])
 
-        # W_p averages W_cp over the classes assigned to p, so it never exceeds a single
-        # weight
+        # W_p averages W_cp over the classes assigned to p, so it never exceeds a single weight
         W_p_upper_bound_scaled: int = Constants.WEIGHT_MAX * self.SCALE
         classes_by_semester: dict[int, list[int]] = defaultdict(list)
         for class_id, semester in data.s_c.items():
             classes_by_semester[semester].append(class_id)
 
-        # Tightest load bound available per professor: only classes p may actually receive
         def weighted_H(class_ids: list[int], prof_id: int) -> int:
             return sum(
                 data.H_d[data.d_c[class_id]]
@@ -557,7 +555,7 @@ class TCCModel:
             if data.A_ps[prof_id, 1] and data.A_ps[prof_id, 2]:
                 model.add(self.DELTA_p[prof_id] <= data.DELTA_max_p[prof_id])
 
-            # (R6) y_pd = 1 iff p teaches at least one class of d. Feeds N_p
+            # (R6) y_pd = 1 if p teaches at least one class of d. Feeds N_p
             for disc_id in data.discs.index:
                 disc_classes = [
                     self.x_cp[c_id, prof_id] for c_id in data.classes.index
