@@ -374,8 +374,10 @@ class TCCModel:
         diag_solver = CpSolver()
         diag_solver.parameters.max_time_in_seconds = 10.0
         if diag_solver.solve(diag_model) != INFEASIBLE:
-            # These bounds are satisfiable on their own, so the conflict is in R6-R8, which
-            # this model does not reproduce. Report nothing rather than blame the wrong rule
+            # Either these bounds hold together, so the conflict is in something this model
+            # does not reproduce -- a loosening constraint carried over by an earlier stage,
+            # for one -- or the 10s budget ran out before anything was proved. Report nothing
+            # rather than blame the wrong rule
             return []
 
         core = diag_solver.sufficient_assumptions_for_infeasibility()
