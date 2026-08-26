@@ -343,16 +343,10 @@ export function SolverSetupPage({
     }
   }, [result, scrolledToResult, setScrolledToResult]);
 
+  // No toast here: the banner below already lists every problem, and a toast in the corner
+  // covers the jump buttons on the last rows of that list for as long as it is up
   useEffect(() => {
     if (validationErrors && validationErrors.length > 0 && !notifiedVal) {
-      toaster.create({
-        title: `Input data rejected (${validationErrors.length} problem(s))`,
-        description: "The API could not use this data. Each problem is listed below the "
-          + "Run button — fix them in the Data Management tabs and run again.",
-        type: "error",
-        duration: 6000,
-        closable: true,
-      });
       setNotifiedVal(true);
       scrollToBottom();
     }

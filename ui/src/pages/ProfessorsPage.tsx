@@ -8,15 +8,15 @@ import { MonoCell, DotCell } from '@/components/cells';
 import type { Professor } from '@/types';
 
 const COLUMNS: Column<Professor>[] = [
-  { key: 'Nome', label: 'Name', primary: true },
-  { key: 'Abreviação', label: 'Alias' },
-  { key: 'Ativo semestre 1', group: 'Active', label: 'S1' },
-  { key: 'Ativo semestre 2', group: 'Active', label: 'S2' },
-  { key: 'CH mínima semestre 1', group: 'Min Teaching Load (STL_min)', label: 'S1' },
-  { key: 'CH mínima semestre 2', group: 'Min Teaching Load (STL_min)', label: 'S2' },
-  { key: 'CH excedente ano máxima', group: 'Max Teaching Overload', label: '(TO_max)' },
-  { key: 'Desbalanceamento máximo', group: 'Max Imbalance', label: '(Δ_max)' },
-  { key: 'Repetição ano máxima', group: 'Max Discipline Repetition', label: '(DR_max)' },
+  { key: 'Nome', label: 'Name', primary: true, width: '200px' },
+  { key: 'Abreviação', label: 'Alias', width: '120px' },
+  { key: 'Ativo semestre 1', group: 'Active', label: 'S1', width: '70px' },
+  { key: 'Ativo semestre 2', group: 'Active', label: 'S2', width: '70px' },
+  { key: 'CH mínima semestre 1', group: 'Min Teaching Load (STL_min)', label: 'S1', width: '110px' },
+  { key: 'CH mínima semestre 2', group: 'Min Teaching Load (STL_min)', label: 'S2', width: '110px' },
+  { key: 'CH excedente ano máxima', group: 'Max Teaching Overload', label: '(TO_max)', width: '175px' },
+  { key: 'Desbalanceamento máximo', group: 'Max Imbalance', label: '(Δ_max)', width: '130px' },
+  { key: 'Repetição ano máxima', group: 'Max Discipline Repetition', label: '(DR_max)', width: '205px' },
 ];
 
 const FORM_FIELDS: FormField[] = [

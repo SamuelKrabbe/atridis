@@ -9,11 +9,11 @@ import { MonoCell } from '@/components/cells';
 import type { Preference } from '@/types';
 
 const COLUMNS: Column<Preference>[] = [
-  { key: 'Professor', label: 'Professor', primary: true },
-  { key: 'Semestre', label: 'Semester', width: '70px' },
-  { key: 'Disciplina', label: 'Discipline' },
-  { key: 'Turma', label: 'Class Number', width: '110px', align: 'right' },
-  { key: 'Preferência', label: 'Preference', width: '130px' },
+  { key: 'Professor', label: 'Professor', primary: true, width: '220px' },
+  { key: 'Semestre', label: 'Semester', width: '110px' },
+  { key: 'Disciplina', label: 'Discipline', width: '220px' },
+  { key: 'Turma', label: 'Class Number', align: 'right', width: '130px' },
+  { key: 'Preferência', label: 'Preference', width: '150px' },
 ];
 
 function PrefBar({ value }: { value: number }) {

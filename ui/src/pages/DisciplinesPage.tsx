@@ -8,9 +8,9 @@ import { MonoCell } from '@/components/cells';
 import type { Discipline } from '@/types';
 
 const COLUMNS: Column<Discipline>[] = [
-  { key: 'Nome', label: 'Name', primary: true },
-  { key: 'Abreviação', label: 'Alias' },
-  { key: 'CH', label: 'Contact Hours' },
+  { key: 'Nome', label: 'Name', primary: true, width: '340px' },
+  { key: 'Abreviação', label: 'Alias', width: '160px' },
+  { key: 'CH', label: 'Contact Hours', width: '120px' },
 ];
 
 const FORM_FIELDS: FormField[] = [

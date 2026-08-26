@@ -9,12 +9,12 @@ import { MonoCell, DotCell, ChipCell } from '@/components/cells';
 import type { Class } from '@/types';
 
 const COLUMNS: Column<Class>[] = [
-  { key: 'Semestre', label: 'Semester', width: '60px' },
-  { key: 'Disciplina', label: 'Discipline', primary: true },
-  { key: 'Turma', label: 'Class Number', width: '110px', align: 'right' },
+  { key: 'Semestre', label: 'Semester', width: '90px' },
+  { key: 'Disciplina', label: 'Discipline', primary: true, width: '190px' },
+  { key: 'Turma', label: 'Class Number', align: 'right', width: '120px' },
   { key: 'Turno', label: 'Shift', width: '90px' },
-  { key: 'Cursos', label: 'Courses' },
-  { key: 'Professor pré-atribuído', label: 'Preassigned' },
+  { key: 'Cursos', label: 'Courses', width: '200px' },
+  { key: 'Professor pré-atribuído', label: 'Preassigned', width: '170px' },
 ];
 
 const SHIFT_LABEL: Record<string, string> = { M: 'Morning', V: 'Afternoon', N: 'Night' };

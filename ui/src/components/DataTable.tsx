@@ -94,6 +94,14 @@ const HEADER_ROW_HEIGHT = '34px';
 /** Height of an unwrapped body row, the starting guess before each row measures itself. */
 const ROW_HEIGHT = 35.5;
 
+const LINE_COL_WIDTH = '56px';
+const ACTION_COL_WIDTH = '76px';
+/**
+ * Below this the fixed columns would be squeezed past legibility, so the container scrolls
+ * horizontally instead. Columns without a declared width share whatever is left over.
+ */
+const TABLE_MIN_WIDTH = '900px';
+
 /**
  * A jump asked for from outside the table. A fresh object identity is what triggers the
  * jump, so re-clicking the same line works.
@@ -302,7 +310,9 @@ export function DataTable<T extends Record<string, unknown>>({
     count: filtered.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
-    overscan: 12,
+    // Roughly a viewport and a half of rows either side. Measured, even 4 leaves
+    // no blank gap under a hard wheel flick; this is headroom for slower machines
+    overscan: 24,
   });
   const virtualRows = virtualizer.getVirtualItems();
 
@@ -502,11 +512,20 @@ export function DataTable<T extends Record<string, unknown>>({
       <Box overflow="auto" maxH={maxHeight} ref={scrollRef}>
         {/* No zebra striping: the stripe tone sits close to the badge fills used in cells, which
             costs the badges their contrast. Row dividers plus a hover tint separate rows instead. */}
-        <Table.Root size="sm">
+        {/* Fixed layout, widths declared once here. Under the default auto layout a column
+            is sized by the rows currently in the DOM, and virtualization swaps those out as
+            you scroll — so every column jumped whenever a longer value entered the window. */}
+        <Table.Root size="sm" tableLayout="fixed" minW={TABLE_MIN_WIDTH}>
+          <colgroup>
+            <col style={{ width: LINE_COL_WIDTH }} />
+            {columns.map((c: Column<T>) => (
+              <col key={String(c.key)} style={{ width: c.width }} />
+            ))}
+            <col style={{ width: ACTION_COL_WIDTH }} />
+          </colgroup>
           <Table.Header>
             <Table.Row bg="bg.subtle">
               <Table.ColumnHeader
-                width="56px"
                 textAlign="right"
                 fontSize="xs"
                 fontFamily="mono"
@@ -549,7 +568,6 @@ export function DataTable<T extends Record<string, unknown>>({
                 </Table.ColumnHeader>
               ))}
               <Table.ColumnHeader
-                width="76px"
                 px={5}
                 position="sticky"
                 top={0}
@@ -562,8 +580,7 @@ export function DataTable<T extends Record<string, unknown>>({
             {hasGroups && (
               <Table.Row bg="bg.subtle">
                 <Table.ColumnHeader
-                  width="56px"
-                  px={3}
+                    px={3}
                   position="sticky"
                   top={HEADER_ROW_HEIGHT}
                   zIndex={2}
@@ -574,7 +591,6 @@ export function DataTable<T extends Record<string, unknown>>({
                 {columns.map((c: Column<T>, idx: number) => (
                   <Table.ColumnHeader
                     key={String(c.key)}
-                    width={c.width}
                     textAlign={c.align ?? 'left'}
                     fontSize="xs"
                     fontFamily="mono"
@@ -595,8 +611,7 @@ export function DataTable<T extends Record<string, unknown>>({
                   </Table.ColumnHeader>
                 ))}
                 <Table.ColumnHeader
-                  width="76px"
-                  px={5}
+                    px={5}
                   position="sticky"
                   top={HEADER_ROW_HEIGHT}
                   zIndex={2}
