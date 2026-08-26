@@ -42,6 +42,19 @@ function buildHeaderGroups<T>(columns: Column<T>[]): HeaderGroup[] {
 
 const HEADER_ROW_HEIGHT = '34px';
 
+/**
+ * A jump asked for from outside the table. A fresh object identity is what triggers the
+ * jump, so re-clicking the same line works.
+ */
+export interface GotoRequest {
+  line: number;
+}
+
+/** What every page hosting a DataTable takes so App can steer it to a row. */
+export interface DataPageProps {
+  goto?: GotoRequest | null;
+}
+
 export interface FormField {
   key: string;
   label: string;
@@ -60,6 +73,7 @@ interface DataTableProps<T extends Record<string, unknown>> {
   defaultNewRow?: Partial<T>;
   emptyMessage?: string;
   maxHeight?: string | number;
+  goto?: GotoRequest | null;
 }
 
 export function DataTable<T extends Record<string, unknown>>({
@@ -72,6 +86,7 @@ export function DataTable<T extends Record<string, unknown>>({
   defaultNewRow = {},
   emptyMessage = 'No data. Import a CSV or manually add a record.',
   maxHeight = '550px',
+  goto = null,
 }: DataTableProps<T>): JSX.Element {
   const [search, setSearch] = useState<string>('');
   const [showForm, setShowForm] = useState<boolean>(false);
@@ -120,8 +135,7 @@ export function DataTable<T extends Record<string, unknown>>({
     scrollToLine(line);
   });
 
-  const handleGoToLine = (): void => {
-    const line = Number(lineQuery);
+  const goToLine = (line: number): void => {
     const lastLine = data.length + CSV_LINE_OFFSET - 1;
 
     if (!Number.isInteger(line) || line < CSV_LINE_OFFSET) {
@@ -142,6 +156,18 @@ export function DataTable<T extends Record<string, unknown>>({
       scrollToLine(line);
     }
   };
+
+  const handleGoToLine = (): void => goToLine(Number(lineQuery));
+
+  useEffect(() => {
+    if (!goto) return;
+    // A jump usually arrives with a tab switch that has just mounted this table, so the
+    // scroll waits for the rows to be laid out before looking for the target one
+    const frame: number = window.requestAnimationFrame(() => goToLine(goto.line));
+    return () => window.cancelAnimationFrame(frame);
+    // A new request object, not a new line value, is what asks for a jump
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goto]);
 
   const hasGroups: boolean = columns.some((c: Column<T>) => Boolean(c.group));
   const headerGroups: HeaderGroup[] = buildHeaderGroups(columns);

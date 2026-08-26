@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX } from 'react';
+import { useEffect, useState, useTransition, type JSX } from 'react';
 import { Box, HStack, VStack, Text, Heading, Separator, Icon } from '@chakra-ui/react';
 import {
   Users, BookOpen, CalendarDays, Star, Grid3X3,
@@ -9,6 +9,8 @@ import { DataProvider } from '@/DataContext';
 import { BulkImportModal } from '@/components/BulkImportModal';
 import { ThemeMenu } from '@/components/ui/color-mode';
 import { Tooltip } from '@/components/ui/tooltip';
+import type { GotoRequest } from '@/components/DataTable';
+import type { DataTabId } from '@/utils/errorLocation';
 import { 
   ProfessorsPage, DisciplinesPage, ClassesPage, PreferencesPage,
   EligibilityPage, SolverSetupPage, EvaluationPage, ComparisonPage
@@ -32,9 +34,31 @@ type TabId = typeof INPUT_TABS[number]['id'] | typeof ENGINE_TABS[number]['id'];
 
 const HEALTH_POLL_MS = 10_000;
 
+interface JumpRequest extends GotoRequest {
+  tab: DataTabId;
+}
+
 function Inner(): JSX.Element {
   const [active, setActive] = useState<TabId>('solverSetup');
   const [healthStatus, setHealthStatus] = useState<'connecting' | 'on' | 'off'>('connecting');
+  // Always a fresh object, so re-clicking the same row jumps again instead of being a no-op
+  const [jump, setJump] = useState<JumpRequest | null>(null);
+  const [requested, setRequested] = useState<JumpRequest | null>(null);
+  const [jumping, startJump] = useTransition();
+
+  const requestJump = (tab: DataTabId, line: number): void => {
+    const next: JumpRequest = { tab, line };
+    // Urgent, so the button can show it is busy before the target table renders. Tables such
+    // as Preferences run to thousands of rows and take a visible moment to mount
+    setRequested(next);
+    startJump(() => {
+      setJump(next);
+      setActive(tab);
+    });
+  };
+
+  const jumpFor = (tab: DataTabId): JumpRequest | null =>
+    jump && jump.tab === tab ? jump : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -148,7 +172,7 @@ function Inner(): JSX.Element {
                 color={isActive ? 'blue.600' : 'fg.muted'}
                 bg={isActive ? 'blue.subtle' : 'transparent'}
                 _hover={{ bg: isActive ? 'blue.subtle' : 'bg.muted', color: isActive ? 'blue.600' : 'fg' }}
-                onClick={() => setActive(tab.id as TabId)}
+                onClick={() => { setJump(null); setActive(tab.id as TabId); }}
               >
                 <Icon as={IconComponent} boxSize={4} strokeWidth={isActive ? 2.5 : 2} />
                 <Text flex={1}>{tab.label}</Text>
@@ -177,7 +201,7 @@ function Inner(): JSX.Element {
                 color={isActive ? 'purple.600' : 'fg.muted'}
                 bg={isActive ? 'purple.subtle' : 'transparent'}
                 _hover={{ bg: isActive ? 'purple.subtle' : 'bg.muted', color: isActive ? 'purple.600' : 'fg' }}
-                onClick={() => setActive(tab.id as TabId)}
+                onClick={() => { setJump(null); setActive(tab.id as TabId); }}
               >
                 <Icon as={IconComponent} boxSize={4} strokeWidth={isActive ? 2.5 : 2} />
                 <Text flex={1}>{tab.label}</Text>
@@ -187,12 +211,17 @@ function Inner(): JSX.Element {
         </Box>
 
         <Box overflowY="auto" minH={0} bg="bg.panel">
-          {active === 'professors'  && <ProfessorsPage />}
-          {active === 'disciplines' && <DisciplinesPage />}
-          {active === 'classes'     && <ClassesPage />}
-          {active === 'preferences' && <PreferencesPage />}
+          {active === 'professors'  && <ProfessorsPage goto={jumpFor('professors')} />}
+          {active === 'disciplines' && <DisciplinesPage goto={jumpFor('disciplines')} />}
+          {active === 'classes'     && <ClassesPage goto={jumpFor('classes')} />}
+          {active === 'preferences' && <PreferencesPage goto={jumpFor('preferences')} />}
           {active === 'eligibility' && <EligibilityPage />}
-          {active === 'solverSetup' && <SolverSetupPage />}
+          {active === 'solverSetup' && (
+            <SolverSetupPage
+              onGoToLine={requestJump}
+              pendingJump={jumping ? requested : null}
+            />
+          )}
           {active === 'evaluation'  && <EvaluationPage />}
           {active === 'comparison'  && <ComparisonPage />}
         </Box>

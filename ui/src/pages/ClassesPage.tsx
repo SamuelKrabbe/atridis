@@ -2,7 +2,9 @@ import { HStack, Text } from '@chakra-ui/react';
 import { useData } from '@/hooks/useData';
 import { PageShell } from '@/components/PageShell';
 import { ImportBar } from '@/components/ImportBar';
-import { DataTable, type Column, type FormField } from '@/components/DataTable';
+import {
+  DataTable, type Column, type FormField, type DataPageProps,
+} from '@/components/DataTable';
 import { MonoCell, DotCell, ChipCell } from '@/components/cells';
 import type { Class } from '@/types';
 
@@ -44,7 +46,7 @@ function renderCell(key: string, value: unknown): React.ReactNode {
   return String(value);
 }
 
-export function ClassesPage() {
+export function ClassesPage({ goto }: DataPageProps) {
   const { classes, setClasses, disciplines, professors } = useData();
 
   const discCodes = disciplines.map(d => d.Abreviação).filter(Boolean);
@@ -74,6 +76,7 @@ export function ClassesPage() {
       />
       <DataTable<Class>
         data={classes}
+        goto={goto}
         columns={COLUMNS}
         renderCell={(k, v) => renderCell(k, v)}
         formFields={formFields}

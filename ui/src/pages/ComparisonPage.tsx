@@ -12,7 +12,7 @@ import {
   Spinner, Separator, Icon, Table, Badge,
 } from '@chakra-ui/react';
 import {
-  GitCompare, XCircle, Upload, FileSpreadsheet, Trash2, BarChart2, Users, Download, FileJson
+  GitCompare, Upload, FileSpreadsheet, Trash2, BarChart2, Users, Download, FileJson
 } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
@@ -20,6 +20,7 @@ import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
 import { downloadText, timestamp } from '@/utils/solverResult';
 import { toaster } from '@/components/ui/toaster-instance';
+import { ErrorBanner } from '@/components/ErrorBanner';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { describeException, readApiError, type ApiFailure } from '@/utils/apiError';
 import {
@@ -128,20 +129,6 @@ function Legend({
         );
       })}
     </HStack>
-  );
-}
-
-function ErrorBanner({ title, children }: { title: string; children: ReactNode }): JSX.Element {
-  return (
-    <Box my={4} border="1px solid" borderColor="red.300" borderRadius="md" overflow="hidden" role="alert">
-      <HStack px={3} py={2} bg="red.subtle" borderBottom="1px solid" borderColor="red.200">
-        <XCircle size={15} className="text-red-500 shrink-0" />
-        <Text fontSize="xs" fontWeight="600" color="red.600" letterSpacing="tight">
-          {title}
-        </Text>
-      </HStack>
-      <Box p={3} bg="bg.panel">{children}</Box>
-    </Box>
   );
 }
 
@@ -711,7 +698,10 @@ export function ComparisonPage(): JSX.Element {
       )}
 
       {validationErrors && validationErrors.length > 0 && (
-        <ErrorBanner title={`Found ${validationErrors.length} issue(s) in uploaded files`}>
+        <ErrorBanner
+          title={`Found ${validationErrors.length} issue(s) in uploaded files`}
+          copyText={validationErrors.join('\n')}
+        >
           <VStack align="stretch" gap={1.5}>
             {validationErrors.map((msg: string, i: number) => (
               <HStack key={i} align="start" gap={2}>
@@ -724,7 +714,7 @@ export function ComparisonPage(): JSX.Element {
       )}
 
       {error && (
-        <ErrorBanner title="Comparison System Error">
+        <ErrorBanner title="Comparison System Error" copyText={error}>
           <Text
             fontFamily="mono"
             fontSize="xs"

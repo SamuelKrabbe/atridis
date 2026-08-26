@@ -1,7 +1,9 @@
 import { useData } from '@/hooks/useData';
 import { PageShell } from '@/components/PageShell';
 import { ImportBar } from '@/components/ImportBar';
-import { DataTable, type Column, type FormField } from '@/components/DataTable';
+import {
+  DataTable, type Column, type FormField, type DataPageProps,
+} from '@/components/DataTable';
 import { MonoCell, DotCell } from '@/components/cells';
 import type { Professor } from '@/types';
 
@@ -47,7 +49,7 @@ function renderCell(key: string, value: unknown): React.ReactNode {
   return String(value);
 }
 
-export function ProfessorsPage() {
+export function ProfessorsPage({ goto }: DataPageProps) {
   const { professors, setProfessors } = useData();
 
   return (
@@ -61,6 +63,7 @@ export function ProfessorsPage() {
       />
       <DataTable<Professor>
         data={professors}
+        goto={goto}
         columns={COLUMNS}
         renderCell={renderCell}
         formFields={FORM_FIELDS}

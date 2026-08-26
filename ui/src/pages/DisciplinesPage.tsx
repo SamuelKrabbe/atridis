@@ -1,7 +1,9 @@
 import { useData } from '@/hooks/useData';
 import { PageShell } from '@/components/PageShell';
 import { ImportBar } from '@/components/ImportBar';
-import { DataTable, type Column, type FormField } from '@/components/DataTable';
+import {
+  DataTable, type Column, type FormField, type DataPageProps,
+} from '@/components/DataTable';
 import { MonoCell } from '@/components/cells';
 import type { Discipline } from '@/types';
 
@@ -28,7 +30,7 @@ function renderCell(key: string, value: unknown): React.ReactNode {
   return String(value);
 }
 
-export function DisciplinesPage() {
+export function DisciplinesPage({ goto }: DataPageProps) {
   const { disciplines, setDisciplines } = useData();
 
   return (
@@ -39,6 +41,7 @@ export function DisciplinesPage() {
       />
       <DataTable<Discipline>
         data={disciplines}
+        goto={goto}
         columns={COLUMNS}
         renderCell={renderCell}
         formFields={FORM_FIELDS}

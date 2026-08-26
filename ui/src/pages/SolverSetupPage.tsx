@@ -9,7 +9,7 @@ import {
   Box, VStack, HStack, Heading, Text, Button,
   Spinner, Separator, NumberInput, Icon,
 } from '@chakra-ui/react';
-import { XCircle, Play } from 'lucide-react';
+import { Play, ArrowRightToLine } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { toCSV } from '@/utils/csv';
@@ -17,7 +17,14 @@ import { buildEligibilityCSV } from '@/utils/eligibility';
 import { ResultPanel } from '@/components/results/ResultPanel';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { toaster } from '@/components/ui/toaster-instance';
+import { ErrorBanner } from '@/components/ErrorBanner';
 import { describeException, readApiError, type ApiFailure } from '@/utils/apiError';
+import {
+  parseErrorLocation,
+  DATA_TAB_LABELS,
+  type DataTabId,
+  type ErrorLocation,
+} from '@/utils/errorLocation';
 import {
   getReadinessIssues,
   hasBlockingIssues,
@@ -63,35 +70,6 @@ function Panel({ children }: { children: ReactNode }): JSX.Element {
   return (
     <Box bg="bg.subtle" border="1px solid" borderColor="border" borderRadius="md" px={4} mb={6}>
       {children}
-    </Box>
-  );
-}
-
-type ErrorBannerProps = {
-  title: string;
-  children: ReactNode;
-};
-
-function ErrorBanner({ title, children }: ErrorBannerProps): JSX.Element {
-  return (
-    <Box
-      my={4}
-      border="1px solid"
-      borderColor="red.300"
-      borderRadius="md"
-      overflow="hidden"
-      role="alert"
-      aria-live="assertive"
-    >
-      <HStack px={3} py={2} bg="red.subtle" borderBottom="1px solid" borderColor="red.200">
-        <XCircle size={15} className="text-red-500 shrink-0" />
-        <Text fontSize="xs" fontWeight="600" color="red.600" letterSpacing="tight">
-          {title}
-        </Text>
-      </HStack>
-      <Box p={3} bg="bg.panel">
-        {children}
-      </Box>
     </Box>
   );
 }
@@ -146,7 +124,58 @@ function ParamInput({
   );
 }
 
-export function SolverSetupPage(): JSX.Element {
+/** The row a jump is currently rendering, so the button that asked for it can show a spinner. */
+type PendingJump = { tab: DataTabId; line: number } | null;
+
+interface SolverSetupPageProps {
+  onGoToLine: (tab: DataTabId, line: number) => void;
+  pendingJump: PendingJump;
+}
+
+/**
+ * Jump buttons for the row(s) a validation message names. Renders nothing for the messages
+ * that point at no single row, such as the V1-V6 bound checks.
+ */
+function GoToRowButtons({
+  message,
+  onGoToLine,
+  pendingJump,
+}: {
+  message: string;
+  onGoToLine: (tab: DataTabId, line: number) => void;
+  pendingJump: PendingJump;
+}): JSX.Element | null {
+  const location: ErrorLocation | null = parseErrorLocation(message);
+  if (!location) return null;
+
+  const sheetLabel: string = DATA_TAB_LABELS[location.sheet];
+
+  return (
+    <>
+      {location.lines.map((line: number) => (
+        <Button
+          key={line}
+          size="2xs"
+          variant="outline"
+          colorPalette="red"
+          fontFamily="mono"
+          flexShrink={0}
+          loading={pendingJump?.tab === location.sheet && pendingJump.line === line}
+          title={`Open ${sheetLabel} at CSV line ${line}`}
+          onClick={() => onGoToLine(location.sheet, line)}
+        >
+          <Icon as={ArrowRightToLine} boxSize={3} />
+          {sheetLabel} L{line}
+        </Button>
+      ))}
+    </>
+  );
+}
+
+export function SolverSetupPage({
+  onGoToLine,
+  pendingJump,
+}: SolverSetupPageProps): JSX.Element {
   const SOLVER_ENDPOINT = "/api/solve";
 
   const {
@@ -534,8 +563,9 @@ export function SolverSetupPage(): JSX.Element {
       )}
 
       {validationErrors && validationErrors.length > 0 && (
-        <ErrorBanner 
+        <ErrorBanner
           title={`Found ${validationErrors.length} validation rule conflict(s)`}
+          copyText={validationErrors.join('\n')}
         >
           <VStack align="stretch" gap={1.5}>
             {validationErrors.map((msg: string, i: number) => (
@@ -546,6 +576,11 @@ export function SolverSetupPage(): JSX.Element {
                 <Text fontSize="xs" color="fg.error" flex="1" lineHeight="tall" fontFamily="mono">
                   {msg}
                 </Text>
+                <GoToRowButtons
+                  message={msg}
+                  onGoToLine={onGoToLine}
+                  pendingJump={pendingJump}
+                />
               </HStack>
             ))}
           </VStack>
@@ -553,7 +588,7 @@ export function SolverSetupPage(): JSX.Element {
       )}
 
       {error && (
-        <ErrorBanner title="Solver Execution Failure">
+        <ErrorBanner title="Solver Execution Failure" copyText={error}>
           <Text 
             fontFamily="mono" 
             fontSize="xs" 

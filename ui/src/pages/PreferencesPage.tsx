@@ -2,7 +2,9 @@ import { HStack, Text } from '@chakra-ui/react';
 import { useData } from '@/hooks/useData';
 import { PageShell } from '@/components/PageShell';
 import { ImportBar } from '@/components/ImportBar';
-import { DataTable, type Column, type FormField } from '@/components/DataTable';
+import {
+  DataTable, type Column, type FormField, type DataPageProps,
+} from '@/components/DataTable';
 import { MonoCell } from '@/components/cells';
 import type { Preference } from '@/types';
 
@@ -40,7 +42,7 @@ function renderCell(key: string, value: unknown): React.ReactNode {
   return String(value);
 }
 
-export function PreferencesPage() {
+export function PreferencesPage({ goto }: DataPageProps) {
   const { preferences, setPreferences, professors, disciplines } = useData();
 
   const profAbbrs = professors.map(p => p.Abreviação).filter(Boolean);
@@ -65,6 +67,7 @@ export function PreferencesPage() {
       />
       <DataTable<Preference>
         data={preferences}
+        goto={goto}
         columns={COLUMNS}
         renderCell={renderCell}
         formFields={formFields}

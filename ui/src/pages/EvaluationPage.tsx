@@ -3,12 +3,13 @@ import {
   Box, VStack, HStack, Heading, Text, Button,
   Spinner, Separator, Icon,
 } from '@chakra-ui/react';
-import { XCircle, Upload, FileSpreadsheet, Trash2, CheckCircle2 } from 'lucide-react';
+import { Upload, FileSpreadsheet, Trash2, CheckCircle2 } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
 import { toaster } from '@/components/ui/toaster-instance';
+import { ErrorBanner } from '@/components/ErrorBanner';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { describeException, readApiError, type ApiFailure } from '@/utils/apiError';
 import {
@@ -37,18 +38,6 @@ function ClassLabel({ children }: { children: ReactNode }) {
     <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wide" color="fg.muted" mb={2}>
       {children}
     </Text>
-  );
-}
-
-function ErrorBanner({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Box my={4} border="1px solid" borderColor="red.300" borderRadius="md" overflow="hidden" role="alert" aria-live="assertive">
-      <HStack px={3} py={2} bg="red.subtle" borderBottom="1px solid" borderColor="red.200">
-        <XCircle size={15} className="text-red-500 shrink-0" />
-        <Text fontSize="xs" fontWeight="600" color="red.600" letterSpacing="tight">{title}</Text>
-      </HStack>
-      <Box p={3} bg="bg.panel">{children}</Box>
-    </Box>
   );
 }
 
@@ -285,7 +274,10 @@ export function EvaluationPage() {
       )}
 
       {validationErrors && validationErrors.length > 0 && (
-        <ErrorBanner title={`Found ${validationErrors.length} constraint violation(s) or error(s)`}>
+        <ErrorBanner
+          title={`Found ${validationErrors.length} constraint violation(s) or error(s)`}
+          copyText={validationErrors.join('\n')}
+        >
           <VStack align="stretch" gap={1.5}>
             {validationErrors.map((msg, i) => (
               <HStack key={i} align="start" gap={2}>
@@ -298,7 +290,7 @@ export function EvaluationPage() {
       )}
 
       {error && (
-        <ErrorBanner title="Evaluation Error">
+        <ErrorBanner title="Evaluation Error" copyText={error}>
           <Text fontFamily="mono" fontSize="xs" color="fg.error" whiteSpace="pre-wrap" wordBreak="break-word">{error}</Text>
         </ErrorBanner>
       )}
