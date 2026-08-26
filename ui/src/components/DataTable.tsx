@@ -9,6 +9,7 @@ import {
 import {
   Search, Plus, Trash2, X, Pencil, Check, Table as TableIcon, CornerDownLeft,
 } from 'lucide-react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 
 /**
  * The API reports validation failures by CSV line, counting the header as line 1
@@ -90,6 +91,8 @@ function buildHeaderGroups<T>(columns: Column<T>[]): HeaderGroup[] {
 }
 
 const HEADER_ROW_HEIGHT = '34px';
+/** Height of an unwrapped body row, the starting guess before each row measures itself. */
+const ROW_HEIGHT = 35.5;
 
 /**
  * A jump asked for from outside the table. A fresh object identity is what triggers the
@@ -136,9 +139,17 @@ function FieldInput({
   autoFocus?: boolean;
 }): JSX.Element {
   if (field.type === 'select') {
+    const current: string = String(value ?? '');
+    const options: string[] = (field.options ?? []).map(String);
+    // The options are built from another table, so a row can hold a value none of them
+    // cover — a preference naming a professor who is not in the Professors sheet, which is
+    // exactly what the validator flags. Without this the select renders blank and the value
+    // the user came to fix is the one thing they cannot see
+    const isOrphan: boolean = current !== '' && !options.includes(current);
+
     return (
       <select
-        value={String(value ?? '')}
+        value={current}
         autoFocus={autoFocus}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
@@ -155,8 +166,9 @@ function FieldInput({
         }}
       >
         <option value="">— Select —</option>
-        {field.options?.map((o) => (
-          <option key={String(o)} value={String(o)}>
+        {isOrphan && <option value={current}>{current} — not in list</option>}
+        {options.map((o: string) => (
+          <option key={o} value={o}>
             {o}
           </option>
         ))}
@@ -284,9 +296,24 @@ export function DataTable<T extends Record<string, unknown>>({
     }
   };
 
+  // Only the rows in view are mounted. Preferences runs to hundreds of rows and every one
+  // of them costs a styled Chakra cell per column, which is what made a tab switch stall
+  const virtualizer = useVirtualizer({
+    count: filtered.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW_HEIGHT,
+    overscan: 12,
+  });
+  const virtualRows = virtualizer.getVirtualItems();
+
   const scrollToLine = (line: number): void => {
-    const row = scrollRef.current?.querySelector(`[data-csv-line="${line}"]`);
-    row?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const target: number = filtered.findIndex(
+      (f: FilteredRow<T>) => f.index === line - CSV_LINE_OFFSET
+    );
+    // Instant rather than smooth: a smooth scroll cannot land accurately while rows are
+    // still being measured, and the highlight is what actually points the row out
+    if (target !== -1) virtualizer.scrollToIndex(target, { align: 'center' });
+
     setHighlighted(line);
     window.clearTimeout(highlightTimer.current);
     highlightTimer.current = window.setTimeout(() => setHighlighted(null), HIGHLIGHT_MS);
@@ -335,6 +362,11 @@ export function DataTable<T extends Record<string, unknown>>({
 
   const hasGroups: boolean = columns.some((c: Column<T>) => Boolean(c.group));
   const headerGroups: HeaderGroup[] = buildHeaderGroups(columns);
+
+  const padTop: number = virtualRows.length ? virtualRows[0].start : 0;
+  const padBottom: number = virtualRows.length
+    ? virtualizer.getTotalSize() - virtualRows[virtualRows.length - 1].end
+    : 0;
 
   return (
     <Box
@@ -466,7 +498,8 @@ export function DataTable<T extends Record<string, unknown>>({
         </Box>
       )}
 
-      <Box overflowX="auto" maxH={maxHeight} ref={scrollRef}>
+      {/* Explicitly the scroll container on both axes: the virtualizer measures against it */}
+      <Box overflow="auto" maxH={maxHeight} ref={scrollRef}>
         {/* No zebra striping: the stripe tone sits close to the badge fills used in cells, which
             costs the badges their contrast. Row dividers plus a hover tint separate rows instead. */}
         <Table.Root size="sm">
@@ -588,7 +621,12 @@ export function DataTable<T extends Record<string, unknown>>({
                 </Table.Cell>
               </Table.Row>
             ) : (
-              filtered.map(({ row, index }: FilteredRow<T>) => {
+              <>
+              {/* Spacers stand in for the rows above and below the window, so the scrollbar
+                  reflects the whole table rather than only what is mounted */}
+              {padTop > 0 && <tr aria-hidden="true" style={{ height: padTop }} />}
+              {virtualRows.map((virtualRow) => {
+                const { row, index } = filtered[virtualRow.index];
                 const csvLine = index + CSV_LINE_OFFSET;
                 const isHighlighted = highlighted === csvLine;
                 const isEditing = editingIndex === index;
@@ -597,6 +635,11 @@ export function DataTable<T extends Record<string, unknown>>({
                 // delete does not hand one row's DOM to another
                 <Table.Row
                   key={csvLine}
+                  // Rows are not uniform — a long professor name wraps to two lines — so
+                  // each one reports its real height. Without this a jump into Professors
+                  // lands hundreds of pixels past the row it was aiming at
+                  ref={virtualizer.measureElement}
+                  data-index={virtualRow.index}
                   data-csv-line={csvLine}
                   bg={isEditing ? 'blue.muted' : isHighlighted ? 'blue.subtle' : undefined}
                   _hover={{
@@ -692,7 +735,9 @@ export function DataTable<T extends Record<string, unknown>>({
                   </Table.Cell>
                 </Table.Row>
                 );
-              })
+              })}
+              {padBottom > 0 && <tr aria-hidden="true" style={{ height: padBottom }} />}
+              </>
             )}
           </Table.Body>
         </Table.Root>
