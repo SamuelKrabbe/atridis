@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, type JSX, type ReactNode } from 'react';
+import { useState, useRef, useEffect, useMemo, type JSX, type ReactNode } from 'react';
 import {
   Box, HStack, Input, InputGroup, Table, Button, Text,
   IconButton, Flex, Badge, Icon, Separator,
@@ -21,6 +21,12 @@ export interface Column<T> {
   primary?: boolean;
   width?: string;
   align?: 'left' | 'right';
+}
+
+/** A row that survived the search, paired with the index it holds in the unfiltered data. */
+interface FilteredRow<T> {
+  row: T;
+  index: number;
 }
 
 interface HeaderGroup {
@@ -102,13 +108,22 @@ export function DataTable<T extends Record<string, unknown>>({
 
   useEffect(() => () => window.clearTimeout(highlightTimer.current), []);
 
-  const filtered = data.filter((row: T) =>
-    columns.some((col: Column<T>) => {
-      const v = row[col.key as string];
-      return v !== null && v !== undefined &&
-        String(v).toLowerCase().includes(search.toLowerCase());
-    })
-  );
+  // Each match keeps its index in `data`. Looking that index back up per row instead would
+  // scan the whole array once per rendered row, which is quadratic on the larger tables
+  const filtered: FilteredRow<T>[] = useMemo(() => {
+    const needle: string = search.toLowerCase();
+    const matches: FilteredRow<T>[] = [];
+
+    data.forEach((row: T, index: number) => {
+      const hit: boolean = needle === '' || columns.some((col: Column<T>) => {
+        const v = row[col.key as string];
+        return v !== null && v !== undefined && String(v).toLowerCase().includes(needle);
+      });
+      if (hit) matches.push({ row, index });
+    });
+
+    return matches;
+  }, [data, columns, search]);
 
   const handleAdd = (): void => {
     if (onAdd) {
@@ -117,8 +132,6 @@ export function DataTable<T extends Record<string, unknown>>({
       setShowForm(false);
     }
   };
-
-  const realIndex = (filteredIdx: number): number => data.indexOf(filtered[filteredIdx]);
 
   const scrollToLine = (line: number): void => {
     const row = scrollRef.current?.querySelector(`[data-csv-line="${line}"]`);
@@ -464,12 +477,14 @@ export function DataTable<T extends Record<string, unknown>>({
                 </Table.Cell>
               </Table.Row>
             ) : (
-              filtered.map((row: T, i: number) => {
-                const csvLine = realIndex(i) + CSV_LINE_OFFSET;
+              filtered.map(({ row, index }: FilteredRow<T>) => {
+                const csvLine = index + CSV_LINE_OFFSET;
                 const isHighlighted = highlighted === csvLine;
                 return (
+                // Keyed by CSV line, not by position in the filtered list, so a search or a
+                // delete does not hand one row's DOM to another
                 <Table.Row
-                  key={i}
+                  key={csvLine}
                   data-csv-line={csvLine}
                   bg={isHighlighted ? 'blue.subtle' : undefined}
                   _hover={{ bg: isHighlighted ? 'blue.subtle' : 'bg.subtle', '& .row-delete': { opacity: 1 } }}
@@ -520,7 +535,7 @@ export function DataTable<T extends Record<string, unknown>>({
                       transition="opacity 0.12s ease, color 0.12s ease"
                       _hover={{ color: 'red.500', bg: 'red.subtle' }}
                       _focusVisible={{ opacity: 1 }}
-                      onClick={() => onDelete(realIndex(i))}
+                      onClick={() => onDelete(index)}
                     >
                       <Icon as={Trash2} boxSize={3.5} />
                     </IconButton>
