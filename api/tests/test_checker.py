@@ -11,7 +11,7 @@ import pandas as pd
 
 from src.data import Data
 from src.model.checker import SolutionChecker
-from tests.conftest import discipline, klass, make_data, professor
+from tests.builders import discipline, klass, make_data, professor
 
 
 def solution(rows: Iterable[Sequence[Any]]) -> pd.DataFrame:

@@ -6,40 +6,85 @@ Optimization system for classes assignment using the CP-SAT solver from Google O
 
 The problem consists of assigning classes to professors while respecting institutional constraints, workload limits, and faculty preferences. The objective is to produce a fair and balanced distribution of teaching assignments while maximizing overall satisfaction.
 
+### Rules
+
+| Rule | Meaning |
+| ---- | ------- |
+| R1 | Every class is assigned to exactly one professor |
+| R2 | A class only goes to a professor with `W_cp > 0` — eligible, preferring, or preassigned |
+| R3 | Each professor meets their own minimum annual teaching load |
+| R4 | Overload above that minimum stays within the professor's cap |
+| R5 | Imbalance between the two semesters stays within the professor's cap |
+| R6 | Links "professor `p` teaches at least one class of discipline `d`", which feeds fragmentation |
+| R7 | Floor on satisfaction, raised by stage 2 of the solve |
+| R8 | Ceiling on fragmentation, lowered by stage 4 of the solve |
+| R9 | Cap on PDS1/PDS2 classes per professor per semester |
+| R10 | Cap on repeated classes of the same discipline per professor per year — PDS disciplines exempt, R9 already caps them |
+
+R1–R5, R9 and R10 are hard bounds fixed by the input. R6 is a definition; R7 and R8 move
+during the solve.
+
 ## Requirements
 
 None. The runner script auto-detects Docker/Podman. If only one is installed it's used automatically; if both are installed, or neither is, you're prompted to pick which one to use/install.
 
-* **Linux** (apt, dnf, yum, zypper, pacman, or apk) and **macOS** (Homebrew): use `./run`
+* **Linux** (apt, dnf, yum, zypper, pacman, or apk) and **macOS** (Homebrew): use `./run.sh`
 * **Windows**: double-click `run.cmd`, or run `.\run.ps1` from PowerShell (installs via `winget`)
 
 ## Project Structure
 
 ```text
 .
-├── api/
-├── ui/
-├── docker-compose.yaml
-├── run
-├── run.ps1
-├── run.cmd
+├── api/                      FastAPI + OR-Tools (Python 3.13)
+│   ├── src/
+│   │   ├── data/             loading, validation, derived parameters
+│   │   ├── model/            CP-SAT model, checker, evaluator, reporter
+│   │   └── utils/            exceptions, logging
+│   ├── data/tests/           input datasets used as test fixtures
+│   ├── tests/                pytest suite
+│   ├── app.py                HTTP layer
+│   └── main.py               CLI solve
+├── ui/                       React 19 + TypeScript + Chakra UI (Vite)
+├── docker-compose.yaml       redis + api + ui, ui published on :8000
+├── docker-compose.dev.yaml   same, with hot reload, ui published on :8080
+├── run.sh                    Linux/macOS runner
+├── run.ps1                   Windows runner
+├── run.cmd                   double-click wrapper around run.ps1
 └── README.md
 ```
 
+Three services: `redis` (job queue backing the async `/solve` endpoint), `api`, and `ui`.
+Only `ui` publishes a host port; it serves the built frontend and reverse-proxies `/api/` to
+the API container.
+
+### Pipeline
+
+```text
+DataLoader ──▶ Data ──▶ TCCModel ──┬──▶ Reporter    output tables
+ CSV in        derived   CP-SAT     │
+ validated     params    4 stages   ├──▶ Checker     validates an external solution
+ sheets        V1–V6                └──▶ Evaluator   scores an external solution
+```
+
+`TCCModel` solves in four lexicographic stages: satisfaction, satisfaction balance,
+fragmentation, fragmentation balance. Each stage optimizes its objective, then fixes that
+optimum — within a tolerance — as a bound for the next, so a lower-priority objective cannot
+undo a higher-priority one.
+
 ## Running the Application
 
-The project includes helper scripts (`run` for Linux/macOS, `run.ps1`/`run.cmd` for Windows) that detect or install Docker/Podman and manage the application containers.
+The project includes helper scripts (`run.sh` for Linux/macOS, `run.ps1`/`run.cmd` for Windows) that detect or install Docker/Podman and manage the application containers.
 
 Start the application:
 
 ```bash
-./run
+./run.sh
 ```
 
 or
 
 ```bash
-./run up
+./run.sh up
 ```
 
 On Windows:
@@ -53,20 +98,166 @@ On Windows:
 To view all available commands:
 
 ```bash
-./run help
+./run.sh help
+```
+
+### Hot Reload
+
+Prefix any command with `dev` to use `docker-compose.dev.yaml`, which runs the Vite dev
+server and mounts both source trees:
+
+```bash
+./run.sh dev up
 ```
 
 ## Accessing the Application
 
-After startup, the web interface will be available at:
+After startup, the web interface is available at:
 
 ```text
-http://localhost:8080
+http://localhost:8000        # ./run.sh up
+http://localhost:8080        # ./run.sh dev up
 ```
 
-The API is exposed internally through the Nginx reverse proxy and is available to the frontend through:
+The API container publishes no host port. Nginx serves the frontend and reverse-proxies
+`/api/` to it, so the browser only ever talks to one origin:
 
 ```text
 /api
+```
+
+## Validation
+
+Input can be wrong in several different ways, and each way is caught by a different layer.
+The layers run in pipeline order and stop at the first one that finds a problem.
+
+**1. Structural** — `DataValidator.validate_structure()`
+
+Column counts, nothing else. Runs before the loader renames columns, because every later read
+addresses columns by position. Header *text* is deliberately not checked: a typo or a reworded
+header is harmless, a missing or extra column is not.
+
+**2. Cells, rows, cross-sheet references** — `DataValidator.validate()`
+
+Data types, duplicate entity ids, duplicate eligibility columns, preferences pointing at
+disciplines or classes that don't exist, eligibility cells outside `{blank, 0, 1}`. Errors are
+collected rather than raised one at a time, so one run reports every problem in the input.
+
+**3. Logical (V1–V6)** — `Data._run_logical_validation()`
+
+Runs on derived parameters, so it can only happen after `Data` is built. These catch input
+that is *provably* unsolvable:
+
+| Check | Fails when |
+| ----- | ---------- |
+| V1 | Total minimum teaching load of all professors exceeds total contact hours offered — under-demanded |
+| V2 | Total contact hours exceed total professor capacity (min load + max overload) — over-demanded |
+| V3 | Some class has no professor at all with `W_cp > 0` |
+| V4 | A professor's minimum annual load exceeds the hours of every class they could teach |
+| V5 | Same as V4 per semester, after allowing for their maximum imbalance |
+| V6 | A class is preassigned to a professor who is inactive that semester |
+
+**4. Solver infeasibility** — CP-SAT
+
+Everything V1–V6 cannot see: hard bounds (R3, R4, R5, R9, R10) that are each individually
+satisfiable but contradict each other in combination. Only the solver can prove this.
+
+V1–V6 are not required for correctness — CP-SAT would reject the same input. They exist for
+message quality. A V4 failure names the professor and the two numbers that conflict; the
+solver's alternative is a bare `INFEASIBLE`.
+
+**5. Finished-solution checking** — `SolutionChecker`
+
+Different direction entirely. Layers 1–4 validate *input* on the way to producing a solution.
+`SolutionChecker` takes a solution produced somewhere else — typically the coordination's own
+spreadsheet, uploaded for comparison — and recomputes R1–R10 against it arithmetically.
+
+This means R1–R10 have **two independent implementations**: CP-SAT constraints in `TCCModel`,
+and plain Python in `SolutionChecker`. They must agree. The checker also catches things the
+model structurally cannot produce and therefore never needs to check — an unassigned class
+(R1), an ineligible pair (R2), a violated preassignment, a duplicated row, an unknown alias.
+Because the assignment is already fixed, it lists every violation at once with the offending
+value, instead of the single `INFEASIBLE` a solver returns.
+
+R6, R7 and R8 are absent from the checker on purpose: R6 is a linking definition, and R7/R8
+are bounds the lexicographic stages raise and lower during the solve. None of the three has a
+fixed threshold in the input to check a finished solution against.
+
+**Not validation:** `SolutionEvaluator` scores an external solution on the same four
+objectives the solver optimizes, by fixing every `x_cp` to the given assignment and solving
+once. Nothing is chosen — the numbers come from the model's own expressions rather than a
+parallel hand-written computation that could drift.
+
+### Errors over HTTP
+
+All exceptions inherit `TCCModelError` and carry a tag. `app.py` maps them:
+
+| Exception | Tag | Status |
+| --------- | --- | ------ |
+| `DataValidationError` | `[DATA ERROR]` | 422 |
+| `ModelInfeasibleError` | `[MODEL INFEASIBLE]` | 422 |
+| `ModelStateError` | `[MODEL ERROR]` | 409 |
+| `SolverTimeLimitError` | `[SOLVER ERROR]` | 408 |
+| anything else | — | 500 |
+
+## Tests
+
+```bash
+cd api && pytest
+```
+
+Two styles, for two different jobs.
+
+**Fixture-driven** — `tests/test_fixtures.py`. Every directory under `api/data/tests/` is a
+complete input dataset (five CSVs). The directory name prefix declares the expected outcome,
+and the test is parametrized over whatever directories exist — **adding a dataset adds a test
+case, with no code change**:
+
+* `invalid_V*` — must fail logical validation
+* `malformed_*` — must fail structural or referential validation
+* `infeasible_R*` — passes V1–V6 *on purpose*; the contradiction is only provable by CP-SAT,
+  so `solve()` has to run before it raises
+* anything else — must load and build cleanly
+
+**Unit tests**, built on small in-memory datasets with no CSV involved:
+
+* `tests/test_weights.py` — `W_cp`, the assignment-weight matrix. Its value is decided by the
+  first rule that applies: inactive professor → 0; preassigned → 10 to that professor and 0 to
+  everyone else; stated preference → that value, floored at 2; preference for a sibling class
+  of the same discipline and semester → 2; otherwise eligibility (1 or 0). A wrong weight
+  never throws — the solver returns `OPTIMAL` for the wrong objective and the mistake surfaces
+  as a schedule that merely looks plausible. Hence one test per rung.
+* `tests/test_checker.py` — one test per rule, each breaking exactly that rule, plus a legal
+  solution that must report nothing.
+* `tests/test_validation.py` — regression tests for the preferences referential check. A
+  preference naming a class that isn't offered used to be dropped silently, leaving the pair
+  on the bare eligibility weight while the run still reported `OPTIMAL`.
+* `tests/builders.py` — the row and `Data` factories the unit tests import. Deliberately *not*
+  named `conftest.py`: it defines no pytest fixtures, and the tests import from it explicitly.
+
+The overlap between `test_fixtures.py` and `test_checker.py` is intentional. R3/R4/R5/R9/R10
+are reached from both sides, which cross-validates the model's constraints against the
+checker's independent implementation of the same rules.
+
+## Development
+
+Running the two services directly, without containers:
+
+```bash
+cd api
+pip install -r requirements-dev.txt     # pulls in requirements.txt
+uvicorn app:app --reload --port 8000    # API
+python main.py                          # one-off CLI solve
+
+cd ui
+npm install
+npm run dev
+```
+
+Checks, all run in CI on pull requests and pushes to `main`:
+
+```bash
+cd api && ruff check . && mypy src app.py main.py && pytest
+cd ui  && npm run lint && npm run build
 ```
 

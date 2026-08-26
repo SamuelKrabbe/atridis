@@ -102,7 +102,7 @@ install_docker() {
       ;;
     brew)
       brew install --cask docker || return 1
-      warn "Docker Desktop installed. Launch it once from Applications to finish setup, then re-run ./run."
+      warn "Docker Desktop installed. Launch it once from Applications to finish setup, then re-run ./run.sh."
       ;;
     *)
       error "No supported package manager found (looked for apt-get, dnf, yum, zypper, pacman, apk, brew). Please install Docker manually."
@@ -239,7 +239,7 @@ check_daemon() {
       local current_user; current_user="${USER:-$(id -un)}"
       warn "Adding $current_user to the 'docker' group so it can run without sudo..."
       sudo usermod -aG docker "$current_user"
-      error "Group membership updated. Please log out/in (or run 'newgrp docker') and re-run ./run."
+      error "Group membership updated. Please log out/in (or run 'newgrp docker') and re-run ./run.sh."
     fi
   elif [[ "$RUNTIME" == "podman" ]] && [[ "$(uname -s)" == "Darwin" ]]; then
     warn "Podman machine is not running. Starting it..."
@@ -307,9 +307,9 @@ usage() {
   echo -e "  ${YELLOW}-d, --detach${RESET}              Run containers in the background"
   echo -e "  ${YELLOW}-q, --quiet${RESET}               Execute build/up with hidden output"
   echo
-  echo -e "  ${SUBTEXT}Usage:${RESET}   ./run [dev] [command] [options]"
-  echo -e "  ${SUBTEXT}Example:${RESET} ./run up -d"
-  echo -e "  ${SUBTEXT}Example:${RESET} ./run dev up"
+  echo -e "  ${SUBTEXT}Usage:${RESET}   ./run.sh [dev] [command] [options]"
+  echo -e "  ${SUBTEXT}Example:${RESET} ./run.sh up -d"
+  echo -e "  ${SUBTEXT}Example:${RESET} ./run.sh dev up"
 }
 
 main() {
@@ -386,7 +386,7 @@ main() {
       success "Cleaned up."
       ;;
     help | --help | -h) usage ;;
-    *) error "Unknown command: '${1}'. Run './run help' for usage." ;;
+    *) error "Unknown command: '${1}'. Run './run.sh help' for usage." ;;
   esac
 }
 

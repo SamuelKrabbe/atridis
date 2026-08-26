@@ -8,7 +8,7 @@ import pytest
 
 from src.data import Data
 from src.utils.exceptions import DataValidationError
-from tests.conftest import discipline, klass, make_data, preference, professor
+from tests.builders import discipline, klass, make_data, preference, professor
 
 BASE_PROFS = [professor("A"), professor("B")]
 BASE_DISCS = [discipline("DA")]

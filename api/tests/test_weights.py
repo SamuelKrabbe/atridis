@@ -8,7 +8,7 @@ import pytest
 
 from src.data import Data
 from src.data.constants import Constants
-from tests.conftest import discipline, klass, make_data, preference, professor
+from tests.builders import discipline, klass, make_data, preference, professor
 
 
 def weight(data: Data, disc_alias: str, prof_alias: str, *, semester: int = 1,

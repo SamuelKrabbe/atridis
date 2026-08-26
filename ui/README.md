@@ -1,73 +1,55 @@
-# React + TypeScript + Vite
+# TCC — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 + TypeScript + Chakra UI 3, built with Vite. Single page, tab-switched, no router.
 
-Currently, two official plugins are available:
+See the [root README](../README.md) for the problem description, the solver pipeline, and how
+to run the whole stack with `./run.sh`.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Layout
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```text
+src/
+├── App.tsx           single page, switches between tabs
+├── DataContext.tsx   shared state across tabs
+├── main.tsx          entry point
+├── components/
+├── pages/
+├── hooks/
+├── theme/
+├── types/
+├── utils/
+└── assets/
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+`@` is aliased to `src/`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Development
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm install
+npm run dev
 ```
+
+Serves on `http://localhost:8080` — the port is pinned in `vite.config.ts` with
+`strictPort`, so startup fails rather than sliding to another port. `/api/*` is proxied to
+`VITE_API_PROXY_TARGET`, defaulting to `http://localhost:8000`, with the `/api` prefix
+stripped before forwarding.
+
+Set `ANALYZE=true` to add the rollup bundle visualizer to a build; it's opt-in because it
+writes `stats.html` and opens a browser.
+
+## Commands
+
+| Command | Does |
+| ------- | ---- |
+| `npm run dev` | Vite dev server with HMR |
+| `npm run build` | `tsc -b` then a production build into `dist/` |
+| `npm run lint` | ESLint over the project |
+| `npm run preview` | Serve the built `dist/` locally |
+
+`lint` and `build` both run in CI on pull requests and pushes to `main`.
+
+## Production
+
+`Dockerfile` builds `dist/` and serves it from nginx, which also reverse-proxies `/api/` to
+the API container (`nginx.conf`). The container listens on port 80; compose publishes it.
