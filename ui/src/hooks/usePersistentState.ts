@@ -2,7 +2,13 @@ import { useState, useEffect, type Dispatch, type SetStateAction } from 'react';
 
 export function usePersistentState<T>(
   key: string,
-  initialValue: T
+  initialValue: T,
+  /**
+   * Called when a write fails, which in practice means the storage quota is full. Without
+   * it the failure is only visible in the console and the user believes their data is safe.
+   * Must be referentially stable, since it re-triggers the write.
+   */
+  onWriteError?: (error: unknown) => void
 ): [T, Dispatch<SetStateAction<T>>] {
   const [state, setState] = useState<T>(() => {
     if (typeof window === 'undefined') return initialValue;
@@ -25,8 +31,9 @@ export function usePersistentState<T>(
       }
     } catch (error) {
       console.error(`Error setting sessionStorage key "${key}":`, error);
+      onWriteError?.(error);
     }
-  }, [key, state]);
+  }, [key, state, onWriteError]);
 
   return [state, setState];
 }

@@ -1,7 +1,8 @@
 import type { Professor, Discipline, Class, Preference, EligibilityMatrix } from '@/types';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useRef, type ReactNode } from 'react';
 import { DataContext } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
+import { toaster } from '@/components/ui/toaster-instance';
 
 export interface DataContextValue {
   professors: Professor[];
@@ -33,22 +34,54 @@ const defaultPreferences: Preference[] = [];
 const defaultEligibility: EligibilityMatrix = {};
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  const [professors, setProfessors] = useState<Professor[]>(defaultProfessors);
-  const [disciplines, setDisciplines] = useState<Discipline[]>(defaultDisciplines);
-  const [classes, setClasses] = useState<Class[]>(defaultClasses);
-  const [preferences, setPreferences] = useState<Preference[]>(defaultPreferences);
-  const [eligibility, setEligibility] = useState<EligibilityMatrix>(defaultEligibility);
+  // One toast per session: the write is retried on every change, and the user can act on
+  // the warning only once anyway
+  const warnedOfFullStorage = useRef<boolean>(false);
 
+  const warnStorageFull = useCallback((error: unknown): void => {
+    if (warnedOfFullStorage.current) return;
+    warnedOfFullStorage.current = true;
+    toaster.create({
+      title: 'Imported data will not survive a reload',
+      description: 'The browser refused to store this session\'s tables, most likely because '
+        + `they exceed its storage quota (${error instanceof Error ? error.name : 'unknown error'}). `
+        + 'The data is still loaded — export or re-import it if you reload the page.',
+      type: 'warning',
+      duration: 10000,
+      closable: true,
+    });
+  }, []);
+
+  // Persisted so a reload does not throw away imported CSVs. Session-scoped, matching the
+  // rest of the app: the data lives as long as the tab does
+  const [professors, setProfessors] = usePersistentState<Professor[]>(
+    'data_professors', defaultProfessors, warnStorageFull
+  );
+  const [disciplines, setDisciplines] = usePersistentState<Discipline[]>(
+    'data_disciplines', defaultDisciplines, warnStorageFull
+  );
+  const [classes, setClasses] = usePersistentState<Class[]>(
+    'data_classes', defaultClasses, warnStorageFull
+  );
+  const [preferences, setPreferences] = usePersistentState<Preference[]>(
+    'data_preferences', defaultPreferences, warnStorageFull
+  );
+  const [eligibility, setEligibility] = usePersistentState<EligibilityMatrix>(
+    'data_eligibility', defaultEligibility, warnStorageFull
+  );
+
+  // Deliberately not prefixed `solver_`: SolverSetupPage clears every key under that prefix
+  // on reload to drop a stale run, which used to take these bounds down with it
   const [maxTeachingOverload, setMaxTeachingOverload] = usePersistentState<number>(
-    'solver_max_to',
+    'data_max_to',
     4
   );
-  const [maxImbalance, setMaxImbalance] = usePersistentState<number>('solver_max_delta', 4);
+  const [maxImbalance, setMaxImbalance] = usePersistentState<number>('data_max_delta', 4);
   const [maxDisciplineRepetition, setMaxDisciplineRepetition] = usePersistentState<number>(
-    'solver_max_dr',
+    'data_max_dr',
     2
   );
-  const [maxPdsRepetition, setMaxPdsRepetition] = usePersistentState<number>('solver_max_pds', 2);
+  const [maxPdsRepetition, setMaxPdsRepetition] = usePersistentState<number>('data_max_pds', 2);
 
   return (
     <DataContext.Provider value={{
