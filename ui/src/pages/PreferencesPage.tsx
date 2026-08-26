@@ -74,6 +74,7 @@ export function PreferencesPage({ goto }: DataPageProps) {
         defaultNewRow={{ Professor: '', Semestre: 1, Disciplina: '', Turma: 1, Preferência: 10 }}
         onDelete={i => setPreferences(p => p.filter((_, idx) => idx !== i))}
         onAdd={row => setPreferences(p => [...p, row])}
+        onEdit={(i, row) => setPreferences(p => p.map((r, idx) => (idx === i ? row : r)))}
       />
     </PageShell>
   );

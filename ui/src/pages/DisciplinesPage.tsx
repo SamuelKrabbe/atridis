@@ -48,6 +48,7 @@ export function DisciplinesPage({ goto }: DataPageProps) {
         defaultNewRow={DEFAULT_ROW}
         onDelete={i => setDisciplines(d => d.filter((_, idx) => idx !== i))}
         onAdd={row => setDisciplines(d => [...d, row])}
+        onEdit={(i, row) => setDisciplines(d => d.map((r, idx) => (idx === i ? row : r)))}
       />
     </PageShell>
   );

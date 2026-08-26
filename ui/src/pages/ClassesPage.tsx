@@ -83,6 +83,7 @@ export function ClassesPage({ goto }: DataPageProps) {
         defaultNewRow={defaultRow}
         onDelete={i => setClasses(c => c.filter((_, idx) => idx !== i))}
         onAdd={row => setClasses(c => [...c, row])}
+        onEdit={(i, row) => setClasses(c => c.map((r, idx) => (idx === i ? row : r)))}
       />
     </PageShell>
   );

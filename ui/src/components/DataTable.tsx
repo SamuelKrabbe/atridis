@@ -1,9 +1,14 @@
-import { useState, useRef, useEffect, useMemo, type JSX, type ReactNode } from 'react';
+import {
+  useState, useRef, useEffect, useMemo,
+  type JSX, type ReactNode, type ElementType,
+} from 'react';
 import {
   Box, HStack, Input, InputGroup, Table, Button, Text,
   IconButton, Flex, Badge, Icon, Separator,
 } from '@chakra-ui/react';
-import { Search, Plus, Trash2, X, Table as TableIcon, CornerDownLeft } from 'lucide-react';
+import {
+  Search, Plus, Trash2, X, Pencil, Check, Table as TableIcon, CornerDownLeft,
+} from 'lucide-react';
 
 /**
  * The API reports validation failures by CSV line, counting the header as line 1
@@ -21,6 +26,44 @@ export interface Column<T> {
   primary?: boolean;
   width?: string;
   align?: 'left' | 'right';
+}
+
+/** One icon button in a row's action cell. Hidden until the row is hovered or focused. */
+function RowActionButton({
+  label,
+  icon,
+  hoverColor,
+  hoverBg,
+  onClick,
+  alwaysVisible = false,
+}: {
+  label: string;
+  icon: ElementType;
+  hoverColor: string;
+  hoverBg: string;
+  onClick: () => void;
+  alwaysVisible?: boolean;
+}): JSX.Element {
+  return (
+    <IconButton
+      className={alwaysVisible ? undefined : 'row-actions'}
+      size="xs"
+      variant="ghost"
+      // The button's own min height, not the cell padding, sets the row height
+      boxSize="22px"
+      minW="22px"
+      aria-label={label}
+      title={label}
+      color="fg.muted"
+      opacity={alwaysVisible ? 1 : 0}
+      transition="opacity 0.12s ease, color 0.12s ease"
+      _hover={{ color: hoverColor, bg: hoverBg }}
+      _focusVisible={{ opacity: 1 }}
+      onClick={onClick}
+    >
+      <Icon as={icon} boxSize={3.5} />
+    </IconButton>
+  );
 }
 
 /** A row that survived the search, paired with the index it holds in the unfiltered data. */
@@ -69,10 +112,78 @@ export interface FormField {
   placeholder?: string;
 }
 
+/** Reads a form input back as the type the field declares, so numbers stay numbers. */
+function coerceFieldValue(field: FormField, raw: string): unknown {
+  if (field.type !== 'number') return raw;
+  return raw === '' ? '' : Number(raw);
+}
+
+/**
+ * One input for one field. Shared by the add form and the inline row editor so a value
+ * entered either way goes through the same control and the same coercion.
+ */
+function FieldInput({
+  field,
+  value,
+  onChange,
+  onKeyDown,
+  autoFocus = false,
+}: {
+  field: FormField;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  onKeyDown?: (e: React.KeyboardEvent) => void;
+  autoFocus?: boolean;
+}): JSX.Element {
+  if (field.type === 'select') {
+    return (
+      <select
+        value={String(value ?? '')}
+        autoFocus={autoFocus}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={onKeyDown}
+        style={{
+          width: '100%',
+          padding: '6px 10px',
+          background: 'var(--chakra-colors-bg-panel)',
+          border: '1px solid var(--chakra-colors-border)',
+          borderRadius: '6px',
+          color: 'var(--chakra-colors-fg)',
+          fontSize: '0.8rem',
+          outline: 'none',
+          fontFamily: 'inherit',
+        }}
+      >
+        <option value="">— Select —</option>
+        {field.options?.map((o) => (
+          <option key={String(o)} value={String(o)}>
+            {o}
+          </option>
+        ))}
+      </select>
+    );
+  }
+
+  return (
+    <Input
+      size="sm"
+      type={field.type || 'text'}
+      placeholder={field.placeholder}
+      bg="bg.panel"
+      autoFocus={autoFocus}
+      value={String(value ?? '')}
+      onChange={(e) => onChange(coerceFieldValue(field, e.target.value))}
+      onKeyDown={onKeyDown}
+    />
+  );
+}
+
 interface DataTableProps<T extends Record<string, unknown>> {
   data: T[];
   onDelete: (index: number) => void;
   onAdd?: (row: T) => void;
+  /** Replaces the row at `index`. Needs `formFields` too, which supply the inputs. */
+  onEdit?: (index: number, row: T) => void;
   columns: Column<T>[];
   renderCell?: (key: string, value: unknown, row: T) => ReactNode;
   formFields?: FormField[];
@@ -86,6 +197,7 @@ export function DataTable<T extends Record<string, unknown>>({
   data,
   onDelete,
   onAdd,
+  onEdit,
   columns,
   renderCell,
   formFields,
@@ -100,6 +212,45 @@ export function DataTable<T extends Record<string, unknown>>({
   const [lineQuery, setLineQuery] = useState<string>('');
   const [lineError, setLineError] = useState<string>('');
   const [highlighted, setHighlighted] = useState<number | null>(null);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [draft, setDraft] = useState<Record<string, unknown>>({});
+
+  const canEdit: boolean = Boolean(onEdit && formFields);
+  const fieldByKey: Map<string, FormField> = useMemo(
+    () => new Map((formFields ?? []).map((f: FormField) => [f.key, f])),
+    [formFields]
+  );
+
+  const startEdit = (index: number, row: T): void => {
+    setEditingIndex(index);
+    setDraft({ ...row });
+  };
+
+  const cancelEdit = (): void => {
+    setEditingIndex(null);
+    setDraft({});
+  };
+
+  const commitEdit = (): void => {
+    if (onEdit && editingIndex !== null) onEdit(editingIndex, draft as T);
+    cancelEdit();
+  };
+
+  const handleEditKey = (e: React.KeyboardEvent): void => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      commitEdit();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      cancelEdit();
+    }
+  };
+
+  // A delete shifts every later index, which would point an open edit at the wrong row
+  const handleDelete = (index: number): void => {
+    cancelEdit();
+    onDelete(index);
+  };
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const highlightTimer = useRef<number | undefined>(undefined);
@@ -295,51 +446,11 @@ export function DataTable<T extends Record<string, unknown>>({
                 >
                   {f.label}
                 </Text>
-                {f.type === 'select' ? (
-                  <select
-                    value={String(newRow[f.key] ?? '')}
-                    onChange={(e) =>
-                      setNewRow((r) => ({ ...r, [f.key]: e.target.value }))
-                    }
-                    style={{
-                      width: '100%',
-                      padding: '6px 10px',
-                      background: 'var(--chakra-colors-bg-panel)',
-                      border: '1px solid var(--chakra-colors-border)',
-                      borderRadius: '6px',
-                      color: 'var(--chakra-colors-fg)',
-                      fontSize: '0.8rem',
-                      outline: 'none',
-                      fontFamily: 'inherit',
-                    }}
-                  >
-                    <option value="">— Select —</option>
-                    {f.options?.map((o) => (
-                      <option key={String(o)} value={String(o)}>
-                        {o}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <Input
-                    size="sm"
-                    type={f.type || 'text'}
-                    placeholder={f.placeholder}
-                    bg="bg.panel"
-                    value={String(newRow[f.key] ?? '')}
-                    onChange={(e) =>
-                      setNewRow((r) => ({
-                        ...r,
-                        [f.key]:
-                          f.type === 'number'
-                            ? e.target.value === ''
-                              ? ''
-                              : Number(e.target.value)
-                            : e.target.value,
-                      }))
-                    }
-                  />
-                )}
+                <FieldInput
+                  field={f}
+                  value={newRow[f.key]}
+                  onChange={(v) => setNewRow((r) => ({ ...r, [f.key]: v }))}
+                />
               </Box>
             ))}
           </Flex>
@@ -405,7 +516,7 @@ export function DataTable<T extends Record<string, unknown>>({
                 </Table.ColumnHeader>
               ))}
               <Table.ColumnHeader
-                width="50px"
+                width="76px"
                 px={5}
                 position="sticky"
                 top={0}
@@ -451,7 +562,7 @@ export function DataTable<T extends Record<string, unknown>>({
                   </Table.ColumnHeader>
                 ))}
                 <Table.ColumnHeader
-                  width="50px"
+                  width="76px"
                   px={5}
                   position="sticky"
                   top={HEADER_ROW_HEIGHT}
@@ -480,15 +591,19 @@ export function DataTable<T extends Record<string, unknown>>({
               filtered.map(({ row, index }: FilteredRow<T>) => {
                 const csvLine = index + CSV_LINE_OFFSET;
                 const isHighlighted = highlighted === csvLine;
+                const isEditing = editingIndex === index;
                 return (
                 // Keyed by CSV line, not by position in the filtered list, so a search or a
                 // delete does not hand one row's DOM to another
                 <Table.Row
                   key={csvLine}
                   data-csv-line={csvLine}
-                  bg={isHighlighted ? 'blue.subtle' : undefined}
-                  _hover={{ bg: isHighlighted ? 'blue.subtle' : 'bg.subtle', '& .row-delete': { opacity: 1 } }}
-                  _focusWithin={{ '& .row-delete': { opacity: 1 } }}
+                  bg={isEditing ? 'blue.muted' : isHighlighted ? 'blue.subtle' : undefined}
+                  _hover={{
+                    bg: isEditing ? 'blue.muted' : isHighlighted ? 'blue.subtle' : 'bg.subtle',
+                    '& .row-actions': { opacity: 1 },
+                  }}
+                  _focusWithin={{ '& .row-actions': { opacity: 1 } }}
                   transition="background 0.12s ease"
                 >
                   <Table.Cell
@@ -502,7 +617,9 @@ export function DataTable<T extends Record<string, unknown>>({
                   >
                     {csvLine}
                   </Table.Cell>
-                  {columns.map((c: Column<T>, idx: number) => (
+                  {columns.map((c: Column<T>, idx: number) => {
+                    const field: FormField | undefined = fieldByKey.get(String(c.key));
+                    return (
                     <Table.Cell
                       key={String(c.key)}
                       fontWeight={c.primary ? '600' : 'normal'}
@@ -514,31 +631,64 @@ export function DataTable<T extends Record<string, unknown>>({
                       fontVariantNumeric={c.align === 'right' ? 'tabular-nums' : undefined}
                       px={idx === 0 ? 5 : 3}
                     >
-                      {renderCell
+                      {isEditing && field ? (
+                        <FieldInput
+                          field={field}
+                          value={draft[field.key]}
+                          onChange={(v) => setDraft((d) => ({ ...d, [field.key]: v }))}
+                          onKeyDown={handleEditKey}
+                          autoFocus={idx === 0}
+                        />
+                      ) : renderCell
                         ? renderCell(String(c.key), row[c.key as string], row)
                         : row[c.key as string] !== null && row[c.key as string] !== undefined
                         ? String(row[c.key as string])
                         : <Text as="span" color="fg.subtle">—</Text>}
                     </Table.Cell>
-                  ))}
+                    );
+                  })}
                   <Table.Cell textAlign="right" px={5} py={1.5}>
-                    <IconButton
-                      className="row-delete"
-                      size="xs"
-                      variant="ghost"
-                      // The button's own min height, not the cell padding, sets the row height
-                      boxSize="22px"
-                      minW="22px"
-                      aria-label={`Delete record on CSV line ${csvLine}`}
-                      color="fg.muted"
-                      opacity={0}
-                      transition="opacity 0.12s ease, color 0.12s ease"
-                      _hover={{ color: 'red.500', bg: 'red.subtle' }}
-                      _focusVisible={{ opacity: 1 }}
-                      onClick={() => onDelete(index)}
-                    >
-                      <Icon as={Trash2} boxSize={3.5} />
-                    </IconButton>
+                    <HStack gap={0.5} justify="flex-end">
+                      {isEditing ? (
+                        <>
+                          <RowActionButton
+                            label={`Save CSV line ${csvLine}`}
+                            icon={Check}
+                            hoverColor="green.500"
+                            hoverBg="green.subtle"
+                            alwaysVisible
+                            onClick={commitEdit}
+                          />
+                          <RowActionButton
+                            label={`Discard changes to CSV line ${csvLine}`}
+                            icon={X}
+                            hoverColor="fg"
+                            hoverBg="bg.muted"
+                            alwaysVisible
+                            onClick={cancelEdit}
+                          />
+                        </>
+                      ) : (
+                        <>
+                          {canEdit && (
+                            <RowActionButton
+                              label={`Edit record on CSV line ${csvLine}`}
+                              icon={Pencil}
+                              hoverColor="blue.500"
+                              hoverBg="blue.subtle"
+                              onClick={() => startEdit(index, row)}
+                            />
+                          )}
+                          <RowActionButton
+                            label={`Delete record on CSV line ${csvLine}`}
+                            icon={Trash2}
+                            hoverColor="red.500"
+                            hoverBg="red.subtle"
+                            onClick={() => handleDelete(index)}
+                          />
+                        </>
+                      )}
+                    </HStack>
                   </Table.Cell>
                 </Table.Row>
                 );

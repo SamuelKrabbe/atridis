@@ -70,6 +70,7 @@ export function ProfessorsPage({ goto }: DataPageProps) {
         defaultNewRow={DEFAULT_ROW}
         onDelete={i => setProfessors(p => p.filter((_, idx) => idx !== i))}
         onAdd={row => setProfessors(p => [...p, row])}
+        onEdit={(i, row) => setProfessors(p => p.map((r, idx) => (idx === i ? row : r)))}
       />
     </PageShell>
   );
