@@ -239,6 +239,12 @@ export function DataTable<T extends Record<string, unknown>>({
   const [draft, setDraft] = useState<Record<string, unknown>>({});
   const [confirmingDelete, setConfirmingDelete] = useState<number | null>(null);
   const confirmTimer = useRef<number | undefined>(undefined);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const clearSearch = (): void => {
+    setSearch('');
+    searchRef.current?.focus();
+  };
 
   const canEdit: boolean = Boolean(onEdit && formFields);
   const fieldByKey: Map<string, FormField> = useMemo(
@@ -329,6 +335,11 @@ export function DataTable<T extends Record<string, unknown>>({
 
   // Only the rows in view are mounted. Preferences runs to hundreds of rows and every one
   // of them costs a styled Chakra cell per column, which is what made a tab switch stall
+  //
+  // The virtualizer's getters read live measurements, so React Compiler cannot memoize them
+  // and opts this component out of compilation. Nothing it returns is handed to a memoized
+  // child, so the opt-out is the only effect, and virtualization already pays for the misses
+  // eslint-disable-next-line react-hooks/incompatible-library -- see above
   const virtualizer = useVirtualizer({
     count: filtered.length,
     getScrollElement: () => scrollRef.current,
@@ -469,12 +480,24 @@ export function DataTable<T extends Record<string, unknown>>({
           <InputGroup
             maxW="260px"
             startElement={<Icon as={Search} boxSize={3.5} color="fg.muted" />}
+            endElement={search ? (
+              <IconButton
+                size="2xs"
+                variant="ghost"
+                aria-label="Clear search"
+                onClick={clearSearch}
+              >
+                <Icon as={X} boxSize={3.5} />
+              </IconButton>
+            ) : undefined}
           >
             <Input
+              ref={searchRef}
               size="sm"
               placeholder="Search records…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Escape' && search) clearSearch(); }}
               bg="bg.panel"
             />
           </InputGroup>
