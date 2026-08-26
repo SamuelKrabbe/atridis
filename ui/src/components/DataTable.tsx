@@ -95,7 +95,10 @@ const HEADER_ROW_HEIGHT = '34px';
 const ROW_HEIGHT = 35.5;
 
 const LINE_COL_WIDTH = '56px';
-const ACTION_COL_WIDTH = '76px';
+/** Wide enough for the confirm button that replaces the two icons while a delete is armed. */
+const ACTION_COL_WIDTH = '92px';
+/** How long an armed delete stays armed before it disarms itself. */
+const CONFIRM_MS = 5000;
 /**
  * Below this the fixed columns would be squeezed past legibility, so the container scrolls
  * horizontally instead. Columns without a declared width share whatever is left over.
@@ -234,6 +237,8 @@ export function DataTable<T extends Record<string, unknown>>({
   const [highlighted, setHighlighted] = useState<number | null>(null);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [draft, setDraft] = useState<Record<string, unknown>>({});
+  const [confirmingDelete, setConfirmingDelete] = useState<number | null>(null);
+  const confirmTimer = useRef<number | undefined>(undefined);
 
   const canEdit: boolean = Boolean(onEdit && formFields);
   const fieldByKey: Map<string, FormField> = useMemo(
@@ -266,8 +271,23 @@ export function DataTable<T extends Record<string, unknown>>({
     }
   };
 
+  // Deleting takes two clicks: the trash icon arms the row, a second click on the confirm
+  // that replaces it commits. The rows are 22px tall and the buttons only appear on hover,
+  // so a misclick is easy and there is no undo
+  const armDelete = (index: number): void => {
+    setConfirmingDelete(index);
+    window.clearTimeout(confirmTimer.current);
+    confirmTimer.current = window.setTimeout(() => setConfirmingDelete(null), CONFIRM_MS);
+  };
+
+  const disarmDelete = (): void => {
+    window.clearTimeout(confirmTimer.current);
+    setConfirmingDelete(null);
+  };
+
   // A delete shifts every later index, which would point an open edit at the wrong row
   const handleDelete = (index: number): void => {
+    disarmDelete();
     cancelEdit();
     onDelete(index);
   };
@@ -277,7 +297,10 @@ export function DataTable<T extends Record<string, unknown>>({
   // A jump while a search is active has to wait for the cleared filter to render the row
   const pendingLine = useRef<number | null>(null);
 
-  useEffect(() => () => window.clearTimeout(highlightTimer.current), []);
+  useEffect(() => () => {
+    window.clearTimeout(highlightTimer.current);
+    window.clearTimeout(confirmTimer.current);
+  }, []);
 
   // Each match keeps its index in `data`. Looking that index back up per row instead would
   // scan the whole array once per rendered row, which is quadratic on the larger tables
@@ -310,9 +333,9 @@ export function DataTable<T extends Record<string, unknown>>({
     count: filtered.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
-    // Roughly a viewport and a half of rows either side. Measured, even 4 leaves
-    // no blank gap under a hard wheel flick; this is headroom for slower machines
-    overscan: 24,
+    // Measured: even 4 leaves no blank gap under a hard wheel flick, so 12 is already
+    // buffer to spare, and a larger window costs cold-mount time on the big tables
+    overscan: 12,
   });
   const virtualRows = virtualizer.getVirtualItems();
 
@@ -727,6 +750,22 @@ export function DataTable<T extends Record<string, unknown>>({
                           />
                         </>
                       ) : (
+                        confirmingDelete === index ? (
+                          <Button
+                            size="2xs"
+                            colorPalette="red"
+                            variant="solid"
+                            fontSize="11px"
+                            autoFocus
+                            aria-label={`Confirm deleting CSV line ${csvLine}`}
+                            title="Click again to delete. Ignores itself after a moment."
+                            onClick={() => handleDelete(index)}
+                            onBlur={disarmDelete}
+                            onKeyDown={(e) => { if (e.key === 'Escape') disarmDelete(); }}
+                          >
+                            <Icon as={Trash2} boxSize={3} /> Delete
+                          </Button>
+                        ) : (
                         <>
                           {canEdit && (
                             <RowActionButton
@@ -742,9 +781,10 @@ export function DataTable<T extends Record<string, unknown>>({
                             icon={Trash2}
                             hoverColor="red.500"
                             hoverBg="red.subtle"
-                            onClick={() => handleDelete(index)}
+                            onClick={() => armDelete(index)}
                           />
                         </>
+                        )
                       )}
                     </HStack>
                   </Table.Cell>
