@@ -134,7 +134,7 @@ function Inner(): JSX.Element {
               <Heading size="sm" fontWeight="700" letterSpacing="-0.01em">
                 Atridis
               </Heading>
-              <Tooltip content="Atridis = Atribuição de Disciplinas" contentProps={{ fontSize: 'xs' }}>
+              <Tooltip content="Atridis (Atribuição de Disciplinas)" contentProps={{ fontSize: 'xs' }}>
                 <Icon as={Info} boxSize={3} color="fg.muted" cursor="help" />
               </Tooltip>
             </HStack>

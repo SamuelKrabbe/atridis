@@ -51,7 +51,7 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
                 color={`${statusPalette}.500`} 
               />
               <Heading size="md">
-                Assignment Output Diagnostics
+                Optimization Analysis
               </Heading>
               <Badge size="md" colorPalette={statusPalette} variant="solid" fontFamily="mono">
                 {result.status}

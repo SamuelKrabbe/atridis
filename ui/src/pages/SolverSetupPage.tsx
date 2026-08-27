@@ -175,17 +175,17 @@ export function SolverSetupPage({
 
   const [obj1LoosenFactor, setObj1LoosenFactor] = usePersistentState<number>(
     'solver_obj1_factor',
-    0.99
+    1.0
   );
   // _v2: objective 2 became a maximization, so its factor went from a >1 multiplier to a
   // <1 fraction. Anything under the old key is invalid
   const [obj2LoosenFactor, setObj2LoosenFactor] = usePersistentState<number>(
     'solver_obj2_factor_v2',
-    0.95
+    1.0
   );
   const [obj3LoosenFactor, setObj3LoosenFactor] = usePersistentState<number>(
     'solver_obj3_factor',
-    2
+    0
   );
 
   const profKeys: string[] = professors.map(p => p.Abreviação).filter(Boolean);
@@ -435,7 +435,7 @@ export function SolverSetupPage({
       <ClassLabel>Objective Relaxation Factors</ClassLabel>
       <Panel>
         <ParamInput
-          label="Objective 1 (Satisfaction Factor)"
+          label="Objective 1 (Global Satisfaction)"
           value={obj1LoosenFactor}
           onChange={setObj1LoosenFactor}
           min={0}
@@ -445,7 +445,7 @@ export function SolverSetupPage({
         />
         <Separator />
         <ParamInput
-          label="Objective 2 (Minimum Satisfaction Factor)"
+          label="Objective 2 (Satisfaction Balance)"
           value={obj2LoosenFactor}
           onChange={setObj2LoosenFactor}
           min={0}
@@ -455,7 +455,7 @@ export function SolverSetupPage({
         />
         <Separator />
         <ParamInput
-          label="Objective 3 (Fragmentation Slack)"
+          label="Objective 3 (Global Fragmentation)"
           value={obj3LoosenFactor}
           onChange={setObj3LoosenFactor}
           min={0}

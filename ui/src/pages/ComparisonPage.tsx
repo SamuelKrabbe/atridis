@@ -530,20 +530,6 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
 
           {result.professors_comparison && result.professors_comparison.length > 0 && (
             <>
-              <HStack gap={3} my={1}>
-                <Separator flex="1" />
-                <Text
-                  fontSize="xs"
-                  fontFamily="mono"
-                  color="fg.muted"
-                  textTransform="uppercase"
-                  letterSpacing="wider"
-                >
-                  Granular Drill-Down
-                </Text>
-                <Separator flex="1" />
-              </HStack>
-
               <Box
                 bg="bg.panel"
                 border="1px solid"
