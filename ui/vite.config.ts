@@ -30,6 +30,10 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('node_modules/@chakra-ui')) return 'chakra';
           if (id.includes('node_modules/react-dom')) return 'react';
+          // Only the result panels chart anything, and they are lazy-loaded
+          if (id.includes('node_modules/recharts')) return 'charts';
+          if (id.includes('node_modules/d3-')) return 'charts';
+          if (id.includes('node_modules/victory-vendor')) return 'charts';
         },
       },
     },

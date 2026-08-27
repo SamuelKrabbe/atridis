@@ -22,6 +22,10 @@ class SolutionEvaluator:
     comparable with a generated solution.
     """
 
+    # The comparison tables put one column per solution and the charts one bar
+    # per solution inside each bin; past four, neither is readable
+    MAX_COMPARED_SOLUTIONS: int = 4
+
     def __init__(self, data: Data, logger: ExecutionLogger) -> None:
         self.data: Data = data
         self.logger: ExecutionLogger = logger
@@ -136,7 +140,8 @@ class SolutionEvaluator:
         """Evaluates each named solution and assembles the comparison tables.
 
         Args:
-            solutions: Solution name -> assignment. At least two.
+            solutions: Solution name -> assignment. Between two and
+                MAX_COMPARED_SOLUTIONS of them.
 
         Returns:
             "global_comparison", one row per solution, and
@@ -145,13 +150,21 @@ class SolutionEvaluator:
             per-professor table, so one bad file does not sink the benchmark.
 
         Raises:
-            DataValidationError: Fewer than two solutions were given.
+            DataValidationError: Fewer than two solutions, or more than
+                MAX_COMPARED_SOLUTIONS, were given.
         """
         if len(solutions) < 2:
             raise DataValidationError([Problem(
                 code=Code.A3,
                 problem=f"Only {len(solutions)} solution file(s) were uploaded.",
                 fix="Upload at least two solutions to compare.",
+            )])
+
+        if len(solutions) > self.MAX_COMPARED_SOLUTIONS:
+            raise DataValidationError([Problem(
+                code=Code.A3,
+                problem=f"{len(solutions)} solution files were uploaded.",
+                fix=f"Compare at most {self.MAX_COMPARED_SOLUTIONS} solutions at a time.",
             )])
 
         self.logger.header(f"Benchmarking {len(solutions)} Solutions")
@@ -190,14 +203,18 @@ class SolutionEvaluator:
                 reporter = SolutionReporter(eval_model)
                 df_profs: pd.DataFrame = reporter.get_profs_results_df()
                 
+                # Weight, disciplines, load and overload are also what the
+                # distribution charts bin, so they have to survive the subset
                 df_profs_subset: pd.DataFrame | pd.Series = df_profs[[
-                    "Professor", "Weight (W_p)", "Imbalance (∆_p)", 
-                    "Different disciplines (N_p)", "Assigned Average Teaching Load"
+                    "Professor", "Weight (W_p)", "Imbalance (∆_p)",
+                    "Different disciplines (N_p)", "Assigned Average Teaching Load",
+                    "Teaching Overload (TO_p)"
                 ]].copy()
 
                 df_profs_subset.columns = [
                     "Professor", f"Weight [{name}]", f"Imbalance [{name}]",
-                    f"Disciplines [{name}]", f"Avg Load [{name}]"
+                    f"Disciplines [{name}]", f"Avg Load [{name}]",
+                    f"Overload [{name}]"
                 ]
                 prof_dfs.append(df_profs_subset)
 

@@ -6,7 +6,11 @@ import {
 } from 'lucide-react';
 import type { EvaluationResponse } from '@/types/solver';
 import { ResultView } from '@/components/results/ResultView';
-import type { JSX } from 'react';
+import { DistributionChartsPanel } from '@/components/results/DistributionChartsPanel';
+import type { ChartSource } from '@/components/results/DistributionCharts';
+import { METRIC_COLUMNS } from '@/utils/histograms';
+import { toRows } from '@/utils/solverResult';
+import { useMemo, type JSX } from 'react';
 
 const EVAL_TABS = [
   { key: 'global_results', label: 'Global Results' },
@@ -29,6 +33,16 @@ export function EvaluationResultPanel({
   const statusPalette = isEvaluated ? 'blue' : 'orange';
 
   const availableReports = EVAL_TABS.filter((t) => result.reports?.[t.key] !== undefined);
+
+  const professorsReport = result.reports?.professors_results;
+  const chartSources: ChartSource[] = useMemo(
+    () => (professorsReport === undefined ? [] : [{
+      name: 'Solution',
+      rows: toRows(professorsReport),
+      columnFor: (metricId: string) => METRIC_COLUMNS[metricId].single,
+    }]),
+    [professorsReport]
+  );
 
   return (
     <Card.Root 
@@ -110,6 +124,8 @@ export function EvaluationResultPanel({
               </Box>
             </VStack>
           </Box>
+
+          <DistributionChartsPanel sources={chartSources} storageKey="eval_charts" />
 
           {availableReports.length > 0 ? (
             <Tabs.Root defaultValue="global_results" variant="enclosed" size="sm">

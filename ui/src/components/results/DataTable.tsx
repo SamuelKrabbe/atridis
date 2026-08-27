@@ -1,4 +1,5 @@
 import { Box, Text, Table } from '@chakra-ui/react';
+import type { ReactNode } from 'react';
 
 export interface ResultColumn {
   /** Column name as returned by the API. */
@@ -27,7 +28,15 @@ function buildHeaderGroups(columns: ResultColumn[]): HeaderGroup[] {
 
 const HEADER_ROW_HEIGHT = '30px';
 
-export function DataTable({ rows, columns }: { rows: Record<string, unknown>[]; columns: ResultColumn[] }) {
+interface DataTableProps {
+  rows: Record<string, unknown>[];
+  columns: ResultColumn[];
+  /** Overrides one cell's content. Returning undefined falls back to the plain value. */
+  cellRender?: (row: Record<string, unknown>, column: ResultColumn) => ReactNode | undefined;
+  maxHeight?: string;
+}
+
+export function DataTable({ rows, columns, cellRender, maxHeight = '420px' }: DataTableProps) {
   const maxRows = rows.length;
 
   if (!rows.length) {
@@ -44,7 +53,7 @@ export function DataTable({ rows, columns }: { rows: Record<string, unknown>[]; 
 
   return (
     <Box>
-      <Box maxH="420px" overflow="auto" border="1px solid" borderColor="border" borderRadius="md">
+      <Box maxH={maxHeight} overflow="auto" border="1px solid" borderColor="border" borderRadius="md">
         <Table.Root size="sm" variant="line" striped>
           <Table.Header>
             <Table.Row>
@@ -90,17 +99,20 @@ export function DataTable({ rows, columns }: { rows: Record<string, unknown>[]; 
           <Table.Body>
             {display.map((row, i) => (
               <Table.Row key={i}>
-                {columns.map(c => (
-                  <Table.Cell
-                    key={c.key}
-                    fontSize="xs"
-                    fontFamily="mono"
-                    textAlign={c.group ? 'center' : 'left'}
-                    whiteSpace="nowrap"
-                  >
-                    {String(row[c.key] ?? '')}
-                  </Table.Cell>
-                ))}
+                {columns.map(c => {
+                  const custom = cellRender?.(row, c);
+                  return (
+                    <Table.Cell
+                      key={c.key}
+                      fontSize="xs"
+                      fontFamily="mono"
+                      textAlign={c.group ? 'center' : 'left'}
+                      whiteSpace="nowrap"
+                    >
+                      {custom ?? String(row[c.key] ?? '')}
+                    </Table.Cell>
+                  );
+                })}
               </Table.Row>
             ))}
           </Table.Body>

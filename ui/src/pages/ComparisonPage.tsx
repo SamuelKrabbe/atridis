@@ -9,7 +9,7 @@ import {
 } from 'react';
 import {
   Box, VStack, HStack, Heading, Text, Button,
-  Spinner, Separator, Icon, Table, Badge,
+  Spinner, Separator, Icon, Badge,
 } from '@chakra-ui/react';
 import {
   GitCompare, Upload, FileSpreadsheet, Trash2, BarChart2, Users, Download, FileJson
@@ -21,6 +21,10 @@ import { buildEligibilityCSV } from '@/utils/eligibility';
 import { downloadText, timestamp } from '@/utils/solverResult';
 import { toaster } from '@/components/ui/toaster-instance';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
+import { DataTable, type ResultColumn } from '@/components/results/DataTable';
+import { DistributionChartsPanel } from '@/components/results/DistributionChartsPanel';
+import type { ChartSource } from '@/components/results/DistributionCharts';
+import { METRIC_COLUMNS } from '@/utils/histograms';
 import { describeException, readApiError, type ApiFailure } from '@/utils/apiError';
 import { ProblemBanner } from '@/components/ProblemBanner';
 import type { PendingJump } from '@/components/ProblemList';
@@ -41,8 +45,32 @@ type GlobalComparisonRecord = {
   "Satisfaction Balance (Obj 2)": number | null;
   "Global Fragmentation (Obj 3)": number | null;
   "Fragmentation Balance (Obj 4)": number | null;
+  "Min Weight (W_min)": number | null;
+  "Max Disciplines (N_max)": number | null;
   "Evaluation Time [s]": number | null;
 };
+
+// Read down the transposed table, one row each
+const GLOBAL_METRICS = [
+  "Status",
+  "Global Satisfaction (Obj 1)",
+  "Satisfaction Balance (Obj 2)",
+  "Global Fragmentation (Obj 3)",
+  "Fragmentation Balance (Obj 4)",
+  "Min Weight (W_min)",
+  "Max Disciplines (N_max)",
+  "Evaluation Time [s]",
+] as const satisfies readonly (keyof GlobalComparisonRecord)[];
+
+// Solution names head their own columns, so more than a handful stops fitting.
+// Kept in step with SolutionEvaluator.MAX_COMPARED_SOLUTIONS, which /compare
+// enforces on its own — this only spares the user the round trip
+const MAX_SOLUTIONS = 4;
+
+// Solution names share the transposed table's rows with the metric column, so
+// they are prefixed: a file called "Metric.csv" would otherwise take over the
+// column holding the row labels
+const SOLUTION_KEY_PREFIX = 'solution:';
 
 type RowPrimitiveValue = string | number | boolean | null;
 
@@ -78,14 +106,16 @@ function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
   );
 }
 
-// The picker re-delivers files from an earlier pick, so identity cannot be by object
-function fileIdentity(file: File): string {
-  return `${file.name}:${file.size}:${file.lastModified}`;
-}
-
-// Uploaded filenames are too long for table headers; the legend maps each alias back
-function aliasForIndex(idx: number): string {
-  return `S${idx + 1}`;
+/**
+ * The name a solution answers to.
+ *
+ * /compare keys its solutions by the filename minus its last extension
+ * (app.py), so two files sharing a base name silently collapse into one server
+ * side however different their contents. Picking is deduplicated by the same
+ * name to keep the list and the result in agreement.
+ */
+function solutionLabel(file: File): string {
+  return file.name.replace(/\.[^./\\]*$/, '');
 }
 
 // The API names professor-comparison columns "<Metric> [<solution name>]" (evaluator.py)
@@ -96,40 +126,6 @@ function splitProfessorColumn(key: string): { metric: string; solution: string |
     metric: key.slice(0, openIdx).trim(),
     solution: key.slice(openIdx + 1, -1),
   };
-}
-
-type ProfessorColumnGroup = {
-  solution: string;
-  alias: string;
-  columns: { key: string; metric: string }[];
-};
-
-function Legend({
-  solutionNames,
-  aliasOf,
-  statusOf,
-}: {
-  solutionNames: string[];
-  aliasOf: Map<string, string>;
-  statusOf: Map<string, string>;
-}): JSX.Element {
-  return (
-    <HStack gap={2} wrap="wrap" mb={-2}>
-      {solutionNames.map((name) => {
-        const failed = statusOf.get(name)?.includes('FAILED') ?? false;
-        return (
-          <HStack key={name} gap={1.5} bg="bg.subtle" border="1px solid" borderColor="border" borderRadius="full" pl={1} pr={3} py={1}>
-            <Badge colorPalette={failed ? 'red' : 'green'} variant="solid" size="sm" fontFamily="mono" borderRadius="full">
-              {aliasOf.get(name)}
-            </Badge>
-            <Text fontSize="xs" color="fg.muted" fontFamily="mono" title={name}>
-              {name}
-            </Text>
-          </HStack>
-        );
-      })}
-    </HStack>
-  );
 }
 
 interface ComparisonPageProps {
@@ -201,10 +197,43 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     const input = e.target;
     if (input.files && input.files.length > 0) {
       const picked: File[] = Array.from(input.files);
-      setSolutionFiles(prev => {
-        const seen = new Set(prev.map(fileIdentity));
-        return [...prev, ...picked.filter(f => !seen.has(fileIdentity(f)))];
-      });
+      const seen = new Set(solutionFiles.map(solutionLabel));
+      const fresh: File[] = [];
+      const duplicates: string[] = [];
+
+      for (const file of picked) {
+        const label = solutionLabel(file);
+        if (seen.has(label)) {
+          duplicates.push(file.name);
+          continue;
+        }
+        seen.add(label);
+        fresh.push(file);
+      }
+
+      const accepted = fresh.slice(0, MAX_SOLUTIONS - solutionFiles.length);
+      const overCap = fresh.length - accepted.length;
+
+      setSolutionFiles(prev => [...prev, ...accepted]);
+      if (duplicates.length > 0) {
+        toaster.create({
+          title: "Solution names must differ",
+          description: `${duplicates.join(', ')} shares a name with a solution already in the `
+            + `list. The comparison identifies solutions by filename, so rename one of them.`,
+          type: "warning",
+          duration: 7000,
+          closable: true,
+        });
+      }
+      if (overCap > 0) {
+        toaster.create({
+          title: `At most ${MAX_SOLUTIONS} solutions`,
+          description: `${overCap} file(s) were not added. Remove one from the list to make room.`,
+          type: "warning",
+          duration: 5000,
+          closable: true,
+        });
+      }
       setResult(null);
       setError(null);
     }
@@ -296,44 +325,60 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     () => result?.global_comparison.map(r => r["Solution Name"]) ?? [],
     [result]
   );
-  const aliasOf: Map<string, string> = useMemo(() => {
-    const map = new Map<string, string>();
-    solutionNames.forEach((name, idx) => map.set(name, aliasForIndex(idx)));
-    return map;
-  }, [solutionNames]);
+
+  // Metrics down the rows, solutions across the columns: a solution's numbers are
+  // read against its neighbours', which is the whole point of the page
+  const globalRows: Record<string, unknown>[] = useMemo(() => {
+    if (!result) return [];
+    return GLOBAL_METRICS.map(metric => {
+      const row: Record<string, unknown> = { Metric: metric };
+      result.global_comparison.forEach(record => {
+        row[`${SOLUTION_KEY_PREFIX}${record["Solution Name"]}`] = record[metric];
+      });
+      return row;
+    });
+  }, [result]);
+
+  const globalColumns: ResultColumn[] = useMemo(
+    () => [
+      { key: 'Metric', label: 'Metric' },
+      ...solutionNames.map(name => ({ key: `${SOLUTION_KEY_PREFIX}${name}`, label: name })),
+    ],
+    [solutionNames]
+  );
+
+  // A failed solution has a row in global_comparison but no professor columns
   const statusOf: Map<string, string> = useMemo(() => {
     const map = new Map<string, string>();
     result?.global_comparison.forEach(r => map.set(r["Solution Name"], r.Status));
     return map;
   }, [result]);
 
-  const professorColumns: string[] = useMemo(
-    () => (result?.professors_comparison[0] ? Object.keys(result.professors_comparison[0]) : []),
-    [result]
-  );
-  const professorGroups: ProfessorColumnGroup[] = useMemo(() => {
-    const groups: ProfessorColumnGroup[] = [];
-    const bySolution = new Map<string, ProfessorColumnGroup>();
-    for (const key of professorColumns) {
+  // Every solution shares the one professors_comparison table; they differ only
+  // in which "<Metric> [<solution>]" column each reads
+  const chartSources: ChartSource[] = useMemo(() => {
+    const rows = result?.professors_comparison ?? [];
+    if (!rows.length) return [];
+    return solutionNames
+      .filter(name => !(statusOf.get(name) ?? '').includes('FAILED'))
+      .map(name => ({
+        name,
+        rows,
+        columnFor: (metricId: string) => `${METRIC_COLUMNS[metricId].compared} [${name}]`,
+      }));
+  }, [result, solutionNames, statusOf]);
+
+  const professorColumns: ResultColumn[] = useMemo(() => {
+    const keys = result?.professors_comparison[0]
+      ? Object.keys(result.professors_comparison[0])
+      : [];
+    return keys.map(key => {
       const { metric, solution } = splitProfessorColumn(key);
-      if (solution === null) continue;
-      let group = bySolution.get(solution);
-      if (!group) {
-        group = { solution, alias: aliasOf.get(solution) ?? solution, columns: [] };
-        bySolution.set(solution, group);
-        groups.push(group);
-      }
-      group.columns.push({ key, metric });
-    }
-    return groups;
-  }, [professorColumns, aliasOf]);
-  const groupIndexOfColumn: Map<string, number> = useMemo(() => {
-    const map = new Map<string, number>();
-    professorGroups.forEach((group, gIdx) => {
-      group.columns.forEach(col => map.set(col.key, gIdx));
+      return solution === null
+        ? { key, label: metric }
+        : { key, label: metric, group: solution };
     });
-    return map;
-  }, [professorGroups]);
+  }, [result]);
 
   const handleProfessorsDownload = (downloadFormat: 'csv' | 'json'): void => {
     if (!result?.professors_comparison.length) return;
@@ -446,8 +491,6 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
       {result && (
         <VStack align="stretch" gap={8} mb={12}>
 
-          <Legend solutionNames={solutionNames} aliasOf={aliasOf} statusOf={statusOf} />
-
           <Box
             bg="bg.panel"
             border="1px solid"
@@ -477,56 +520,33 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
               </Badge>
             </HStack>
 
-            <Box overflowX="auto">
-              <Table.Root size="sm" interactive>
-                <Table.Header>
-                  <Table.Row bg="bg.subtle">
-                    <Table.ColumnHeader px={5}>Solution</Table.ColumnHeader>
-                    <Table.ColumnHeader>Status</Table.ColumnHeader>
-                    <Table.ColumnHeader textAlign="right">
-                      Global Satisfaction (Obj 1)
-                    </Table.ColumnHeader>
-                    <Table.ColumnHeader textAlign="right">
-                      Satisfaction Balance (Obj 2)
-                    </Table.ColumnHeader>
-                    <Table.ColumnHeader textAlign="right">
-                      Global Fragmentation (Obj 3)
-                    </Table.ColumnHeader>
-                    <Table.ColumnHeader textAlign="right" px={5}>
-                      Fragmentation Balance (Obj 4)
-                    </Table.ColumnHeader>
-                  </Table.Row>
-                </Table.Header>
-                <Table.Body>
-                  {result.global_comparison.map((row: GlobalComparisonRecord, idx: number) => (
-                    <Table.Row key={idx}>
-                      <Table.Cell px={5} fontWeight="bold" fontFamily="mono">
-                        {aliasOf.get(row["Solution Name"]) ?? row["Solution Name"]}
-                      </Table.Cell>
-                      <Table.Cell
-                        color={row.Status?.includes("FAILED") ? "red.500" : "green.500"}
-                        fontWeight="600"
-                      >
-                        {row.Status}
-                      </Table.Cell>
-                      <Table.Cell textAlign="right" fontFamily="mono">
-                        {row["Global Satisfaction (Obj 1)"] ?? "—"}
-                      </Table.Cell>
-                      <Table.Cell textAlign="right" fontFamily="mono">
-                        {row["Satisfaction Balance (Obj 2)"] ?? "—"}
-                      </Table.Cell>
-                      <Table.Cell textAlign="right" fontFamily="mono">
-                        {row["Global Fragmentation (Obj 3)"] ?? "—"}
-                      </Table.Cell>
-                      <Table.Cell textAlign="right" px={5} fontFamily="mono">
-                        {row["Fragmentation Balance (Obj 4)"] ?? "—"}
-                      </Table.Cell>
-                    </Table.Row>
-                  ))}
-                </Table.Body>
-              </Table.Root>
+            <Box p={4}>
+              <DataTable
+                rows={globalRows}
+                columns={globalColumns}
+                maxHeight="none"
+                cellRender={(row, column) => {
+                  if (column.key === 'Metric') return undefined;
+                  const value = row[column.key];
+                  if (value === null || value === undefined) return '—';
+                  if (row.Metric !== 'Status') return undefined;
+                  const failed = String(value).includes('FAILED');
+                  return (
+                    <Badge
+                      colorPalette={failed ? 'red' : 'green'}
+                      variant="subtle"
+                      size="sm"
+                      fontFamily="mono"
+                    >
+                      {String(value)}
+                    </Badge>
+                  );
+                }}
+              />
             </Box>
           </Box>
+
+          <DistributionChartsPanel sources={chartSources} storageKey="comp_charts" />
 
           {result.professors_comparison && result.professors_comparison.length > 0 && (
             <>
@@ -577,86 +597,12 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                   </HStack>
                 </HStack>
 
-                <Box overflowX="auto" maxH="550px">
-                  <Table.Root size="sm" minW="max-content" striped>
-                    <Table.Header>
-                      <Table.Row bg="bg.subtle">
-                        <Table.ColumnHeader
-                          px={5}
-                          position="sticky"
-                          top={0}
-                          zIndex={3}
-                          bg="bg.subtle"
-                        />
-                        {professorGroups.map((group, gIdx) => (
-                          <Table.ColumnHeader
-                            key={group.solution}
-                            colSpan={group.columns.length}
-                            textAlign="center"
-                            fontFamily="mono"
-                            fontWeight="700"
-                            color="blue.600"
-                            borderLeft={gIdx > 0 ? "2px solid" : undefined}
-                            borderLeftColor="border.emphasized"
-                            position="sticky"
-                            top={0}
-                            zIndex={3}
-                            bg="bg.subtle"
-                            title={group.solution}
-                          >
-                            {group.alias}
-                          </Table.ColumnHeader>
-                        ))}
-                      </Table.Row>
-                      <Table.Row bg="bg.subtle">
-                        {professorColumns.map((key: string, idx: number, arr: string[]) => {
-                          const { metric } = splitProfessorColumn(key);
-                          const gIdx = groupIndexOfColumn.get(key);
-                          const isFirstOfGroup = gIdx !== undefined
-                            && professorGroups[gIdx].columns[0].key === key;
-                          return (
-                            <Table.ColumnHeader
-                              key={key}
-                              textAlign={key === "Professor" ? "left" : "right"}
-                              px={idx === 0 || idx === arr.length - 1 ? 5 : 3}
-                              borderLeft={gIdx !== undefined && gIdx > 0 && isFirstOfGroup ? "2px solid" : undefined}
-                              borderLeftColor="border.emphasized"
-                              position="sticky"
-                              top="33px"
-                              zIndex={2}
-                              bg="bg.subtle"
-                            >
-                              {metric}
-                            </Table.ColumnHeader>
-                          );
-                        })}
-                      </Table.Row>
-                    </Table.Header>
-                    <Table.Body>
-                      {result.professors_comparison.map((row: Record<string, RowPrimitiveValue>, idx: number) => (
-                        <Table.Row key={idx}>
-                          {Object.entries(row).map(([key, val], cIdx, arr) => {
-                            const gIdx = groupIndexOfColumn.get(key);
-                            const isFirstOfGroup = gIdx !== undefined
-                              && professorGroups[gIdx].columns[0].key === key;
-                            return (
-                              <Table.Cell
-                                key={cIdx}
-                                textAlign={key === "Professor" ? "left" : "right"}
-                                fontFamily={key === "Professor" ? "mono" : "inherit"}
-                                fontWeight={key === "Professor" ? "600" : "normal"}
-                                px={cIdx === 0 || cIdx === arr.length - 1 ? 5 : 3}
-                                borderLeft={gIdx !== undefined && gIdx > 0 && isFirstOfGroup ? "2px solid" : undefined}
-                                borderLeftColor="border.emphasized"
-                              >
-                                {val !== null && val !== undefined ? String(val) : "—"}
-                              </Table.Cell>
-                            );
-                          })}
-                        </Table.Row>
-                      ))}
-                    </Table.Body>
-                  </Table.Root>
+                <Box p={4}>
+                  <DataTable
+                    rows={result.professors_comparison}
+                    columns={professorColumns}
+                    maxHeight="550px"
+                  />
                 </Box>
               </Box>
             </>

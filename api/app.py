@@ -378,7 +378,8 @@ async def compare(
         The global and per-professor comparison tables, plus the run log.
 
     Raises:
-        HTTPException: 400, fewer than two files were uploaded.
+        HTTPException: 400, fewer than two files were uploaded, or more than
+            SolutionEvaluator.MAX_COMPARED_SOLUTIONS.
     """
     log.info(f"/compare request received. Evaluating {len(solutions)} solution files.")
 
@@ -386,6 +387,15 @@ async def compare(
         raise HTTPException(
             status_code=400,
             detail="You must upload at least 2 solution files to perform a comparison.",
+        )
+
+    # Checked before the files are read, so too many uploads is reported as
+    # such rather than as whatever the sixth file happens to be wrong about
+    max_solutions: int = SolutionEvaluator.MAX_COMPARED_SOLUTIONS
+    if len(solutions) > max_solutions:
+        raise HTTPException(
+            status_code=400,
+            detail=f"You may compare at most {max_solutions} solution files at a time.",
         )
 
     solutions_dict: dict[str, pd.DataFrame] = {}

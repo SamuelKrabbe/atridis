@@ -7,7 +7,11 @@ import {
 import type { SolverResponse } from '@/types/solver';
 import { ResultView } from '@/components/results/ResultView';
 import { ObjectiveLadder } from '@/components/results/ObjectiveLadder';
-import type { JSX } from 'react';
+import { DistributionChartsPanel } from '@/components/results/DistributionChartsPanel';
+import type { ChartSource } from '@/components/results/DistributionCharts';
+import { METRIC_COLUMNS } from '@/utils/histograms';
+import { toRows } from '@/utils/solverResult';
+import { useMemo, type JSX } from 'react';
 
 const RESULT_TABS = [
   { key: 'solution', label: 'Solution' },
@@ -29,6 +33,15 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
   const isSuccess = isOptimal || isFeasible;
 
   const statusPalette = isOptimal ? 'green' : isFeasible ? 'blue' : 'red';
+
+  const chartSources: ChartSource[] = useMemo(
+    () => [{
+      name: 'Solution',
+      rows: toRows(result.reports.professors_results),
+      columnFor: (metricId: string) => METRIC_COLUMNS[metricId].single,
+    }],
+    [result.reports.professors_results]
+  );
 
   return (
     <Card.Root 
@@ -119,6 +132,8 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
               statuses={result.objective_statuses ?? {}}
             />
           )}
+
+          {isSuccess && <DistributionChartsPanel sources={chartSources} storageKey="solve_charts" />}
 
           {isSuccess ? (
             <Tabs.Root defaultValue="solution" variant="enclosed" size="sm">
