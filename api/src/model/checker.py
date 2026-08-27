@@ -9,16 +9,16 @@ def parse_solution_row(data: Data, row: pd.Series) -> tuple[int, int]:
     """
     Reads one row of a solution CSV as a (class_id, prof_id) pair.
 
-    Columns are taken by position (Constants.SOLUTION_*_IDX), not by header text. Shared by
-    SolutionChecker and SolutionEvaluator so both reject the same rows.
+    Columns are taken by position (Constants.SOLUTION_*_IDX), never by header text. Shared
+    by SolutionChecker and SolutionEvaluator so both reject the same rows.
 
     Raises IndexError (row too short), KeyError (unknown alias) or ValueError (non-numeric
     Turma/Semestre).
     """
     prof_id: int = data.prof_to_id[str(row.iloc[Constants.SOLUTION_PROF_ASSIGNED_IDX]).strip()]
     disc_id: int = data.disc_to_id[str(row.iloc[Constants.SOLUTION_DISC_IDX]).strip()]
-    # via float() because pandas turns an int column containing blanks into floats, so the
-    # same class number can arrive as "1" or "1.0"
+    # via float(): pandas turns an int column with blanks into floats, so the same class
+    # number arrives as "1" or "1.0"
     class_num: int = int(float(str(row.iloc[Constants.SOLUTION_CLASS_NUM_IDX]).strip()))
     semester: int = int(float(str(row.iloc[Constants.SOLUTION_SEM_IDX]).strip()))
     class_id: int = data.class_to_id[(class_num, disc_id, semester)]
@@ -28,9 +28,11 @@ class SolutionChecker:
     """
     Checks a finished assignment against R1-R10 without CP-SAT.
 
-    The assignment is fixed, so each rule is recomputed arithmetically. That is what lets
-    the report list every violation at once, with the offending value, instead of the single
-    "INFEASIBLE" a solver would return.
+    The assignment is fixed, so each rule is recomputed arithmetically. That is what lets the
+    report list every violation at once, with its value, instead of one "INFEASIBLE".
+
+    R6-R8 are absent on purpose: R6 only defines y_pd, and R7/R8 tie W_p and N_p to W_min and
+    N_max, which exist only while the objectives are being optimized.
     """
 
     def __init__(self, data: Data) -> None:
@@ -94,8 +96,8 @@ class SolutionChecker:
                     ),
                 ))
 
-        # Preassignments enter the model through W_cp, so a solution built elsewhere 
-        # has to be checked against the Classes sheet directly
+        # Preassignments reach the model only through W_cp, so a solution built elsewhere has
+        # to be checked against the Classes sheet directly
         for class_id in data.classes.index:
             preassigned = data.classes.loc[class_id, Constants.CLASS_PREASSIGNED]
             if pd.isna(preassigned) or str(preassigned).strip() in ("0", "0.0", ""):

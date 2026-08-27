@@ -12,9 +12,8 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 /**
- * The API reports validation failures by CSV line, counting the header as line 1
- * (see `Validator._validate_*`, which formats `idx + 2`). Rows are held in import
- * order, so a row's line number is its unfiltered index plus two.
+ * The API reports failures by CSV line, counting the header as line 1 (it formats `idx + 2`).
+ * Rows stay in import order, so a row's line is its unfiltered index plus two.
  */
 const CSV_LINE_OFFSET = 2;
 const HIGHLIGHT_MS = 2500;
@@ -97,17 +96,17 @@ const ROW_HEIGHT = 35.5;
 const LINE_COL_WIDTH = '56px';
 /** Wide enough for the confirm button that replaces the two icons while a delete is armed. */
 const ACTION_COL_WIDTH = '92px';
-/** How long an armed delete stays armed before it disarms itself. */
+/** An armed delete disarms itself after this long. */
 const CONFIRM_MS = 5000;
 /**
- * Below this the fixed columns would be squeezed past legibility, so the container scrolls
- * horizontally instead. Columns without a declared width share whatever is left over.
+ * Below this the fixed columns lose legibility, so the container scrolls horizontally
+ * instead. Columns without a declared width share what is left over.
  */
 const TABLE_MIN_WIDTH = '900px';
 
 /**
- * A jump asked for from outside the table. A fresh object identity is what triggers the
- * jump, so re-clicking the same line works.
+ * A jump from outside the table. Fresh object identity is the trigger, so re-clicking the
+ * same line works.
  */
 export interface GotoRequest {
   line: number;
@@ -132,10 +131,7 @@ function coerceFieldValue(field: FormField, raw: string): unknown {
   return raw === '' ? '' : Number(raw);
 }
 
-/**
- * One input for one field. Shared by the add form and the inline row editor so a value
- * entered either way goes through the same control and the same coercion.
- */
+/** Shared by the add form and the inline row editor, so both coerce values the same way. */
 function FieldInput({
   field,
   value,
@@ -152,10 +148,9 @@ function FieldInput({
   if (field.type === 'select') {
     const current: string = String(value ?? '');
     const options: string[] = (field.options ?? []).map(String);
-    // The options are built from another table, so a row can hold a value none of them
-    // cover — a preference naming a professor who is not in the Professors sheet, which is
-    // exactly what the validator flags. Without this the select renders blank and the value
-    // the user came to fix is the one thing they cannot see
+    // Options come from another table, so a row can hold a value none of them cover — the
+    // dangling reference the validator flags. Without this the select renders blank and
+    // hides the very value the user came to fix
     const isOrphan: boolean = current !== '' && !options.includes(current);
 
     return (
@@ -277,9 +272,8 @@ export function DataTable<T extends Record<string, unknown>>({
     }
   };
 
-  // Deleting takes two clicks: the trash icon arms the row, a second click on the confirm
-  // that replaces it commits. The rows are 22px tall and the buttons only appear on hover,
-  // so a misclick is easy and there is no undo
+  // Deleting takes two clicks: rows are 22px tall, the buttons only appear on hover, and
+  // there is no undo
   const armDelete = (index: number): void => {
     setConfirmingDelete(index);
     window.clearTimeout(confirmTimer.current);
@@ -308,8 +302,8 @@ export function DataTable<T extends Record<string, unknown>>({
     window.clearTimeout(confirmTimer.current);
   }, []);
 
-  // Each match keeps its index in `data`. Looking that index back up per row instead would
-  // scan the whole array once per rendered row, which is quadratic on the larger tables
+  // Each match carries its index in `data`; looking it up per rendered row instead would be
+  // quadratic on the larger tables
   const filtered: FilteredRow<T>[] = useMemo(() => {
     const needle: string = search.toLowerCase();
     const matches: FilteredRow<T>[] = [];
@@ -333,19 +327,19 @@ export function DataTable<T extends Record<string, unknown>>({
     }
   };
 
-  // Only the rows in view are mounted. Preferences runs to hundreds of rows and every one
-  // of them costs a styled Chakra cell per column, which is what made a tab switch stall
+  // Only the rows in view are mounted: Preferences runs to hundreds of rows, each a styled
+  // Chakra cell per column, which is what made a tab switch stall.
   //
-  // The virtualizer's getters read live measurements, so React Compiler cannot memoize them
-  // and opts this component out of compilation. Nothing it returns is handed to a memoized
-  // child, so the opt-out is the only effect, and virtualization already pays for the misses
+  // The virtualizer's getters read live measurements, so React Compiler opts this component
+  // out of compilation. Nothing it returns reaches a memoized child, so the opt-out is the
+  // only effect and virtualization more than pays for it
   // eslint-disable-next-line react-hooks/incompatible-library -- see above
   const virtualizer = useVirtualizer({
     count: filtered.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
-    // Measured: even 4 leaves no blank gap under a hard wheel flick, so 12 is already
-    // buffer to spare, and a larger window costs cold-mount time on the big tables
+    // Measured: even 4 leaves no blank gap under a hard wheel flick, so 12 is buffer to
+    // spare, and a larger window costs cold-mount time on the big tables
     overscan: 12,
   });
   const virtualRows = virtualizer.getVirtualItems();
@@ -354,8 +348,8 @@ export function DataTable<T extends Record<string, unknown>>({
     const target: number = filtered.findIndex(
       (f: FilteredRow<T>) => f.index === line - CSV_LINE_OFFSET
     );
-    // Instant rather than smooth: a smooth scroll cannot land accurately while rows are
-    // still being measured, and the highlight is what actually points the row out
+    // Instant, not smooth: a smooth scroll cannot land while rows are still measuring, and
+    // the highlight is what points the row out anyway
     if (target !== -1) virtualizer.scrollToIndex(target, { align: 'center' });
 
     setHighlighted(line);
@@ -396,8 +390,8 @@ export function DataTable<T extends Record<string, unknown>>({
 
   useEffect(() => {
     if (!goto) return;
-    // A jump usually arrives with a tab switch that has just mounted this table, so the
-    // scroll waits for the rows to be laid out before looking for the target one
+    // A jump usually arrives with the tab switch that mounted this table, so wait for the
+    // rows to lay out before looking for the target
     const frame: number = window.requestAnimationFrame(() => goToLine(goto.line));
     return () => window.cancelAnimationFrame(frame);
     // A new request object, not a new line value, is what asks for a jump
@@ -556,11 +550,10 @@ export function DataTable<T extends Record<string, unknown>>({
 
       {/* Explicitly the scroll container on both axes: the virtualizer measures against it */}
       <Box overflow="auto" maxH={maxHeight} ref={scrollRef}>
-        {/* No zebra striping: the stripe tone sits close to the badge fills used in cells, which
-            costs the badges their contrast. Row dividers plus a hover tint separate rows instead. */}
-        {/* Fixed layout, widths declared once here. Under the default auto layout a column
-            is sized by the rows currently in the DOM, and virtualization swaps those out as
-            you scroll — so every column jumped whenever a longer value entered the window. */}
+        {/* No zebra striping: the stripe tone sits too close to the badge fills in the cells
+            and costs them their contrast. Dividers and a hover tint separate rows instead. */}
+        {/* Fixed layout: auto layout sizes a column from the rows currently in the DOM, and
+            virtualization swaps those as you scroll, so columns jumped on every longer value. */}
         <Table.Root size="sm" tableLayout="fixed" minW={TABLE_MIN_WIDTH}>
           <colgroup>
             <col style={{ width: LINE_COL_WIDTH }} />
@@ -683,8 +676,8 @@ export function DataTable<T extends Record<string, unknown>>({
               </Table.Row>
             ) : (
               <>
-              {/* Spacers stand in for the rows above and below the window, so the scrollbar
-                  reflects the whole table rather than only what is mounted */}
+              {/* Spacers stand in for the rows outside the window, so the scrollbar reflects
+                  the whole table and not just what is mounted */}
               {padTop > 0 && <tr aria-hidden="true" style={{ height: padTop }} />}
               {virtualRows.map((virtualRow) => {
                 const { row, index } = filtered[virtualRow.index];
@@ -692,13 +685,12 @@ export function DataTable<T extends Record<string, unknown>>({
                 const isHighlighted = highlighted === csvLine;
                 const isEditing = editingIndex === index;
                 return (
-                // Keyed by CSV line, not by position in the filtered list, so a search or a
-                // delete does not hand one row's DOM to another
+                // Keyed by CSV line, not filtered position, so a search or delete does not
+                // hand one row's DOM to another
                 <Table.Row
                   key={csvLine}
-                  // Rows are not uniform — a long professor name wraps to two lines — so
-                  // each one reports its real height. Without this a jump into Professors
-                  // lands hundreds of pixels past the row it was aiming at
+                  // Rows are not uniform — a long professor name wraps — so each reports its
+                  // real height. Without this a jump lands hundreds of pixels off
                   ref={virtualizer.measureElement}
                   data-index={virtualRow.index}
                   data-csv-line={csvLine}

@@ -15,8 +15,8 @@ export interface DataContextValue {
   setPreferences: React.Dispatch<React.SetStateAction<Preference[]>>;
   eligibility: EligibilityMatrix;
   setEligibility: React.Dispatch<React.SetStateAction<EligibilityMatrix>>;
-  // Shared solver constraint defaults, configured on the Solver Setup page and
-  // reused as-is by the Evaluation and Comparison pages so all three stay in sync
+  // Set on the Solver Setup page and reused as-is by Evaluation and Comparison, so all
+  // three stay in sync
   maxTeachingOverload: number;
   setMaxTeachingOverload: React.Dispatch<React.SetStateAction<number>>;
   maxImbalance: number;
@@ -52,8 +52,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  // Persisted so a reload does not throw away imported CSVs. Session-scoped, matching the
-  // rest of the app: the data lives as long as the tab does
+  // Persisted so a reload does not throw away imported CSVs, session-scoped like the rest
+  // of the app: the data lives as long as the tab does
   const [professors, setProfessors] = usePersistentState<Professor[]>(
     'data_professors', defaultProfessors, warnStorageFull
   );

@@ -11,8 +11,8 @@ class SolverDefaults:
     solver_max_time: float = 70.0
     solver_debug_mode: bool = False
     loosen_obj1: float = 0.99
-    # Objective 2 maximizes W_min, so its loosen factor is a fraction of the optimum, like
-    # objective 1's -- not the >1 multiplier a minimization would take
+    # Objective 2 maximizes W_min, so its factor is a fraction of the optimum like objective
+    # 1's, not the >1 multiplier a minimization would take
     loosen_obj2: float = 0.95
     loosen_obj3: int = 2
 

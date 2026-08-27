@@ -15,8 +15,8 @@ if TYPE_CHECKING:
 class DataValidator:
     """
     Structural and referential checks on the raw sheets, run by DataLoader before any value
-    is used. Problems are collected, not raised one by one, so one run reports them all.
-    V1-V5, which need derived parameters, live in Data.
+    is used. Problems are collected rather than raised, so one run reports them all. V1-V5,
+    which need derived parameters, live in Data.
     """
 
     def __init__(self, loader: "IDataLoader") -> None:
@@ -65,8 +65,8 @@ class DataValidator:
     def validate(self) -> None:
         """Runs every cell, row and cross-sheet check, reporting all failures at once."""
 
-        # A duplicate eligibility column comes from a duplicate alias in Disciplines, which is
-        # the row the user can fix, so it is checked first and reported alongside
+        # A duplicate eligibility column comes from a duplicate alias in Disciplines — the row
+        # the user can actually fix — so that runs first and is reported alongside
         self._validate_alias_uniqueness()
         problems_before_headers: int = len(self.problems)
         self._validate_unique_headers(self.loader.eligibility)
@@ -266,8 +266,8 @@ class DataValidator:
             ))
 
     def _validate_alias_uniqueness(self) -> None:
-        """These aliases become the axes of the eligibility matrix, so a duplicate here
-        shows up there too."""
+        """These aliases are the axes of the eligibility matrix, so a duplicate shows up
+        there too."""
         self._validate_unique_rows(
             self.loader.profs, [Constants.PROF_ALIAS], "professor", Sheet.PROFESSORS
         )
@@ -297,8 +297,7 @@ class DataValidator:
 
     @staticmethod
     def _as_int(val: Any) -> int | None:
-        """Reads a cell as an int. None when it is not one, which _validate_data_schema
-        already reported."""
+        """Reads a cell as an int, or None — a case _validate_data_schema already reported."""
         if pd.isna(val):
             return None
         try:
@@ -412,8 +411,8 @@ class DataValidator:
     def _validate_eligibility_matrix(self) -> None:
         df: pd.DataFrame = self.loader.eligibility
 
-        # Both axes are data, so both are validated. The index is usually unnamed, which
-        # would report duplicates under the label 'index'
+        # Naming the index first: it is usually unnamed, and duplicates would then be
+        # reported under the label 'index'
         df_reset: pd.DataFrame = df.rename_axis(Constants.PROF_ALIAS).reset_index()
         index_col: str = str(df_reset.columns[0])
         self._validate_unique_rows(
@@ -485,8 +484,8 @@ class DataValidator:
                     ),
                 ))
 
-        # Cells must be blank, 0 or 1. E_pd is used directly as the fallback W_cp weight, so
-        # an unnoticed 5 here would quietly outrank a stated preference
+        # E_pd is used directly as the fallback W_cp weight, so an unnoticed 5 here would
+        # quietly outrank a stated preference
         valid_values: set[Any] = {0, 1, 0.0, 1.0, '0', '1'}
 
         col: Any

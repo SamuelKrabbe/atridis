@@ -37,8 +37,8 @@ import type {
 } from '@/types/solver';
 import type { Class, Discipline, Preference, Professor } from '@/types';
 
-// A reload means "start over", so it also drops any job still running on the server
-// Tab switches, which remount this page, keep their state
+// A reload means "start over", so it also drops any job still running on the server. A tab
+// switch remounts this page too, and must not
 if (typeof window !== 'undefined') {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
   if (nav?.type === 'reload') {
@@ -145,8 +145,7 @@ export function SolverSetupPage({
   const [activeJobId, setActiveJobId] = usePersistentState<string | null>('solver_job_id', null);
   const [jobStatus, setJobStatus] = useState<string>('PENDING');
 
-  // A job id left in storage means a solve is still running, so the page must come back up
-  // loading instead of idle
+  // A job id left in storage means a solve is still running: come back up loading, not idle
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       const stored = sessionStorage.getItem('solver_job_id');
@@ -178,8 +177,8 @@ export function SolverSetupPage({
     'solver_obj1_factor',
     0.99
   );
-  // Key bumped to _v2: objective 2 turned into a maximization, so its factor moved from a
-  // >1 multiplier to a <1 fraction and any value persisted under the old key is now invalid
+  // Key bumped to _v2: objective 2 became a maximization, so its factor went from a >1
+  // multiplier to a <1 fraction, invalidating anything stored under the old key
   const [obj2LoosenFactor, setObj2LoosenFactor] = usePersistentState<number>(
     'solver_obj2_factor_v2',
     0.95
@@ -198,8 +197,8 @@ export function SolverSetupPage({
   });
   const dataIncomplete: boolean = hasBlockingIssues(readinessIssues);
 
-  // On an untouched session everything is missing by definition; the list only becomes useful
-  // once the user has entered data or actually tried to run
+  // On an untouched session everything is missing by definition, so the list is only worth
+  // showing once the user has entered data or tried to run
   const [runAttempted, setRunAttempted] = usePersistentState<boolean>(
     'solver_run_attempted',
     false
@@ -302,8 +301,8 @@ export function SolverSetupPage({
     }
   }, [result, scrolledToResult, setScrolledToResult]);
 
-  // No toast: the banner below reports the same failure, and a toast in the corner covers
-  // the jump buttons on the last rows of it for as long as it is up
+  // No toast: the banner reports the same failure, and a toast covers the jump buttons on
+  // its last rows for as long as it is up
   useEffect(() => {
     if ((error || validationErrors?.length) && !notifiedFail) {
       setNotifiedFail(true);

@@ -4,9 +4,8 @@ import type { JSX, ReactNode } from 'react';
 /**
  * Shared cell renderers for the data tables.
  *
- * Chips are reserved for values worth spotting in a scan — an exception, a flag. Identity
- * fields (aliases, codes, semesters) render as plain monospace text: when every cell is a
- * chip, none of them reads as emphasis, and the tinted fills cost the text its contrast.
+ * Chips are reserved for values worth spotting in a scan — an exception, a flag. When every
+ * cell is a chip none of them reads as emphasis, so identity fields stay plain monospace.
  */
 
 export function MonoCell({ children }: { children: ReactNode }): JSX.Element {

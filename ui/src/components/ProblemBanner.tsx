@@ -16,9 +16,8 @@ interface ProblemBannerProps {
 }
 
 /**
- * The single place a failure is reported. A failure carrying problems used to appear three
- * times over -- as a toast, as a list, and again as the raw joined message -- so the message
- * is the banner's headline and the problems are its body, and neither repeats the other.
+ * The single place a failure is reported. It used to appear three times over -- toast, list,
+ * and raw joined message -- so here the message is the headline and the problems the body.
  */
 export function ProblemBanner({
   title,

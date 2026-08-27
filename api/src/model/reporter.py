@@ -92,8 +92,8 @@ class SolutionReporter:
 
     def get_global_result_metrics_df(self) -> pd.DataFrame:
         solver: CpSolver = self.model.solver
-        # The bound variables are missing on instances with no valid professors, and reading
-        # them then raises. The report still carries the objective values, so blank them out
+        # These are missing on an instance with no valid professors. The rest of the report
+        # still holds, so blank them out rather than fail
         try:
             min_weight: float | None = solver.value(self.model.W_min) / self.model.SCALE
             max_discs: int | None = solver.value(self.model.N_max)
@@ -123,8 +123,7 @@ class SolutionReporter:
             names.append(f"Status obj {key} ({label})")
             values.append(metrics.get(f"status_obj_{key}"))
 
-        # Optimum value vs final value: the gap between them is what the loosen factors
-        # bought, so both are reported side by side
+        # Reported beside the final value: the gap is what the loosen factors bought
         for key, label in labels.items():
             names.append(f"Optimum value obj {key} ({label})")
             values.append(metrics.get(f"stage_result_obj_{key}"))

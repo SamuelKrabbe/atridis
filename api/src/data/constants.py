@@ -3,18 +3,15 @@ from collections.abc import Sequence
 
 class Constants:
     """
-    Canonical column labels used internally throughout the codebase. These are NOT
-    matched against the raw CSV header text -- DataLoader renames every schema-driven
-    sheet's columns to these labels purely by POSITION (see
-    DataLoader._rename_columns_by_position), so a typo or rewording in the source
-    header no longer breaks parsing. Only the column COUNT and order matter, and
-    those are enforced by DataValidator.validate_structure() before renaming happens.
+    Canonical column labels used internally. They are never matched against the raw CSV
+    header text: DataLoader._rename_columns_by_position() renames by POSITION, so a typo or
+    rewording in the source header cannot break parsing. Only the column count and order
+    matter, and DataValidator.validate_structure() checks those before the rename.
 
-    The eligibility sheet is the one exception: its columns are themselves data
-    (discipline aliases, in no fixed order/count), so it stays matched by name.
+    The eligibility sheet is the exception: its columns are data (discipline aliases, in no
+    fixed order or count), so it stays matched by name.
     """
 
-    # Sheet's canonical column labels
     DISC_NAME: str = "Nome"
     DISC_ALIAS: str = "Abreviação"
     DISC_H: str = "CH"
@@ -38,9 +35,8 @@ class Constants:
     PREF_CLASS_NUM: str = "Turma"
     PREF_VALUE: str = "Preferência"
 
-    # Only used as output header text when writing our own solution/report CSVs
-    # (see SolutionReporter) -- reading an externally supplied solution uses the
-    # SOLUTION_*_IDX positions below instead
+    # Output header text only (SolutionReporter). Reading an externally supplied solution
+    # goes by the SOLUTION_*_IDX positions below
     SOLUTION_SEM: str = "Semestre"
     SOLUTION_DISC: str = "Disciplina"
     SOLUTION_CLASS_NUM: str = "Turma"
@@ -57,14 +53,12 @@ class Constants:
 
     # --- Raw input column layout (0-indexed position in the source CSV) ---
     #
-    # The label tuples are the expected layout in CSV order. They drive both the renaming in
-    # DataLoader and the column-count message in DataValidator, so the reported layout can
-    # never drift from the one the loader assumes.
+    # These tuples drive both the renaming in DataLoader and the column-count message in
+    # DataValidator, so the layout reported to the user cannot drift from the one assumed.
 
     DISC_COLUMN_LABELS: tuple[str, ...] = (DISC_NAME, DISC_ALIAS, DISC_H)
 
-    # "Turno"/"Cursos" (positions 3-4) are descriptive-only and unused by the solver, but
-    # still occupy fixed slots so "Professor pré-atribuído" stays at position 5
+    # Unused by the solver, but they hold their slots so CLASS_PREASSIGNED stays at 5
     CLASS_DESCRIPTIVE_LABELS: tuple[str, ...] = ("Turno", "Cursos")
     CLASS_COLUMN_LABELS: tuple[str, ...] = (
         CLASS_SEM, CLASS_DISC, CLASS_NUM, *CLASS_DESCRIPTIVE_LABELS, CLASS_PREASSIGNED
@@ -75,8 +69,7 @@ class Constants:
         PREF_PROF, PREF_SEM, PREF_DISC, PREF_CLASS_NUM, PREF_VALUE
     )
 
-    # Professors: the active/min-load pair repeats per semester, so the layout depends on
-    # the semesters in play
+    # The active/min-load pair repeats per semester, so this layout is not a fixed tuple
     @staticmethod
     def prof_column_labels(semesters: Sequence[int]) -> list[str]:
         """Expected Professors layout, in CSV order, for the given semesters."""
@@ -90,9 +83,7 @@ class Constants:
             Constants.PROF_MAX_DR,
         ]
 
-    # Solution (external upload, parsed row-by-row by
-    # SolutionChecker/SolutionEvaluator.parse_solution_row): Semestre, Disciplina,
-    # Turma, Professor atribuído
+    # An uploaded solution is read by position (parse_solution_row), never by header
     SOLUTION_SEM_IDX: int = 0
     SOLUTION_DISC_IDX: int = 1
     SOLUTION_CLASS_NUM_IDX: int = 2

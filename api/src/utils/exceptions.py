@@ -20,10 +20,7 @@ class TCCModelError(Exception):
         return [problem.message for problem in self.problems]
 
 class DataValidationError(TCCModelError):
-    """
-    Raised when the input data's validation failed.
-    Keeps a programmatic list of specific validation failures.
-    """
+    """Raised when the input data fails validation, carrying one Problem per failure."""
     TAG: str = "[DATA ERROR]"
 
     def __init__(self, items: Sequence[Problem | str]) -> None:
@@ -35,19 +32,13 @@ class DataValidationError(TCCModelError):
         super().__init__("; ".join(problem.message for problem in problems), problems)
 
 class ModelStateError(TCCModelError):
-    """
-    Raised when there's an error in the creation of the model's variables and constraints.
-    """
+    """Raised when building the model's variables and constraints goes wrong."""
     TAG: str = "[MODEL ERROR]"
 
 class ModelInfeasibleError(TCCModelError):
-    """
-    Raised when the optimization model is mathematically proven to be infeasible.
-    """
+    """Raised when the model is proven infeasible."""
     TAG: str = "[MODEL INFEASIBLE]"
 
 class SolverTimeLimitError(TCCModelError):
-    """
-    Raised when the solver times out without finding a feasible solution.
-    """
+    """Raised when the solver times out without a feasible solution."""
     TAG: str = "[SOLVER ERROR]"

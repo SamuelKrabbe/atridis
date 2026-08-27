@@ -14,14 +14,13 @@ class Data:
     Turns the validated CSVs into the indexes and parameters of the mathematical model.
 
     Everything downstream addresses professors, disciplines and classes by integer id; the
-    string aliases from the CSVs only survive in the id<->alias maps built here. The model
-    parameters (A_ps, STL_min_ps, H_d, E_pd, W_cp, ...) keep the names used in the thesis.
+    CSV aliases only survive in the id<->alias maps built here. The parameters (A_ps,
+    STL_min_ps, H_d, E_pd, W_cp, ...) keep the names used in the thesis.
     """
 
     def __init__(self, loader: IDataLoader) -> None:
         self._loader: IDataLoader = loader
 
-        # Raw Data
         self.discs: pd.DataFrame = self._loader.discs
         self.profs: pd.DataFrame = self._loader.profs
         self.classes: pd.DataFrame = self._loader.classes
@@ -35,11 +34,10 @@ class Data:
 
     def _build_indexes(self) -> None:
         """
-        Builds the id<->alias maps for professors, disciplines and classes, plus the
-        preassignment and preference lookups.
+        Builds the id<->alias maps, plus the preassignment and preference lookups.
 
-        A class is identified by the triple (class number, discipline id, semester). No
-        defensive lookups here: DataValidator already checked the referenced aliases exist.
+        A class is keyed by the triple (class number, discipline id, semester). No defensive
+        lookups here: DataValidator already checked the referenced aliases exist.
         """
         loader: IDataLoader = self._loader
 
@@ -71,7 +69,7 @@ class Data:
             v: k for k, v in self.id_to_class.items()
         }
 
-        # Ids of the PDS disciplines. Empty if the instance offers none
+        # Empty when the instance offers no PDS discipline
         self.PDS_disc_ids: frozenset[int] = frozenset(
             self.disc_to_id[alias]
             for alias in Constants.PDS_DISC_ALIASES
@@ -103,8 +101,8 @@ class Data:
             )
         }
 
-        # CSV coordinates of the matrix, for the error targets. The alias column and the
-        # header take line and column 1, so both axes start at 2
+        # CSV coordinates for the error targets. The alias column and the header take line
+        # and column 1, so both axes start at 2
         self._eligibility_rows: dict[str, int] = {
             str(alias): line
             for line, alias in enumerate(loader.eligibility.index, start=2)
@@ -115,9 +113,7 @@ class Data:
         }
 
     def _build_params(self) -> None:
-        """
-        Derives the model parameters. Comments below use the thesis notation.
-        """
+        """Derives the model parameters. Comments below use the thesis notation."""
 
         loader: IDataLoader = self._loader
 
@@ -212,14 +208,13 @@ class Data:
             for class_id in loader.classes.index
         }
 
-        # (discipline alias, semester) -> sibling classes, used for the nudge below
+        # (discipline alias, semester) -> sibling classes, for rule 4 below
         class_id_groups: dict[tuple[str, int], list] = defaultdict(list)
         for class_id in loader.classes.index:
             disc_name, semester = class_metadata[class_id]
             class_id_groups[(disc_name, semester)].append(class_id)
 
-        # W_cp, the weight of assigning class c to professor p, decided by the first rule
-        # that applies:
+        # First rule that applies decides the weight:
         #   1. p inactive in the class semester            -> 0 (hard gate)
         #   2. class preassigned                           -> 10 to that p, 0 to everyone else
         #   3. p stated a preference for this class        -> that preference, at least 2
@@ -244,8 +239,7 @@ class Data:
                         weight = Constants.WEIGHT_ZERO
 
                 elif pref > 0:
-                    # Floor at WEIGHT_MIN_PREF so a stated preference is never worth less
-                    # than the sibling-class nudge in the branch below
+                    # Never worth less than the sibling-class nudge of rule 4
                     weight = max(pref, Constants.WEIGHT_MIN_PREF)
 
                 else:
@@ -267,8 +261,8 @@ class Data:
     @staticmethod
     def csv_line(row_index: Any) -> int:
         """
-        CSV line of a sheet row: the header occupies line 1 and pandas indexes from 0, so
-        error messages point at the line the user sees in the spreadsheet.
+        CSV line of a sheet row, as the user sees it: the header takes line 1 and pandas
+        indexes from 0, hence +2.
         """
         return int(row_index) + 2
 
@@ -307,8 +301,8 @@ class Data:
         """
         Runs checks V1-V5 on the derived parameters.
 
-        These catch input that is provably unsolvable before CP-SAT is even built, so the
-        user gets a specific message instead of a bare INFEASIBLE.
+        These catch provably unsolvable input before CP-SAT is built, so the user gets a
+        specific message instead of a bare INFEASIBLE.
         """
 
         loader: IDataLoader = self._loader
@@ -366,13 +360,10 @@ class Data:
                 targets=totals_targets,
             ))
 
-        # (V3) every class needs at least one professor with W_cp > 0.
-        #
-        # A class preassigned to a professor who is inactive that semester is the same
-        # failure: rule 1 of W_cp zeroes the preassigned professor and rule 2 zeroes everyone
-        # else, so the whole column is 0. It gets the refined message instead of the generic
-        # one, which would send the user hunting through the eligibility matrix, where the
-        # mistake is not
+        # (V3) every class needs at least one professor with W_cp > 0. A preassignment to a
+        # professor inactive that semester lands here too (rule 1 zeroes them, rule 2 zeroes
+        # everyone else), and gets its own message: the generic one would send the user
+        # hunting through the eligibility matrix, where the mistake is not
         for class_id in loader.classes.index:
             if any(
                 self.W_cp.get((class_id, _prof_id), 0) > Constants.WEIGHT_ZERO
@@ -405,8 +396,7 @@ class Data:
                     ),
                 ))
             else:
-                # The missing tick is in the discipline's column, so the second target
-                # lands there
+                # The missing tick is somewhere in the discipline's column
                 column_target: ErrorTarget | None = self.eligibility_column_target(disc_alias)
                 problems.append(Problem(
                     code=Code.V3,
@@ -444,8 +434,7 @@ class Data:
                     targets=(prof_target,),
                 ))
 
-            # (V5) per active semester, STL_min - DELTA_max can't exceed the professor's
-            # available contact hours in that semester
+            # (V5) per active semester, STL_min - DELTA_max can't exceed the hours available
             max_DELTA: int = self.DELTA_max_p[prof_id]
             for semester, class_ids in classes_by_semester.items():
                 if not self.A_ps.get((prof_id, semester), 0):

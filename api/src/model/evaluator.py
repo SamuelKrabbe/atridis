@@ -98,9 +98,9 @@ class SolutionEvaluator:
             "solver_total_time": round(solver.wall_time, 2)
         }
 
-        # No lexicographic stages here: one fixed-variable solve produces all four values at
-        # once, so every objective carries that solve's status and its stage value is the
-        # final value. Keeps the metrics dict the same shape the solve path reports
+        # No lexicographic stages: one fixed-variable solve yields all four values, so every
+        # objective shares its status and its stage value is the final one. Shape is kept
+        # identical to what the solve path reports
         for i in range(1, 5):
             metrics[f"max_time_obj_{i}"] = 0.0
             metrics[f"time_obj_{i}"] = 0.0
@@ -147,8 +147,7 @@ class SolutionEvaluator:
                 assert eval_model is not None
                 solver = eval_model.solver
 
-                # W_min/N_max are absent when the instance has no valid professors; the
-                # comparison still reports the objectives
+                # W_min/N_max are absent with no valid professors; the objectives still report
                 try:
                     W_min: float | None = round(
                         solver.value(eval_model.W_min) / eval_model.SCALE, 2

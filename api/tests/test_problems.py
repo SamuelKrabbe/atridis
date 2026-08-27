@@ -204,8 +204,8 @@ def test_a_validation_error_still_accepts_a_bare_string() -> None:
 
     assert error.problems[0].code is Code.GEN
     assert error.problems[0].targets == ()
-    # Wrapped, not passed through: a message without a code would be the one exception to the
-    # format the whole point of this type is to enforce
+    # Wrapped, not passed through: a message without a code would be the one exception to
+    # the format this type exists to enforce
     assert error.errors == ["[GEN] Row 4 unrecognized mapping: 'DZ'"]
 
 

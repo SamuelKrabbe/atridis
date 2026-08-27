@@ -6,9 +6,8 @@ import { parseCSV, toCSVString } from '@/utils/solverResult';
 
 type Sense = 'max' | 'min';
 
-// `budget` names the metric carrying this objective's loosen factor and how to read it:
-// 'percent' factors are a share of the stage optimum, 'absolute' ones are raw objective units
-// Objective 4 has no entry — nothing runs after it, so it is never loosened
+// `budget` names the metric carrying the loosen factor: 'percent' is a share of the stage
+// optimum, 'absolute' is raw objective units. Objective 4 is never loosened — nothing follows
 const OBJECTIVES: {
   key: string;
   label: string;
@@ -40,10 +39,8 @@ interface Stage {
   optimumText: string;
   finalText: string;
   /**
-   * Signed distance from the stage optimum, in "worse" terms: positive means this stage gave
-   * ground so later stages could improve, negative means a later stage happened to find a
-   * better value than this stage's own incumbent (possible whenever the stage ran out of time
-   * before proving optimality).
+   * Signed distance from the stage optimum, in "worse" terms. Negative is possible: a stage
+   * that timed out before proving optimality can be beaten by a later one.
    */
   deviation: number | null;
   /** Drift as a share of the stage optimum, in percent. */
@@ -52,7 +49,6 @@ interface Stage {
   allowance: number | null;
   /** The same allowance as a share of the stage optimum, in percent. */
   allowancePercent: number | null;
-  /** Whether the loosen factor for this objective is expressed as a percentage. */
   budgetIsPercent: boolean;
 }
 
@@ -150,8 +146,8 @@ function DeviationCell({ stage }: { stage: Stage }): JSX.Element {
     );
   }
 
-  // Lead with whichever unit the loosen factor was set in, so the headline matches the knob on
-  // the solver setup page; the other unit follows on the detail line
+  // Lead in the unit the loosen factor was set in, so the headline matches the knob on the
+  // solver setup page; the other unit follows on the detail line
   const headline = budgetIsPercent && deviationPercent !== null
     ? `${pct(deviationPercent)} worse`
     : `${fmt(deviation)} worse`;

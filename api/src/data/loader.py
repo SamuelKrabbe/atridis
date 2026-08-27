@@ -121,8 +121,8 @@ class DataLoader:
         self.discs.columns = list(Constants.DISC_COLUMN_LABELS)
         self.profs.columns = Constants.prof_column_labels(self.semesters)
 
-        # The two descriptive columns keep whatever the source called them: nothing reads
-        # them, and their header is the only trace of the original spreadsheet left
+        # The descriptive columns keep the source header: nothing reads them, and it is the
+        # only trace of the original spreadsheet left
         class_columns: list[str] = list(self.classes.columns)
         class_columns[0] = Constants.CLASS_SEM
         class_columns[1] = Constants.CLASS_DISC

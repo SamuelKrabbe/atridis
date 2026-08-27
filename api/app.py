@@ -41,8 +41,8 @@ REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379")
 
 redis_client = redis.from_url(REDIS_URL, decode_responses=True)
 
-# A solve pins a CPU for as long as its time budget allows, so only two run at a time; the
-# rest wait in the background queue instead of starving the request handlers
+# A solve pins a CPU for its whole time budget, so only two run at once; the rest wait in
+# the queue instead of starving the request handlers
 solver_semaphore = threading.Semaphore(2)
 
 # How long a finished job stays readable in Redis before expiring (1 hour)
@@ -80,9 +80,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Each domain exception maps to one status code: 422 for input the user must fix, 409 for a
-# solver left in a bad state, 408 for a timeout. Anything else is logged and returned as a
-# bare 500, so internals never reach the client
+# 422 for input the user must fix, 409 for a solver in a bad state, 408 for a timeout.
+# Anything else is logged and returned as a bare 500, so internals never reach the client
 def problem_payload(problem: Problem) -> dict[str, Any]:
     """One problem as JSON. `message` travels along so no client reassembles the prose."""
     return {
