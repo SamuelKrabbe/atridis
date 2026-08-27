@@ -1,3 +1,4 @@
+"""Reading of the five input sheets, and the entry point to validation."""
 from pathlib import Path
 from typing import Protocol
 
@@ -21,11 +22,15 @@ class IDataLoader(Protocol):
     semesters: list[int]
 
 class DataLoader:
-    """
-    Holds the five input sheets as DataFrames and runs DataValidator over them.
+    """Holds the five input sheets as DataFrames and validates them.
 
-    Callers either build it from DataFrames (the API path, which reads uploads) or from a
-    directory of CSVs (from_csvs, the CLI path).
+    Callers either build it from DataFrames (the API path, which reads uploads)
+    or from a directory of CSVs (from_csvs, the CLI path).
+
+    Attributes:
+        discs, profs, classes, prefs, eligibility: The input frames, renamed to
+            the canonical labels and with blanks filled.
+        semesters: Semester numbers the instance covers.
     """
 
     def __init__(
@@ -111,12 +116,12 @@ class DataLoader:
         )
 
     def _rename_columns_by_position(self) -> None:
-        """
-        Renames columns to the canonical Constants labels by position, never by header text,
-        so a typo or a reworded header in the source spreadsheet is harmless.
+        """Renames columns to the canonical labels by position, never by header.
 
-        Safe to index blindly: validate_structure() has already checked the column counts.
-        Eligibility is skipped because its columns are discipline aliases, that is data.
+        A typo or a reworded header in the source spreadsheet is therefore
+        harmless. Safe to index blindly: validate_structure() has already
+        checked the column counts. Eligibility is skipped because its columns
+        are discipline aliases, that is, data.
         """
         self.discs.columns = list(Constants.DISC_COLUMN_LABELS)
         self.profs.columns = Constants.prof_column_labels(self.semesters)
@@ -138,9 +143,11 @@ class DataLoader:
         default_max_DELTA: float,
         default_max_DR: int
     ) -> None:
-        """
-        Fills blanks. The three per-professor caps fall back to the run-wide defaults, so an
-        empty cell means "use the default", not zero. Everywhere else blank means zero.
+        """Fills blank cells.
+
+        The per-professor caps fall back to the run-wide defaults, so an empty
+        cell there means "use the default", not zero. Everywhere else a blank
+        becomes zero.
         """
         for attr in ["discs", "classes", "prefs"]:
             setattr(self, attr, getattr(self, attr).fillna(0))

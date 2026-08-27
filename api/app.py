@@ -1,3 +1,4 @@
+"""HTTP surface: upload the sheets, solve, evaluate or compare, read a job."""
 import asyncio
 import json
 import logging
@@ -41,8 +42,7 @@ REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379")
 
 redis_client = redis.from_url(REDIS_URL, decode_responses=True)
 
-# A solve pins a CPU for its whole time budget, so only two run at once; the rest wait in
-# the queue instead of starving the request handlers
+# A solve pins a CPU for its whole time budget, so only two run at once
 solver_semaphore = threading.Semaphore(2)
 
 # How long a finished job stays readable in Redis before expiring (1 hour)
@@ -83,7 +83,7 @@ app.add_middleware(
 # 422 for input the user must fix, 409 for a solver in a bad state, 408 for a timeout.
 # Anything else is logged and returned as a bare 500, so internals never reach the client
 def problem_payload(problem: Problem) -> dict[str, Any]:
-    """One problem as JSON. `message` travels along so no client reassembles the prose."""
+    """Serializes one problem. `message` travels along, pre-assembled."""
     return {
         "code": problem.code.value,
         "problem": problem.problem,
@@ -93,8 +93,11 @@ def problem_payload(problem: Problem) -> dict[str, Any]:
     }
 
 def error_response(status_code: int, message: str, exc: TCCModelError) -> JSONResponse:
-    """The one body every domain exception returns. `errors` is empty when no sheet is
-    responsible, and the frontend then shows `message` alone."""
+    """Builds the one body every domain exception returns.
+
+    `errors` is empty when no sheet is responsible, and the frontend then shows
+    `message` alone.
+    """
     return JSONResponse(
         status_code=status_code,
         content={
@@ -143,6 +146,7 @@ def solve_model_thread(
     loosen_obj2: float,
     loosen_obj3: int,
 ) -> tuple[TCCModel, SolutionReporter]:
+    """Builds and solves the model, returning it beside its reporter."""
     model: TCCModel = TCCModel(data, logger)
     model.build()
     model.solve(
@@ -160,6 +164,7 @@ def evaluate_solution_thread(
     logger: ExecutionLogger,
     solution_df: pd.DataFrame,
 ) -> tuple[dict[str, Any], SolutionReporter]:
+    """Scores one uploaded solution, returning its metrics and reporter."""
     evaluator: SolutionEvaluator = SolutionEvaluator(data, logger)
     metrics: dict[str, Any] = evaluator.evaluate_solution(solution_df)
     assert evaluator.last_eval_model is not None
@@ -186,10 +191,20 @@ def run_solver_job(
     loosen_obj2: float,
     loosen_obj3: int,
 ) -> None:
-    """
-    Runs one solve to completion in a background task, recording PENDING -> RUNNING ->
-    COMPLETED/FAILED in Redis. The UI polls /solve/status/{job_id} for that state, since a
-    solve outlives a normal HTTP request.
+    """Runs one solve to completion in a background task.
+
+    Records PENDING -> RUNNING -> COMPLETED/FAILED in Redis, which the UI polls
+    through /solve/status/{job_id}, since a solve outlives a normal HTTP
+    request. Never raises: a failure is written to the job record instead.
+
+    Args:
+        job_id: Redis key suffix the client polls with.
+        data: The validated instance to solve.
+        solver_max_time: Total budget in seconds.
+        solver_debug_mode: Enables CP-SAT's own search log.
+        loosen_obj1: Fraction of objective 1's optimum later stages must reach.
+        loosen_obj2: The same for objective 2.
+        loosen_obj3: Absolute slack on objective 3, in disciplines.
     """
     key = f"job:{job_id}"
     redis_client.setex(
@@ -234,8 +249,7 @@ def run_solver_job(
             "status": "FAILED",
             "data": None,
             "error": str(exc),
-            # The infeasibility core names professors, so a failed solve jumps like a
-            # validation failure does
+            # The infeasibility core names professors, so a failed solve carries jump targets
             "problems": [problem_payload(problem) for problem in exc.problems],
         }
         redis_client.setex(key, JOB_TTL_SECONDS, json.dumps(payload))
@@ -269,6 +283,12 @@ async def solve(
     loosen_obj2: float = DEFAULTS.loosen_obj2,
     loosen_obj3: int = DEFAULTS.loosen_obj3,
 ) -> dict[str, Any]:
+    """Queues a solve and returns immediately.
+
+    Returns:
+        The job id and a PENDING status, with HTTP 202. Poll
+        /solve/status/{job_id} for the result.
+    """
     job_id = str(uuid.uuid4())
     log.info(
         f"/solve request received -> Queued job {job_id} "
@@ -297,6 +317,11 @@ async def solve(
 
 @app.get("/solve/status/{job_id}")
 async def get_solve_status(job_id: str) -> dict[str, Any]:
+    """Returns a job record: its status, and its data or problems once finished.
+
+    Raises:
+        HTTPException: 404, the job is unknown or its hour-long TTL expired.
+    """
     raw_job = redis_client.get(f"job:{job_id}")
     if not raw_job:
         raise HTTPException(status_code=404, detail="Job ID not found or expired.")
@@ -309,6 +334,11 @@ async def evaluate(
     data: Data = Depends(build_data),
     solution: UploadFile = File(...),
 ) -> dict[str, Any]:
+    """Scores one uploaded solution against the base sheets.
+
+    Returns:
+        The objective metrics, the run log and the four report tables.
+    """
     log.info("/evaluate request received.")
 
     sol_bytes: bytes = await solution.read()
@@ -337,7 +367,16 @@ async def compare(
     data: Data = Depends(build_data),
     solutions: list[UploadFile] = File(...),
 ) -> dict[str, Any]:
-    """Benchmarks multiple historical or alternative solutions side-by-side."""
+    """Benchmarks two or more solutions side by side.
+
+    Each file is named after itself, minus the extension.
+
+    Returns:
+        The global and per-professor comparison tables, plus the run log.
+
+    Raises:
+        HTTPException: 400, fewer than two files were uploaded.
+    """
     log.info(f"/compare request received. Evaluating {len(solutions)} solution files.")
 
     if len(solutions) < 2:

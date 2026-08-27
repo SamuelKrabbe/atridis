@@ -4,7 +4,7 @@ export type ReadinessIssue = {
   /** Sidebar tab where the user fixes this. */
   tab: string;
   message: string;
-  /** Blocking issues make the request fail server-side, so the run is stopped before it starts. */
+  /** Blocking issues fail server-side, so the run is stopped before it starts. */
   blocking: boolean;
 };
 
@@ -105,8 +105,8 @@ export function getReadinessIssues(data: ReadinessInput): ReadinessIssue[] {
 }
 
 /**
- * Nothing loaded at all — a fresh session where the user has not started entering data yet,
- * so listing everything that is missing reads as an error the user caused.
+ * Nothing loaded at all. On a fresh session, listing everything missing reads as an error
+ * the user caused.
  */
 export function isDatasetEmpty(data: ReadinessInput): boolean {
   const { professors, disciplines, classes, preferences, eligibility } = data;

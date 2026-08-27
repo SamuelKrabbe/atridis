@@ -1,3 +1,4 @@
+"""FastAPI dependencies that turn uploaded CSVs into a validated Data."""
 import asyncio
 from io import BytesIO
 
@@ -12,9 +13,21 @@ from src.utils.problems import Code, ErrorTarget, Problem, Sheet
 
 
 def read_uploaded_csv(raw: bytes, label: str, index_col: int | None = None) -> pd.DataFrame:
-    """
-    Parses one uploaded CSV, converting an empty or unreadable upload into a
-    DataValidationError so the caller gets a 422 naming the sheet instead of a 500.
+    """Parses one uploaded CSV.
+
+    Args:
+        raw: Bytes of the upload.
+        label: Sheet id the upload belongs to, used as the error target.
+        index_col: Column to use as the frame index, for the eligibility
+            matrix. None for the schema-driven sheets.
+
+    Returns:
+        The parsed frame.
+
+    Raises:
+        DataValidationError: The upload is empty or unparseable. Raised rather
+            than propagated so the caller gets a 422 naming the sheet, not a
+            500.
     """
     # The upload is named after its tab, so the label doubles as the jump target
     target: ErrorTarget = ErrorTarget(sheet=Sheet(label))
@@ -56,9 +69,16 @@ async def build_data(
     preferences: UploadFile = File(...),
     eligibility: UploadFile = File(...),
 ) -> Data:
-    """
-    Dependency shared by /solve, /evaluate and /compare: reads the five base CSV uploads and
-    returns a validated Data. Validation errors surface as 422 through app.py's handler.
+    """Reads the five base CSV uploads into a validated Data.
+
+    Shared by /solve, /evaluate and /compare.
+
+    Returns:
+        The instance every endpoint works from.
+
+    Raises:
+        DataValidationError: Any sheet failed structural, referential or
+            logical validation. Surfaces as a 422 through app.py's handler.
     """
     profs_bytes: bytes
     discs_bytes: bytes

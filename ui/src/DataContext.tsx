@@ -15,8 +15,7 @@ export interface DataContextValue {
   setPreferences: React.Dispatch<React.SetStateAction<Preference[]>>;
   eligibility: EligibilityMatrix;
   setEligibility: React.Dispatch<React.SetStateAction<EligibilityMatrix>>;
-  // Set on the Solver Setup page and reused as-is by Evaluation and Comparison, so all
-  // three stay in sync
+  // Set on Solver Setup, reused as-is by Evaluation and Comparison
   maxTeachingOverload: number;
   setMaxTeachingOverload: React.Dispatch<React.SetStateAction<number>>;
   maxImbalance: number;
@@ -34,8 +33,7 @@ const defaultPreferences: Preference[] = [];
 const defaultEligibility: EligibilityMatrix = {};
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  // One toast per session: the write is retried on every change, and the user can act on
-  // the warning only once anyway
+  // Warn once: the write retries on every change
   const warnedOfFullStorage = useRef<boolean>(false);
 
   const warnStorageFull = useCallback((error: unknown): void => {
@@ -52,8 +50,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  // Persisted so a reload does not throw away imported CSVs, session-scoped like the rest
-  // of the app: the data lives as long as the tab does
+  // sessionStorage: imported CSVs survive a reload, die with the tab
   const [professors, setProfessors] = usePersistentState<Professor[]>(
     'data_professors', defaultProfessors, warnStorageFull
   );
@@ -70,8 +67,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     'data_eligibility', defaultEligibility, warnStorageFull
   );
 
-  // Deliberately not prefixed `solver_`: SolverSetupPage clears every key under that prefix
-  // on reload to drop a stale run, which used to take these bounds down with it
+  // Not `solver_`-prefixed: SolverSetupPage wipes that prefix on reload, and used to take
+  // these bounds with it
   const [maxTeachingOverload, setMaxTeachingOverload] = usePersistentState<number>(
     'data_max_to',
     4

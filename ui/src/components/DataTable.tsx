@@ -66,7 +66,7 @@ function RowActionButton({
   );
 }
 
-/** A row that survived the search, paired with the index it holds in the unfiltered data. */
+/** A search hit, with its index in the unfiltered data. */
 interface FilteredRow<T> {
   row: T;
   index: number;
@@ -112,7 +112,7 @@ export interface GotoRequest {
   line: number;
 }
 
-/** What every page hosting a DataTable takes so App can steer it to a row. */
+/** Lets App steer a page's table to a row. */
 export interface DataPageProps {
   goto?: GotoRequest | null;
 }
@@ -149,8 +149,7 @@ function FieldInput({
     const current: string = String(value ?? '');
     const options: string[] = (field.options ?? []).map(String);
     // Options come from another table, so a row can hold a value none of them cover — the
-    // dangling reference the validator flags. Without this the select renders blank and
-    // hides the very value the user came to fix
+    // dangling reference the validator flags. Without this the select renders blank
     const isOrphan: boolean = current !== '' && !options.includes(current);
 
     return (
@@ -330,9 +329,8 @@ export function DataTable<T extends Record<string, unknown>>({
   // Only the rows in view are mounted: Preferences runs to hundreds of rows, each a styled
   // Chakra cell per column, which is what made a tab switch stall.
   //
-  // The virtualizer's getters read live measurements, so React Compiler opts this component
-  // out of compilation. Nothing it returns reaches a memoized child, so the opt-out is the
-  // only effect and virtualization more than pays for it
+  // The getters read live measurements, so React Compiler opts this component out of
+  // compilation. Nothing it returns reaches a memoized child, so that is the only effect
   // eslint-disable-next-line react-hooks/incompatible-library -- see above
   const virtualizer = useVirtualizer({
     count: filtered.length,
@@ -348,8 +346,7 @@ export function DataTable<T extends Record<string, unknown>>({
     const target: number = filtered.findIndex(
       (f: FilteredRow<T>) => f.index === line - CSV_LINE_OFFSET
     );
-    // Instant, not smooth: a smooth scroll cannot land while rows are still measuring, and
-    // the highlight is what points the row out anyway
+    // Instant, not smooth: a smooth scroll cannot land while rows are still measuring
     if (target !== -1) virtualizer.scrollToIndex(target, { align: 'center' });
 
     setHighlighted(line);
@@ -390,8 +387,7 @@ export function DataTable<T extends Record<string, unknown>>({
 
   useEffect(() => {
     if (!goto) return;
-    // A jump usually arrives with the tab switch that mounted this table, so wait for the
-    // rows to lay out before looking for the target
+    // The tab switch that mounted this table has just run; wait for the rows to lay out
     const frame: number = window.requestAnimationFrame(() => goToLine(goto.line));
     return () => window.cancelAnimationFrame(frame);
     // A new request object, not a new line value, is what asks for a jump

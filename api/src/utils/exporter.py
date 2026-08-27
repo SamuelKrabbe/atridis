@@ -1,3 +1,4 @@
+"""Writing of the CLI's output tables to data/solutions."""
 import time
 from pathlib import Path
 
@@ -17,7 +18,11 @@ class SolutionExporter:
         self.logger.log("\n" + df.to_string(index=False))
 
     def export_to_csv(self, df: pd.DataFrame, prefix: str = "solution") -> Path:
-        """Writes a DataFrame to a timestamped CSV under data/solutions."""
+        """Writes a DataFrame to a timestamped CSV under data/solutions.
+
+        Returns:
+            The path written, which includes the timestamp.
+        """
         folder: Path = self._get_solutions_dir()
         date_string: str = time.strftime("%Y_%m_%d_%H%M%S")
         file_path: Path = folder / f"{prefix}_{date_string}.csv"
@@ -27,7 +32,11 @@ class SolutionExporter:
         return file_path
 
     def export_to_json(self, df: pd.DataFrame, prefix: str = "solution") -> Path:
-        """Writes a DataFrame to a timestamped JSON file under data/solutions."""
+        """Writes a DataFrame to a timestamped JSON file under data/solutions.
+
+        Returns:
+            The path written, which includes the timestamp.
+        """
         folder: Path = self._get_solutions_dir()
         date_string: str = time.strftime("%Y_%m_%d_%H%M%S")
         file_path: Path = folder / f"{prefix}_{date_string}.json"
@@ -39,7 +48,11 @@ class SolutionExporter:
     def export_comparison(
         self, comparison_results: dict[str, pd.DataFrame], prefix: str = "comp"
     ) -> dict[str, Path]:
-        """Writes the two tables from SolutionEvaluator.compare_solutions as CSVs."""
+        """Writes the two tables from SolutionEvaluator.compare_solutions as CSVs.
+
+        Returns:
+            "global_path" and "professors_path", the two files written.
+        """
         folder: Path = self._get_solutions_dir()
         date_string: str = time.strftime("%Y_%m_%d_%H%M%S")
         

@@ -308,6 +308,20 @@ case, with no code change**:
 * `tests/test_validation.py` — regression tests for the preferences referential check. A
   preference naming a class that isn't offered used to be dropped silently, leaving the pair
   on the bare eligibility weight while the run still reported `OPTIMAL`.
+* `tests/test_logical_validation.py` — V3 and V4 on small datasets, including the
+  preassignment to an inactive professor, which reports its own message rather than sending
+  the user into the eligibility matrix.
+* `tests/test_alias_uniqueness.py` — the *order* of the alias checks in `validate()`. A
+  duplicate discipline alias also duplicates an eligibility column, and the Disciplines row is
+  the one the user can actually fix.
+* `tests/test_model_guards.py` — the guard on the professors the objectives range over: with
+  no ordinary professor carrying a positive minimum load, stages 1 and 2 would optimize
+  nothing.
+* `tests/test_problems.py` — the `Problem` shape itself: which codes carry a fix, and how
+  targets render into a location clause.
+* `tests/test_structural_targets.py` — that a structural failure points at the right place: an
+  empty cell at its own row, a wrong column count at the sheet and no row, a bad eligibility
+  cell at line *and* column.
 * `tests/builders.py` — the row and `Data` factories the unit tests import. Deliberately *not*
   named `conftest.py`: it defines no pytest fixtures, and the tests import from it explicitly.
 
@@ -336,4 +350,44 @@ Checks, all run in CI on pull requests and pushes to `main`:
 cd api && ruff check . && mypy src app.py main.py && pytest
 cd ui  && npm run lint && npm run build
 ```
+
+### Comments and docstrings
+
+Both style guides are Google's, and they differ on purpose — Python documents the API,
+TypeScript leans on the type system:
+
+* [Google Python Style Guide §3.8 — Comments and Docstrings](https://google.github.io/styleguide/pyguide.html#s3.8-comments-and-docstrings)
+* [Google TypeScript Style Guide — Comments and Documentation](https://google.github.io/styleguide/tsguide.html#comments-and-documentation)
+* [Index of all Google style guides](https://google.github.io/styleguide/)
+
+**`api/`** — every file opens with a module docstring. The summary sits on the same line as
+the opening `"""`, with a blank line before any body. Comments and docstrings wrap at **80
+columns**, the guide's limit, enforced by ruff's `W505` through `max-doc-length`. Code keeps
+the project's own 100-column limit: `W505` counts only standalone comments and strings, so
+the two limits coexist and no code needs reflowing to satisfy the prose rule. A docstring is required where the
+function is part of the public API, is non-trivial in size, or has non-obvious logic;
+attribute-only `__init__`s and short obvious helpers take none. `Args:` / `Returns:` /
+`Raises:` describe meaning and constraints, never types — `mypy` already checks those, and
+restating them is noise. `Raises:` in particular must match what the function actually
+raises. Classes holding state carry an `Attributes:` section; `Data` is the exception, since
+its parameters are documented at their assignments in `_build_params()` under the thesis
+notation, and duplicating twenty entries in the class docstring would only let the two drift.
+
+**`ui/`** — no column limit is imposed; the TypeScript guide states none, and comments follow
+the prevailing width of the file. The guide's split is by audience: "Use `/** JSDoc */` comments for documentation,
+i.e. comments a user of the code should read. Use `// line comments` for implementation
+comments, i.e. comments that only concern the implementation of the code itself." On top of
+that we do not put types in JSDoc — no `@param {string}` — since TypeScript already carries
+them and `npm run lint` checks them. A comment that merely repeats the identifier is worse
+than no comment.
+
+**Both** — inline comments record only what the code cannot say: a decision, a trap, a
+measured constant. Never narrate the line below. Some comments are load-bearing and stay
+whatever their length: the thesis notation markers in `model.py` and `data.py` — `(11)`/`(12)`,
+`R1`–`R10`, `V1`–`V5` — are the map between the monograph and the code; so are the `+2` CSV
+line convention on both sides, why `R2` is enforced structurally, why `R6`–`R8` are absent
+from the checker, the `W_cp` rule order, and the CP-SAT `SCALE` factor.
+
+Tests are the exception to all of it. The test names are full sentences and serve as the
+documentation, so test functions carry no docstrings.
 

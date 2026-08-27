@@ -146,8 +146,7 @@ function DeviationCell({ stage }: { stage: Stage }): JSX.Element {
     );
   }
 
-  // Lead in the unit the loosen factor was set in, so the headline matches the knob on the
-  // solver setup page; the other unit follows on the detail line
+  // Headline uses the unit the loosen factor was set in, matching the knob on Solver Setup
   const headline = budgetIsPercent && deviationPercent !== null
     ? `${pct(deviationPercent)} worse`
     : `${fmt(deviation)} worse`;

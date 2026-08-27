@@ -24,8 +24,7 @@ import type { ApiProblem, EvaluationResponse } from '@/types/solver';
 import { EvaluationResultPanel } from '@/components/results/EvaluationResultPanel';
 import type { Class, Discipline, Preference, Professor } from '@/types';
 
-// A reload drops the uploaded File, so results kept across it could not be traced back to
-// the input that produced them
+// The uploaded File does not survive a reload, so its results must not either
 if (typeof window !== 'undefined') {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
   if (nav?.type === 'reload') {
@@ -77,8 +76,7 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
   });
   const dataIncomplete: boolean = hasBlockingIssues(readinessIssues);
 
-  // On an untouched session everything is missing by definition; the list only becomes useful
-  // once the user has entered data or actually tried to run
+  // Hidden on an untouched session, where everything is missing by definition
   const [runAttempted, setRunAttempted] = usePersistentState<boolean>('eval_run_attempted', false);
   const showReadiness: boolean = runAttempted || !isDatasetEmpty({
     professors, disciplines, classes, preferences, eligibility,
@@ -100,8 +98,6 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
     }
   }, [result, scrolledToResult, setScrolledToResult]);
 
-  // No toast: the banner below reports the same failure, and a toast in the corner covers
-  // the jump buttons on the last rows of it for as long as it is up
   useEffect(() => {
     if ((error || validationErrors?.length) && !notifiedFail) {
       setNotifiedFail(true);

@@ -1,15 +1,18 @@
+"""Canonical column labels, weights and layouts of the input sheets."""
 from collections.abc import Sequence
 
 
 class Constants:
-    """
-    Canonical column labels used internally. They are never matched against the raw CSV
-    header text: DataLoader._rename_columns_by_position() renames by POSITION, so a typo or
-    rewording in the source header cannot break parsing. Only the column count and order
-    matter, and DataValidator.validate_structure() checks those before the rename.
+    """Canonical column labels, weights and sheet layouts.
 
-    The eligibility sheet is the exception: its columns are data (discipline aliases, in no
-    fixed order or count), so it stays matched by name.
+    The labels are never matched against the raw CSV header text:
+    DataLoader._rename_columns_by_position() renames by position, so a typo or
+    rewording in the source header cannot break parsing. Only the column count
+    and order matter, and DataValidator.validate_structure() checks those
+    before the rename.
+
+    The eligibility sheet is the exception: its columns are data (discipline
+    aliases, in no fixed order or count), so it stays matched by name.
     """
 
     DISC_NAME: str = "Nome"
@@ -53,8 +56,8 @@ class Constants:
 
     # --- Raw input column layout (0-indexed position in the source CSV) ---
     #
-    # These tuples drive both the renaming in DataLoader and the column-count message in
-    # DataValidator, so the layout reported to the user cannot drift from the one assumed.
+    # Drives both the rename in DataLoader and the column-count message in DataValidator,
+    # so the layout reported to the user cannot drift from the one assumed.
 
     DISC_COLUMN_LABELS: tuple[str, ...] = (DISC_NAME, DISC_ALIAS, DISC_H)
 

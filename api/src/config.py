@@ -1,3 +1,4 @@
+"""Solver and data defaults shared by app.py, main.py and the tests."""
 from dataclasses import dataclass
 
 
@@ -11,8 +12,7 @@ class SolverDefaults:
     solver_max_time: float = 70.0
     solver_debug_mode: bool = False
     loosen_obj1: float = 0.99
-    # Objective 2 maximizes W_min, so its factor is a fraction of the optimum like objective
-    # 1's, not the >1 multiplier a minimization would take
+    # Objective 2 maximizes W_min: a fraction like objective 1's, not a >1 multiplier
     loosen_obj2: float = 0.95
     loosen_obj3: int = 2
 

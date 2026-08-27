@@ -82,13 +82,12 @@ export function BulkImportModal(): JSX.Element {
 
       setStatus(newStatus);
 
-      // Hold the dialog open long enough for the last checklist row to flip to Loaded,
-      // otherwise the confirmation the checklist exists to give is never seen
+      // Held open so the last checklist row is seen flipping to Loaded
       if (Object.values(newStatus).every(Boolean)) {
         closeTimer.current = window.setTimeout(() => setOpen(false), 900);
       }
 
-      // Files are routed by filename; nothing recognised means nothing was loaded at all
+      // Files are routed by filename; nothing recognised means nothing loaded
       if (importCount === 0) {
         toaster.create({
           title: "No Files Recognised",

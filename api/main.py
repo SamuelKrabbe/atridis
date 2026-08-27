@@ -1,3 +1,4 @@
+"""CLI entry point: solve the instance in data/raw and write the results."""
 from argparse import Namespace
 from pathlib import Path
 
@@ -17,10 +18,10 @@ DATA_DIR: Path = BASE_DIR / "data" / "raw"
 SOLUTIONS_DIR: Path = BASE_DIR / "data" / "solutions"
 
 def main():
-    """
-    CLI entry point: solves the instance in data/raw, writes the assignment to
-    data/solutions and, when data/raw also holds a viable_solution CSV, benchmarks the new
-    solution against it.
+    """Solves the instance in data/raw and writes the results.
+
+    The assignment goes to data/solutions. When data/raw also holds a
+    viable_solution CSV, the new solution is benchmarked against it.
     """
     parser: Parser = Parser(DEFAULTS)
     args: Namespace = parser.parse_args()

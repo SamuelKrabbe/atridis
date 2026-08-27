@@ -1,3 +1,4 @@
+"""Domain exceptions, each carrying the problems behind it."""
 from collections.abc import Sequence
 
 from src.utils.problems import Code, Problem
@@ -16,7 +17,7 @@ class TCCModelError(Exception):
 
     @property
     def errors(self) -> list[str]:
-        """Every problem as one line, for the CLI and the clipboard."""
+        """Returns every problem as one line, for the CLI and the clipboard."""
         return [problem.message for problem in self.problems]
 
 class DataValidationError(TCCModelError):

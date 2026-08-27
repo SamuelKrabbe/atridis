@@ -1,3 +1,4 @@
+"""Scoring of external solutions on the objectives the solver optimizes."""
 import time
 from typing import Any
 
@@ -14,12 +15,11 @@ from src.utils.problems import Code, Problem
 
 
 class SolutionEvaluator:
-    """
-    Scores a solution produced elsewhere (typically the coordination's own spreadsheet) on
-    the same four objectives the solver optimizes.
+    """Scores a solution produced elsewhere on the four solver objectives.
 
-    CP-SAT chooses nothing here: every x_cp is fixed to the given assignment, so the numbers
-    are directly comparable with a generated solution.
+    Typically the coordination's own spreadsheet. CP-SAT chooses nothing here:
+    every x_cp is fixed to the given assignment, so the numbers are directly
+    comparable with a generated solution.
     """
 
     def __init__(self, data: Data, logger: ExecutionLogger) -> None:
@@ -29,12 +29,22 @@ class SolutionEvaluator:
         self.last_eval_model: TCCModel | None = None
 
     def evaluate_solution(self, solution: pd.DataFrame) -> dict[str, Any]:
-        """
-        Checks the solution against R1-R10, fixes every x_cp to it, and solves once.
+        """Checks the solution against R1-R10, fixes every x_cp to it, and solves.
 
-        Solving a fully fixed model is just constraint propagation, so the objective values
-        come from the same expressions the solver optimizes rather than a parallel
-        hand-written computation that could drift from the model.
+        Solving a fully fixed model is just constraint propagation, so the
+        objective values come from the same expressions the solver optimizes
+        rather than a parallel computation that could drift from the model.
+
+        Args:
+            solution: The assignment to score, one class per row.
+
+        Returns:
+            The metrics of the fixed-variable solve, shaped like the ones a
+            real solve reports.
+
+        Raises:
+            DataValidationError: The solution breaks a hard rule, or names
+                something the instance does not define.
         """
         start_time = time.perf_counter()
         self.logger.header("Evaluating External Solution")
@@ -99,8 +109,7 @@ class SolutionEvaluator:
         }
 
         # No lexicographic stages: one fixed-variable solve yields all four values, so every
-        # objective shares its status and its stage value is the final one. Shape is kept
-        # identical to what the solve path reports
+        # objective shares its status and its stage value is the final one
         for i in range(1, 5):
             metrics[f"max_time_obj_{i}"] = 0.0
             metrics[f"time_obj_{i}"] = 0.0
@@ -121,11 +130,19 @@ class SolutionEvaluator:
         return metrics
 
     def compare_solutions(self, solutions: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
-        """
-        Evaluates each named solution and assembles the two comparison tables.
+        """Evaluates each named solution and assembles the comparison tables.
 
-        A solution that fails (violates a hard rule, say) is marked "FAILED" and left out of
-        the per-professor table, so one bad file does not sink the whole benchmark.
+        Args:
+            solutions: Solution name -> assignment. At least two.
+
+        Returns:
+            "global_comparison", one row per solution, and
+            "professors_comparison", one row per professor. A solution that
+            fails a hard rule is marked FAILED and left out of the
+            per-professor table, so one bad file does not sink the benchmark.
+
+        Raises:
+            DataValidationError: Fewer than two solutions were given.
         """
         if len(solutions) < 2:
             raise DataValidationError([Problem(

@@ -4,9 +4,8 @@ export function usePersistentState<T>(
   key: string,
   initialValue: T,
   /**
-   * Called when a write fails, which in practice means the storage quota is full. Without
-   * it the failure is only visible in the console and the user believes their data is safe.
-   * Must be referentially stable, since it re-triggers the write.
+   * Called when a write fails — in practice, a full storage quota. Must be referentially
+   * stable: it re-triggers the write.
    */
   onWriteError?: (error: unknown) => void
 ): [T, Dispatch<SetStateAction<T>>] {

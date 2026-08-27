@@ -1,3 +1,4 @@
+"""Rule-by-rule audit of an assignment produced outside the solver."""
 import pandas as pd
 
 from src.data import Data
@@ -6,14 +7,23 @@ from src.utils.problems import Code, ErrorTarget, Problem
 
 
 def parse_solution_row(data: Data, row: pd.Series) -> tuple[int, int]:
-    """
-    Reads one row of a solution CSV as a (class_id, prof_id) pair.
+    """Reads one row of a solution CSV as a (class_id, prof_id) pair.
 
-    Columns are taken by position (Constants.SOLUTION_*_IDX), never by header text. Shared
-    by SolutionChecker and SolutionEvaluator so both reject the same rows.
+    Columns are taken by position (Constants.SOLUTION_*_IDX), never by header
+    text. Shared by SolutionChecker and SolutionEvaluator so both reject the
+    same rows.
 
-    Raises IndexError (row too short), KeyError (unknown alias) or ValueError (non-numeric
-    Turma/Semestre).
+    Args:
+        data: The instance the aliases are resolved against.
+        row: One row of the uploaded solution.
+
+    Returns:
+        The class and professor ids the row names.
+
+    Raises:
+        IndexError: The row has fewer columns than the layout expects.
+        KeyError: An alias or class triple is not part of the instance.
+        ValueError: Turma or Semestre does not read as a number.
     """
     prof_id: int = data.prof_to_id[str(row.iloc[Constants.SOLUTION_PROF_ASSIGNED_IDX]).strip()]
     disc_id: int = data.disc_to_id[str(row.iloc[Constants.SOLUTION_DISC_IDX]).strip()]
@@ -25,20 +35,31 @@ def parse_solution_row(data: Data, row: pd.Series) -> tuple[int, int]:
     return class_id, prof_id
 
 class SolutionChecker:
-    """
-    Checks a finished assignment against R1-R10 without CP-SAT.
+    """Checks a finished assignment against R1-R10 without CP-SAT.
 
-    The assignment is fixed, so each rule is recomputed arithmetically. That is what lets the
-    report list every violation at once, with its value, instead of one "INFEASIBLE".
+    The assignment is fixed, so each rule is recomputed arithmetically. That is
+    what lets the report list every violation at once, with its value, instead
+    of one "INFEASIBLE".
 
-    R6-R8 are absent on purpose: R6 only defines y_pd, and R7/R8 tie W_p and N_p to W_min and
-    N_max, which exist only while the objectives are being optimized.
+    R6-R8 are absent on purpose: R6 only defines y_pd, and R7/R8 tie W_p and
+    N_p to W_min and N_max, which exist only while the objectives are being
+    optimized.
     """
 
     def __init__(self, data: Data) -> None:
         self._data: Data = data
 
     def check(self, solution: pd.DataFrame) -> list[Problem]:
+        """Audits an assignment.
+
+        Args:
+            solution: The assignment to check, one class per row.
+
+        Returns:
+            Every violation found, in rule order. Empty when the assignment is
+            legal. Unreadable rows are reported and skipped, so a broken row
+            does not stop the remaining checks.
+        """
         data: Data = self._data
         problems: list[Problem] = []
         assignment: dict[int, int] = {}  # class_id -> prof_id
@@ -96,8 +117,8 @@ class SolutionChecker:
                     ),
                 ))
 
-        # Preassignments reach the model only through W_cp, so a solution built elsewhere has
-        # to be checked against the Classes sheet directly
+        # Preassignments reach the model only through W_cp, so an outside solution has to be
+        # checked against the Classes sheet directly
         for class_id in data.classes.index:
             preassigned = data.classes.loc[class_id, Constants.CLASS_PREASSIGNED]
             if pd.isna(preassigned) or str(preassigned).strip() in ("0", "0.0", ""):

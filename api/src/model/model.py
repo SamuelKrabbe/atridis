@@ -1,3 +1,4 @@
+"""CP-SAT formulation of the class assignment problem (R1-R10)."""
 import time
 from collections import defaultdict
 from typing import Any, cast
@@ -27,8 +28,7 @@ from src.utils.problems import Code, ErrorTarget, Problem, Sheet
 
 
 class TCCModel:
-    """
-    CP-SAT formulation of the class assignment problem.
+    """CP-SAT formulation of the class assignment problem.
 
     Solves the 4 objectives lexicographically:
 
@@ -37,8 +37,20 @@ class TCCModel:
       3. min sum(N_p)  global fragmentation
       4. min N_max     fragmentation balance
 
-    Each stage fixes its own optimum as a constraint (with a tolerance) before the next one
-    runs, so a lower-priority objective cannot undo a higher-priority one.
+    Each stage fixes its own optimum as a constraint (with a tolerance) before
+    the next one runs, so a lower-priority objective cannot undo a
+    higher-priority one.
+
+    Attributes:
+        data: The validated instance the model is built over.
+        solved_successfully: False until every stage has finished.
+        final_status: OPTIMAL only when all four stages proved optimality.
+        stage_statuses: CP-SAT status per objective, keyed "1".."4".
+        metrics: Times, statuses and objective values, keyed for the reporter.
+        x_cp, y_pd, STL_ps, ATL_p, TO_p, DELTA_p, N_p, y_p_PDS, W_p: Decision
+            variables of equations (3)-(16), keyed by id. Empty until build().
+        valid_profs: Professors the satisfaction objectives range over.
+        frag_profs: Professors the fragmentation objectives range over.
     """
 
     # No minimum load obligation, so the fairness objectives ignore them
@@ -61,7 +73,7 @@ class TCCModel:
         self.stage_statuses: dict[str, str] = {}
         self.metrics: dict[str, Any] = {}
 
-        # Variables will be populated in build()
+        # Populated by build()
         self.x_cp: dict[tuple[Any, Any], IntVar] = {}
         self.y_pd: dict[tuple[Any, Any], IntVar] = {}
         self.STL_ps: dict[tuple[Any, Any], IntVar] = {}
@@ -85,12 +97,27 @@ class TCCModel:
         self, solver_max_time: float, solver_debug_mode: bool,
         loosen_obj1: float, loosen_obj2: float, loosen_obj3: int
     ) -> None:
-        """
-        Runs the 4 objectives in priority order, each with its own slice of solver_max_time.
+        """Runs the 4 objectives in priority order, each with a slice of the time.
 
         Each stage's optimum becomes a constraint on the next ones, relaxed by
-        loosen_obj{1,2,3}: a strict lock often leaves the lower-priority objectives no room
-        at all, so the caller trades a little satisfaction for balance.
+        the loosen factors: a strict lock often leaves the lower-priority
+        objectives no room at all, so the caller trades a little satisfaction
+        for balance.
+
+        Args:
+            solver_max_time: Total budget in seconds, split across the stages.
+            solver_debug_mode: Enables CP-SAT's own search log.
+            loosen_obj1: Fraction of objective 1's optimum later stages must
+                still reach, e.g. 0.99.
+            loosen_obj2: The same for objective 2, which also maximizes.
+            loosen_obj3: Absolute slack on objective 3, in disciplines, since
+                it minimizes.
+
+        Raises:
+            ModelInfeasibleError: A stage proved the model infeasible. Carries
+                the bounds behind the conflict as problems.
+            SolverTimeLimitError: A stage ran out of time with no solution.
+            ModelStateError: A stage ended in any other status.
         """
         model: CpModel = self.model
         solver: CpSolver = self.solver
@@ -176,8 +203,7 @@ class TCCModel:
                 if status == INFEASIBLE:
                     violations: list[Problem] = self._diagnose_infeasibility()
                     msg = f"Stage {objective['key']} failed: Model is INFEASIBLE."
-                    # The bounds ride along as problems; only the log has no structure to
-                    # carry them, so it spells them out
+                    # The bounds ride along as problems; the log has no structure for them
                     self.logger.log(
                         msg + "".join(f"\n  - {v.message}" for v in violations),
                         level="ERROR",
@@ -249,7 +275,16 @@ class TCCModel:
 
     @staticmethod
     def _format_objective(key: str, value: float) -> float | int:
-        """Objectives 3 and 4 count disciplines, so they are reported as plain integers."""
+        """Rounds an objective value for reporting.
+
+        Args:
+            key: Objective number, "1" to "4".
+            value: The value already divided by its scale.
+
+        Returns:
+            An int for objectives 3 and 4, which count disciplines; the value
+            rounded to 2 decimals otherwise.
+        """
         return int(value) if key in ("3", "4") else round(value, 2)
 
     def _add_current_solution_as_hint(self) -> None:
@@ -259,11 +294,16 @@ class TCCModel:
             self.model.add_hint(variable, self.solver.value(variable))
 
     def _diagnose_infeasibility(self) -> list[Problem]:
-        """
-        Names the per-professor bounds (R3, R4, R5, R9, R10) that make the model INFEASIBLE.
+        """Names the per-professor bounds that make the model INFEASIBLE.
 
-        CP-SAT reports only "INFEASIBLE", never the guilty constraint. A throwaway model with
-        R1/R2 plus one assumption literal per bound gives an unsat core over those literals.
+        CP-SAT reports only "INFEASIBLE", never the guilty constraint. A
+        throwaway model with R1/R2 plus one assumption literal per bound gives
+        an unsat core over those literals.
+
+        Returns:
+            One problem per bound in the core (R3, R4, R5, R9 or R10), each
+            targeting a professor's row. Empty when the conflict cannot be
+            reproduced here or the 10s diagnostic budget ran out.
         """
         data: Data = self.data
         diag_model = CpModel()
@@ -376,20 +416,23 @@ class TCCModel:
         diag_solver = CpSolver()
         diag_solver.parameters.max_time_in_seconds = 10.0
         if diag_solver.solve(diag_model) != INFEASIBLE:
-            # The conflict is in something this model does not reproduce (a loosening
-            # constraint from an earlier stage, say), or 10s ran out before anything was
-            # proved. Report nothing rather than blame the wrong rule
+            # Either the conflict is in something not reproduced here (a loosening constraint
+            # from an earlier stage, say), or 10s ran out. Blaming the wrong rule is worse
             return []
 
         core = diag_solver.sufficient_assumptions_for_infeasibility()
         return [findings[lit_index] for lit_index in sorted(core) if lit_index in findings]
 
     def _build_variables(self) -> None:
-        """
-        Declares x_cp, y_pd and the derived variables of equations (3)-(16).
+        """Declares x_cp, y_pd and the derived variables of equations (3)-(16).
 
-        R2 is enforced structurally: x_cp exists only where W_cp > 0, so ineligible, inactive
-        or blocked pairs are absent from the model rather than fixed to 0.
+        R2 is enforced structurally: x_cp exists only where W_cp > 0, so
+        ineligible, inactive or blocked pairs are absent from the model rather
+        than fixed to 0.
+
+        Raises:
+            DataValidationError: No professor takes part in the objectives, so
+                stages 1 and 2 would optimize nothing.
         """
         data: Data = self.data
         model: CpModel = self.model
@@ -520,9 +563,8 @@ class TCCModel:
                     self.W_p[prof_id], numerator_scaled, denominator
                 )
 
-        # A non-default DR_max_p widened the repeated-class cap on purpose, so that
-        # professor's fragmentation is an intended outlier: left out of objectives 3 and 4,
-        # still in 1 and 2
+        # A non-default DR_max_p widened the cap on purpose, so that professor is an intended
+        # outlier: out of objectives 3 and 4, still in 1 and 2
         self.frag_profs = [
             prof_id for prof_id in self.valid_profs
             if data.DR_max_p[prof_id] == data.DR_max_def
@@ -537,11 +579,10 @@ class TCCModel:
         model.add_max_equality(self.N_max, [self.N_p[prof_id] for prof_id in self.frag_profs])
 
     def _build_constraints(self) -> None:
-        """
-        Posts hard rules R1-R10 on the variables from _build_variables().
+        """Posts hard rules R1-R10 on the variables from _build_variables().
 
-        The same R-tags label the equivalent checks in SolutionChecker. R2 is absent on
-        purpose: it holds by construction of x_cp.
+        The same R-tags label the equivalent checks in SolutionChecker. R2 is
+        absent on purpose: it holds by construction of x_cp.
         """
         data: Data = self.data
         model: CpModel = self.model

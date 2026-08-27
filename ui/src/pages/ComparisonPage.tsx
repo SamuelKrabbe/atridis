@@ -53,8 +53,7 @@ type ComparisonResponse = {
   professors_comparison: Record<string, RowPrimitiveValue>[];
 };
 
-// A reload drops the uploaded Files, so kept results could no longer be traced to the
-// inputs that produced them
+// The uploaded Files do not survive a reload, so their results must not either
 if (typeof window !== 'undefined') {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
   if (nav?.type === 'reload') {
@@ -79,8 +78,7 @@ function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
   );
 }
 
-// The picker re-delivers files still highlighted from an earlier pick, so identity is by
-// content metadata rather than by object
+// The picker re-delivers files from an earlier pick, so identity cannot be by object
 function fileIdentity(file: File): string {
   return `${file.name}:${file.size}:${file.lastModified}`;
 }
@@ -90,8 +88,7 @@ function aliasForIndex(idx: number): string {
   return `S${idx + 1}`;
 }
 
-// The API names professor-comparison columns "<Metric> [<solution name>]" (evaluator.py);
-// splitting them names the solution once per group instead of on every column
+// The API names professor-comparison columns "<Metric> [<solution name>]" (evaluator.py)
 function splitProfessorColumn(key: string): { metric: string; solution: string | null } {
   const openIdx = key.lastIndexOf('[');
   if (openIdx === -1 || !key.endsWith(']')) return { metric: key, solution: null };
@@ -171,8 +168,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
   });
   const dataIncomplete: boolean = hasBlockingIssues(readinessIssues);
 
-  // On an untouched session everything is missing by definition, so the list is only worth
-  // showing once the user has entered data or tried to run
+  // Hidden on an untouched session, where everything is missing by definition
   const [runAttempted, setRunAttempted] = usePersistentState<boolean>('comp_run_attempted', false);
   const showReadiness: boolean = runAttempted || !isDatasetEmpty({
     professors, disciplines, classes, preferences, eligibility,
@@ -194,8 +190,6 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     }
   }, [result, scrolledToResult, setScrolledToResult]);
 
-  // No toast: the banner reports the same failure, and a toast covers the jump buttons on
-  // its last rows for as long as it is up
   useEffect(() => {
     if ((error || validationErrors?.length) && !notifiedFail) {
       setNotifiedFail(true);
@@ -297,8 +291,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     }
   };
 
-  // Aliases follow global_comparison, the only table listing every solution —
-  // professors_comparison omits the ones that failed
+  // Only global_comparison lists every solution; professors_comparison omits the failures
   const solutionNames: string[] = useMemo(
     () => result?.global_comparison.map(r => r["Solution Name"]) ?? [],
     [result]

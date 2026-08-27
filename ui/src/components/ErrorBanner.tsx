@@ -21,7 +21,7 @@ export function ErrorBanner({ title, children, copyText }: ErrorBannerProps): JS
   const handleCopy = async (): Promise<void> => {
     if (!copyText) return;
     try {
-      // Unavailable outside a secure context, which is why the failure is surfaced
+      // Undefined outside a secure context
       await navigator.clipboard.writeText(copyText);
       setCopied(true);
       window.clearTimeout(copiedTimer.current);

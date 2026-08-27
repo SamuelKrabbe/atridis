@@ -1,3 +1,4 @@
+"""Structural and referential checks on the raw sheets (S1-S9)."""
 import re
 from collections import defaultdict
 from typing import TYPE_CHECKING, Any, cast
@@ -13,10 +14,14 @@ if TYPE_CHECKING:
     from src.data.loader import IDataLoader
 
 class DataValidator:
-    """
-    Structural and referential checks on the raw sheets, run by DataLoader before any value
-    is used. Problems are collected rather than raised, so one run reports them all. V1-V5,
-    which need derived parameters, live in Data.
+    """Structural and referential checks on the raw sheets.
+
+    Run by DataLoader before any value is used. Problems are collected rather
+    than raised one by one, so a single run reports them all. V1-V5, which need
+    derived parameters, live in Data instead.
+
+    Attributes:
+        problems: Everything found so far, in the order it was found.
     """
 
     def __init__(self, loader: "IDataLoader") -> None:
@@ -24,11 +29,15 @@ class DataValidator:
         self.problems: list[Problem] = []
 
     def validate_structure(self) -> None:
-        """
-        Checks the column count of each schema-driven sheet. Must run before
-        DataLoader._rename_columns_by_position(), which addresses columns by position.
+        """Checks the column count of each schema-driven sheet.
 
-        Header text is deliberately unchecked: a typo is harmless, a missing column is not.
+        Must run before DataLoader._rename_columns_by_position(), which
+        addresses columns by position. Header text is deliberately unchecked: a
+        typo is harmless, a missing column is not.
+
+        Raises:
+            DataValidationError: A sheet has the wrong number of columns.
+                Raised immediately, since every later check reads by position.
         """
         expected: list[tuple[Sheet, pd.DataFrame, list[str]]] = [
             (Sheet.DISCIPLINES, self.loader.discs, list(Constants.DISC_COLUMN_LABELS)),
@@ -63,10 +72,16 @@ class DataValidator:
             raise DataValidationError(self.problems)
 
     def validate(self) -> None:
-        """Runs every cell, row and cross-sheet check, reporting all failures at once."""
+        """Runs every cell, row and cross-sheet check.
 
-        # A duplicate eligibility column comes from a duplicate alias in Disciplines — the row
-        # the user can actually fix — so that runs first and is reported alongside
+        Raises:
+            DataValidationError: Anything failed. Carries all of it, except
+                that duplicate eligibility columns abort the run early, since
+                they make the later matrix checks ambiguous.
+        """
+
+        # A duplicate eligibility column comes from a duplicate alias in Disciplines, the row
+        # the user can actually fix, so that runs first and is reported alongside
         self._validate_alias_uniqueness()
         problems_before_headers: int = len(self.problems)
         self._validate_unique_headers(self.loader.eligibility)
@@ -266,8 +281,11 @@ class DataValidator:
             ))
 
     def _validate_alias_uniqueness(self) -> None:
-        """These aliases are the axes of the eligibility matrix, so a duplicate shows up
-        there too."""
+        """Checks that professor and discipline aliases are unique.
+
+        These aliases are the axes of the eligibility matrix, so a duplicate
+        here shows up there too.
+        """
         self._validate_unique_rows(
             self.loader.profs, [Constants.PROF_ALIAS], "professor", Sheet.PROFESSORS
         )
@@ -297,7 +315,15 @@ class DataValidator:
 
     @staticmethod
     def _as_int(val: Any) -> int | None:
-        """Reads a cell as an int, or None — a case _validate_data_schema already reported."""
+        """Reads a cell as an int.
+
+        Args:
+            val: Raw cell value, of any type pandas produced.
+
+        Returns:
+            The integer, or None when the cell does not hold one — a case
+            _validate_data_schema has already reported.
+        """
         if pd.isna(val):
             return None
         try:
@@ -306,7 +332,7 @@ class DataValidator:
             return None
 
     def _validate_referential_integrity(self) -> None:
-        """Checks that aliases used in Classes and Preferences exist in their own sheets."""
+        """Checks that aliases used in Classes and Preferences are defined."""
 
         valid_profs: set[str] = set(self.loader.profs[Constants.PROF_ALIAS].dropna().astype(str))
         valid_discs: set[str] = set(self.loader.discs[Constants.DISC_ALIAS].dropna().astype(str))
@@ -411,8 +437,7 @@ class DataValidator:
     def _validate_eligibility_matrix(self) -> None:
         df: pd.DataFrame = self.loader.eligibility
 
-        # Naming the index first: it is usually unnamed, and duplicates would then be
-        # reported under the label 'index'
+        # The index is usually unnamed, and duplicates would be reported under 'index'
         df_reset: pd.DataFrame = df.rename_axis(Constants.PROF_ALIAS).reset_index()
         index_col: str = str(df_reset.columns[0])
         self._validate_unique_rows(

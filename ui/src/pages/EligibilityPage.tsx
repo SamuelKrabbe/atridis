@@ -7,7 +7,7 @@ import { PageShell } from '@/components/PageShell';
 import { buildEligibilityFromCSV } from '@/utils/eligibility';
 
 /**
- * A cell to open, named by alias: this grid follows the Professors and Disciplines lists,
+ * A cell to open, named by alias. The grid follows the Professors and Disciplines lists,
  * whose order the eligibility CSV need not share, so a line number would land wrong.
  */
 export interface EligibilityGotoRequest {
@@ -58,8 +58,8 @@ export function EligibilityPage({ goto = null }: { goto?: EligibilityGotoRequest
 
   const totalAssignments = profKeys.reduce((acc, p) => acc + Object.keys(eligibility[p] || {}).length, 0);
 
-  // Written straight to the DOM: a transient mark, not state the grid renders from. A new
-  // request object, not new aliases, is what asks for one
+  // A transient mark written straight to the DOM, not state. A fresh request object is
+  // the trigger, not new aliases
   useEffect(() => {
     if (!goto || (!goto.rowKey && !goto.colKey)) return;
 

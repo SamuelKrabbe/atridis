@@ -44,8 +44,8 @@ export function asProblems(values: (ApiProblem | string)[]): ApiProblem[] {
 }
 
 /**
- * Turns a non-OK Response into problems or one explanatory string. Every shape FastAPI can
- * put in `detail` is handled here, so no page ever surfaces a bare status code.
+ * Turns a non-OK Response into problems or one message, covering every shape FastAPI puts
+ * in `detail`.
  */
 export async function readApiError(res: Response): Promise<ApiFailure> {
   let payload: FastApiErrorResponse;
@@ -81,7 +81,7 @@ export async function readApiError(res: Response): Promise<ApiFailure> {
   }
 
   if (typeof detail === 'string' && detail.trim()) {
-    // The API's catch-all string; the status-based message says more about what to do next
+    // The API's catch-all string; the status-based message says more
     if (detail === 'Internal server error.') {
       return { kind: 'error', message: statusMessage(res.status, res.statusText) };
     }

@@ -1,7 +1,7 @@
-"""
-The one shape every user-facing problem takes.
+"""The one shape every user-facing problem takes.
 
-Prose is derived from `targets`, so a message and the row it points at cannot drift apart.
+Prose is derived from `targets`, so a message and the row it points at cannot
+drift apart.
 """
 from dataclasses import dataclass
 from enum import Enum, StrEnum, auto
@@ -30,8 +30,7 @@ class Family(Enum):
     AUDIT = auto()
 
 class Code(StrEnum):
-    """
-    Rule ids, stable across releases and quoted in the README.
+    """Rule ids, stable across releases and quoted in the README.
 
     S1-S9  the input sheets           A1-A3  an unreadable or unscorable solution
     V1-V5  the derived parameters     PRE    a solution contradicting a preassignment
@@ -75,11 +74,20 @@ _AUDIT_CODES: frozenset[Code] = frozenset(
 
 @dataclass(frozen=True)
 class ErrorTarget:
-    """
-    A row, a cell, or a whole sheet. Lines are as the user sees them, so the header is 1.
+    """A row, a cell, or a whole sheet.
 
-    The UI matches an eligibility cell by alias, not by index: its grid follows the
-    Professors and Disciplines lists, whose order the eligibility CSV need not share.
+    Lines are as the user sees them, so the header is line 1.
+
+    The UI matches an eligibility cell by alias, not by index: its grid follows
+    the Professors and Disciplines lists, whose order the eligibility CSV need
+    not share.
+
+    Attributes:
+        sheet: Which input sheet the target is in.
+        line: CSV line, or None for a whole sheet.
+        column: CSV column, for a cell.
+        row_key: Professor alias, required for an eligibility row.
+        col_key: Discipline alias, for an eligibility column.
     """
     sheet: Sheet
     line: int | None = None
@@ -160,6 +168,15 @@ def _describe_lines(targets: list[ErrorTarget]) -> str:
     return "; ".join(parts)
 
 def _describe(targets: tuple[ErrorTarget, ...]) -> str:
+    """Renders targets as the location clause of a message.
+
+    Args:
+        targets: Where the problem is, in no particular order.
+
+    Returns:
+        A sentence like "In 'Classes', lines 4 and 7." Empty when there are no
+        targets, so the caller can leave the location out entirely.
+    """
     if not targets:
         return ""
 

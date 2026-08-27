@@ -1,3 +1,4 @@
+"""Derivation of the model's indexes and parameters from the input sheets."""
 from collections import defaultdict
 from typing import Any, cast
 
@@ -10,12 +11,26 @@ from src.utils.problems import Code, ErrorTarget, Problem, Sheet
 
 
 class Data:
-    """
-    Turns the validated CSVs into the indexes and parameters of the mathematical model.
+    """Turns the validated CSVs into the indexes and parameters of the model.
 
-    Everything downstream addresses professors, disciplines and classes by integer id; the
-    CSV aliases only survive in the id<->alias maps built here. The parameters (A_ps,
-    STL_min_ps, H_d, E_pd, W_cp, ...) keep the names used in the thesis.
+    Everything downstream addresses professors, disciplines and classes by
+    integer id; the CSV aliases only survive in the id<->alias maps built here.
+
+    The public attributes are the model parameters, each named after the thesis
+    and documented at its assignment in _build_params(): A_ps, STL_min_ps,
+    ATL_min_p, TO_max_p, DELTA_max_p, DR_max_p, H_d, s_c, d_c, E_pd and W_cp.
+
+    Attributes:
+        discs, profs, classes, prefs, eligibility: The validated input frames.
+        semesters: Semester numbers the instance covers.
+        id_to_prof, prof_to_id, id_to_disc, disc_to_id, id_to_class,
+            class_to_id: The alias <-> id maps.
+        preassigned: class id -> professor id, for classes fixed in advance.
+        prof_pref: (professor id, class id) -> stated preference.
+        PDS_disc_ids: Ids of the PDS disciplines, empty when there are none.
+
+    Raises:
+        DataValidationError: The derived parameters fail V1-V5.
     """
 
     def __init__(self, loader: IDataLoader) -> None:
@@ -33,11 +48,11 @@ class Data:
         self._run_logical_validation()
 
     def _build_indexes(self) -> None:
-        """
-        Builds the id<->alias maps, plus the preassignment and preference lookups.
+        """Builds the id<->alias maps and the preassignment/preference lookups.
 
-        A class is keyed by the triple (class number, discipline id, semester). No defensive
-        lookups here: DataValidator already checked the referenced aliases exist.
+        A class is keyed by the triple (class number, discipline id, semester).
+        No defensive lookups here: DataValidator already checked that every
+        referenced alias exists.
         """
         loader: IDataLoader = self._loader
 
@@ -260,22 +275,26 @@ class Data:
 
     @staticmethod
     def csv_line(row_index: Any) -> int:
-        """
-        CSV line of a sheet row, as the user sees it: the header takes line 1 and pandas
-        indexes from 0, hence +2.
+        """Converts a frame row index to the CSV line the user sees.
+
+        Args:
+            row_index: Position of the row in its frame, counted from 0.
+
+        Returns:
+            The CSV line number. The header holds line 1, hence +2.
         """
         return int(row_index) + 2
 
     def class_target(self, class_id: int) -> ErrorTarget:
-        """The Classes row a class was read from."""
+        """Returns the Classes row a class was read from."""
         return ErrorTarget(sheet=Sheet.CLASSES, line=self.csv_line(class_id))
 
     def prof_target(self, prof_id: int) -> ErrorTarget:
-        """The Professors row a professor was read from."""
+        """Returns the Professors row a professor was read from."""
         return ErrorTarget(sheet=Sheet.PROFESSORS, line=self.csv_line(prof_id))
 
     def eligibility_target(self, prof_alias: str, disc_alias: str) -> ErrorTarget | None:
-        """The cell for a pair, or None when either axis is missing from the matrix."""
+        """Returns the matrix cell for a pair, or None if either axis is missing."""
         line: int | None = self._eligibility_rows.get(prof_alias)
         column: int | None = self._eligibility_columns.get(disc_alias)
         if line is None or column is None:
@@ -289,7 +308,7 @@ class Data:
         )
 
     def eligibility_column_target(self, disc_alias: str) -> ErrorTarget | None:
-        """The eligibility column of a discipline, pointing at the header line."""
+        """Returns a discipline's eligibility column, pointing at the header line."""
         column: int | None = self._eligibility_columns.get(disc_alias)
         if column is None:
             return None
@@ -298,11 +317,14 @@ class Data:
         )
 
     def _run_logical_validation(self) -> None:
-        """
-        Runs checks V1-V5 on the derived parameters.
+        """Runs checks V1-V5 on the derived parameters.
 
-        These catch provably unsolvable input before CP-SAT is built, so the user gets a
-        specific message instead of a bare INFEASIBLE.
+        These catch provably unsolvable input before CP-SAT is built, so the
+        user gets a specific message instead of a bare INFEASIBLE.
+
+        Raises:
+            DataValidationError: One or more checks failed. Carries every
+                failure, not just the first.
         """
 
         loader: IDataLoader = self._loader
@@ -362,8 +384,8 @@ class Data:
 
         # (V3) every class needs at least one professor with W_cp > 0. A preassignment to a
         # professor inactive that semester lands here too (rule 1 zeroes them, rule 2 zeroes
-        # everyone else), and gets its own message: the generic one would send the user
-        # hunting through the eligibility matrix, where the mistake is not
+        # everyone else) and gets its own message, since the generic one points at the
+        # eligibility matrix, where the mistake is not
         for class_id in loader.classes.index:
             if any(
                 self.W_cp.get((class_id, _prof_id), 0) > Constants.WEIGHT_ZERO

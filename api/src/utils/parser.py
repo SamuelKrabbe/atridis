@@ -1,9 +1,16 @@
+"""Command-line front end for the CLI solve in main.py."""
 import argparse
 
 from src.config import SolverDefaults
 
 
 class Parser:
+    """Builds the CLI argument parser over a set of defaults.
+
+    Every flag falls back to the matching SolverDefaults field, so the CLI and
+    the API run the solver with the same values unless told otherwise.
+    """
+
     def __init__(self, defaults: SolverDefaults):
         self.default_solver_max_time = defaults.solver_max_time
         self.default_solver_debug_mode = defaults.solver_debug_mode
@@ -16,6 +23,12 @@ class Parser:
         self.loosen_obj3 = defaults.loosen_obj3
 
     def parse_args(self) -> argparse.Namespace:
+        """Parses sys.argv.
+
+        Returns:
+            The parsed arguments. Attribute names follow argparse's own
+            conversion of the long flags, so `--max-TO` arrives as `max_TO`.
+        """
         parser = argparse.ArgumentParser(description="TCC Model CLI")
         parser.add_argument(
             "-t", "--max-time",

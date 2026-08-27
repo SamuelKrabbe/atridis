@@ -15,10 +15,7 @@ interface ProblemBannerProps {
   pendingJump?: PendingJump;
 }
 
-/**
- * The single place a failure is reported. It used to appear three times over -- toast, list,
- * and raw joined message -- so here the message is the headline and the problems the body.
- */
+/** The single place a failure is reported: message as headline, problems as body. */
 export function ProblemBanner({
   title,
   error = null,

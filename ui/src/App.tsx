@@ -35,7 +35,6 @@ type TabId = typeof INPUT_TABS[number]['id'] | typeof ENGINE_TABS[number]['id'];
 
 const HEALTH_POLL_MS = 10_000;
 
-/** A jump in flight: the tab to open, plus where inside it to land. */
 interface JumpRequest {
   tab: DataTabId;
   location: ErrorLocation;
@@ -44,15 +43,14 @@ interface JumpRequest {
 function Inner(): JSX.Element {
   const [active, setActive] = useState<TabId>('solverSetup');
   const [healthStatus, setHealthStatus] = useState<'connecting' | 'on' | 'off'>('connecting');
-  // Always a fresh object, so re-clicking the same row jumps again instead of being a no-op
+  // A fresh object every time, so re-clicking the same row jumps again
   const [jump, setJump] = useState<JumpRequest | null>(null);
   const [requested, setRequested] = useState<JumpRequest | null>(null);
   const [jumping, startJump] = useTransition();
 
   const requestJump = (location: ErrorLocation): void => {
     const next: JumpRequest = { tab: location.tab, location };
-    // Urgent, so the button shows it is busy before the table renders: Preferences runs to
-    // thousands of rows and takes a visible moment
+    // Urgent: Preferences takes a visible moment to render, the button says busy first
     setRequested(next);
     startJump(() => {
       setJump(next);
@@ -60,8 +58,7 @@ function Inner(): JSX.Element {
     });
   };
 
-  // Once per jump: the target reads a fresh identity as a fresh request, so a new object
-  // every render would jump again
+  // Memoized: a new object every render would jump again
   const rowGoto: GotoRequest | null = useMemo(
     () => (jump && jump.location.line !== null ? { line: jump.location.line } : null),
     [jump]

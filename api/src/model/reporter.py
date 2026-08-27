@@ -1,3 +1,4 @@
+"""Output tables built from a solved model."""
 from typing import Any
 
 import pandas as pd
@@ -10,15 +11,21 @@ from src.utils.exceptions import ModelStateError
 
 
 class SolutionReporter:
-    """
-    Turns a solved TCCModel into the CSV tables the API and the CLI hand back: the
-    assignment itself plus the timing, global, per-professor and per-class reports.
+    """Turns a solved TCCModel into the CSV tables the API and CLI hand back.
+
+    The assignment itself, plus the timing, global, per-professor and per-class
+    reports. Every method here requires a model that solved successfully.
     """
 
     def __init__(self, model: TCCModel) -> None:
         self.model: TCCModel = model
 
     def solution(self) -> dict[str, Any]:
+        """Returns the assignment as {"content": csv}.
+
+        Raises:
+            ModelStateError: The model has not solved successfully.
+        """
         if not self.model.solved_successfully:
             raise ModelStateError(
                 "No valid solution available: solver did not complete successfully."
@@ -27,6 +34,11 @@ class SolutionReporter:
         return {"content": df.to_csv(index=False)}
 
     def reports(self) -> dict[str, Any]:
+        """Returns the four report tables, each as a CSV string.
+
+        Raises:
+            ModelStateError: The model has not solved successfully.
+        """
         if not self.model.solved_successfully:
             raise ModelStateError(
                 "No valid solution available: solver did not complete successfully."
@@ -40,6 +52,7 @@ class SolutionReporter:
         }
 
     def get_assignments_df(self) -> pd.DataFrame:
+        """Returns one row per class, sorted by semester, discipline and turma."""
         data: Data = self.model.data
         solver: CpSolver = self.model.solver
         results: list[dict[str, Any]] = []
@@ -67,6 +80,7 @@ class SolutionReporter:
         )
 
     def get_execution_time_metrics_df(self) -> pd.DataFrame:
+        """Returns the time budget and the time actually spent, per stage."""
         report_data: dict[str, list[Any]] = {
             "Metric": [
                 "Solver max time (global) [s]", "Max time obj 1 [s]", "Max time obj 2 [s]",
@@ -91,9 +105,9 @@ class SolutionReporter:
         return pd.DataFrame(report_data)
 
     def get_global_result_metrics_df(self) -> pd.DataFrame:
+        """Returns the objective values, per-stage statuses and loosen factors."""
         solver: CpSolver = self.model.solver
-        # These are missing on an instance with no valid professors. The rest of the report
-        # still holds, so blank them out rather than fail
+        # Missing on an instance with no valid professors; blank them rather than fail
         try:
             min_weight: float | None = solver.value(self.model.W_min) / self.model.SCALE
             max_discs: int | None = solver.value(self.model.N_max)
@@ -135,6 +149,7 @@ class SolutionReporter:
         return pd.DataFrame({"Metric": names, "Value": values})
 
     def get_profs_results_df(self) -> pd.DataFrame:
+        """Returns one row per professor: their bounds beside what they were given."""
         data: Data = self.model.data
         solver: CpSolver = self.model.solver
         results: list[dict[str, Any]] = []
@@ -176,6 +191,7 @@ class SolutionReporter:
         return pd.DataFrame(results)
 
     def get_distribution_results_df(self) -> pd.DataFrame:
+        """Returns one row per class, naming who got it and at what weight."""
         data: Data = self.model.data
         solver: CpSolver = self.model.solver
         results: list[dict[str, Any]] = []

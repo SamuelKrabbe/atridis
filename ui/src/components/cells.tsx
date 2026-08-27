@@ -2,10 +2,8 @@ import { Box, HStack, Text } from '@chakra-ui/react';
 import type { JSX, ReactNode } from 'react';
 
 /**
- * Shared cell renderers for the data tables.
- *
- * Chips are reserved for values worth spotting in a scan — an exception, a flag. When every
- * cell is a chip none of them reads as emphasis, so identity fields stay plain monospace.
+ * Shared cell renderers. Chips are for values worth spotting in a scan — an exception, a
+ * flag. When every cell is a chip, none reads as emphasis.
  */
 
 export function MonoCell({ children }: { children: ReactNode }): JSX.Element {
