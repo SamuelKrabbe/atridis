@@ -23,6 +23,13 @@ COMPOSE_CMD=""
 COMPOSE_FILES=""
 SELECTED_RUNTIME=""
 
+# Browser launch. UI_PORT follows the compose file in use: nginx publishes 8000,
+# the Vite dev server 8080.
+UI_PORT=8000
+OPEN_BROWSER=1
+BROWSER_PID=""
+BROWSER_TIMEOUT=120
+
 info()    { echo -e "${BLUE}${BOLD}❯${RESET} $*"; }
 success() { echo -e "${GREEN}${BOLD}✓${RESET} $*"; }
 warn()    { echo -e "${YELLOW}${BOLD}⚠${RESET} $*"; }
@@ -263,6 +270,97 @@ check_env() {
   done
 }
 
+ui_url() { echo "http://localhost:${UI_PORT}"; }
+
+# True once something answers on a local TCP port. Uses bash's own /dev/tcp so
+# no extra tool is required, falling back to curl for the builds compiled
+# without net redirections.
+port_open() {
+  local port="$1"
+  if (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null; then
+    return 0
+  fi
+  command -v curl &>/dev/null \
+    && curl -sS -o /dev/null --max-time 2 "http://127.0.0.1:${port}/" &>/dev/null
+}
+
+# Hands a URL to the desktop's own opener.
+open_url() {
+  local url="$1"
+
+  # launchd reparents the browser, so this one can be waited on
+  if [[ "$(uname -s)" == "Darwin" ]]; then
+    open "$url" &>/dev/null
+    return
+  fi
+
+  local opener
+  if [[ -n "${WSL_DISTRO_NAME:-}" ]]; then
+    # xdg-open exists inside WSL but has no browser of its own to hand the URL
+    # to, so go out to the Windows side instead
+    if command -v wslview &>/dev/null; then opener="wslview"; else opener="explorer.exe"; fi
+  elif command -v xdg-open &>/dev/null; then
+    opener="xdg-open"
+  else
+    return 1
+  fi
+
+  # Detached mode exits moments later and takes the terminal's session with it;
+  # setsid keeps the browser out of the SIGHUP that follows
+  if command -v setsid &>/dev/null; then
+    setsid "$opener" "$url" &>/dev/null &
+  else
+    "$opener" "$url" &>/dev/null &
+  fi
+}
+
+# Waits for the interface to answer, then opens it. Runs as a background job:
+# a foreground `compose up` never returns on its own, so the wait has to happen
+# alongside it rather than after it.
+wait_then_open() {
+  local url; url="$(ui_url)"
+  local waited=0
+  while (( waited < BROWSER_TIMEOUT )); do
+    if port_open "$UI_PORT"; then
+      # The port binds a moment before the first response is served
+      sleep 1
+      if open_url "$url"; then
+        success "Opened ${url} in your browser."
+      else
+        warn "No browser opener found. Open ${url} yourself."
+      fi
+      return 0
+    fi
+    sleep 1
+    waited=$(( waited + 1 ))
+  done
+  warn "The interface did not answer within ${BROWSER_TIMEOUT}s. Open $(ui_url) once it does."
+}
+
+start_browser_watch() {
+  (( OPEN_BROWSER )) || return 0
+  # No terminal means no desktop session to open a browser in (CI, cron)
+  [[ -t 1 ]] || return 0
+  info "Opening $(ui_url) as soon as the interface answers..."
+  wait_then_open &
+  BROWSER_PID=$!
+}
+
+stop_browser_watch() {
+  [[ -n "$BROWSER_PID" ]] || return 0
+  kill "$BROWSER_PID" &>/dev/null
+  wait "$BROWSER_PID" &>/dev/null
+  BROWSER_PID=""
+}
+
+# Detached mode returns before the containers are listening, so the watch has to
+# be waited out rather than cut short.
+wait_browser_watch() {
+  [[ -n "$BROWSER_PID" ]] || return 0
+  wait "$BROWSER_PID" &>/dev/null
+  BROWSER_PID=""
+}
+
 run() {
   local detach=0
   local quiet=0
@@ -279,13 +377,17 @@ run() {
     up_opts+=("-d")
   fi
 
+  # The watch starts after the build so its timeout covers only the container
+  # start, not a cold image build that can take minutes
   if (( quiet )); then
     $COMPOSE_CMD $COMPOSE_FILES build >/dev/null 2>&1 || return 1
+    start_browser_watch
     $COMPOSE_CMD $COMPOSE_FILES up "${up_opts[@]}" >/dev/null 2>&1 || return 1
     return
   fi
 
   $COMPOSE_CMD $COMPOSE_FILES build || return 1
+  start_browser_watch
   $COMPOSE_CMD $COMPOSE_FILES up "${up_opts[@]}" || return 1
 }
 
@@ -306,6 +408,7 @@ usage() {
   echo -e "${BOLD}Options (for up & restart):${RESET}"
   echo -e "  ${YELLOW}-d, --detach${RESET}              Run containers in the background"
   echo -e "  ${YELLOW}-q, --quiet${RESET}               Execute build/up with hidden output"
+  echo -e "  ${YELLOW}-n, --no-open${RESET}             Do not open the interface in a browser"
   echo
   echo -e "  ${SUBTEXT}Usage:${RESET}   ./run.sh [dev] [command] [options]"
   echo -e "  ${SUBTEXT}Example:${RESET} ./run.sh up -d"
@@ -314,6 +417,8 @@ usage() {
 
 main() {
   clear
+  # Covers every exit path, so a failed start never leaves the watch waiting
+  trap stop_browser_watch EXIT
   detect_runtime
   echo -e "${SUBTEXT}runtime${RESET} ${BOLD}${TEAL}${RUNTIME}${RESET} ${SURFACE}·${RESET} ${SUBTEXT}compose${RESET} ${BOLD}${TEAL}${COMPOSE_CMD}${RESET}\n"
   check_daemon
@@ -321,9 +426,20 @@ main() {
 
   if [[ "${1:-}" == "dev" || "${1:-}" == "--dev" ]]; then
     COMPOSE_FILES="-f docker-compose.dev.yaml"
+    UI_PORT=8080
     info "Dev mode: using docker-compose.dev.yaml (hot-reload dev servers)"
     shift
   fi
+
+  # Pulled out before the action is read, so `./run.sh --no-open` still means up
+  local passthrough=()
+  for arg in "$@"; do
+    case "$arg" in
+      -n | --no-open) OPEN_BROWSER=0 ;;
+      *) passthrough+=("$arg") ;;
+    esac
+  done
+  if (( ${#passthrough[@]} )); then set -- "${passthrough[@]}"; else set --; fi
 
   local action="${1:-up}"
   case "$action" in
@@ -331,8 +447,10 @@ main() {
       info "Building and starting containers..."
       run "$@" || error "Failed to start containers."
       if [[ " $* " =~ " -d " || " $* " =~ " --detach " ]]; then
+        wait_browser_watch
         success "Containers started in detached mode."
       else
+        stop_browser_watch
         success "Containers stopped."
       fi
       ;;
@@ -351,14 +469,21 @@ main() {
       info "Building and starting containers..."
       run "$@" || error "Failed to restart containers."
       if [[ " $* " =~ " -d " || " $* " =~ " --detach " ]]; then
+        wait_browser_watch
         success "Containers restarted in detached mode."
       else
+        stop_browser_watch
         success "Containers stopped."
       fi
       ;;
     logs | --logs | -l)
       info "Following logs... ${SUBTEXT}(Ctrl+C to exit)${RESET}"
-      $COMPOSE_CMD $COMPOSE_FILES logs -f "${2:-}"
+      # An empty service name is an argument compose rejects, not a wildcard
+      if [[ -n "${2:-}" ]]; then
+        $COMPOSE_CMD $COMPOSE_FILES logs -f "$2"
+      else
+        $COMPOSE_CMD $COMPOSE_FILES logs -f
+      fi
       ;;
     clean | --clean | -c)
       warn "Stopping containers..."

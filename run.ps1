@@ -26,6 +26,13 @@ $script:ComposeExe = ""
 $script:ComposeSubArgs = @()
 $script:ComposeFiles = @()
 
+# Browser launch. UiPort follows the compose file in use: nginx publishes 8000,
+# the Vite dev server 8080.
+$script:UiPort = 8000
+$script:OpenBrowser = $true
+$script:BrowserJob = $null
+$script:BrowserTimeout = 120
+
 function Info    ($msg) { Write-Host "${BLUE}${BOLD}❯${RESET} $msg" }
 function Success ($msg) { Write-Host "${GREEN}${BOLD}✓${RESET} $msg" }
 function Warn    ($msg) { Write-Host "${YELLOW}${BOLD}⚠${RESET} $msg" }
@@ -171,10 +178,57 @@ function Check-Env {
 }
 
 function Invoke-Compose {
-    param([string[]]$Args)
+    param([string[]]$Args, [switch]$Quiet)
     $allArgs = @($script:ComposeSubArgs) + @($script:ComposeFiles) + @($Args)
-    & $script:ComposeExe @allArgs
+    # Redirecting the call itself would swallow the return value along with the
+    # command's output, so the quiet form silences only the command.
+    if ($Quiet) { & $script:ComposeExe @allArgs *> $null } else { & $script:ComposeExe @allArgs }
     return $LASTEXITCODE
+}
+
+function Get-UiUrl { "http://localhost:$($script:UiPort)" }
+
+# Waits for the interface to answer, then opens it. Runs as a background job: a
+# foreground `compose up` never returns on its own, so the wait has to happen
+# alongside it rather than after it.
+function Start-BrowserWatch {
+    if (-not $script:OpenBrowser) { return }
+    Info "Opening $(Get-UiUrl) as soon as the interface answers..."
+    $script:BrowserJob = Start-Job -ScriptBlock {
+        param($url, $port, $timeout)
+        for ($i = 0; $i -lt $timeout; $i++) {
+            $answered = $false
+            try {
+                $client = New-Object System.Net.Sockets.TcpClient
+                $answered = $client.ConnectAsync("127.0.0.1", $port).Wait(1000)
+                $client.Close()
+            } catch { }
+            if ($answered) {
+                # The port binds a moment before the first response is served
+                Start-Sleep -Seconds 1
+                Start-Process $url
+                return
+            }
+            Start-Sleep -Seconds 1
+        }
+    } -ArgumentList (Get-UiUrl), $script:UiPort, $script:BrowserTimeout
+}
+
+function Stop-BrowserWatch {
+    if ($script:BrowserJob) {
+        Stop-Job $script:BrowserJob -ErrorAction SilentlyContinue
+        Remove-Job $script:BrowserJob -Force -ErrorAction SilentlyContinue
+        $script:BrowserJob = $null
+    }
+}
+
+# Detached mode returns before the containers are listening, so the watch has to
+# be waited out rather than cut short.
+function Wait-BrowserWatch {
+    if ($script:BrowserJob) {
+        Wait-Job $script:BrowserJob -Timeout ($script:BrowserTimeout + 10) | Out-Null
+        Stop-BrowserWatch
+    }
 }
 
 function Run-UpFlow {
@@ -185,11 +239,15 @@ function Run-UpFlow {
     $upOpts = @("--remove-orphans")
     if ($detach) { $upOpts += "-d" }
 
+    # The watch starts after the build so its timeout covers only the container
+    # start, not a cold image build that can take minutes.
     if ($quiet) {
-        Invoke-Compose @("build") *> $null
-        Invoke-Compose (@("up") + $upOpts) *> $null
+        if ((Invoke-Compose @("build") -Quiet) -ne 0) { return $false }
+        Start-BrowserWatch
+        if ((Invoke-Compose (@("up") + $upOpts) -Quiet) -ne 0) { return $false }
     } else {
         if ((Invoke-Compose @("build")) -ne 0) { return $false }
+        Start-BrowserWatch
         if ((Invoke-Compose (@("up") + $upOpts)) -ne 0) { return $false }
     }
     return $true
@@ -212,6 +270,7 @@ function Show-Usage {
     Write-Host "${BOLD}Options (for up & restart):${RESET}"
     Write-Host "  ${YELLOW}-d, --detach${RESET}              Run containers in the background"
     Write-Host "  ${YELLOW}-q, --quiet${RESET}               Execute build/up with hidden output"
+    Write-Host "  ${YELLOW}-n, --no-open${RESET}             Do not open the interface in a browser"
     Write-Host ""
     Write-Host "  ${SUBTEXT}Usage:${RESET}   .\run.ps1 [dev] [command] [options]"
     Write-Host "  ${SUBTEXT}Example:${RESET} .\run.ps1 up -d"
@@ -227,42 +286,63 @@ Check-Env
 
 if ($allArgs.Count -gt 0 -and ($allArgs[0] -eq "dev" -or $allArgs[0] -eq "--dev")) {
     $script:ComposeFiles = @("-f", "docker-compose.dev.yaml")
+    $script:UiPort = 8080
     Info "Dev mode: using docker-compose.dev.yaml (hot-reload dev servers)"
     $allArgs = Get-Tail $allArgs
 }
 
+# Pulled out before the action is read, so `.\run.ps1 --no-open` still means up.
+if ($allArgs -contains "-n" -or $allArgs -contains "--no-open") {
+    $script:OpenBrowser = $false
+    $allArgs = @($allArgs | Where-Object { $_ -ne "-n" -and $_ -ne "--no-open" })
+}
+
 $action = if ($allArgs.Count -gt 0) { $allArgs[0] } else { "up" }
+
+try {
 
 switch -Regex ($action) {
     '^(up|--up|-u)$' {
         Info "Building and starting containers..."
         if (-not (Run-UpFlow $allArgs)) { Err "Failed to start containers." }
         if ($allArgs -contains "-d" -or $allArgs -contains "--detach") {
+            Wait-BrowserWatch
             Success "Containers started in detached mode."
         } else {
+            Stop-BrowserWatch
             Success "Containers stopped."
         }
     }
     '^(down|--down|-d)$' {
         Warn "Stopping containers..."
-        Invoke-Compose @("down", "--remove-orphans")
+        # Some podman-compose builds (the pip-installed one, unlike the native
+        # `podman compose` provider) reject --remove-orphans on `down` even
+        # though they accept it on `up`; this project's dev/prod compose files
+        # share service names 1:1, so it has no effect here anyway.
+        Invoke-Compose @("down")
         Success "Containers stopped."
     }
     '^(restart|--restart|-r)$' {
         Warn "Restarting containers..."
-        Invoke-Compose @("down", "--remove-orphans")
+        Invoke-Compose @("down")
         Info "Building and starting containers..."
         if (-not (Run-UpFlow $allArgs)) { Err "Failed to restart containers." }
         if ($allArgs -contains "-d" -or $allArgs -contains "--detach") {
+            Wait-BrowserWatch
             Success "Containers restarted in detached mode."
         } else {
+            Stop-BrowserWatch
             Success "Containers stopped."
         }
     }
     '^(logs|--logs|-l)$' {
         Info "Following logs... (Ctrl+C to exit)"
-        $service = if ($allArgs.Count -gt 1) { $allArgs[1] } else { "" }
-        Invoke-Compose @("logs", "-f", $service)
+        # An empty service name is an argument compose rejects, not a wildcard.
+        if ($allArgs.Count -gt 1) {
+            Invoke-Compose @("logs", "-f", $allArgs[1])
+        } else {
+            Invoke-Compose @("logs", "-f")
+        }
     }
     '^(clean|--clean|-c)$' {
         Warn "Stopping containers..."
@@ -289,4 +369,9 @@ switch -Regex ($action) {
     }
     '^(help|--help|-h)$' { Show-Usage }
     default { Err "Unknown command: '$action'. Run '.\run.ps1 help' for usage." }
+}
+
+} finally {
+    # Covers every exit path, so a failed start never leaves the job waiting.
+    Stop-BrowserWatch
 }
