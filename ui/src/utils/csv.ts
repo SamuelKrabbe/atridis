@@ -1,5 +1,9 @@
 import Papa from 'papaparse';
 
+/**
+* Rows keyed by the header line, with `dynamicTyping` on: a numeric column
+* arrives as numbers rather than strings.
+*/
 export function parseCSV<T>(text: string): T[] {
   const result = Papa.parse<T>(text.trim(), {
     header: true,

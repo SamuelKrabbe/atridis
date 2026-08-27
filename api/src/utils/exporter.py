@@ -8,7 +8,10 @@ from src.utils.logger import ExecutionLogger
 
 
 class SolutionExporter:
-    """Writes the CLI's output DataFrames to data/solutions, and prints them to the log."""
+    """Writes the CLI's output DataFrames to data/solutions.
+
+    Also prints them to the run log.
+    """
 
     def __init__(self, logger: ExecutionLogger) -> None:
         self.logger: ExecutionLogger = logger
@@ -48,7 +51,7 @@ class SolutionExporter:
     def export_comparison(
         self, comparison_results: dict[str, pd.DataFrame], prefix: str = "comp"
     ) -> dict[str, Path]:
-        """Writes the two tables from SolutionEvaluator.compare_solutions as CSVs.
+        """Writes SolutionEvaluator.compare_solutions' tables as CSVs.
 
         Returns:
             "global_path" and "professors_path", the two files written.

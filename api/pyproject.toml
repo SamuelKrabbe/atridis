@@ -6,7 +6,10 @@ testpaths = ["tests"]
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP"]
+select = ["E", "F", "I", "UP", "W505"]
+
+[tool.ruff.lint.pycodestyle]
+max-doc-length = 80
 
 [tool.mypy]
 ignore_missing_imports = true

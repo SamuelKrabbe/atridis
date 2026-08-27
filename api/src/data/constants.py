@@ -38,8 +38,8 @@ class Constants:
     PREF_CLASS_NUM: str = "Turma"
     PREF_VALUE: str = "Preferência"
 
-    # Output header text only (SolutionReporter). Reading an externally supplied solution
-    # goes by the SOLUTION_*_IDX positions below
+    # Output header text only (SolutionReporter). Reading an externally
+    # supplied solution goes by the SOLUTION_*_IDX positions below
     SOLUTION_SEM: str = "Semestre"
     SOLUTION_DISC: str = "Disciplina"
     SOLUTION_CLASS_NUM: str = "Turma"
@@ -50,18 +50,20 @@ class Constants:
     WEIGHT_MIN_PREF: int = 2
     WEIGHT_ZERO: int = 0
 
-    # Disciplines that are one course split across the two semesters: R9 caps them per
-    # semester, R10 skips them, and N_p counts them as a single discipline
+    # Disciplines that are one course split across the two semesters: R9 caps
+    # them per semester, R10 skips them, and N_p counts them as one discipline
     PDS_DISC_ALIASES: tuple[str, ...] = ("PDS1", "PDS2")
 
     # --- Raw input column layout (0-indexed position in the source CSV) ---
     #
-    # Drives both the rename in DataLoader and the column-count message in DataValidator,
-    # so the layout reported to the user cannot drift from the one assumed.
+    # Drives both the rename in DataLoader and the column-count message in
+    # DataValidator, so the layout reported to the user cannot drift from the
+    # one assumed.
 
     DISC_COLUMN_LABELS: tuple[str, ...] = (DISC_NAME, DISC_ALIAS, DISC_H)
 
-    # Unused by the solver, but they hold their slots so CLASS_PREASSIGNED stays at 5
+    # Unused by the solver, but they hold their slots so CLASS_PREASSIGNED
+    # stays at 5
     CLASS_DESCRIPTIVE_LABELS: tuple[str, ...] = ("Turno", "Cursos")
     CLASS_COLUMN_LABELS: tuple[str, ...] = (
         CLASS_SEM, CLASS_DISC, CLASS_NUM, *CLASS_DESCRIPTIVE_LABELS, CLASS_PREASSIGNED
@@ -72,7 +74,8 @@ class Constants:
         PREF_PROF, PREF_SEM, PREF_DISC, PREF_CLASS_NUM, PREF_VALUE
     )
 
-    # The active/min-load pair repeats per semester, so this layout is not a fixed tuple
+    # The active/min-load pair repeats per semester, so this layout is not a
+    # fixed tuple
     @staticmethod
     def prof_column_labels(semesters: Sequence[int]) -> list[str]:
         """Expected Professors layout, in CSV order, for the given semesters."""
@@ -86,7 +89,8 @@ class Constants:
             Constants.PROF_MAX_DR,
         ]
 
-    # An uploaded solution is read by position (parse_solution_row), never by header
+    # An uploaded solution is read by position (parse_solution_row), never by
+    # header
     SOLUTION_SEM_IDX: int = 0
     SOLUTION_DISC_IDX: int = 1
     SOLUTION_CLASS_NUM_IDX: int = 2

@@ -9,6 +9,7 @@ from src.data.validator import DataValidator
 
 
 class IDataLoader(Protocol):
+    """The attributes Data reads off a loader."""
     default_max_TO: float
     default_max_DELTA: float
     default_max_DR: int
@@ -81,6 +82,27 @@ class DataLoader:
         default_max_DR: int,
         default_max_PDS: int,
     ) -> "DataLoader":
+        """Builds a loader from a directory of CSVs, matched by filename.
+
+        A sheet is recognised by a keyword anywhere in its filename:
+        "professor", "discipline", "class", "preference", "eligibility" and,
+        optionally, "viable_solution".
+
+        Args:
+            data_dir: Directory holding the sheets.
+            default_max_TO: Annual overload cap for a professor whose own cell
+                is blank.
+            default_max_DELTA: Semester imbalance cap, on the same terms.
+            default_max_DR: Repetitions of one discipline per year, likewise.
+            default_max_PDS: PDS classes allowed per professor per semester.
+
+        Returns:
+            A loader over the parsed frames, already validated.
+
+        Raises:
+            FileNotFoundError: One of the five required sheets is missing.
+            DataValidationError: The sheets failed S1-S7.
+        """
         csv_files: list[Path] = list(data_dir.glob("*.csv"))
 
         def find_file_by_keyword(keyword: str, required: bool = True) -> Path | str:
@@ -126,8 +148,8 @@ class DataLoader:
         self.discs.columns = list(Constants.DISC_COLUMN_LABELS)
         self.profs.columns = Constants.prof_column_labels(self.semesters)
 
-        # The descriptive columns keep the source header: nothing reads them, and it is the
-        # only trace of the original spreadsheet left
+        # The descriptive columns keep the source header: nothing reads them,
+        # and it is the only trace of the original spreadsheet left
         class_columns: list[str] = list(self.classes.columns)
         class_columns[0] = Constants.CLASS_SEM
         class_columns[1] = Constants.CLASS_DISC

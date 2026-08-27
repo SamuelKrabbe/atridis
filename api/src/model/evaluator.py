@@ -29,7 +29,7 @@ class SolutionEvaluator:
         self.last_eval_model: TCCModel | None = None
 
     def evaluate_solution(self, solution: pd.DataFrame) -> dict[str, Any]:
-        """Checks the solution against R1-R10, fixes every x_cp to it, and solves.
+        """Checks the solution against R1-R10, fixes every x_cp, then solves.
 
         Solving a fully fixed model is just constraint propagation, so the
         objective values come from the same expressions the solver optimizes
@@ -43,8 +43,10 @@ class SolutionEvaluator:
             real solve reports.
 
         Raises:
-            DataValidationError: The solution breaks a hard rule, or names
-                something the instance does not define.
+            ModelInfeasibleError: The solution breaks a hard rule, or the fixed
+                assignment leaves the model without a solution.
+            DataValidationError: A row names something the instance does not
+                define, or no professor takes part in the objectives.
         """
         start_time = time.perf_counter()
         self.logger.header("Evaluating External Solution")
@@ -108,8 +110,9 @@ class SolutionEvaluator:
             "solver_total_time": round(solver.wall_time, 2)
         }
 
-        # No lexicographic stages: one fixed-variable solve yields all four values, so every
-        # objective shares its status and its stage value is the final one
+        # No lexicographic stages: one fixed-variable solve yields all four
+        # values, so every objective shares its status and its stage value is
+        # the final one
         for i in range(1, 5):
             metrics[f"max_time_obj_{i}"] = 0.0
             metrics[f"time_obj_{i}"] = 0.0
@@ -164,7 +167,8 @@ class SolutionEvaluator:
                 assert eval_model is not None
                 solver = eval_model.solver
 
-                # W_min/N_max are absent with no valid professors; the objectives still report
+                # W_min/N_max are absent with no valid professors; the
+                # objective values are still reported
                 try:
                     W_min: float | None = round(
                         solver.value(eval_model.W_min) / eval_model.SCALE, 2

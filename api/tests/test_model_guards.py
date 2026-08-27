@@ -1,9 +1,8 @@
-"""
-Tests for the guard on the professors the objectives range over.
+"""Tests for the guard on the professors the objectives range over.
 
-Objectives 1 and 2 act on `valid_profs`. If that list comes out empty the model asks CP-SAT
-for the minimum of an empty set, so the build has to stop first, with a message rather than
-whatever OR-Tools raises.
+Objectives 1 and 2 act on `valid_profs`. If that list comes out empty the model
+asks CP-SAT for the minimum of an empty set, so the build has to stop first,
+with a message rather than whatever OR-Tools raises.
 """
 import pytest
 
@@ -34,8 +33,9 @@ def test_no_professor_with_a_positive_minimum_load_is_reported() -> None:
 
 
 def test_a_positive_load_held_only_by_an_excluded_type_is_reported_too() -> None:
-    """Substitutes are out of the fairness objectives, so a load of theirs leaves the
-    objectives just as empty as no load at all."""
+    """Substitutes are out of the fairness objectives, so a load of theirs
+    leaves the objectives just as empty as no load at all.
+    """
     with pytest.raises(DataValidationError) as excinfo:
         build_model([professor("SUBST1", min_load=(4, 0))])
 

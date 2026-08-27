@@ -1,4 +1,4 @@
-"""Structural and referential checks on the raw sheets (S1-S9)."""
+"""Structural and referential checks on the raw sheets (S1-S7)."""
 import re
 from collections import defaultdict
 from typing import TYPE_CHECKING, Any, cast
@@ -80,13 +80,15 @@ class DataValidator:
                 they make the later matrix checks ambiguous.
         """
 
-        # A duplicate eligibility column comes from a duplicate alias in Disciplines, the row
-        # the user can actually fix, so that runs first and is reported alongside
+        # A duplicate eligibility column comes from a duplicate alias in
+        # Disciplines, the row the user can actually fix, so that runs first
+        # and is reported alongside
         self._validate_alias_uniqueness()
         problems_before_headers: int = len(self.problems)
         self._validate_unique_headers(self.loader.eligibility)
 
-        # Duplicate columns make the later matrix checks ambiguous, so this one stops the run
+        # Duplicate columns make the later matrix checks ambiguous, so this one
+        # stops the run
         if len(self.problems) > problems_before_headers:
             raise DataValidationError(self.problems)
 
@@ -99,6 +101,7 @@ class DataValidator:
             raise DataValidationError(self.problems)
 
     def _validate_unique_headers(self, df: pd.DataFrame) -> None:
+        """Reports (S2) a discipline that owns more than one matrix column."""
         cleaned_headers: pd.Index = df.columns.astype(str).str.replace(r'\.\d+$', '', regex=True)
         dup_mask: np.ndarray = cleaned_headers.duplicated(keep=False)
         if not dup_mask.any():
@@ -125,6 +128,7 @@ class DataValidator:
             ))
 
     def _validate_data_schema(self) -> None:
+        """Reports (S3) empty required cells and (S4) non-numeric ones."""
         def is_empty(val: Any) -> bool:
             if pd.isna(val):
                 return True
@@ -160,7 +164,7 @@ class DataValidator:
                     return False
             return False
 
-        # (sheet, frame, columns that must be filled, integer columns, numeric columns)
+        # (sheet, frame, required columns, integer columns, numeric columns)
         schema_rules: list[tuple[Sheet, pd.DataFrame, list[str], list[str], list[str]]] = [
             (
                 Sheet.PROFESSORS,
@@ -250,6 +254,16 @@ class DataValidator:
             sheet: Sheet,
             row_key_column: str | None = None
             ) -> None:
+        """Reports (S5) rows that repeat a key.
+
+        Args:
+            df: The frame to scan.
+            subset: Columns making up the key.
+            entity_name: Word for a row in the message, e.g. "professor".
+            sheet: Sheet the error targets point at.
+            row_key_column: Column holding the alias the UI addresses the row
+                by. None where a line number is enough.
+        """
         dup_mask: pd.Series = df.duplicated(subset=subset, keep=False)
         if not dup_mask.any():
             return
@@ -350,7 +364,7 @@ class DataValidator:
         line_num: int
         row: pd.Series
 
-        # Classes point at a discipline and, optionally, at a preassigned professor
+        # Classes point at a discipline and maybe a preassigned professor
         for line_num, (_, row) in enumerate(self.loader.classes.iterrows(), start=2):
             class_target: ErrorTarget = ErrorTarget(sheet=Sheet.CLASSES, line=line_num)
             disc_val: Any = row[Constants.CLASS_DISC]
@@ -415,7 +429,8 @@ class DataValidator:
                 ))
                 continue
 
-            # Unmatched here means no class id in Data, which would drop the row unreported
+            # Unmatched here means no class id in Data, which would drop the
+            # row unreported
             pref_semester: int | None = self._as_int(row[Constants.PREF_SEM])
             pref_class_num: int | None = self._as_int(row[Constants.PREF_CLASS_NUM])
             if (
@@ -435,9 +450,16 @@ class DataValidator:
                 ))
 
     def _validate_eligibility_matrix(self) -> None:
+        """Checks the matrix axes and cells.
+
+        Reports duplicate professor rows (S5), aliases neither the Professors
+        nor the Disciplines sheet defines (S6), and cells holding anything but
+        0, 1 or nothing (S7).
+        """
         df: pd.DataFrame = self.loader.eligibility
 
-        # The index is usually unnamed, and duplicates would be reported under 'index'
+        # The index is usually unnamed, and duplicates would be reported under
+        # 'index'
         df_reset: pd.DataFrame = df.rename_axis(Constants.PROF_ALIAS).reset_index()
         index_col: str = str(df_reset.columns[0])
         self._validate_unique_rows(
@@ -451,7 +473,8 @@ class DataValidator:
         valid_profs: set[str] = set(self.loader.profs[Constants.PROF_ALIAS].dropna().astype(str))
         valid_discs: set[str] = set(self.loader.discs[Constants.DISC_ALIAS].dropna().astype(str))
 
-        # The alias column occupies CSV column 1, so the first discipline column is column 2
+        # The alias column occupies CSV column 1, so the first discipline
+        # column is column 2
         column_positions: dict[str, int] = {}
         pos: int
         raw_col: Any
@@ -463,7 +486,8 @@ class DataValidator:
         for pos, prof_row in enumerate(df.index, start=2):
             row_lines.setdefault(str(prof_row), pos)
 
-        # A duplicated axis is already reported above; the set difference would pile on
+        # A duplicated axis is already reported above; the set difference would
+        # pile on
         if df.index.is_unique:
             invalid_profs: set[str] = set(df.index.astype(str)) - valid_profs
             if invalid_profs:
@@ -509,8 +533,8 @@ class DataValidator:
                     ),
                 ))
 
-        # E_pd is used directly as the fallback W_cp weight, so an unnoticed 5 here would
-        # quietly outrank a stated preference
+        # E_pd is used directly as the fallback W_cp weight, so an unnoticed 5
+        # here would quietly outrank a stated preference
         valid_values: set[Any] = {0, 1, 0.0, 1.0, '0', '1'}
 
         col: Any
@@ -536,7 +560,8 @@ class DataValidator:
                             f"'{disc_clean}' holds '{val}'."
                         ),
                         fix="Use 1, 0 or an empty cell.",
-                        # A position is missing only when an axis is already reported broken
+                        # A position is missing only when an axis is
+                        # already reported broken
                         targets=(
                             (ErrorTarget(
                                 sheet=Sheet.ELIGIBILITY,

@@ -360,34 +360,41 @@ TypeScript leans on the type system:
 * [Google TypeScript Style Guide — Comments and Documentation](https://google.github.io/styleguide/tsguide.html#comments-and-documentation)
 * [Index of all Google style guides](https://google.github.io/styleguide/)
 
-**`api/`** — every file opens with a module docstring. The summary sits on the same line as
-the opening `"""`, with a blank line before any body. Comments and docstrings wrap at **80
-columns**, the guide's limit, enforced by ruff's `W505` through `max-doc-length`. Code keeps
-the project's own 100-column limit: `W505` counts only standalone comments and strings, so
-the two limits coexist and no code needs reflowing to satisfy the prose rule. A docstring is required where the
-function is part of the public API, is non-trivial in size, or has non-obvious logic;
-attribute-only `__init__`s and short obvious helpers take none. `Args:` / `Returns:` /
-`Raises:` describe meaning and constraints, never types — `mypy` already checks those, and
-restating them is noise. `Raises:` in particular must match what the function actually
-raises. Classes holding state carry an `Attributes:` section; `Data` is the exception, since
-its parameters are documented at their assignments in `_build_params()` under the thesis
-notation, and duplicating twenty entries in the class docstring would only let the two drift.
+**`api/`** — `src/`, `app.py`, `main.py`, `tests/` and `scripts/`. Every file opens with a
+module docstring. The summary sits on the same line as the opening `"""`, with a blank line
+before any body. §3.8.1 caps that summary at 80 columns; as a house rule we hold every
+comment and docstring line to the same 80, enforced by ruff's `W505` through
+`max-doc-length`. Code keeps the project's own 100-column limit: `W505` counts only
+standalone comments and strings, so the two limits coexist and no code needs reflowing to
+satisfy the prose rule. A docstring is required where the function is part of the public
+API, is non-trivial in size, or has non-obvious logic; attribute-only `__init__`s and short
+obvious helpers take none. `Args:` / `Returns:` / `Raises:` describe meaning and constraints,
+never types — `mypy` already checks those, and restating them is noise. `Raises:` in
+particular must match what the function actually raises. Classes holding state carry an
+`Attributes:` section; `Data` is the exception, since its parameters are documented at their
+assignments in `_build_params()` under the thesis notation, and duplicating twenty entries in
+the class docstring would only let the two drift.
 
 **`ui/`** — no column limit is imposed; the TypeScript guide states none, and comments follow
-the prevailing width of the file. The guide's split is by audience: "Use `/** JSDoc */` comments for documentation,
-i.e. comments a user of the code should read. Use `// line comments` for implementation
-comments, i.e. comments that only concern the implementation of the code itself." On top of
-that we do not put types in JSDoc — no `@param {string}` — since TypeScript already carries
-them and `npm run lint` checks them. A comment that merely repeats the identifier is worse
-than no comment.
+the prevailing width of the file. The guide's split is by audience: "Use `/** JSDoc */`
+comments for documentation, i.e. comments a user of the code should read. Use `// line
+comments` for implementation comments, i.e. comments that only concern the implementation of
+the code itself." On top of that, as house rules, we do not put types in JSDoc — no
+`@param {string}` — since TypeScript already carries them and `npm run lint` checks them, and
+a JSDoc goes on an exported symbol only where a caller needs something the name and signature
+do not already say.
 
 **Both** — inline comments record only what the code cannot say: a decision, a trap, a
-measured constant. Never narrate the line below. Some comments are load-bearing and stay
-whatever their length: the thesis notation markers in `model.py` and `data.py` — `(11)`/`(12)`,
-`R1`–`R10`, `V1`–`V5` — are the map between the monograph and the code; so are the `+2` CSV
-line convention on both sides, why `R2` is enforced structurally, why `R6`–`R8` are absent
-from the checker, the `W_cp` rule order, and the CP-SAT `SCALE` factor.
+measured constant. Never narrate the line below. A comment that merely repeats the identifier
+is worse than no comment. Some comments are load-bearing and stay whatever their length: the
+thesis notation markers in `model.py` and `data.py` — `(11)`/`(12)`, `R1`–`R10`, `V1`–`V5` —
+are the map between the monograph and the code; so are the `+2` CSV line convention on both
+sides, why `R2` is enforced structurally, why `R6`–`R8` are absent from the checker, the
+`W_cp` rule order, and the CP-SAT `SCALE` factor. Where one of those is an aligned table, it
+is re-aligned to fit 80 rather than wrapped across lines. §3.8.2 also asks for licence
+boilerplate in every file; this repo carries none and wants none.
 
-Tests are the exception to all of it. The test names are full sentences and serve as the
-documentation, so test functions carry no docstrings.
+Tests deviate: their names are full sentences and serve as the documentation, so no docstring
+is *added* to a test function. The module docstrings stay, as do the function docstrings
+already there recording why a case matters — both follow the same rules as the rest.
 

@@ -116,8 +116,8 @@ class Data:
             )
         }
 
-        # CSV coordinates for the error targets. The alias column and the header take line
-        # and column 1, so both axes start at 2
+        # CSV coordinates for the error targets. The alias column and the
+        # header take line and column 1, so both axes start at 2
         self._eligibility_rows: dict[str, int] = {
             str(alias): line
             for line, alias in enumerate(loader.eligibility.index, start=2)
@@ -128,7 +128,10 @@ class Data:
         }
 
     def _build_params(self) -> None:
-        """Derives the model parameters. Comments below use the thesis notation."""
+        """Derives the model parameters.
+
+        The comments below use the thesis notation.
+        """
 
         loader: IDataLoader = self._loader
 
@@ -151,7 +154,8 @@ class Data:
             for prof_id, active in loader.profs[f"{Constants.PROF_ACTIVE} {semester}"].items()
         }
 
-        # STL^(min)_ps – minimum semester teaching load of professor p in semester s
+        # STL^(min)_ps – minimum semester teaching load of professor p in
+        # semester s
         self.STL_min_ps: dict[tuple[int, int], int] = {
             (int(cast(Any, prof_id)), semester): int(cast(Any, min_STL))
             for semester in self.semesters
@@ -176,7 +180,8 @@ class Data:
             loader.profs[Constants.PROF_MAX_DELTA].astype(int).to_dict()
         )
 
-        # DR^(max)_p ∈ N – maximum discipline repetition per year allowed for professor p
+        # DR^(max)_p ∈ N – maximum discipline repetition per year allowed for
+        # professor p
         self.DR_max_p: dict[int, int] = (
             loader.profs[Constants.PROF_MAX_DR]
             .astype(int)
@@ -230,14 +235,13 @@ class Data:
             class_id_groups[(disc_name, semester)].append(class_id)
 
         # First rule that applies decides the weight:
-        #   1. p inactive in the class semester            -> 0 (hard gate)
-        #   2. class preassigned                           -> 10 to that p, 0 to everyone else
-        #   3. p stated a preference for this class        -> that preference, at least 2
-        #   4. p preferred a sibling class of the same
-        #      discipline and semester                     -> 2 (already willing to teach it)
-        #   5. otherwise                                   -> E_pd (1 if eligible, else 0)
-        # Weight 0 means "cannot be assigned": TCCModel never creates x_cp for such pairs,
-        # which is how R2 is enforced
+        #   1. p inactive that semester     -> 0 (hard gate)
+        #   2. class preassigned            -> 10 to that p, 0 to the rest
+        #   3. p stated a preference        -> that preference, at least 2
+        #   4. p preferred a sibling class  -> 2 (already willing to teach it)
+        #   5. otherwise                    -> E_pd (1 if eligible, else 0)
+        # Weight 0 means "cannot be assigned": TCCModel never creates x_cp for
+        # such pairs, which is how R2 is enforced
         for prof_id in loader.profs.index:
             for class_id in loader.classes.index:
 
@@ -294,7 +298,7 @@ class Data:
         return ErrorTarget(sheet=Sheet.PROFESSORS, line=self.csv_line(prof_id))
 
     def eligibility_target(self, prof_alias: str, disc_alias: str) -> ErrorTarget | None:
-        """Returns the matrix cell for a pair, or None if either axis is missing."""
+        """Returns the matrix cell, or None if either axis is missing."""
         line: int | None = self._eligibility_rows.get(prof_alias)
         column: int | None = self._eligibility_columns.get(disc_alias)
         if line is None or column is None:
@@ -308,7 +312,7 @@ class Data:
         )
 
     def eligibility_column_target(self, disc_alias: str) -> ErrorTarget | None:
-        """Returns a discipline's eligibility column, pointing at the header line."""
+        """Returns a discipline's column, pointing at the header line."""
         column: int | None = self._eligibility_columns.get(disc_alias)
         if column is None:
             return None
@@ -347,12 +351,13 @@ class Data:
             for class_id in loader.classes.index
         )
 
-        # Neither total is one row's fault, so both point at the sheets to change
+        # Neither total is one row's fault, so both target the sheets to change
         totals_targets: tuple[ErrorTarget, ...] = (
             ErrorTarget(sheet=Sheet.PROFESSORS), ErrorTarget(sheet=Sheet.CLASSES)
         )
 
-        # (V1) total min ATL across all professors can't exceed total contact hours offered
+        # (V1) total min ATL across all professors can't exceed total contact
+        # hours offered
         if total_min_ATL > total_disc_h:
             problems.append(Problem(
                 code=Code.V1,
@@ -365,7 +370,8 @@ class Data:
                 targets=totals_targets,
             ))
 
-        # (V2) total contact hours can't exceed total professor capacity (min ATL + max TO)
+        # (V2) total contact hours can't exceed total professor capacity
+        # (min ATL + max TO)
         total_max_TO: int = sum(self.TO_max_p.values())
         abs_max_TL = total_min_ATL + total_max_TO
         if total_disc_h > abs_max_TL:
@@ -382,10 +388,11 @@ class Data:
                 targets=totals_targets,
             ))
 
-        # (V3) every class needs at least one professor with W_cp > 0. A preassignment to a
-        # professor inactive that semester lands here too (rule 1 zeroes them, rule 2 zeroes
-        # everyone else) and gets its own message, since the generic one points at the
-        # eligibility matrix, where the mistake is not
+        # (V3) every class needs at least one professor with W_cp > 0. A
+        # preassignment to a professor inactive that semester lands here too
+        # (rule 1 zeroes them, rule 2 zeroes everyone else) and gets its own
+        # message, since the generic one points at the eligibility matrix,
+        # where the mistake is not
         for class_id in loader.classes.index:
             if any(
                 self.W_cp.get((class_id, _prof_id), 0) > Constants.WEIGHT_ZERO
@@ -441,7 +448,8 @@ class Data:
             prof_alias = self.id_to_prof[prof_id]
             prof_target: ErrorTarget = self.prof_target(prof_id)
 
-            # (V4) each professor's eligible classes (W_cp > 0) must cover their own ATL_min
+            # (V4) each professor's eligible classes (W_cp > 0) must cover
+            # their own ATL_min
             total_possible_ATL = weighted_H(list(loader.classes.index), prof_id)
             min_ATL: int = self.ATL_min_p[prof_id]
             if min_ATL > total_possible_ATL:
@@ -456,7 +464,8 @@ class Data:
                     targets=(prof_target,),
                 ))
 
-            # (V5) per active semester, STL_min - DELTA_max can't exceed the hours available
+            # (V5) per active semester, STL_min - DELTA_max can't exceed the
+            # hours available
             max_DELTA: int = self.DELTA_max_p[prof_id]
             for semester, class_ids in classes_by_semester.items():
                 if not self.A_ps.get((prof_id, semester), 0):

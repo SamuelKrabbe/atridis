@@ -5,13 +5,17 @@ from src.utils.problems import Code, Problem
 
 
 class TCCModelError(Exception):
-    """Base exception for all TCC Model and Solver errors. Prefixes messages with TAG."""
+    """Base exception for all TCC Model and Solver errors.
+
+    Prefixes messages with TAG.
+    """
     TAG: str = "[ERROR]"
 
     def __init__(self, message: str, problems: Sequence[Problem] = ()) -> None:
         self.tag: str = self.TAG
         self.message: str = message
-        # Empty when no sheet is responsible; app.py then falls back to the message
+        # Empty when no sheet is responsible; app.py then falls back to the
+        # message
         self.problems: tuple[Problem, ...] = tuple(problems)
         super().__init__(f"{self.tag} {message}")
 
@@ -21,7 +25,10 @@ class TCCModelError(Exception):
         return [problem.message for problem in self.problems]
 
 class DataValidationError(TCCModelError):
-    """Raised when the input data fails validation, carrying one Problem per failure."""
+    """Raised when the input data fails validation.
+
+    Carries one Problem per failure.
+    """
     TAG: str = "[DATA ERROR]"
 
     def __init__(self, items: Sequence[Problem | str]) -> None:

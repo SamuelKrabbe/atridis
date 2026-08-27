@@ -1,10 +1,9 @@
-"""
-Tests for V3, the check that every class has at least one professor able to take it.
+"""Tests for V3, the check that every class has a professor able to take it.
 
-A class preassigned to a professor who is inactive that semester is the same failure -- the
-whole W_cp column is zero -- so V3 must report it once, as the preassignment case, and not
-also as the generic "no eligible professor", which sends the user to the eligibility matrix
-where the mistake is not.
+A class preassigned to a professor who is inactive that semester is the same
+failure -- the whole W_cp column is zero -- so V3 must report it once, as the
+preassignment case, and not also as the generic "no eligible professor", which
+sends the user to the eligibility matrix where the mistake is not.
 """
 import pytest
 
@@ -46,7 +45,7 @@ def test_preassignment_to_an_inactive_professor_is_reported_as_such() -> None:
 
 
 def test_the_preassignment_case_points_at_the_class_and_the_professor() -> None:
-    """Either row can hold the mistake: the wrong name, or the wrong active flag."""
+    """Either row can hold the mistake: the wrong name, or the wrong flag."""
     with pytest.raises(DataValidationError) as excinfo:
         build(active=(0, 1), preassigned="A")
 

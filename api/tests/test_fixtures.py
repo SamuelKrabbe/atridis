@@ -1,12 +1,13 @@
-"""
-Fixture-based validation tests.
+"""Fixture-based validation tests.
 
-Each directory under data/tests/ is a full input dataset. The directory name prefix
-encodes the expectation:
-  - "invalid_*" / "malformed_*": must fail loading/building with a DataValidationError
-    or other TCCModelError (V1-V5 structural/logical validation).
-  - "infeasible_*": passes V1-V5 on purpose -- the violation (a hard R3/R4/R5/R9/R10
-    bound) is only provable by CP-SAT itself, so solve() must run before it raises.
+Each directory under data/tests/ is a full input dataset. The directory name
+prefix encodes the expectation:
+  - "invalid_*" / "malformed_*": must fail loading/building with a
+    DataValidationError or other TCCModelError (V1-V5 structural/logical
+    validation).
+  - "infeasible_*": passes V1-V5 on purpose -- the violation (a hard
+    R3/R4/R5/R9/R10 bound) is only provable by CP-SAT itself, so solve() must
+    run before it raises.
   - anything else: must load, build, and (implicitly) be usable without error.
 """
 from pathlib import Path

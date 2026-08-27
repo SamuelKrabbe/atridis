@@ -1,9 +1,8 @@
-"""
-Unit tests for the Problem value object.
+"""Unit tests for the Problem value object.
 
-The message is derived from the structured fields rather than written beside them, so these
-tests pin the derivation: a change to the prose that forgets the target, or a target that
-never reaches the prose, fails here.
+The message is derived from the structured fields rather than written beside
+them, so these tests pin the derivation: a change to the prose that forgets the
+target, or a target that never reaches the prose, fails here.
 """
 import pytest
 
@@ -20,7 +19,7 @@ def test_input_codes_and_audit_codes_are_separated() -> None:
 
 
 def test_an_input_problem_without_a_fix_is_rejected() -> None:
-    """An S/V error describes data the user can edit, so it must name the edit."""
+    """An S/V error describes data the user edits, so it must name the edit."""
     with pytest.raises(ValueError, match="must name a fix"):
         Problem(code=Code.S3, problem="Column 'Nome' has no value.")
 
@@ -38,7 +37,7 @@ def test_a_problem_without_a_statement_is_rejected() -> None:
 
 
 def test_an_eligibility_column_target_must_carry_the_discipline_alias() -> None:
-    """The UI grid is keyed by alias; the column index only labels the button."""
+    """The UI grid is keyed by alias; the index only labels the button."""
     with pytest.raises(ValueError, match="col_key"):
         ErrorTarget(sheet=Sheet.ELIGIBILITY, line=4, column=7, row_key="A")
 
@@ -181,7 +180,7 @@ def test_sheets_keep_the_order_they_were_given() -> None:
 
 
 def test_the_sheet_values_are_the_ui_tab_ids() -> None:
-    """The UI routes a jump by this value, so it is a contract, not a display name."""
+    """The UI routes a jump by this value, so it is a contract, not a label."""
     assert Sheet.PROFESSORS == "professors"
     assert Sheet.ELIGIBILITY == "eligibility"
 
@@ -204,8 +203,8 @@ def test_a_validation_error_still_accepts_a_bare_string() -> None:
 
     assert error.problems[0].code is Code.GEN
     assert error.problems[0].targets == ()
-    # Wrapped, not passed through: a message without a code would be the one exception to
-    # the format this type exists to enforce
+    # Wrapped, not passed through: a message without a code would be the one
+    # exception to the format this type exists to enforce
     assert error.errors == ["[GEN] Row 4 unrecognized mapping: 'DZ'"]
 
 

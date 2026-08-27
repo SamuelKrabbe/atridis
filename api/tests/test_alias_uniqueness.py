@@ -1,10 +1,10 @@
-"""
-Regression tests for the order of the alias checks in DataValidator.validate().
+"""Regression tests for the order of DataValidator's alias checks.
 
-The UI does not upload the eligibility CSV the user imported, it regenerates it with one
-column per Disciplines row. Two rows sharing an alias therefore produce two identical
-columns, and the duplicate-header check used to raise on its own -- pointing the user at a
-file they cannot edit, and never naming the Disciplines row responsible for it.
+The UI does not upload the eligibility CSV the user imported, it regenerates it
+with one column per Disciplines row. Two rows sharing an alias therefore
+produce two identical columns, and the duplicate-header check used to raise on
+its own -- pointing the user at a file they cannot edit, and never naming the
+Disciplines row responsible for it.
 """
 import pandas as pd
 import pytest
@@ -33,8 +33,9 @@ def test_duplicate_discipline_alias_names_the_disciplines_row() -> None:
 
 
 def test_duplicate_professor_alias_does_not_stop_the_report() -> None:
-    """A duplicate professor alias only duplicates an eligibility *row*, so it must join the
-    report rather than trigger the duplicate-column raise."""
+    """A duplicate professor alias only duplicates an eligibility *row*, so it
+    must join the report rather than trigger the duplicate-column raise.
+    """
     with pytest.raises(DataValidationError) as excinfo:
         make_data(
             profs=[professor("A"), professor("A")],
@@ -52,8 +53,10 @@ def test_duplicate_professor_alias_does_not_stop_the_report() -> None:
 
 
 def test_duplicate_alias_without_a_duplicate_column_reports_everything() -> None:
-    """The CLI path reads the eligibility CSV as written, so a duplicate Disciplines alias
-    can reach validate() with a well-formed matrix. The rest of the report must survive."""
+    """The CLI path reads the eligibility CSV as written, so a duplicate
+    Disciplines alias can reach validate() with a well-formed matrix. The rest
+    of the report must survive.
+    """
     profs: pd.DataFrame = pd.DataFrame(
         [professor("A")], columns=pd.Index(range(5 + 2 * len(SEMESTERS)))
     )

@@ -1,5 +1,6 @@
 import type { Content } from '@/types/solver';
 
+/** Splits on every comma, with none of the quoting rules utils/csv.ts honours. */
 export function parseCSV(csv: string): Record<string, string>[] {
   const lines = csv.split('\n').filter(l => l.length > 0);
   if (lines.length === 0) return [];
@@ -39,6 +40,7 @@ export function timestamp(): string {
   return `${now.getFullYear()}_${pad(now.getMonth() + 1)}_${pad(now.getDate())}_${pad(now.getHours())}_${pad(now.getMinutes())}_${pad(now.getSeconds())}`;
 }
 
+/** Prepends a BOM, which is what makes Excel open the file as UTF-8. */
 export function downloadText(content: string, filename: string, mime: string) {
   const blob = new Blob(['\uFEFF' + content], { type: mime });
   const url = URL.createObjectURL(blob);

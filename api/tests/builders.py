@@ -1,8 +1,8 @@
-"""
-Builders for the small in-memory instances the unit tests run on.
+"""Builders for the small in-memory instances the unit tests run on.
 
-Column names are irrelevant (DataLoader renames by position), but the count and order must
-match Constants. Defaults are set so V1-V5 pass without the caller thinking about them.
+Column names are irrelevant (DataLoader renames by position), but the count and
+order must match Constants. Defaults are set so V1-V5 pass without the caller
+thinking about them.
 """
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
@@ -24,7 +24,11 @@ def professor(
     max_DELTA: Any = 8,
     max_DR: Any = 2,
 ) -> list[Any]:
-    """Nome, Abreviação, Ativo <s>*, CH mínima <s>*, CH excedente, Desbalanceamento, Repetição."""
+    """One Professors row, in CSV order.
+
+    Nome, Abreviação, Ativo <s>*, CH mínima <s>*, CH excedente,
+    Desbalanceamento, Repetição.
+    """
     return [
         f"Professor {alias}", alias,
         active[0], active[1],
@@ -64,8 +68,12 @@ def make_data(
     max_DR: int = 2,
     max_PDS: int = 2,
 ) -> Data:
-    """`eligibility` maps a professor alias to the disciplines they may teach. The matrix is
-    filled out for every professor and discipline, so an omitted one teaches nothing."""
+    """Builds a Data over frames assembled in memory.
+
+    `eligibility` maps a professor alias to the disciplines they may teach. The
+    matrix is filled out for every professor and discipline, so an omitted one
+    teaches nothing.
+    """
     prof_aliases: list[str] = [str(row[1]) for row in profs]
     disc_aliases: list[str] = [str(row[1]) for row in discs]
     eligibility = eligibility or {}
@@ -81,7 +89,8 @@ def make_data(
     )
 
     def frame(rows: Iterable[Sequence[Any]], width: int) -> pd.DataFrame:
-        # Width is explicit because validate_structure() counts columns on empty sheets too
+        # Width is explicit because validate_structure() counts columns on
+        # empty sheets too
         return pd.DataFrame(list(rows), columns=pd.Index(range(width)))
 
     loader = DataLoader(

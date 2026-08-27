@@ -1,8 +1,8 @@
-"""
-Regression tests for the referential check on Preferences.
+"""Regression tests for the referential check on Preferences.
 
-A preference for a class that is not offered used to be dropped without a word, leaving the
-pair on the bare eligibility weight while the run still reported OPTIMAL.
+A preference for a class that is not offered used to be dropped without a word,
+leaving the pair on the bare eligibility weight while the run still reported
+OPTIMAL.
 """
 import pytest
 
@@ -42,7 +42,10 @@ def test_preference_for_an_unknown_class_number_is_rejected() -> None:
 
 
 def test_preference_for_the_wrong_semester_is_rejected() -> None:
-    """The discipline and the turma number both exist -- just not together in semester 2."""
+    """The discipline and the turma number both exist.
+
+    Just not together, in semester 2.
+    """
     with pytest.raises(DataValidationError) as excinfo:
         build([preference("A", "DA", semester=2, number=1, value=7)])
 

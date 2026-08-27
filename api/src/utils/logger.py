@@ -16,7 +16,7 @@ class ExecutionLogger:
         self._lines: list[str] = []
 
     def start(self) -> None:
-        """Resets the elapsed-time origin and discards any previous run's lines."""
+        """Resets the elapsed-time origin and discards the previous lines."""
         self._start_time = time.perf_counter()
         self._lines = []
 

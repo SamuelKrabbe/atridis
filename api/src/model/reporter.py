@@ -52,7 +52,7 @@ class SolutionReporter:
         }
 
     def get_assignments_df(self) -> pd.DataFrame:
-        """Returns one row per class, sorted by semester, discipline and turma."""
+        """Returns one row per class, sorted by semester, discipline, number."""
         data: Data = self.model.data
         solver: CpSolver = self.model.solver
         results: list[dict[str, Any]] = []
@@ -105,9 +105,10 @@ class SolutionReporter:
         return pd.DataFrame(report_data)
 
     def get_global_result_metrics_df(self) -> pd.DataFrame:
-        """Returns the objective values, per-stage statuses and loosen factors."""
+        """Returns the objective values, stage statuses and loosen factors."""
         solver: CpSolver = self.model.solver
-        # Missing on an instance with no valid professors; blank them rather than fail
+        # Missing on an instance with no valid professors; blank them rather
+        # than fail
         try:
             min_weight: float | None = solver.value(self.model.W_min) / self.model.SCALE
             max_discs: int | None = solver.value(self.model.N_max)
@@ -137,7 +138,8 @@ class SolutionReporter:
             names.append(f"Status obj {key} ({label})")
             values.append(metrics.get(f"status_obj_{key}"))
 
-        # Reported beside the final value: the gap is what the loosen factors bought
+        # Reported beside the final value: the gap is what the loosen factors
+        # bought
         for key, label in labels.items():
             names.append(f"Optimum value obj {key} ({label})")
             values.append(metrics.get(f"stage_result_obj_{key}"))
@@ -149,7 +151,7 @@ class SolutionReporter:
         return pd.DataFrame({"Metric": names, "Value": values})
 
     def get_profs_results_df(self) -> pd.DataFrame:
-        """Returns one row per professor: their bounds beside what they were given."""
+        """Returns one row per professor: bounds beside what they were given."""
         data: Data = self.model.data
         solver: CpSolver = self.model.solver
         results: list[dict[str, Any]] = []

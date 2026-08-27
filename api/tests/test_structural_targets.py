@@ -1,8 +1,8 @@
-"""
-Tests for the targets DataValidator attaches to its problems.
+"""Tests for the targets DataValidator attaches to its problems.
 
-The frontend turns a target into a jump button, so a wrong sheet, line or column sends the
-user to the wrong place -- a failure no assertion on the prose would catch.
+The frontend turns a target into a jump button, so a wrong sheet, line or
+column sends the user to the wrong place -- a failure no assertion on the prose
+would catch.
 """
 import pandas as pd
 import pytest
@@ -21,8 +21,10 @@ def load(
     eligibility: pd.DataFrame,
     prefs: list[list[object]] | None = None,
 ) -> None:
-    """Builds a loader from frames written out by hand, for the malformed input make_data
-    cannot express."""
+    """Builds a loader from frames written out by hand.
+
+    For the malformed input make_data cannot express.
+    """
     DataLoader(
         default_max_TO=100,
         default_max_DELTA=8,
@@ -94,7 +96,8 @@ def test_a_non_binary_eligibility_cell_points_at_the_cell() -> None:
 
     problem: Problem = only(excinfo.value.problems, Code.S7)
 
-    # 'B' is the second row (CSV line 3) and 'DB' the second column, after the alias column
+    # 'B' is the second row (CSV line 3) and 'DB' the second column, after the
+    # alias column
     assert problem.targets == (
         ErrorTarget(
             sheet=Sheet.ELIGIBILITY, line=3, column=3, row_key="B", col_key="DB"

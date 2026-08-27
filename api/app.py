@@ -80,8 +80,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 422 for input the user must fix, 409 for a solver in a bad state, 408 for a timeout.
-# Anything else is logged and returned as a bare 500, so internals never reach the client
+# 422 for input the user must fix, 409 for a solver in a bad state, 408 for a
+# timeout. Anything else is logged and returned as a bare 500, so internals
+# never reach the client
 def problem_payload(problem: Problem) -> dict[str, Any]:
     """Serializes one problem. `message` travels along, pre-assembled."""
     return {
@@ -135,7 +136,8 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     return JSONResponse(status_code=500, content={"detail": "Internal server error."})
 
 
-# Solver entry points, run off the event loop: CP-SAT blocks, so it must not hold it
+# Solver entry points, run off the event loop: CP-SAT blocks, so it must not
+# hold it
 
 def solve_model_thread(
     data: Data,
@@ -176,7 +178,7 @@ def compare_solutions_thread(
     logger: ExecutionLogger,
     solutions_dict: dict[str, pd.DataFrame],
 ) -> dict[str, pd.DataFrame]:
-    """Runs the multi-solution benchmarking pipeline in a separate thread."""
+    """Benchmarks the uploaded solutions, returning the comparison tables."""
     evaluator: SolutionEvaluator = SolutionEvaluator(data, logger)
     return evaluator.compare_solutions(solutions_dict)
 
@@ -249,7 +251,8 @@ def run_solver_job(
             "status": "FAILED",
             "data": None,
             "error": str(exc),
-            # The infeasibility core names professors, so a failed solve carries jump targets
+            # The infeasibility core names professors, so a failed solve
+            # carries jump targets
             "problems": [problem_payload(problem) for problem in exc.problems],
         }
         redis_client.setex(key, JOB_TTL_SECONDS, json.dumps(payload))

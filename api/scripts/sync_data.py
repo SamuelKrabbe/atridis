@@ -1,3 +1,9 @@
+"""Interactive export of the Drive spreadsheets into api/data.
+
+Run as `python -m scripts.sync_data` from api/. It lists the allowed Drive
+folders, takes a folder or a single spreadsheet, and writes every worksheet in
+it as a CSV. Drive is only ever read; nothing is written back.
+"""
 import csv
 import re
 import sys
@@ -17,7 +23,7 @@ T = TypeVar("T")
 
 
 def safe_name(name: str) -> str:
-    """Sanitize a name for safe use as a file/dir component."""
+    """Sanitizes a name for use as a file or directory component."""
     cleaned = _INVALID_CHARS.sub("_", name).strip(" .")
     return cleaned or "unnamed"
 
@@ -29,6 +35,24 @@ def with_retry(
     delay: float = 2.0,
     label: str = "operation",
 ) -> T:
+    """Calls func, retrying on any exception.
+
+    Everything it wraps is a Google API request, which can fail transiently;
+    the wait grows with each attempt.
+
+    Args:
+        func: The call to make, already bound to its arguments.
+        retries: Attempts in total, not extra attempts after the first.
+        delay: Seconds to wait after the first failure, multiplied by the
+            attempt number for the later ones.
+        label: Name of the operation, shown in the retry warning.
+
+    Returns:
+        Whatever func returned.
+
+    Raises:
+        Exception: Whatever func raised on the last attempt.
+    """
     last_exc: Exception | None = None
     for attempt in range(1, retries + 1):
         try:
@@ -44,6 +68,13 @@ def with_retry(
 
 
 def write_csv_atomic(file_path: Path, values: list[list[str]]) -> None:
+    """Writes a rectangular CSV, replacing the target in a single step.
+
+    The rows are built beside the target and renamed over it, so an interrupted
+    run leaves either the old file or the new one, never half a sheet for the
+    loader to read. Short rows are padded to the widest one, since a worksheet
+    row stops at its last filled cell.
+    """
     tmp_path = file_path.with_suffix(file_path.suffix + ".tmp")
     num_cols: int = max((len(row) for row in values), default=0)
 
@@ -60,6 +91,16 @@ def sync_spreadsheet(
     folder: GoogleFolder,
     spreadsheet: GoogleSpreadsheet,
 ) -> None:
+    """Writes every worksheet of one spreadsheet as a CSV under data/.
+
+    A worksheet of the "raw" folder lands flat in data/raw as
+    "<spreadsheet> - <sheet>.csv", which is the shape DataLoader.from_csvs
+    globs and matches by keyword. Any other folder gets one directory per
+    spreadsheet, the layout the fixtures in data/tests use.
+
+    Failures are printed and skipped rather than raised: one unreadable sheet
+    must not abandon the rest of the export.
+    """
     print(f"  -> Synchronizing spreadsheet: '{spreadsheet.name}'...")
 
     try:
@@ -115,6 +156,7 @@ def sync_folder(
     sheets: GoogleSheetsClient,
     folder: GoogleFolder,
 ) -> None:
+    """Writes every spreadsheet of one Drive folder, skipping what fails."""
     print(f"\nAccessing target folder: '{folder.name}'...")
 
     try:
@@ -145,6 +187,16 @@ def prompt_selection(
     entity_name: str,
     allow_all: bool = True,
 ) -> int | None:
+    """Asks for one of the items, repeating until the answer is valid.
+
+    Args:
+        items: Labels to list, numbered from 1.
+        entity_name: What is being chosen, shown in the header and the prompt.
+        allow_all: Offers option 0, standing for every item.
+
+    Returns:
+        The 1-based index chosen, 0 for "all", or None if the user quit.
+    """
     while True:
         print_header(f"SELECT {entity_name.upper()}")
 
@@ -177,6 +229,7 @@ def handle_spreadsheet_menu(
     sheets: GoogleSheetsClient,
     folder: GoogleFolder,
 ) -> None:
+    """Asks which spreadsheet of a folder to sync, then syncs it."""
     try:
         spreadsheets: list[GoogleSpreadsheet] = with_retry(
             lambda: drive.list_spreadsheets(folder),
@@ -204,6 +257,11 @@ def handle_spreadsheet_menu(
 
 
 def main() -> None:
+    """Runs the folder menu until the user leaves it.
+
+    Ctrl-C and end of input exit with status 0: interrupting an export is a
+    normal way to end the session, not a failure.
+    """
     try:
         print("Initializing connection to Google Drive and Sheets APIs...")
         drive: GoogleDriveClient = GoogleDriveClient()

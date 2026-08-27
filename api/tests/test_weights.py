@@ -1,8 +1,7 @@
-"""
-Unit tests for W_cp, the assignment-weight matrix built in Data._build_params.
+"""Unit tests for W_cp, the weight matrix built in Data._build_params.
 
-A wrong weight never fails loudly, it just produces a different "optimal" solution, so each
-rung of the ladder gets its own test.
+A wrong weight never fails loudly, it just produces a different "optimal"
+solution, so each rung of the ladder gets its own test.
 """
 import pytest
 
@@ -20,7 +19,9 @@ def weight(data: Data, disc_alias: str, prof_alias: str, *, semester: int = 1,
 
 
 def test_inactive_professor_gets_zero_even_when_eligible_and_preferring() -> None:
-    """The activity gate is the first rung: it outranks both a preference and eligibility."""
+    """The activity gate is the first rung: it outranks preference and
+    eligibility alike.
+    """
     data: Data = make_data(
         profs=[professor("A", active=(0, 1)), professor("B")],
         discs=[discipline("DA")],
@@ -64,7 +65,8 @@ def test_preassignment_outranks_another_professors_preference() -> None:
         (10, 10),
         (5, 5),
         (2, 2),
-        # Below WEIGHT_MIN_PREF it would rank under the nudge given to someone who never asked
+        # Below WEIGHT_MIN_PREF it would rank under the nudge given to
+        # someone who never asked
         (1, Constants.WEIGHT_MIN_PREF),
     ],
 )
@@ -81,8 +83,9 @@ def test_stated_preference_is_used_and_floored(stated: int, expected: int) -> No
 
 
 def test_preference_applies_even_when_the_professor_is_not_eligible() -> None:
-    """The ladder never reaches E_pd once a preference exists, so asking for a class can get a
-    professor a discipline they were never marked eligible for."""
+    """The ladder never reaches E_pd once a preference exists, so asking for a
+    class can get a professor a discipline they were never marked eligible for.
+    """
     data: Data = make_data(
         profs=[professor("A"), professor("B")],
         discs=[discipline("DA")],
@@ -95,7 +98,9 @@ def test_preference_applies_even_when_the_professor_is_not_eligible() -> None:
 
 
 def test_sibling_class_of_same_discipline_and_semester_gets_the_nudge() -> None:
-    """Preferring turma 1 signals willingness to teach the discipline, so turma 2 is opened."""
+    """Preferring turma 1 signals willingness to teach the discipline, so
+    turma 2 is opened.
+    """
     data: Data = make_data(
         profs=[professor("A"), professor("B")],
         discs=[discipline("DA")],

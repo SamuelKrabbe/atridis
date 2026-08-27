@@ -24,17 +24,20 @@ SHEET_LABELS: dict[Sheet, str] = {
 }
 
 class Family(Enum):
-    """INPUT: data the user can edit, so each names the edit. AUDIT: a finding about a
-    finished solution, where no single edit would fix it."""
+    """What a code is about.
+
+    INPUT: data the user can edit, so each names the edit. AUDIT: a finding
+    about a finished solution, where no single edit would fix it.
+    """
     INPUT = auto()
     AUDIT = auto()
 
 class Code(StrEnum):
     """Rule ids, stable across releases and quoted in the README.
 
-    S1-S9  the input sheets           A1-A3  an unreadable or unscorable solution
-    V1-V5  the derived parameters     PRE    a solution contradicting a preassignment
-    R*     a hard bound R1-R10        GEN    a failure with no rule behind it
+    S1-S9  the input sheets         A1-A3  an unreadable or unscorable solution
+    V1-V5  the derived parameters   PRE    a solution breaking a preassignment
+    R*     a hard bound R1-R10      GEN    a failure with no rule behind it
     """
     S1 = "S1"
     S2 = "S2"
@@ -140,7 +143,10 @@ def _group_by_sheet(targets: tuple[ErrorTarget, ...]) -> dict[Sheet, list[ErrorT
     return grouped
 
 def _describe_lines(targets: list[ErrorTarget]) -> str:
-    """The line and column part of one sheet's clause. Empty when no target names a row."""
+    """The line and column part of one sheet's clause.
+
+    Empty when no target names a row.
+    """
     by_line: dict[int, list[int]] = {}
     for target in targets:
         if target.line is None:

@@ -1,8 +1,7 @@
-"""
-Unit tests for SolutionChecker, which recomputes R1-R10 over a finished assignment.
+"""Unit tests for SolutionChecker, which recomputes R1-R10 on an assignment.
 
-A rule it misses means the comparison tables benchmark an illegal solution. Each test breaks
-one rule and asserts on that rule's code.
+A rule it misses means the comparison tables benchmark an illegal solution.
+Each test breaks one rule and asserts on that rule's code.
 """
 from collections.abc import Iterable, Sequence
 from typing import Any
@@ -16,7 +15,10 @@ from tests.builders import discipline, klass, make_data, professor
 
 
 def solution(rows: Iterable[Sequence[Any]]) -> pd.DataFrame:
-    """Semestre, Disciplina, Turma, Professor atribuído. Read by position, as uploads are."""
+    """Semestre, Disciplina, Turma, Professor atribuído.
+
+    Read by position, as uploads are.
+    """
     return pd.DataFrame(list(rows), columns=pd.Index(range(4)))
 
 
@@ -81,7 +83,8 @@ def test_ineligible_pair_is_R2() -> None:
     problems: list[Problem] = check(data, [(1, "DA", 1, "A")])
     r2: Problem = next(p for p in problems if p.code is Code.R2)
 
-    # The missing tick is in the matrix, so R2 points at the class and at that cell
+    # The missing tick is in the matrix, so R2 points at the class and at
+    # that cell
     assert [t.sheet for t in r2.targets] == [Sheet.CLASSES, Sheet.ELIGIBILITY]
     assert (r2.targets[1].row_key, r2.targets[1].col_key) == ("A", "DA")
 
@@ -149,7 +152,9 @@ def test_repeating_a_discipline_beyond_the_cap_is_R10() -> None:
 
 
 def test_PDS_disciplines_are_exempt_from_R10() -> None:
-    """R9 already caps them per semester; counting them again per year would charge twice."""
+    """R9 already caps them per semester; counting them again per year would
+    charge twice.
+    """
     data: Data = make_data(
         profs=[professor("A", max_DR=1), professor("B")],
         discs=[discipline("PDS1")],
