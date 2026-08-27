@@ -8,6 +8,7 @@ import { useData } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
+import { toaster } from '@/components/ui/toaster-instance';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { describeException, readApiError, type ApiFailure } from '@/utils/apiError';
 import { ProblemBanner } from '@/components/ProblemBanner';
@@ -120,6 +121,20 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
       setResult(null);
       setError(null);
       setValidationErrors(null);
+
+      // Said here rather than from the effect that starts the run: a toast
+      // raised during the commit phase makes React flush mid-render
+      if (dataIncomplete) {
+        toaster.create({
+          title: "Input data missing",
+          description: "Evaluation scores the solution against the base data (professors, "
+            + "disciplines, classes, eligibility), which is not loaded yet. Load it and the "
+            + "evaluation starts on its own.",
+          type: "warning",
+          duration: 7000,
+          closable: true,
+        });
+      }
     }
     // Reset so re-picking the file that was just removed still fires a change event
     input.value = '';
@@ -188,7 +203,10 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
   });
 
   // Picking a file is the whole gesture — there is no Evaluate button. A file
-  // picked while the base data is still missing waits here until it arrives.
+  // picked while the base data is still missing waits for it, but only while
+  // this page stays mounted: App.tsx renders one page at a time, so leaving to
+  // fix the data on another tab drops the pick and the file must be chosen
+  // again. The card says so rather than looking idle for no reason.
   useEffect(() => {
     if (!solutionFile || dataIncomplete) return;
     const key = fileIdentity(solutionFile);
@@ -241,6 +259,11 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
                   <Spinner size="sm" />
                   <Text fontSize="sm">Evaluating…</Text>
                 </HStack>
+              )}
+              {!loading && dataIncomplete && (
+                <Text fontSize="sm" color="orange.600">
+                  Waiting on the input data
+                </Text>
               )}
               <Button size="sm" variant="ghost" colorPalette="red" onClick={clearFile} disabled={loading}>
                 <Trash2 size={16} />
