@@ -224,6 +224,14 @@ function Inner(): JSX.Element {
               </Box>
             );
           })}
+
+          <VStack align="start" gap={0} mt="auto" pt={6} px={2}>
+            <Text fontSize="10px" fontFamily="mono" textTransform="uppercase" letterSpacing="widest" color="fg.subtle">
+              Developed by
+            </Text>
+            <Text fontSize="xs" color="fg.muted">Samuel Krabbe</Text>
+            <Text fontSize="xs" color="fg.muted">Nahri Moreano</Text>
+          </VStack>
         </Box>
 
         <Box overflowY="auto" minH={0} bg="bg.panel">
