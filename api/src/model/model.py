@@ -37,8 +37,8 @@ class TCCModel:
       3. min sum(N_p)  global fragmentation
       4. min N_max     fragmentation balance
 
-    Each stage fixes its own optimum as a constraint (with a tolerance) before
-    the next one runs, so a lower-priority objective cannot undo a
+    Each stage fixes its own best value as a constraint (with a tolerance)
+    before the next one runs, so a lower-priority objective cannot undo a
     higher-priority one.
 
     Attributes:
@@ -102,15 +102,15 @@ class TCCModel:
     ) -> None:
         """Runs the 4 objectives in priority order, each on a time slice.
 
-        Each stage's optimum becomes a constraint on the next ones, relaxed by
-        the loosen factors: a strict lock often leaves the lower-priority
-        objectives no room at all, so the caller trades a little satisfaction
-        for balance.
+        Each stage's best value becomes a constraint on the next ones,
+        relaxed by the loosen factors: a strict lock often leaves the
+        lower-priority objectives no room at all, so the caller trades a little
+        satisfaction for balance.
 
         Args:
             solver_max_time: Total budget in seconds, split across the stages.
             solver_debug_mode: Enables CP-SAT's own search log.
-            loosen_obj1: Fraction of objective 1's optimum later stages must
+            loosen_obj1: Fraction of objective 1's best value later stages must
                 still reach, e.g. 0.99.
             loosen_obj2: The same for objective 2, which also maximizes.
             loosen_obj3: Absolute slack on objective 3, in disciplines, since
@@ -274,7 +274,7 @@ class TCCModel:
             self.logger.log(
                 f"Objective {key} ({objective['label']}): "
                 f"status={self.stage_statuses[key]}, "
-                f"stage optimum={self.metrics[f'stage_result_obj_{key}']}, "
+                f"stage best={self.metrics[f'stage_result_obj_{key}']}, "
                 f"final={self.metrics[f'result_obj_{key}']}"
             )
         self.logger.log(f"Solver total time    : {self.solver_total_time:.2f}s")

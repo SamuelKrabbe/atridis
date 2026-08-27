@@ -141,7 +141,7 @@ class SolutionReporter:
         # Reported beside the final value: the gap is what the loosen factors
         # bought
         for key, label in labels.items():
-            names.append(f"Optimum value obj {key} ({label})")
+            names.append(f"Best value obj {key} ({label})")
             values.append(metrics.get(f"stage_result_obj_{key}"))
 
         for key, label in labels.items():

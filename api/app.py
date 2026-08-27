@@ -204,7 +204,7 @@ def run_solver_job(
         data: The validated instance to solve.
         solver_max_time: Total budget in seconds.
         solver_debug_mode: Enables CP-SAT's own search log.
-        loosen_obj1: Fraction of objective 1's optimum later stages must reach.
+        loosen_obj1: Share of objective 1's best value later stages must reach.
         loosen_obj2: The same for objective 2.
         loosen_obj3: Absolute slack on objective 3, in disciplines.
     """

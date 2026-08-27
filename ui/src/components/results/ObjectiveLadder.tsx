@@ -7,7 +7,7 @@ import { parseCSV, toCSVString } from '@/utils/solverResult';
 type Sense = 'max' | 'min';
 
 // `budget` names the metric carrying the loosen factor: 'percent' is a share of the stage
-// optimum, 'absolute' is raw objective units. Objective 4 is never loosened — nothing follows
+// best value, 'absolute' is raw objective units. Objective 4 is never loosened — nothing follows
 const OBJECTIVES: {
   key: string;
   label: string;
@@ -34,20 +34,20 @@ interface Stage {
   label: string;
   sense: Sense;
   status: string | null;
-  optimum: number | null;
+  best: number | null;
   final: number | null;
-  optimumText: string;
+  bestText: string;
   finalText: string;
   /**
-   * Signed distance from the stage optimum, in "worse" terms. Negative is possible: a stage
+   * Signed distance from the stage best value, in "worse" terms. Negative is possible: a stage
    * that timed out before proving optimality can be beaten by a later one.
    */
   deviation: number | null;
-  /** Drift as a share of the stage optimum, in percent. */
+  /** Drift as a share of the stage best value, in percent. */
   deviationPercent: number | null;
   /** How far the loosen factor allowed this stage to deviate, in the objective's own units. */
   allowance: number | null;
-  /** The same allowance as a share of the stage optimum, in percent. */
+  /** The same allowance as a share of the stage best value, in percent. */
   allowancePercent: number | null;
   budgetIsPercent: boolean;
 }
@@ -68,14 +68,14 @@ function buildStages(
   statuses: Record<string, string>,
 ): Stage[] {
   return OBJECTIVES.map(({ key, label, sense, budget }) => {
-    const optimum = num(metrics[`Optimum value obj ${key} (${label})`]);
+    const best = num(metrics[`Best value obj ${key} (${label})`]);
     const final = num(metrics[`Final value obj ${key} (${label})`]);
-    const scale = optimum === null || optimum === 0 ? null : Math.abs(optimum);
+    const scale = best === null || best === 0 ? null : Math.abs(best);
 
     const deviation =
-      optimum === null || final === null
+      best === null || final === null
         ? null
-        : sense === 'max' ? optimum - final : final - optimum;
+        : sense === 'max' ? best - final : final - best;
 
     const factor = budget === null ? null : num(metrics[budget.metric]);
     const allowance =
@@ -88,9 +88,9 @@ function buildStages(
       label,
       sense,
       status: statuses[key] ?? null,
-      optimum,
+      best,
       final,
-      optimumText: fmt(optimum),
+      bestText: fmt(best),
       finalText: fmt(final),
       deviation,
       deviationPercent: deviation === null || scale === null ? null : (deviation / scale) * 100,
@@ -185,7 +185,7 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
   rows.forEach(row => { metrics[row['Metric']] = row['Value']; });
 
   const stages = buildStages(metrics, statuses);
-  if (stages.every(s => s.optimum === null && s.final === null && s.status === null)) return null;
+  if (stages.every(s => s.best === null && s.final === null && s.status === null)) return null;
 
   const proved = stages.filter(s => s.status === 'OPTIMAL').length;
 
@@ -211,7 +211,7 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
                 Status
               </Table.ColumnHeader>
               <Table.ColumnHeader w="150px" fontSize="xs" textTransform="uppercase" letterSpacing="wider" color="fg.muted" textAlign="end">
-                Optimum value
+                Best value
               </Table.ColumnHeader>
               <Table.ColumnHeader w="120px" fontSize="xs" textTransform="uppercase" letterSpacing="wider" color="fg.muted" textAlign="end">
                 Final value
@@ -248,7 +248,7 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
                 </Table.Cell>
                 <Table.Cell><StatusMark status={stage.status} /></Table.Cell>
                 <Table.Cell textAlign="end" fontFamily="mono" fontSize="md" color="fg.muted">
-                  {stage.optimumText}
+                  {stage.bestText}
                 </Table.Cell>
                 <Table.Cell textAlign="end" fontFamily="mono" fontSize="md" fontWeight="600">
                   {stage.finalText}
