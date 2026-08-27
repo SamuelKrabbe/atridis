@@ -62,11 +62,15 @@ class DataValidator:
     def validate(self) -> None:
         """Runs every cell, row and cross-sheet check, reporting all failures at once."""
 
+        # A duplicate eligibility column is produced by a duplicate alias in Disciplines, and
+        # that row is the one the user can fix, so it is checked first and reported alongside
+        self._validate_alias_uniqueness()
+        errors_before_headers: int = len(self.errors)
         self._validate_unique_headers(self.loader.eligibility, "Eligibility")
 
         # Duplicate discipline columns would make the later matrix checks ambiguous, so this
         # one failure stops the run instead of joining the report
-        if self.errors:
+        if len(self.errors) > errors_before_headers:
             raise DataValidationError(self.errors)
 
         self._validate_data_schema()
@@ -240,13 +244,17 @@ class DataValidator:
                 f"others."
             )
 
-    def _validate_table_row_uniqueness(self) -> None:
+    def _validate_alias_uniqueness(self) -> None:
+        """The two sheets whose aliases become the rows and columns of the eligibility
+        matrix, so a duplicate here also shows up there."""
         self._validate_unique_rows(
             self.loader.profs, [Constants.PROF_ALIAS], "professor", "Professors"
         )
         self._validate_unique_rows(
             self.loader.discs, [Constants.DISC_ALIAS], "discipline", "Disciplines"
         )
+
+    def _validate_table_row_uniqueness(self) -> None:
         self._validate_unique_rows(
             self.loader.classes,
             [Constants.CLASS_SEM, Constants.CLASS_DISC, Constants.CLASS_NUM],
