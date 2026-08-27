@@ -55,7 +55,7 @@ def test_unknown_discipline_is_reported_once_not_twice() -> None:
         build([preference("A", "DB", semester=1, number=1, value=7)])
 
     errors: list[str] = excinfo.value.errors
-    assert any("non-existent discipline alias 'DB'" in e for e in errors)
+    assert any("refers to discipline alias 'DB'" in e for e in errors)
     assert not any("is not offered in the Classes spreadsheet" in e for e in errors)
 
 

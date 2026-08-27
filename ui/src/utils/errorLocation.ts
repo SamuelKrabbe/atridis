@@ -28,9 +28,10 @@ const SHEET_BY_ENTITY: Record<string, DataTabId> = {
 };
 
 /**
- * The sheet a message names right next to its line number. Covers both the quoted form
- * (`in the 'Classes' spreadsheet`) and the bare one (`in Classes does not exist`), which
- * matters because that second message goes on to name a *different* sheet.
+ * The sheet a message names right next to its line number. The sheet the *row* lives in is
+ * always the one quoted there, never a sheet named later in the sentence: several messages
+ * go on to name a different sheet as the place the missing reference should have been.
+ * The bare form is still accepted, from messages written before the clause was normalized.
  */
 const SHEET_NEAR_LINE = /on CSV line \d+ in (?:the )?'?(Professors|Disciplines|Classes|Preferences)'?/;
 const DUPLICATE_ENTITY = /^Duplicate (professor|discipline|class|preference) found\b/;
@@ -67,8 +68,9 @@ function findLines(message: string): number[] {
 
 /**
  * Reads the sheet and CSV line(s) out of an API validation message so the UI can offer a
- * jump to the offending row. Returns null for the messages that name no row at all — the
- * V1-V6 bound checks, the eligibility matrix errors and the schema/column checks.
+ * jump to the offending row. Returns null for the messages that name no row in one of the
+ * four table-backed sheets — the V1/V2 totals, the eligibility matrix errors (that sheet is
+ * edited as a matrix, not as rows) and the schema/column checks.
  */
 export function parseErrorLocation(message: string): ErrorLocation | null {
   const sheet: DataTabId | null = findSheet(message);

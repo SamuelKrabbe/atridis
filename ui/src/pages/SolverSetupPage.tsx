@@ -134,7 +134,7 @@ interface SolverSetupPageProps {
 
 /**
  * Jump buttons for the row(s) a validation message names. Renders nothing for the messages
- * that point at no single row, such as the V1-V6 bound checks.
+ * that point at no single row, such as the V1/V2 totals.
  */
 function GoToRowButtons({
   message,

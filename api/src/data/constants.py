@@ -1,3 +1,6 @@
+from collections.abc import Sequence
+
+
 class Constants:
     """
     Canonical column labels used internally throughout the codebase. These are NOT
@@ -53,23 +56,39 @@ class Constants:
     PDS_DISC_ALIASES: tuple[str, ...] = ("PDS1", "PDS2")
 
     # --- Raw input column layout (0-indexed position in the source CSV) ---
+    #
+    # The label tuples are the expected layout in CSV order. They drive both the renaming in
+    # DataLoader and the column-count message in DataValidator, so the reported layout can
+    # never drift from the one the loader assumes.
 
-    # Disciplines: Nome, Abreviação, CH
-    DISC_COLUMN_COUNT: int = 3
+    DISC_COLUMN_LABELS: tuple[str, ...] = (DISC_NAME, DISC_ALIAS, DISC_H)
 
-    # Professors: Nome, Abreviação, [Ativo semestre <s>]*, [CH mínima semestre <s>]*,
-    # CH excedente ano máxima, Desbalanceamento máximo, Repetição ano máxima
-    # Total column count depends on len(semesters): PROF_FIXED_COLUMN_COUNT + 2 * n_sem
-    PROF_FIXED_COLUMN_COUNT: int = 5
+    # "Turno"/"Cursos" (positions 3-4) are descriptive-only and unused by the solver, but
+    # still occupy fixed slots so "Professor pré-atribuído" stays at position 5
+    CLASS_DESCRIPTIVE_LABELS: tuple[str, ...] = ("Turno", "Cursos")
+    CLASS_COLUMN_LABELS: tuple[str, ...] = (
+        CLASS_SEM, CLASS_DISC, CLASS_NUM, *CLASS_DESCRIPTIVE_LABELS, CLASS_PREASSIGNED
+    )
+    CLASS_PREASSIGNED_IDX: int = len(CLASS_COLUMN_LABELS) - 1
 
-    # Classes: Semestre, Disciplina, Turma, Turno, Cursos, Professor pré-atribuído
-    # "Turno"/"Cursos" (positions 3-4) are descriptive-only and unused by the solver,
-    # but still occupy fixed slots so "Professor pré-atribuído" stays at position 5
-    CLASS_COLUMN_COUNT: int = 6
-    CLASS_PREASSIGNED_IDX: int = 5
+    PREF_COLUMN_LABELS: tuple[str, ...] = (
+        PREF_PROF, PREF_SEM, PREF_DISC, PREF_CLASS_NUM, PREF_VALUE
+    )
 
-    # Preferences: Professor, Semestre, Disciplina, Turma, Preferência
-    PREF_COLUMN_COUNT: int = 5
+    # Professors: the active/min-load pair repeats per semester, so the layout depends on
+    # the semesters in play
+    @staticmethod
+    def prof_column_labels(semesters: Sequence[int]) -> list[str]:
+        """Expected Professors layout, in CSV order, for the given semesters."""
+        return [
+            Constants.PROF_NAME,
+            Constants.PROF_ALIAS,
+            *(f"{Constants.PROF_ACTIVE} {sem}" for sem in semesters),
+            *(f"{Constants.PROF_MIN_TL} {sem}" for sem in semesters),
+            Constants.PROF_MAX_TO,
+            Constants.PROF_MAX_DELTA,
+            Constants.PROF_MAX_DR,
+        ]
 
     # Solution (external upload, parsed row-by-row by
     # SolutionChecker/SolutionEvaluator.parse_solution_row): Semestre, Disciplina,

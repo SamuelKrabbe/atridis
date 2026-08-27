@@ -2,7 +2,7 @@
 Builders for the small in-memory instances the unit tests run on.
 
 Column names are irrelevant (DataLoader renames by position), but the count and order must
-match Constants. Defaults are set so V1-V6 pass without the caller thinking about them.
+match Constants. Defaults are set so V1-V5 pass without the caller thinking about them.
 """
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any

@@ -1,3 +1,4 @@
+import re
 from collections import defaultdict
 from typing import TYPE_CHECKING, Any, cast
 
@@ -14,7 +15,10 @@ class DataValidator:
     """
     Structural and referential checks on the raw sheets, run by DataLoader before any value
     is used. Errors are collected instead of raised one by one, so the user sees every
-    problem in a single report (V1-V6, which need derived parameters, live in Data).
+    problem in a single report (V1-V5, which need derived parameters, live in Data).
+
+    Every message that a single row is responsible for names that row's sheet and CSV line,
+    so the frontend can offer a jump to it.
     """
 
     def __init__(self, loader: "IDataLoader") -> None:
@@ -29,26 +33,27 @@ class DataValidator:
         position. Header text is deliberately not checked: a typo or a reworded header is
         harmless, only a missing or extra column is not.
         """
-        n_sem: int = len(self.loader.semesters)
-        expected: list[tuple[str, pd.DataFrame, int]] = [
-            ("Disciplines", self.loader.discs, Constants.DISC_COLUMN_COUNT),
+        expected: list[tuple[str, pd.DataFrame, list[str]]] = [
+            ("Disciplines", self.loader.discs, list(Constants.DISC_COLUMN_LABELS)),
             (
                 "Professors", self.loader.profs,
-                Constants.PROF_FIXED_COLUMN_COUNT + 2 * n_sem
+                Constants.prof_column_labels(self.loader.semesters)
             ),
-            ("Classes", self.loader.classes, Constants.CLASS_COLUMN_COUNT),
-            ("Preferences", self.loader.prefs, Constants.PREF_COLUMN_COUNT),
+            ("Classes", self.loader.classes, list(Constants.CLASS_COLUMN_LABELS)),
+            ("Preferences", self.loader.prefs, list(Constants.PREF_COLUMN_LABELS)),
         ]
 
         sheet_name: str
         df: pd.DataFrame
-        expected_count: int
-        for sheet_name, df, expected_count in expected:
+        labels: list[str]
+        for sheet_name, df, labels in expected:
             actual_count: int = len(df.columns)
-            if actual_count != expected_count:
+            if actual_count != len(labels):
                 self.errors.append(
                     f"Schema Validation Failed: The '{sheet_name}' spreadsheet has "
-                    f"{actual_count} column(s), expected exactly {expected_count}."
+                    f"{actual_count} column(s), expected exactly {len(labels)}, in this order: "
+                    f"{', '.join(labels)}. Only the number and order of the columns matter, "
+                    f"the header text on CSV line 1 is free."
                 )
 
         if self.errors:
@@ -79,16 +84,19 @@ class DataValidator:
             return
 
         dup_cols: dict[str, list[str]] = defaultdict(list)
+        # +2: the frame is read with the alias column as its index, so it occupies CSV column
+        # 1 and the first column left in the frame is column 2
         for idx, (clean_name, is_dup) in enumerate(zip(cleaned_headers, dup_mask)):
             if is_dup:
-                dup_cols[str(clean_name)].append(str(idx + 1))
+                dup_cols[str(clean_name)].append(str(idx + 2))
 
         col_name: str
         positions: list[str]
         for col_name, positions in dup_cols.items():
             self.errors.append(
                 f"Duplicate column header '{col_name}' found in the '{sheet_name}' "
-                f"spreadsheet at column positions: {', '.join(positions)}"
+                f"spreadsheet on CSV line 1, at CSV columns: {', '.join(positions)}. "
+                f"Each discipline may appear only once."
             )
 
     def _validate_data_schema(self) -> None:
@@ -208,7 +216,8 @@ class DataValidator:
             self,
             df: pd.DataFrame,
             subset: list[str],
-            entity_name: str
+            entity_name: str,
+            sheet_name: str
             ) -> None:
         dup_mask: pd.Series = df.duplicated(subset=subset, keep=False)
         if not dup_mask.any():
@@ -226,24 +235,36 @@ class DataValidator:
             ]
             key_str: str = ", ".join(key_details)
             self.errors.append(
-                f"Duplicate {entity_name} found with values "
-                f"({key_str}) on CSV lines: {', '.join(lines)}"
+                f"Duplicate {entity_name} found in the '{sheet_name}' spreadsheet with values "
+                f"({key_str}) on CSV lines: {', '.join(lines)}. Keep one row and remove the "
+                f"others."
             )
 
     def _validate_table_row_uniqueness(self) -> None:
-        self._validate_unique_rows(self.loader.profs, [Constants.PROF_ALIAS], "professor")
-        self._validate_unique_rows(self.loader.discs, [Constants.DISC_ALIAS], "discipline")
+        self._validate_unique_rows(
+            self.loader.profs, [Constants.PROF_ALIAS], "professor", "Professors"
+        )
+        self._validate_unique_rows(
+            self.loader.discs, [Constants.DISC_ALIAS], "discipline", "Disciplines"
+        )
         self._validate_unique_rows(
             self.loader.classes,
             [Constants.CLASS_SEM, Constants.CLASS_DISC, Constants.CLASS_NUM],
-            "class"
+            "class",
+            "Classes"
         )
         self._validate_unique_rows(
             self.loader.prefs,
             [Constants.PREF_PROF, Constants.PREF_SEM, Constants.PREF_DISC,
              Constants.PREF_CLASS_NUM],
-            "preference"
+            "preference",
+            "Preferences"
         )
+
+    @staticmethod
+    def _clean_alias(column: Any) -> str:
+        """Drops the '.1' suffix pandas appends to a duplicate column header."""
+        return re.sub(r'\.\d+$', '', str(column))
 
     @staticmethod
     def _as_int(val: Any) -> int | None:
@@ -283,8 +304,9 @@ class DataValidator:
             if disc not in valid_discs and pd.isna(disc_val) is False:
                 self.errors.append(
                     f"Referential Integrity Failed: Class in '{Constants.CLASS_DISC}' "
-                    f"refers to discipline alias '{disc}' on CSV line {line_num}, "
-                    "which is not defined in the Disciplines spreadsheet."
+                    f"refers to discipline alias '{disc}' on CSV line {line_num} in the "
+                    "'Classes' spreadsheet, which is not defined in the Disciplines "
+                    "spreadsheet."
                 )
 
             preassigned: Any = row[Constants.CLASS_PREASSIGNED]
@@ -292,7 +314,7 @@ class DataValidator:
                 if str(preassigned) not in valid_profs:
                     self.errors.append(
                         f"Referential Integrity Failed: Preassigned professor '{preassigned}' "
-                        f"on CSV line {line_num} in Classes does not exist "
+                        f"on CSV line {line_num} in the 'Classes' spreadsheet does not exist "
                         "in the Professors spreadsheet."
                     )
 
@@ -306,14 +328,16 @@ class DataValidator:
 
             if prof not in valid_profs and pd.isna(prof_val) is False:
                 self.errors.append(
-                    f"Referential Integrity Failed: Preference refers to non-existent "
-                    f"professor alias '{prof}' on CSV line {line_num}."
+                    f"Referential Integrity Failed: Preference on CSV line {line_num} in the "
+                    f"'Preferences' spreadsheet refers to professor alias '{prof}', which is "
+                    "not defined in the Professors spreadsheet."
                 )
 
             if disc not in valid_discs and pd.isna(disc_val) is False:
                 self.errors.append(
-                    f"Referential Integrity Failed: Preference refers to non-existent "
-                    f"discipline alias '{disc}' on CSV line {line_num}."
+                    f"Referential Integrity Failed: Preference on CSV line {line_num} in the "
+                    f"'Preferences' spreadsheet refers to discipline alias '{disc}', which is "
+                    "not defined in the Disciplines spreadsheet."
                 )
                 continue
 
@@ -326,9 +350,10 @@ class DataValidator:
                 and (pref_semester, disc, pref_class_num) not in valid_classes
             ):
                 self.errors.append(
-                    f"Referential Integrity Failed: Preference on CSV line {line_num} refers "
-                    f"to class number '{pref_class_num}' of discipline '{disc}' in semester "
-                    f"{pref_semester}, which is not offered in the Classes spreadsheet."
+                    f"Referential Integrity Failed: Preference on CSV line {line_num} in the "
+                    f"'Preferences' spreadsheet refers to class number '{pref_class_num}' of "
+                    f"discipline '{disc}' in semester {pref_semester}, which is not offered "
+                    f"in the Classes spreadsheet."
                 )
 
     def _validate_eligibility_matrix(self) -> None:
@@ -336,38 +361,59 @@ class DataValidator:
 
         # The matrix is indexed by professor alias and its columns are discipline aliases,
         # so both axes are data and are validated as such
-        df_reset: pd.DataFrame = df.reset_index()
+        # The index holds the professor aliases and is usually unnamed, which would report
+        # duplicates under the label 'index'
+        df_reset: pd.DataFrame = df.rename_axis(Constants.PROF_ALIAS).reset_index()
         index_col: str = str(df_reset.columns[0])
         self._validate_unique_rows(
             df_reset,
             subset=[index_col],
-            entity_name="professor alias in eligibility row headers"
+            entity_name="professor row",
+            sheet_name="Eligibility"
         )
 
         valid_profs: set[str] = set(self.loader.profs[Constants.PROF_ALIAS].dropna().astype(str))
         valid_discs: set[str] = set(self.loader.discs[Constants.DISC_ALIAS].dropna().astype(str))
+
+        # The alias column occupies CSV column 1, so the first discipline column is column 2
+        column_positions: dict[str, int] = {}
+        pos: int
+        raw_col: Any
+        for pos, raw_col in enumerate(df.columns, start=2):
+            column_positions.setdefault(self._clean_alias(raw_col), pos)
+
+        row_lines: dict[str, int] = {}
+        prof_row: Any
+        for pos, prof_row in enumerate(df.index, start=2):
+            row_lines.setdefault(str(prof_row), pos)
 
         # Skip when an axis has duplicates: the check above already reported that, and the
         # set difference would produce misleading extra errors
         if df.index.is_unique:
             invalid_profs: set[str] = set(df.index.astype(str)) - valid_profs
             if invalid_profs:
+                listed: str = ", ".join(
+                    f"'{alias}' (CSV line {row_lines[alias]})"
+                    for alias in sorted(invalid_profs)
+                )
                 self.errors.append(
-                    f"Referential Integrity Failed: Eligibility rows contain professor "
-                    f"aliases not defined in the Professors sheet: "
-                    f"{', '.join(sorted(map(str, invalid_profs)))}"
+                    f"Referential Integrity Failed: The 'Eligibility' spreadsheet has rows for "
+                    f"professor aliases not defined in the Professors spreadsheet: {listed}."
                 )
 
         if df.columns.is_unique:
-            cleaned_columns: pd.Index = df.columns.astype(str).str.replace(
-                r'\.\d+$', '', regex=True
-            )
-            invalid_discs: set[str] = set(cleaned_columns) - valid_discs
+            invalid_discs: set[str] = {
+                self._clean_alias(col) for col in df.columns
+            } - valid_discs
             if invalid_discs:
+                listed = ", ".join(
+                    f"'{alias}' (CSV column {column_positions[alias]})"
+                    for alias in sorted(invalid_discs)
+                )
                 self.errors.append(
-                    f"Referential Integrity Failed: Eligibility columns contain discipline "
-                    f"aliases not defined in the Disciplines sheet: "
-                    f"{', '.join(sorted(map(str, invalid_discs)))}"
+                    f"Referential Integrity Failed: The 'Eligibility' spreadsheet has columns "
+                    f"for discipline aliases not defined in the Disciplines spreadsheet: "
+                    f"{listed}."
                 )
 
         # Cells must be blank, 0 or 1. E_pd is used directly as the fallback W_cp weight, so
@@ -376,7 +422,7 @@ class DataValidator:
 
         col: Any
         for col in df.columns:
-            col_str: str = str(col)
+            disc_clean: str = self._clean_alias(col)
             series_dict: dict[Any, Any] = df[col].to_dict()
 
             prof_alias: Any
@@ -387,9 +433,11 @@ class DataValidator:
 
                 if val not in valid_values:
                     prof_str: str = str(prof_alias)
-                    disc_clean: str = col_str.split('.')[0] if '.' in col_str else col_str
 
                     self.errors.append(
-                        f"Value Error: Non-binary value '{val}' found in eligibility matrix "
-                        f"for Professor '{prof_str}' and Discipline '{disc_clean}'."
+                        f"Value Error: Non-binary value '{val}' found in the 'Eligibility' "
+                        f"spreadsheet for professor '{prof_str}' and discipline "
+                        f"'{disc_clean}', on CSV line {row_lines.get(prof_str, '?')}, column "
+                        f"{column_positions.get(disc_clean, '?')}. Only 1, 0 or an empty cell "
+                        f"are accepted."
                     )

@@ -252,12 +252,22 @@ class Data:
 
                 self.W_cp[(class_id, prof_id)] = weight
 
+    @staticmethod
+    def _csv_line(row_index: Any) -> int:
+        """
+        CSV line of a sheet row: the header occupies line 1 and pandas indexes from 0, so
+        error messages point at the line the user sees in the spreadsheet.
+        """
+        return int(row_index) + 2
+
     def _run_logical_validation(self) -> None:
         """
-        Runs checks V1-V6 on the derived parameters.
+        Runs checks V1-V5 on the derived parameters.
 
         These catch input that is provably unsolvable before CP-SAT is even built, so the
-        user gets a specific message instead of a bare INFEASIBLE.
+        user gets a specific message instead of a bare INFEASIBLE. Every message that a
+        single row is responsible for names that row's sheet and CSV line, so the frontend
+        can offer a jump to it.
         """
 
         loader: IDataLoader = self._loader
@@ -285,7 +295,9 @@ class Data:
             errors.append(
                 f"Validation (V1) Failed: Total minimum annual teaching load of all professors "
                 f"({total_min_ATL} hrs) exceeds the total contact hours of all classes "
-                f"({total_disc_h} hrs). The system is under-demanded."
+                f"({total_disc_h} hrs). The system is under-demanded. Lower the minimum "
+                f"semester loads in the Professors spreadsheet or offer more classes in the "
+                f"Classes spreadsheet."
             )
 
         # (V2) total contact hours can't exceed total professor capacity (min ATL + max TO)
@@ -297,31 +309,65 @@ class Data:
                 f"exceeds the maximum possible capacity of the professors "
                 f"({abs_max_TL} hrs, calculated as total minimum annual teaching load "
                 f"[{total_min_ATL} hrs] + total maximum teaching overload [{total_max_TO} hrs]). "
-                f"The system is over-demanded."
+                f"The system is over-demanded. Raise the maximum teaching overload in the "
+                f"Professors spreadsheet or offer fewer classes in the Classes spreadsheet."
             )
 
-        # (V3) every class needs at least one professor with W_cp > 0
+        # (V3) every class needs at least one professor with W_cp > 0.
+        #
+        # A class preassigned to a professor who is inactive that semester is the same
+        # failure: rule 1 of W_cp zeroes the preassigned professor and rule 2 zeroes everyone
+        # else, so the whole column is 0. It gets the refined message instead of the generic
+        # one, which would send the user hunting through the eligibility matrix, where the
+        # mistake is not
         for class_id in loader.classes.index:
-            if not any(
-                self.W_cp.get((class_id, _prof_id), 0) > 0
+            if any(
+                self.W_cp.get((class_id, _prof_id), 0) > Constants.WEIGHT_ZERO
                 for _prof_id in loader.profs.index
             ):
+                continue
+
+            class_num, disc_id, class_semester = self.id_to_class[class_id]
+            disc_alias: str = self.id_to_disc[disc_id]
+            where: str = (
+                f"class '{class_num}' of discipline '{disc_alias}' in semester "
+                f"{class_semester} on CSV line {self._csv_line(class_id)} in the "
+                f"'Classes' spreadsheet"
+            )
+
+            preassigned_id: int | None = self.preassigned.get(class_id)
+            if (
+                preassigned_id is not None
+                and not self.A_ps.get((preassigned_id, class_semester), 0)
+            ):
                 errors.append(
-                    f"Validation (V3) Failed: class ID '{class_id}' has no eligible professor "
-                    f"with a preference weight greater than zero. It cannot be assigned."
+                    f"Validation (V3) Failed: {where} is preassigned to professor "
+                    f"'{self.id_to_prof[preassigned_id]}', who is marked inactive in semester "
+                    f"{class_semester}, so no professor can take it. Fix the preassignment or "
+                    f"the professor's active-semester flag in the Professors spreadsheet."
+                )
+            else:
+                errors.append(
+                    f"Validation (V3) Failed: {where} has no professor with an assignment "
+                    f"weight greater than zero, so it cannot be assigned. Check that at least "
+                    f"one professor active in semester {class_semester} is marked eligible for "
+                    f"'{disc_alias}' in the Eligibility spreadsheet."
                 )
 
         for prof_id in loader.profs.index:
             prof_alias = self.id_to_prof[prof_id]
+            prof_line: int = self._csv_line(prof_id)
 
             # (V4) each professor's eligible classes (W_cp > 0) must cover their own ATL_min
             total_possible_ATL = weighted_H(list(loader.classes.index), prof_id)
             min_ATL: int = self.ATL_min_p[prof_id]
             if min_ATL > total_possible_ATL:
                 errors.append(
-                    f"Validation (V4) Failed: Professor '{prof_alias}' has a minimum annual "
-                    f"teaching load requirement ({min_ATL} hrs) that exceeds the total contact "
-                    f"hours of all classes they are eligible to teach ({total_possible_ATL} hrs)."
+                    f"Validation (V4) Failed: Professor '{prof_alias}' on CSV line {prof_line} "
+                    f"in the 'Professors' spreadsheet has a minimum annual teaching load "
+                    f"requirement ({min_ATL} hrs) that exceeds the total contact hours of all "
+                    f"classes they are eligible to teach ({total_possible_ATL} hrs). Lower "
+                    f"their minimum semester loads or widen their eligibility."
                 )
 
             # (V5) per active semester, STL_min - DELTA_max can't exceed the professor's
@@ -336,27 +382,15 @@ class Data:
                 difference: int = min_STL - max_DELTA
                 if difference > total_possible_STL:
                     errors.append(
-                        f"Validation (V5) Failed: For professor '{prof_alias}' in semester "
-                        f"{semester}, the required math bound ({difference} hrs, calculated as "
-                        f"minimum semester teaching load [{min_STL} hrs] - maximum imbalance "
-                        f"[{max_DELTA} hrs]) exceeds the total contact hours of classes available "
-                        f"for them in this semester ({total_possible_STL} hrs)."
+                        f"Validation (V5) Failed: For professor '{prof_alias}' on CSV line "
+                        f"{prof_line} in the 'Professors' spreadsheet, in semester {semester}, "
+                        f"the required math bound ({difference} hrs, calculated as minimum "
+                        f"semester teaching load [{min_STL} hrs] - maximum imbalance "
+                        f"[{max_DELTA} hrs]) exceeds the total contact hours of classes "
+                        f"available for them in this semester ({total_possible_STL} hrs). Lower "
+                        f"their minimum load for semester {semester} or raise their maximum "
+                        f"imbalance."
                     )
-
-        # (V6) a preassigned class is exclusive to its professor (W_cp = 0 for everyone
-        # else), so if that professor is inactive in the semester nobody can take the class
-        # V3 catches it too, but only as a generic "no eligible professor"
-        for class_id, prof_id in self.preassigned.items():
-            semester = self.s_c[class_id]
-            if not self.A_ps.get((prof_id, semester), 0):
-                prof_alias = self.id_to_prof[prof_id]
-                class_num, disc_id, _ = self.id_to_class[class_id]
-                errors.append(
-                    f"Validation (V6) Failed: class '{class_num}' ({self.id_to_disc[disc_id]}, "
-                    f"semester {semester}) is preassigned to professor '{prof_alias}', but that "
-                    f"professor is marked inactive in semester {semester}. Fix the preassignment "
-                    "or the professor's active-semester flag."
-                )
 
         if errors:
             raise DataValidationError(errors)

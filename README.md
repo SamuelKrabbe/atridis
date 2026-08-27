@@ -63,7 +63,7 @@ the API container.
 DataLoader ──▶ Data ──▶ TCCModel ──┬──▶ Reporter    output tables
  CSV in        derived   CP-SAT     │
  validated     params    4 stages   ├──▶ Checker     validates an external solution
- sheets        V1–V6                └──▶ Evaluator   scores an external solution
+ sheets        V1–V5                └──▶ Evaluator   scores an external solution
 ```
 
 `TCCModel` solves in four lexicographic stages: satisfaction, satisfaction balance,
@@ -143,7 +143,7 @@ Data types, duplicate entity ids, duplicate eligibility columns, preferences poi
 disciplines or classes that don't exist, eligibility cells outside `{blank, 0, 1}`. Errors are
 collected rather than raised one at a time, so one run reports every problem in the input.
 
-**3. Logical (V1–V6)** — `Data._run_logical_validation()`
+**3. Logical (V1–V5)** — `Data._run_logical_validation()`
 
 Runs on derived parameters, so it can only happen after `Data` is built. These catch input
 that is *provably* unsolvable:
@@ -155,14 +155,19 @@ that is *provably* unsolvable:
 | V3 | Some class has no professor at all with `W_cp > 0` |
 | V4 | A professor's minimum annual load exceeds the hours of every class they could teach |
 | V5 | Same as V4 per semester, after allowing for their maximum imbalance |
-| V6 | A class is preassigned to a professor who is inactive that semester |
+
+V3 has two messages for the same failure. A class preassigned to a professor who is inactive
+that semester also ends up with an all-zero `W_cp` column — rule 1 zeroes the preassigned
+professor, rule 2 zeroes everyone else — so it is reported as the preassignment case instead
+of the generic one, which would send the reader hunting through the eligibility matrix, where
+the mistake is not.
 
 **4. Solver infeasibility** — CP-SAT
 
-Everything V1–V6 cannot see: hard bounds (R3, R4, R5, R9, R10) that are each individually
+Everything V1–V5 cannot see: hard bounds (R3, R4, R5, R9, R10) that are each individually
 satisfiable but contradict each other in combination. Only the solver can prove this.
 
-V1–V6 are not required for correctness — CP-SAT would reject the same input. They exist for
+V1–V5 are not required for correctness — CP-SAT would reject the same input. They exist for
 message quality. A V4 failure names the professor and the two numbers that conflict; the
 solver's alternative is a bare `INFEASIBLE`.
 
@@ -187,6 +192,15 @@ fixed threshold in the input to check a finished solution against.
 objectives the solver optimizes, by fixing every `x_cp` to the given assignment and solving
 once. Nothing is chosen — the numbers come from the model's own expressions rather than a
 parallel hand-written computation that could drift.
+
+### Locating an error
+
+Every message a single row is responsible for names that row's sheet and CSV line, in the
+clause `on CSV line <n> in the '<Sheet>' spreadsheet`. The UI parses it
+(`ui/src/utils/errorLocation.ts`) into a button that jumps straight to the row. When a message
+names a *second* sheet, that one is where the missing reference should have been — never where
+the offending row is. Messages that no single row is responsible for (the V1/V2 totals, the
+column-count checks) name the sheet and say what to change instead.
 
 ### Errors over HTTP
 
@@ -215,7 +229,7 @@ case, with no code change**:
 
 * `invalid_V*` — must fail logical validation
 * `malformed_*` — must fail structural or referential validation
-* `infeasible_R*` — passes V1–V6 *on purpose*; the contradiction is only provable by CP-SAT,
+* `infeasible_R*` — passes V1–V5 *on purpose*; the contradiction is only provable by CP-SAT,
   so `solve()` has to run before it raises
 * anything else — must load and build cleanly
 

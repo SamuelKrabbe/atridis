@@ -118,14 +118,11 @@ class DataLoader:
         Safe to index blindly: validate_structure() has already checked the column counts.
         Eligibility is skipped because its columns are discipline aliases, that is data.
         """
-        self.discs.columns = [Constants.DISC_NAME, Constants.DISC_ALIAS, Constants.DISC_H]
+        self.discs.columns = list(Constants.DISC_COLUMN_LABELS)
+        self.profs.columns = Constants.prof_column_labels(self.semesters)
 
-        prof_columns: list[str] = [Constants.PROF_NAME, Constants.PROF_ALIAS]
-        prof_columns += [f"{Constants.PROF_ACTIVE} {sem}" for sem in self.semesters]
-        prof_columns += [f"{Constants.PROF_MIN_TL} {sem}" for sem in self.semesters]
-        prof_columns += [Constants.PROF_MAX_TO, Constants.PROF_MAX_DELTA, Constants.PROF_MAX_DR]
-        self.profs.columns = prof_columns
-
+        # The two descriptive columns keep whatever the source called them: nothing reads
+        # them, and their header is the only trace of the original spreadsheet left
         class_columns: list[str] = list(self.classes.columns)
         class_columns[0] = Constants.CLASS_SEM
         class_columns[1] = Constants.CLASS_DISC
@@ -133,10 +130,7 @@ class DataLoader:
         class_columns[Constants.CLASS_PREASSIGNED_IDX] = Constants.CLASS_PREASSIGNED
         self.classes.columns = class_columns
 
-        self.prefs.columns = [
-            Constants.PREF_PROF, Constants.PREF_SEM, Constants.PREF_DISC,
-            Constants.PREF_CLASS_NUM, Constants.PREF_VALUE
-        ]
+        self.prefs.columns = list(Constants.PREF_COLUMN_LABELS)
 
     def _clean_data(
         self,
