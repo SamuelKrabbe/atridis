@@ -32,6 +32,10 @@ $script:UiPort = 8000
 $script:OpenBrowser = $true
 $script:BrowserJob = $null
 $script:BrowserTimeout = 120
+# The port binds well before the first page is served — nginx accepts connections
+# while still starting, and Vite answers with a half-built bundle. Overridable so
+# a slow machine can wait longer.
+$script:BrowserDelay = if ($env:BROWSER_DELAY) { [int]$env:BROWSER_DELAY } else { 5 }
 
 function Info    ($msg) { Write-Host "${BLUE}${BOLD}❯${RESET} $msg" }
 function Success ($msg) { Write-Host "${GREEN}${BOLD}✓${RESET} $msg" }
@@ -195,7 +199,7 @@ function Start-BrowserWatch {
     if (-not $script:OpenBrowser) { return }
     Info "Opening $(Get-UiUrl) as soon as the interface answers..."
     $script:BrowserJob = Start-Job -ScriptBlock {
-        param($url, $port, $timeout)
+        param($url, $port, $timeout, $delay)
         for ($i = 0; $i -lt $timeout; $i++) {
             $answered = $false
             try {
@@ -204,14 +208,13 @@ function Start-BrowserWatch {
                 $client.Close()
             } catch { }
             if ($answered) {
-                # The port binds a moment before the first response is served
-                Start-Sleep -Seconds 1
+                Start-Sleep -Seconds $delay
                 Start-Process $url
                 return
             }
             Start-Sleep -Seconds 1
         }
-    } -ArgumentList (Get-UiUrl), $script:UiPort, $script:BrowserTimeout
+    } -ArgumentList (Get-UiUrl), $script:UiPort, $script:BrowserTimeout, $script:BrowserDelay
 }
 
 function Stop-BrowserWatch {

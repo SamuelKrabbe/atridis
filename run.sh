@@ -29,6 +29,10 @@ UI_PORT=8000
 OPEN_BROWSER=1
 BROWSER_PID=""
 BROWSER_TIMEOUT=120
+# The port binds well before the first page is served — nginx accepts connections
+# while still starting, and Vite answers with a half-built bundle. Overridable so
+# a slow machine can wait longer.
+BROWSER_DELAY="${BROWSER_DELAY:-5}"
 
 info()    { echo -e "${BLUE}${BOLD}❯${RESET} $*"; }
 success() { echo -e "${GREEN}${BOLD}✓${RESET} $*"; }
@@ -322,8 +326,7 @@ wait_then_open() {
   local waited=0
   while (( waited < BROWSER_TIMEOUT )); do
     if port_open "$UI_PORT"; then
-      # The port binds a moment before the first response is served
-      sleep 1
+      sleep "$BROWSER_DELAY"
       if open_url "$url"; then
         success "Opened ${url} in your browser."
       else
