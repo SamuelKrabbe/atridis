@@ -76,20 +76,6 @@ class GoogleDriveClient:
             for file in files
         ]
 
-    def get_folder(self, name: str) -> GoogleFolder:
-        """Returns the root's subfolder with this name.
-
-        Raises:
-            ValueError: No folder under the root carries that name.
-        """
-        folders = self.list_folders()
-
-        folder = next((f for f in folders if f.name == name), None)
-        if not folder:
-            raise ValueError(f'Folder "{name}" not found.')
-
-        return folder
-
     def list_spreadsheets(
         self,
         folder: GoogleFolder,
@@ -106,22 +92,4 @@ class GoogleDriveClient:
             )
             for file in files
         ]
-
-    def get_spreadsheet(
-        self,
-        folder: GoogleFolder,
-        name: str,
-    ) -> GoogleSpreadsheet:
-        """Returns the spreadsheet with this name inside a folder.
-
-        Raises:
-            ValueError: That folder holds no spreadsheet with that name.
-        """
-        spreadsheets = self.list_spreadsheets(folder)
-
-        spreadsheet = next((s for s in spreadsheets if s.name == name), None)
-        if not spreadsheet:
-            raise ValueError(f'Spreadsheet "{name}" not found.')
-
-        return spreadsheet
 

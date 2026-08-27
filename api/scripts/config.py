@@ -12,14 +12,6 @@ GOOGLE_CREDENTIALS = PROJECT_ROOT / "scripts" / "sync" / "credentials.json"
 
 DATA_OUTPUT = PROJECT_ROOT / "data"
 
-EXPECTED_WORKSHEETS = (
-    "disciplines",
-    "professors",
-    "classes",
-    "preferences",
-    "eligibility",
-)
-
 # Subfolders of the Drive root the sync will read, and the data/ directories
 # they are written to
 ALLOWED_FOLDERS = (

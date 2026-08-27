@@ -235,7 +235,7 @@ Professors and Disciplines lists, which need not match the eligibility CSV's own
 | S5 | two rows share an identity |
 | S6 | a reference points at something undefined |
 | S7 | eligibility cell outside `{blank, 0, 1}` |
-| S8 | an uploaded sheet is empty or is not valid CSV |
+| S8 | an uploaded sheet is empty, is not UTF-8, or is not valid CSV — the same failure in a solution file is `A1`, which has no tab to point at |
 | S9 | no professor takes part in the objectives — every one has a zero minimum load or is an excluded type |
 | V1–V5 | the logical checks above |
 
@@ -243,7 +243,7 @@ Professors and Disciplines lists, which need not match the eligibility CSV's own
 
 | Code | Fails when |
 | ---- | ---------- |
-| A1 | a row of an uploaded solution does not resolve |
+| A1 | an uploaded solution is unreadable — the file itself, or a row that does not resolve |
 | A2 | a class appears twice in an uploaded solution |
 | A3 | fewer than two solutions were uploaded for a comparison |
 | PRE | an uploaded solution contradicts a preassignment |

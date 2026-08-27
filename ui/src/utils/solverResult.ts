@@ -1,29 +1,23 @@
+import Papa from 'papaparse';
 import type { Content } from '@/types/solver';
 
-/** Splits on every comma, with none of the quoting rules utils/csv.ts honours. */
+/**
+* Report rows keyed by the header line, left as strings. Every header key is
+* present on every row, so a short line reads as empty rather than undefined.
+*/
 export function parseCSV(csv: string): Record<string, string>[] {
-  const lines = csv.split('\n').filter(l => l.length > 0);
-  if (lines.length === 0) return [];
-  const headers = lines[0].split(',');
-  return lines.slice(1).map(line => {
-    const cells = line.split(',');
-    const row: Record<string, string> = {};
-    headers.forEach((h, i) => { row[h] = cells[i] ?? ''; });
-    return row;
+  const parsed = Papa.parse<Record<string, string>>(csv.trim(), {
+    header: true,
+    skipEmptyLines: true,
   });
+  const headers: string[] = parsed.meta.fields ?? [];
+  return parsed.data.map(row =>
+    Object.fromEntries(headers.map((h): [string, string] => [h, row[h] ?? '']))
+  );
 }
 
 export function toRows(content: Content): Record<string, unknown>[] {
   return parseCSV(content as string);
-}
-
-export function rowsToCSV(rows: Record<string, unknown>[]): string {
-  if (!rows.length) return '';
-  const headers = Object.keys(rows[0]);
-  return [
-    headers.join(','),
-    ...rows.map(row => headers.map(h => row[h] ?? '').join(',')),
-  ].join('\n');
 }
 
 export function toCSVString(content: Content): string {

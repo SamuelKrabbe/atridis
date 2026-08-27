@@ -12,12 +12,22 @@ from src.utils.exceptions import DataValidationError
 from src.utils.problems import Code, ErrorTarget, Problem, Sheet
 
 
+def _sheet_or_none(label: str) -> Sheet | None:
+    """Returns the sheet a label names, or None when it names a file."""
+    try:
+        return Sheet(label)
+    except ValueError:
+        return None
+
+
 def read_uploaded_csv(raw: bytes, label: str, index_col: int | None = None) -> pd.DataFrame:
     """Parses one uploaded CSV.
 
     Args:
         raw: Bytes of the upload.
-        label: Sheet id the upload belongs to, used as the error target.
+        label: Sheet id the upload belongs to, which becomes the error target,
+            or the filename of an uploaded solution, which has no tab to jump
+            to and is named in the message instead.
         index_col: Column to use as the frame index, for the eligibility
             matrix. None for the schema-driven sheets.
 
@@ -25,36 +35,58 @@ def read_uploaded_csv(raw: bytes, label: str, index_col: int | None = None) -> p
         The parsed frame.
 
     Raises:
-        DataValidationError: The upload is empty or unparseable. Raised rather
-            than propagated so the caller gets a 422 naming the sheet, not a
-            500.
+        DataValidationError: The upload is empty, not UTF-8, or unparseable.
+            Raised rather than propagated so the caller gets a 422 naming the
+            file, not a 500.
     """
-    # The upload is named after its tab, so the label doubles as the jump target
-    target: ErrorTarget = ErrorTarget(sheet=Sheet(label))
+    sheet: Sheet | None = _sheet_or_none(label)
+    if sheet is not None:
+        code: Code = Code.S8
+        targets: tuple[ErrorTarget, ...] = (ErrorTarget(sheet=sheet),)
+        which: str = "The uploaded file"
+    else:
+        # A solution arrives as a file, not from a tab, so there is nowhere to
+        # send the user and the filename has to identify it in the prose
+        code = Code.A1
+        targets = ()
+        which = f"'{label}'"
 
     if not raw.strip():
         raise DataValidationError([Problem(
-            code=Code.S8,
-            problem="The uploaded file is empty.",
-            fix="Add at least one row to the sheet and run again.",
-            targets=(target,),
+            code=code,
+            problem=f"{which} is empty.",
+            fix="Add a header line and at least one row, then upload it again.",
+            targets=targets,
         )])
 
     try:
         return pd.read_csv(BytesIO(raw), index_col=index_col)
-    except pd.errors.EmptyDataError as exc:
+    except UnicodeDecodeError as exc:
+        # The UI re-serializes the five sheets before sending them, so only a
+        # solution reaches here as the bytes the user's spreadsheet wrote, and
+        # a plain CSV export encodes accented names in the local codepage
         raise DataValidationError([Problem(
-            code=Code.S8,
-            problem="The uploaded file has a header but no rows.",
-            fix="Add at least one row to the sheet and run again.",
-            targets=(target,),
+            code=code,
+            problem=f"{which} is not UTF-8 text, so it cannot be read.",
+            fix="Export it again as CSV UTF-8, not as plain CSV.",
+            targets=targets,
+        )]) from exc
+    except pd.errors.EmptyDataError as exc:
+        # Not a header-only file, which parses into zero rows: this is content
+        # pandas finds no columns in at all, a lone byte-order mark being the
+        # one that reaches here in practice
+        raise DataValidationError([Problem(
+            code=code,
+            problem=f"{which} has no readable columns.",
+            fix="Add a header line and at least one row, then upload it again.",
+            targets=targets,
         )]) from exc
     except pd.errors.ParserError as exc:
         raise DataValidationError([Problem(
-            code=Code.S8,
-            problem=f"The uploaded file is not valid CSV: {exc}",
-            fix="Export the sheet as CSV again, without merged cells or stray separators.",
-            targets=(target,),
+            code=code,
+            problem=f"{which} is not valid CSV: {exc}",
+            fix="Export it as CSV again, without merged cells or stray separators.",
+            targets=targets,
         )]) from exc
 
 
