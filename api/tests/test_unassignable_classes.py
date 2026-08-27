@@ -42,17 +42,9 @@ def test_preassignment_to_an_inactive_professor_is_reported_as_such() -> None:
     assert len(v3) == 1
     assert "is preassigned to professor 'A', who is marked inactive in semester 1" in v3[0].problem
     assert "has no professor with an assignment weight" not in v3[0].problem
-
-
-def test_the_preassignment_case_points_at_the_class_and_the_professor() -> None:
-    """Either row can hold the mistake: the wrong name, or the wrong flag."""
-    with pytest.raises(DataValidationError) as excinfo:
-        build(active=(0, 1), preassigned="A")
-
-    v3: Problem = next(p for p in excinfo.value.problems if p.code is Code.V3)
-
-    assert [t.sheet for t in v3.targets] == [Sheet.CLASSES, Sheet.PROFESSORS]
-    assert [t.line for t in v3.targets] == [2, 2]
+    # Either row can hold the mistake: the wrong name, or the wrong flag
+    assert [t.sheet for t in v3[0].targets] == [Sheet.CLASSES, Sheet.PROFESSORS]
+    assert [t.line for t in v3[0].targets] == [2, 2]
 
 
 def test_v3_targets_the_csv_line_of_every_unassignable_class() -> None:

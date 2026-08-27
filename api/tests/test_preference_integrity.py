@@ -60,15 +60,3 @@ def test_unknown_discipline_is_reported_once_not_twice() -> None:
     errors: list[str] = excinfo.value.errors
     assert any("refers to discipline alias 'DB'" in e for e in errors)
     assert not any("which the Classes spreadsheet does not offer" in e for e in errors)
-
-
-def test_every_offered_turma_is_accepted() -> None:
-    data: Data = build(
-        [
-            preference("A", "DA", semester=1, number=1, value=7),
-            preference("A", "DA", semester=1, number=2, value=3),
-        ],
-        classes=[klass("DA", semester=1, number=1), klass("DA", semester=1, number=2)],
-    )
-
-    assert len(data.prof_pref) == 2

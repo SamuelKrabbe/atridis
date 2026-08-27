@@ -1,4 +1,4 @@
-"""Fixture-based validation tests.
+"""End-to-end tests over the complete datasets in data/tests/.
 
 Each directory under data/tests/ is a full input dataset. The directory name
 prefix encodes the expectation:
@@ -24,7 +24,7 @@ from src.utils.logger import ExecutionLogger
 BASE_DIR: Path = Path(__file__).resolve().parent.parent
 TESTS_DIR: Path = BASE_DIR / "data" / "tests"
 
-FIXTURE_DIRS: list[Path] = sorted(d for d in TESTS_DIR.iterdir() if d.is_dir())
+DATASET_DIRS: list[Path] = sorted(d for d in TESTS_DIR.iterdir() if d.is_dir())
 
 
 def _load_and_build(test_dir: Path, logger: ExecutionLogger) -> TCCModel:
@@ -41,8 +41,8 @@ def _load_and_build(test_dir: Path, logger: ExecutionLogger) -> TCCModel:
     return model
 
 
-@pytest.mark.parametrize("test_dir", FIXTURE_DIRS, ids=lambda d: d.name)
-def test_fixture(test_dir: Path) -> None:
+@pytest.mark.parametrize("test_dir", DATASET_DIRS, ids=lambda d: d.name)
+def test_dataset(test_dir: Path) -> None:
     logger = ExecutionLogger()
     logger.start()
 
@@ -54,7 +54,7 @@ def test_fixture(test_dir: Path) -> None:
 
     with pytest.raises(TCCModelError):
         model = _load_and_build(test_dir, logger)
-        # "infeasible_*" fixtures are only provably wrong once CP-SAT runs
+        # "infeasible_*" datasets are only provably wrong once CP-SAT runs
         if test_dir.name.startswith("infeasible"):
             model.solve(
                 solver_max_time=15.0,

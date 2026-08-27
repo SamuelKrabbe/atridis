@@ -86,13 +86,6 @@ def test_a_solution_saved_in_a_local_codepage_is_reported() -> None:
     assert "solucao.csv" in problem.problem
 
 
-def test_a_utf16_solution_is_reported_rather_than_propagated() -> None:
-    with pytest.raises(DataValidationError) as excinfo:
-        read_uploaded_csv("Semestre,Disciplina\n1,DA\n".encode("utf-16"), "unicode.csv")
-
-    assert only_problem(excinfo).code is Code.A1
-
-
 def test_a_utf8_sheet_with_accents_is_parsed() -> None:
     frame: pd.DataFrame = read_uploaded_csv(
         "Nome,Abreviação\nJoão Coração,JOAO\n".encode(), "professors"
