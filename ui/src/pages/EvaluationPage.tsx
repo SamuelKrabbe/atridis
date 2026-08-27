@@ -3,12 +3,11 @@ import {
   Box, VStack, HStack, Heading, Text, Button,
   Spinner, Separator, Icon,
 } from '@chakra-ui/react';
-import { Upload, FileSpreadsheet, Trash2, CheckCircle2 } from 'lucide-react';
+import { Upload, FileSpreadsheet, Trash2 } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
-import { toaster } from '@/components/ui/toaster-instance';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { describeException, readApiError, type ApiFailure } from '@/utils/apiError';
 import { ProblemBanner } from '@/components/ProblemBanner';
@@ -32,6 +31,11 @@ if (typeof window !== 'undefined') {
       if (key.startsWith('eval_')) sessionStorage.removeItem(key);
     });
   }
+}
+
+// The picker re-delivers a file from an earlier pick, so identity cannot be by object
+function fileIdentity(file: File): string {
+  return `${file.name}:${file.size}:${file.lastModified}`;
 }
 
 function ClassLabel({ children }: { children: ReactNode }) {
@@ -84,6 +88,9 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  // Identity of the file already sent, so the auto-run fires once per pick
+  const evaluatedKeyRef = useRef<string | null>(null);
+  const runRef = useRef<(file: File) => void>(() => {});
 
   const scrollToBottom = () => {
     setTimeout(() => {
@@ -106,35 +113,27 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
   }, [error, validationErrors, notifiedFail, setNotifiedFail]);
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setSolutionFile(e.target.files[0]);
+    const input = e.target;
+    if (input.files && input.files[0]) {
+      setRunAttempted(true);
+      setSolutionFile(input.files[0]);
       setResult(null);
       setError(null);
       setValidationErrors(null);
     }
+    // Reset so re-picking the file that was just removed still fires a change event
+    input.value = '';
   };
 
-  const handleRun = async () => {
-    setRunAttempted(true);
+  const clearFile = (): void => {
+    evaluatedKeyRef.current = null;
+    setSolutionFile(null);
+    setResult(null);
+    setError(null);
+    setValidationErrors(null);
+  };
 
-    if (!solutionFile) {
-      setError("No solution file selected. Choose the assignment CSV you want to evaluate.");
-      return;
-    }
-
-    if (dataIncomplete) {
-      toaster.create({
-        title: "Input data missing",
-        description: "Evaluation compares the solution against the base data (professors, "
-          + "disciplines, classes, eligibility), which is not loaded yet. See the details "
-          + "above the Evaluate button.",
-        type: "error",
-        duration: 6000,
-        closable: true,
-      });
-      return;
-    }
-
+  const runEvaluation = async (file: File): Promise<void> => {
     setLoading(true);
     setResult(null);
     setError(null);
@@ -151,7 +150,7 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
       formData.append('classes', toBlob(toCSV<Class>(classes)), 'classes.csv');
       formData.append('preferences', toBlob(toCSV<Preference>(preferences)), 'preferences.csv');
       formData.append('eligibility', toBlob(eligibilityCSV), 'eligibility.csv');
-      formData.append('solution', solutionFile);
+      formData.append('solution', file);
 
       const params = new URLSearchParams({
         default_max_TO: String(maxTeachingOverload),
@@ -183,6 +182,21 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
     }
   };
 
+  // Declared before the trigger effect so the ref is current when that one runs
+  useEffect(() => {
+    runRef.current = (file: File) => { void runEvaluation(file); };
+  });
+
+  // Picking a file is the whole gesture — there is no Evaluate button. A file
+  // picked while the base data is still missing waits here until it arrives.
+  useEffect(() => {
+    if (!solutionFile || dataIncomplete) return;
+    const key = fileIdentity(solutionFile);
+    if (evaluatedKeyRef.current === key) return;
+    evaluatedKeyRef.current = key;
+    runRef.current(solutionFile);
+  }, [solutionFile, dataIncomplete]);
+
   return (
     <Box px={6} py={3} maxW="1800px">
       <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={1}>Solution Evaluation</Heading>
@@ -205,7 +219,9 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
           <VStack gap={2}>
             <Icon as={Upload} boxSize={8} color="fg.muted" />
             <Text fontSize="sm" fontWeight="500">Select a Solution CSV</Text>
-            <Text fontSize="xs" color="fg.muted">Upload an assignment file with assigned professors to evaluate</Text>
+            <Text fontSize="xs" color="fg.muted">
+              Evaluation starts as soon as a file is selected
+            </Text>
             <Button size="sm" variant="outline" mt={2} onClick={() => fileInputRef.current?.click()}>
               Browse File
             </Button>
@@ -219,32 +235,22 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
                 <Text fontSize="xs" color="fg.muted">{(solutionFile.size / 1024).toFixed(1)} KB</Text>
               </VStack>
             </HStack>
-            <Button size="sm" variant="ghost" colorPalette="red" onClick={() => setSolutionFile(null)}>
-              <Trash2 size={16} />
-            </Button>
+            <HStack gap={3}>
+              {loading && (
+                <HStack gap={2} color="fg.muted">
+                  <Spinner size="sm" />
+                  <Text fontSize="sm">Evaluating…</Text>
+                </HStack>
+              )}
+              <Button size="sm" variant="ghost" colorPalette="red" onClick={clearFile} disabled={loading}>
+                <Trash2 size={16} />
+              </Button>
+            </HStack>
           </HStack>
         )}
       </Box>
 
       {showReadiness && <DataReadinessNotice issues={readinessIssues} action="evaluation" />}
-
-      <Button
-        size="lg"
-        width="100%"
-        mb={5}
-        colorPalette="blue"
-        onClick={handleRun}
-        disabled={loading || !solutionFile}
-        title={
-          !solutionFile
-            ? 'Select a solution CSV first.'
-            : dataIncomplete
-              ? 'Input data is missing — see the list above.'
-              : undefined
-        }
-      >
-        {loading ? <><Spinner size="sm" /> Evaluating…</> : <><CheckCircle2 size={16} /> Evaluate Solution</>}
-      </Button>
 
       <div ref={bottomRef} style={{ paddingBottom: '1px' }} />
 
