@@ -1,4 +1,4 @@
-import { useEffect, useState, useTransition, type JSX } from 'react';
+import { useEffect, useMemo, useState, useTransition, type JSX } from 'react';
 import { Box, HStack, VStack, Text, Heading, Separator, Icon } from '@chakra-ui/react';
 import {
   Users, BookOpen, CalendarDays, Star, Grid3X3,
@@ -10,7 +10,8 @@ import { BulkImportModal } from '@/components/BulkImportModal';
 import { ThemeMenu } from '@/components/ui/color-mode';
 import { Tooltip } from '@/components/ui/tooltip';
 import type { GotoRequest } from '@/components/DataTable';
-import type { DataTabId } from '@/utils/errorLocation';
+import type { EligibilityGotoRequest } from '@/pages/EligibilityPage';
+import type { DataTabId, ErrorLocation } from '@/utils/errorLocation';
 import { 
   ProfessorsPage, DisciplinesPage, ClassesPage, PreferencesPage,
   EligibilityPage, SolverSetupPage, EvaluationPage, ComparisonPage
@@ -34,8 +35,10 @@ type TabId = typeof INPUT_TABS[number]['id'] | typeof ENGINE_TABS[number]['id'];
 
 const HEALTH_POLL_MS = 10_000;
 
-interface JumpRequest extends GotoRequest {
+/** A jump in flight: the tab to open, plus where inside it to land. */
+interface JumpRequest {
   tab: DataTabId;
+  location: ErrorLocation;
 }
 
 function Inner(): JSX.Element {
@@ -46,19 +49,35 @@ function Inner(): JSX.Element {
   const [requested, setRequested] = useState<JumpRequest | null>(null);
   const [jumping, startJump] = useTransition();
 
-  const requestJump = (tab: DataTabId, line: number): void => {
-    const next: JumpRequest = { tab, line };
-    // Urgent, so the button can show it is busy before the target table renders. Tables such
-    // as Preferences run to thousands of rows and take a visible moment to mount
+  const requestJump = (location: ErrorLocation): void => {
+    const next: JumpRequest = { tab: location.tab, location };
+    // Urgent, so the button shows it is busy before the table renders: Preferences runs to
+    // thousands of rows and takes a visible moment
     setRequested(next);
     startJump(() => {
       setJump(next);
-      setActive(tab);
+      setActive(location.tab);
     });
   };
 
-  const jumpFor = (tab: DataTabId): JumpRequest | null =>
-    jump && jump.tab === tab ? jump : null;
+  // Once per jump: the target reads a fresh identity as a fresh request, so a new object
+  // every render would jump again
+  const rowGoto: GotoRequest | null = useMemo(
+    () => (jump && jump.location.line !== null ? { line: jump.location.line } : null),
+    [jump]
+  );
+
+  const eligibilityGoto: EligibilityGotoRequest | null = useMemo(
+    () => (
+      jump && jump.tab === 'eligibility'
+        ? { rowKey: jump.location.rowKey, colKey: jump.location.colKey }
+        : null
+    ),
+    [jump]
+  );
+
+  const rowJumpFor = (tab: DataTabId): GotoRequest | null =>
+    jump && jump.tab === tab ? rowGoto : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -211,19 +230,29 @@ function Inner(): JSX.Element {
         </Box>
 
         <Box overflowY="auto" minH={0} bg="bg.panel">
-          {active === 'professors'  && <ProfessorsPage goto={jumpFor('professors')} />}
-          {active === 'disciplines' && <DisciplinesPage goto={jumpFor('disciplines')} />}
-          {active === 'classes'     && <ClassesPage goto={jumpFor('classes')} />}
-          {active === 'preferences' && <PreferencesPage goto={jumpFor('preferences')} />}
-          {active === 'eligibility' && <EligibilityPage />}
+          {active === 'professors'  && <ProfessorsPage goto={rowJumpFor('professors')} />}
+          {active === 'disciplines' && <DisciplinesPage goto={rowJumpFor('disciplines')} />}
+          {active === 'classes'     && <ClassesPage goto={rowJumpFor('classes')} />}
+          {active === 'preferences' && <PreferencesPage goto={rowJumpFor('preferences')} />}
+          {active === 'eligibility' && <EligibilityPage goto={eligibilityGoto} />}
           {active === 'solverSetup' && (
             <SolverSetupPage
-              onGoToLine={requestJump}
-              pendingJump={jumping ? requested : null}
+              onGoTo={requestJump}
+              pendingJump={jumping && requested ? requested.location : null}
             />
           )}
-          {active === 'evaluation'  && <EvaluationPage />}
-          {active === 'comparison'  && <ComparisonPage />}
+          {active === 'evaluation'  && (
+            <EvaluationPage
+              onGoTo={requestJump}
+              pendingJump={jumping && requested ? requested.location : null}
+            />
+          )}
+          {active === 'comparison'  && (
+            <ComparisonPage
+              onGoTo={requestJump}
+              pendingJump={jumping && requested ? requested.location : null}
+            />
+          )}
         </Box>
       </Box>
     </Box>

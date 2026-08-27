@@ -11,6 +11,7 @@ import pytest
 
 from src.data.loader import DataLoader
 from src.utils.exceptions import DataValidationError
+from src.utils.problems import Code, Problem, Sheet
 from tests.builders import SEMESTERS, discipline, klass, make_data, preference, professor
 
 
@@ -23,13 +24,12 @@ def test_duplicate_discipline_alias_names_the_disciplines_row() -> None:
             eligibility={"A": ["DA"]},
         )
 
-    errors: list[str] = excinfo.value.errors
-    assert any(
-        "Duplicate discipline found in the 'Disciplines' spreadsheet" in e
-        and "on CSV lines: 2, 3" in e
-        for e in errors
-    )
-    assert any("Duplicate column header 'DA'" in e for e in errors)
+    problems: tuple[Problem, ...] = excinfo.value.problems
+    duplicate_row: Problem = next(p for p in problems if p.code is Code.S5)
+
+    assert [t.sheet for t in duplicate_row.targets] == [Sheet.DISCIPLINES] * 2
+    assert [t.line for t in duplicate_row.targets] == [2, 3]
+    assert any(p.code is Code.S2 for p in problems)
 
 
 def test_duplicate_professor_alias_does_not_stop_the_report() -> None:
@@ -44,9 +44,11 @@ def test_duplicate_professor_alias_does_not_stop_the_report() -> None:
             eligibility={"A": ["DA"]},
         )
 
-    errors: list[str] = excinfo.value.errors
-    assert any("Duplicate professor found in the 'Professors' spreadsheet" in e for e in errors)
-    assert any("refers to discipline alias 'DB'" in e for e in errors)
+    problems: tuple[Problem, ...] = excinfo.value.problems
+    assert any(
+        p.code is Code.S5 and p.targets[0].sheet is Sheet.PROFESSORS for p in problems
+    )
+    assert any("refers to discipline alias 'DB'" in p.problem for p in problems)
 
 
 def test_duplicate_alias_without_a_duplicate_column_reports_everything() -> None:
@@ -78,6 +80,8 @@ def test_duplicate_alias_without_a_duplicate_column_reports_everything() -> None
             semesters=list(SEMESTERS),
         )
 
-    errors: list[str] = excinfo.value.errors
-    assert any("Duplicate discipline found in the 'Disciplines' spreadsheet" in e for e in errors)
-    assert any("refers to discipline alias 'DB'" in e for e in errors)
+    problems: tuple[Problem, ...] = excinfo.value.problems
+    assert any(
+        p.code is Code.S5 and p.targets[0].sheet is Sheet.DISCIPLINES for p in problems
+    )
+    assert any("refers to discipline alias 'DB'" in p.problem for p in problems)

@@ -9,6 +9,7 @@ where the mistake is not.
 import pytest
 
 from src.utils.exceptions import DataValidationError
+from src.utils.problems import Code, Problem, Sheet
 from tests.builders import discipline, klass, make_data, professor
 
 
@@ -25,25 +26,37 @@ def test_class_with_no_eligible_professor_is_rejected() -> None:
     with pytest.raises(DataValidationError) as excinfo:
         build(active=(1, 1), eligible=False)
 
-    errors: list[str] = excinfo.value.errors
-    assert any("Validation (V3) Failed" in e for e in errors)
-    assert any("has no professor with an assignment weight greater than zero" in e
-               for e in errors)
+    problems: tuple[Problem, ...] = excinfo.value.problems
+    assert any(p.code is Code.V3 for p in problems)
+    assert any(
+        "has no professor with an assignment weight greater than zero" in p.problem
+        for p in problems
+    )
 
 
 def test_preassignment_to_an_inactive_professor_is_reported_as_such() -> None:
     with pytest.raises(DataValidationError) as excinfo:
         build(active=(0, 1), preassigned="A")
 
-    errors: list[str] = excinfo.value.errors
-    v3_errors: list[str] = [e for e in errors if "Validation (V3) Failed" in e]
+    v3: list[Problem] = [p for p in excinfo.value.problems if p.code is Code.V3]
 
-    assert len(v3_errors) == 1
-    assert "is preassigned to professor 'A', who is marked inactive in semester 1" in v3_errors[0]
-    assert "has no professor with an assignment weight" not in v3_errors[0]
+    assert len(v3) == 1
+    assert "is preassigned to professor 'A', who is marked inactive in semester 1" in v3[0].problem
+    assert "has no professor with an assignment weight" not in v3[0].problem
 
 
-def test_v3_names_the_sheet_and_the_csv_line_of_the_class() -> None:
+def test_the_preassignment_case_points_at_the_class_and_the_professor() -> None:
+    """Either row can hold the mistake: the wrong name, or the wrong active flag."""
+    with pytest.raises(DataValidationError) as excinfo:
+        build(active=(0, 1), preassigned="A")
+
+    v3: Problem = next(p for p in excinfo.value.problems if p.code is Code.V3)
+
+    assert [t.sheet for t in v3.targets] == [Sheet.CLASSES, Sheet.PROFESSORS]
+    assert [t.line for t in v3.targets] == [2, 2]
+
+
+def test_v3_targets_the_csv_line_of_every_unassignable_class() -> None:
     with pytest.raises(DataValidationError) as excinfo:
         make_data(
             profs=[professor("A")],
@@ -55,7 +68,13 @@ def test_v3_names_the_sheet_and_the_csv_line_of_the_class() -> None:
             eligibility={"A": []},
         )
 
-    errors: list[str] = excinfo.value.errors
-    # The second class sits on the second data row, which is CSV line 3
-    assert any("on CSV line 2 in the 'Classes' spreadsheet" in e for e in errors)
-    assert any("on CSV line 3 in the 'Classes' spreadsheet" in e for e in errors)
+    lines: list[int | None] = [
+        target.line
+        for problem in excinfo.value.problems
+        if problem.code is Code.V3
+        for target in problem.targets
+        if target.sheet is Sheet.CLASSES
+    ]
+
+    # Two data rows, under a header that occupies CSV line 1
+    assert lines == [2, 3]

@@ -64,6 +64,9 @@ coverage.xml
 # Jupyter Notebook
 .ipynb_checkpoints/
 
+CLAUDE.md
+docs/superpowers/
+
 # IDEs and editors
 .vscode/
 .idea/
@@ -114,5 +117,3 @@ api/scripts/**/credentials.json
 
 # Bundle analyzer output
 ui/stats.html
-
-CLAUDE.md

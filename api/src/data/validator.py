@@ -7,6 +7,7 @@ import pandas as pd
 
 from src.data.constants import Constants
 from src.utils.exceptions import DataValidationError
+from src.utils.problems import Code, ErrorTarget, Problem, Sheet
 
 if TYPE_CHECKING:
     from src.data.loader import IDataLoader
@@ -14,94 +15,99 @@ if TYPE_CHECKING:
 class DataValidator:
     """
     Structural and referential checks on the raw sheets, run by DataLoader before any value
-    is used. Errors are collected instead of raised one by one, so the user sees every
-    problem in a single report (V1-V5, which need derived parameters, live in Data).
-
-    Every message that a single row is responsible for names that row's sheet and CSV line,
-    so the frontend can offer a jump to it.
+    is used. Problems are collected, not raised one by one, so one run reports them all.
+    V1-V5, which need derived parameters, live in Data.
     """
 
     def __init__(self, loader: "IDataLoader") -> None:
         self.loader: IDataLoader = loader
-        self.errors: list[str] = []
+        self.problems: list[Problem] = []
 
     def validate_structure(self) -> None:
         """
-        Checks the column count of each schema-driven sheet.
+        Checks the column count of each schema-driven sheet. Must run before
+        DataLoader._rename_columns_by_position(), which addresses columns by position.
 
-        Must run before DataLoader._rename_columns_by_position(), which addresses columns by
-        position. Header text is deliberately not checked: a typo or a reworded header is
-        harmless, only a missing or extra column is not.
+        Header text is deliberately unchecked: a typo is harmless, a missing column is not.
         """
-        expected: list[tuple[str, pd.DataFrame, list[str]]] = [
-            ("Disciplines", self.loader.discs, list(Constants.DISC_COLUMN_LABELS)),
+        expected: list[tuple[Sheet, pd.DataFrame, list[str]]] = [
+            (Sheet.DISCIPLINES, self.loader.discs, list(Constants.DISC_COLUMN_LABELS)),
             (
-                "Professors", self.loader.profs,
+                Sheet.PROFESSORS, self.loader.profs,
                 Constants.prof_column_labels(self.loader.semesters)
             ),
-            ("Classes", self.loader.classes, list(Constants.CLASS_COLUMN_LABELS)),
-            ("Preferences", self.loader.prefs, list(Constants.PREF_COLUMN_LABELS)),
+            (Sheet.CLASSES, self.loader.classes, list(Constants.CLASS_COLUMN_LABELS)),
+            (Sheet.PREFERENCES, self.loader.prefs, list(Constants.PREF_COLUMN_LABELS)),
         ]
 
-        sheet_name: str
+        sheet: Sheet
         df: pd.DataFrame
         labels: list[str]
-        for sheet_name, df, labels in expected:
+        for sheet, df, labels in expected:
             actual_count: int = len(df.columns)
             if actual_count != len(labels):
-                self.errors.append(
-                    f"Schema Validation Failed: The '{sheet_name}' spreadsheet has "
-                    f"{actual_count} column(s), expected exactly {len(labels)}, in this order: "
-                    f"{', '.join(labels)}. Only the number and order of the columns matter, "
-                    f"the header text on CSV line 1 is free."
-                )
+                self.problems.append(Problem(
+                    code=Code.S1,
+                    problem=(
+                        f"The spreadsheet has {actual_count} column(s), expected exactly "
+                        f"{len(labels)}, in this order: {', '.join(labels)}."
+                    ),
+                    fix=(
+                        "Add or remove columns until the count and the order match. The "
+                        "header text on CSV line 1 is free."
+                    ),
+                    targets=(ErrorTarget(sheet=sheet),),
+                ))
 
-        if self.errors:
-            raise DataValidationError(self.errors)
+        if self.problems:
+            raise DataValidationError(self.problems)
 
     def validate(self) -> None:
         """Runs every cell, row and cross-sheet check, reporting all failures at once."""
 
-        # A duplicate eligibility column is produced by a duplicate alias in Disciplines, and
-        # that row is the one the user can fix, so it is checked first and reported alongside
+        # A duplicate eligibility column comes from a duplicate alias in Disciplines, which is
+        # the row the user can fix, so it is checked first and reported alongside
         self._validate_alias_uniqueness()
-        errors_before_headers: int = len(self.errors)
-        self._validate_unique_headers(self.loader.eligibility, "Eligibility")
+        problems_before_headers: int = len(self.problems)
+        self._validate_unique_headers(self.loader.eligibility)
 
-        # Duplicate discipline columns would make the later matrix checks ambiguous, so this
-        # one failure stops the run instead of joining the report
-        if len(self.errors) > errors_before_headers:
-            raise DataValidationError(self.errors)
+        # Duplicate columns make the later matrix checks ambiguous, so this one stops the run
+        if len(self.problems) > problems_before_headers:
+            raise DataValidationError(self.problems)
 
         self._validate_data_schema()
         self._validate_table_row_uniqueness()
         self._validate_referential_integrity()
         self._validate_eligibility_matrix()
 
-        if self.errors:
-            raise DataValidationError(self.errors)
+        if self.problems:
+            raise DataValidationError(self.problems)
 
-    def _validate_unique_headers(self, df: pd.DataFrame, sheet_name: str) -> None:
+    def _validate_unique_headers(self, df: pd.DataFrame) -> None:
         cleaned_headers: pd.Index = df.columns.astype(str).str.replace(r'\.\d+$', '', regex=True)
         dup_mask: np.ndarray = cleaned_headers.duplicated(keep=False)
         if not dup_mask.any():
             return
 
-        dup_cols: dict[str, list[str]] = defaultdict(list)
-        # +2: the frame is read with the alias column as its index, so it occupies CSV column
-        # 1 and the first column left in the frame is column 2
+        dup_cols: dict[str, list[int]] = defaultdict(list)
+        # +2: the alias column is the frame's index, so it holds CSV column 1
         for idx, (clean_name, is_dup) in enumerate(zip(cleaned_headers, dup_mask)):
             if is_dup:
-                dup_cols[str(clean_name)].append(str(idx + 2))
+                dup_cols[str(clean_name)].append(idx + 2)
 
         col_name: str
-        positions: list[str]
+        positions: list[int]
         for col_name, positions in dup_cols.items():
-            self.errors.append(
-                f"Duplicate column header '{col_name}' found in the '{sheet_name}' "
-                f"spreadsheet on CSV line 1, at CSV columns: {', '.join(positions)}. "
-                f"Each discipline may appear only once."
-            )
+            self.problems.append(Problem(
+                code=Code.S2,
+                problem=f"Discipline '{col_name}' has more than one column.",
+                fix="Remove the duplicate columns, keeping one per discipline.",
+                targets=tuple(
+                    # Headers live on CSV line 1
+                    ErrorTarget(sheet=Sheet.ELIGIBILITY, line=1, column=pos, col_key=col_name)
+                    for pos in positions
+                ),
+            ))
 
     def _validate_data_schema(self) -> None:
         def is_empty(val: Any) -> bool:
@@ -139,10 +145,10 @@ class DataValidator:
                     return False
             return False
 
-        # (sheet name, frame, columns that must be filled, integer columns, numeric columns)
-        schema_rules: list[tuple[str, pd.DataFrame, list[str], list[str], list[str]]] = [
+        # (sheet, frame, columns that must be filled, integer columns, numeric columns)
+        schema_rules: list[tuple[Sheet, pd.DataFrame, list[str], list[str], list[str]]] = [
             (
-                "Professors",
+                Sheet.PROFESSORS,
                 self.loader.profs,
                 [Constants.PROF_NAME, Constants.PROF_ALIAS],
                 [Constants.PROF_MAX_DR]
@@ -151,21 +157,21 @@ class DataValidator:
                 [Constants.PROF_MAX_TO, Constants.PROF_MAX_DELTA]
             ),
             (
-                "Disciplines",
+                Sheet.DISCIPLINES,
                 self.loader.discs,
                 [Constants.DISC_NAME, Constants.DISC_ALIAS, Constants.DISC_H],
                 [Constants.DISC_H],
                 []
             ),
             (
-                "Classes",
+                Sheet.CLASSES,
                 self.loader.classes,
                 [Constants.CLASS_SEM, Constants.CLASS_DISC, Constants.CLASS_NUM],
                 [Constants.CLASS_SEM, Constants.CLASS_NUM],
                 []
             ),
             (
-                "Preferences",
+                Sheet.PREFERENCES,
                 self.loader.prefs,
                 [Constants.PREF_PROF, Constants.PREF_SEM, Constants.PREF_DISC,
                  Constants.PREF_CLASS_NUM],
@@ -174,12 +180,12 @@ class DataValidator:
             )
         ]
 
-        sheet_name: str
+        sheet: Sheet
         df: pd.DataFrame
         req_cols: list[str]
         int_cols: list[str]
         float_cols: list[str]
-        for sheet_name, df, req_cols, int_cols, float_cols in schema_rules:
+        for sheet, df, req_cols, int_cols, float_cols in schema_rules:
             for col in df.columns:
                 is_req: bool = col in req_cols
                 is_int: bool = col in int_cols
@@ -191,37 +197,43 @@ class DataValidator:
                 idx: int
                 val: Any
                 for idx, val in enumerate(df[col]):
-                    # +2: the CSV header occupies line 1 and pandas indexes from 0, so error
-                    # messages point at the line the user sees in the spreadsheet
-                    line_num: int = idx + 2
+                    # +2: header on line 1, pandas indexed from 0
+                    target: ErrorTarget = ErrorTarget(sheet=sheet, line=idx + 2)
 
                     if is_empty(val):
                         if is_req:
-                            self.errors.append(
-                                f"Empty required cell: Missing value in column '{col}' "
-                                f"on CSV line {line_num} in the '{sheet_name}' spreadsheet."
-                            )
+                            self.problems.append(Problem(
+                                code=Code.S3,
+                                problem=f"Column '{col}' has no value.",
+                                fix="Fill the cell, or delete the row.",
+                                targets=(target,),
+                            ))
                         continue
 
                     if is_int and not is_valid_int(val):
-                        self.errors.append(
-                            f"Invalid data type: Value '{val}' in column '{col}' "
-                            f"on CSV line {line_num} in the '{sheet_name}' spreadsheet "
-                            "is not a valid integer."
-                        )
+                        self.problems.append(Problem(
+                            code=Code.S4,
+                            problem=(
+                                f"Value '{val}' in column '{col}' is not a whole number."
+                            ),
+                            fix="Replace it with a whole number.",
+                            targets=(target,),
+                        ))
                     elif is_float and not is_valid_numeric(val):
-                        self.errors.append(
-                            f"Invalid data type: Value '{val}' in column '{col}' "
-                            f"on CSV line {line_num} in the '{sheet_name}' spreadsheet "
-                            "is not a valid numeric value."
-                        )
+                        self.problems.append(Problem(
+                            code=Code.S4,
+                            problem=f"Value '{val}' in column '{col}' is not a number.",
+                            fix="Replace it with a number.",
+                            targets=(target,),
+                        ))
 
     def _validate_unique_rows(
             self,
             df: pd.DataFrame,
             subset: list[str],
             entity_name: str,
-            sheet_name: str
+            sheet: Sheet,
+            row_key_column: str | None = None
             ) -> None:
         dup_mask: pd.Series = df.duplicated(subset=subset, keep=False)
         if not dup_mask.any():
@@ -231,27 +243,36 @@ class DataValidator:
         key: Any
         group: pd.DataFrame
         for key, group in duplicates_df.groupby(subset, observed=False):
-            lines: list[str] = [str(idx + 2) for idx in group.index]
             key_tuple: tuple[Any, ...] = key if isinstance(key, tuple) else (key,)
             key_details: list[str] = [
                 f"{col}='EMPTY'" if pd.isna(val) is True else f"{col}='{val}'"
                 for col, val in zip(subset, key_tuple)
             ]
             key_str: str = ", ".join(key_details)
-            self.errors.append(
-                f"Duplicate {entity_name} found in the '{sheet_name}' spreadsheet with values "
-                f"({key_str}) on CSV lines: {', '.join(lines)}. Keep one row and remove the "
-                f"others."
+            targets: tuple[ErrorTarget, ...] = tuple(
+                ErrorTarget(
+                    sheet=sheet,
+                    line=int(idx) + 2,
+                    # Eligibility rows are addressed by alias, not by position
+                    row_key=str(row[row_key_column]) if row_key_column else None,
+                )
+                for idx, row in group.iterrows()
             )
+            self.problems.append(Problem(
+                code=Code.S5,
+                problem=f"More than one {entity_name} row has ({key_str}).",
+                fix="Keep one row and remove the others.",
+                targets=targets,
+            ))
 
     def _validate_alias_uniqueness(self) -> None:
-        """The two sheets whose aliases become the rows and columns of the eligibility
-        matrix, so a duplicate here also shows up there."""
+        """These aliases become the axes of the eligibility matrix, so a duplicate here
+        shows up there too."""
         self._validate_unique_rows(
-            self.loader.profs, [Constants.PROF_ALIAS], "professor", "Professors"
+            self.loader.profs, [Constants.PROF_ALIAS], "professor", Sheet.PROFESSORS
         )
         self._validate_unique_rows(
-            self.loader.discs, [Constants.DISC_ALIAS], "discipline", "Disciplines"
+            self.loader.discs, [Constants.DISC_ALIAS], "discipline", Sheet.DISCIPLINES
         )
 
     def _validate_table_row_uniqueness(self) -> None:
@@ -259,14 +280,14 @@ class DataValidator:
             self.loader.classes,
             [Constants.CLASS_SEM, Constants.CLASS_DISC, Constants.CLASS_NUM],
             "class",
-            "Classes"
+            Sheet.CLASSES
         )
         self._validate_unique_rows(
             self.loader.prefs,
             [Constants.PREF_PROF, Constants.PREF_SEM, Constants.PREF_DISC,
              Constants.PREF_CLASS_NUM],
             "preference",
-            "Preferences"
+            Sheet.PREFERENCES
         )
 
     @staticmethod
@@ -306,28 +327,40 @@ class DataValidator:
 
         # Classes point at a discipline and, optionally, at a preassigned professor
         for line_num, (_, row) in enumerate(self.loader.classes.iterrows(), start=2):
+            class_target: ErrorTarget = ErrorTarget(sheet=Sheet.CLASSES, line=line_num)
             disc_val: Any = row[Constants.CLASS_DISC]
             disc: str = str(disc_val)
 
             if disc not in valid_discs and pd.isna(disc_val) is False:
-                self.errors.append(
-                    f"Referential Integrity Failed: Class in '{Constants.CLASS_DISC}' "
-                    f"refers to discipline alias '{disc}' on CSV line {line_num} in the "
-                    "'Classes' spreadsheet, which is not defined in the Disciplines "
-                    "spreadsheet."
-                )
+                self.problems.append(Problem(
+                    code=Code.S6,
+                    problem=(
+                        f"The class in column '{Constants.CLASS_DISC}' refers to discipline "
+                        f"alias '{disc}', which the Disciplines spreadsheet does not define."
+                    ),
+                    fix="Add the discipline to Disciplines, or correct the alias.",
+                    targets=(class_target,),
+                ))
 
             preassigned: Any = row[Constants.CLASS_PREASSIGNED]
             if pd.isna(preassigned) is False and str(preassigned).strip() not in ("0", "0.0", ""):
                 if str(preassigned) not in valid_profs:
-                    self.errors.append(
-                        f"Referential Integrity Failed: Preassigned professor '{preassigned}' "
-                        f"on CSV line {line_num} in the 'Classes' spreadsheet does not exist "
-                        "in the Professors spreadsheet."
-                    )
+                    self.problems.append(Problem(
+                        code=Code.S6,
+                        problem=(
+                            f"The class is preassigned to professor '{preassigned}', whom the "
+                            f"Professors spreadsheet does not define."
+                        ),
+                        fix=(
+                            "Add the professor to Professors, correct the alias, or clear the "
+                            "preassignment."
+                        ),
+                        targets=(class_target,),
+                    ))
 
         # Preferences point at a professor and a discipline
         for line_num, (_, row) in enumerate(self.loader.prefs.iterrows(), start=2):
+            pref_target: ErrorTarget = ErrorTarget(sheet=Sheet.PREFERENCES, line=line_num)
             prof_val: Any = row[Constants.PREF_PROF]
             prof: str = str(prof_val)
 
@@ -335,18 +368,26 @@ class DataValidator:
             disc = str(disc_val)
 
             if prof not in valid_profs and pd.isna(prof_val) is False:
-                self.errors.append(
-                    f"Referential Integrity Failed: Preference on CSV line {line_num} in the "
-                    f"'Preferences' spreadsheet refers to professor alias '{prof}', which is "
-                    "not defined in the Professors spreadsheet."
-                )
+                self.problems.append(Problem(
+                    code=Code.S6,
+                    problem=(
+                        f"The preference refers to professor alias '{prof}', which the "
+                        f"Professors spreadsheet does not define."
+                    ),
+                    fix="Add the professor to Professors, or correct the alias.",
+                    targets=(pref_target,),
+                ))
 
             if disc not in valid_discs and pd.isna(disc_val) is False:
-                self.errors.append(
-                    f"Referential Integrity Failed: Preference on CSV line {line_num} in the "
-                    f"'Preferences' spreadsheet refers to discipline alias '{disc}', which is "
-                    "not defined in the Disciplines spreadsheet."
-                )
+                self.problems.append(Problem(
+                    code=Code.S6,
+                    problem=(
+                        f"The preference refers to discipline alias '{disc}', which the "
+                        f"Disciplines spreadsheet does not define."
+                    ),
+                    fix="Add the discipline to Disciplines, or correct the alias.",
+                    targets=(pref_target,),
+                ))
                 continue
 
             # Unmatched here means no class id in Data, which would drop the row unreported
@@ -357,27 +398,30 @@ class DataValidator:
                 and pref_class_num is not None
                 and (pref_semester, disc, pref_class_num) not in valid_classes
             ):
-                self.errors.append(
-                    f"Referential Integrity Failed: Preference on CSV line {line_num} in the "
-                    f"'Preferences' spreadsheet refers to class number '{pref_class_num}' of "
-                    f"discipline '{disc}' in semester {pref_semester}, which is not offered "
-                    f"in the Classes spreadsheet."
-                )
+                self.problems.append(Problem(
+                    code=Code.S6,
+                    problem=(
+                        f"The preference refers to class number '{pref_class_num}' of "
+                        f"discipline '{disc}' in semester {pref_semester}, which the Classes "
+                        f"spreadsheet does not offer."
+                    ),
+                    fix="Offer the class in Classes, or correct the preference.",
+                    targets=(pref_target,),
+                ))
 
     def _validate_eligibility_matrix(self) -> None:
         df: pd.DataFrame = self.loader.eligibility
 
-        # The matrix is indexed by professor alias and its columns are discipline aliases,
-        # so both axes are data and are validated as such
-        # The index holds the professor aliases and is usually unnamed, which would report
-        # duplicates under the label 'index'
+        # Both axes are data, so both are validated. The index is usually unnamed, which
+        # would report duplicates under the label 'index'
         df_reset: pd.DataFrame = df.rename_axis(Constants.PROF_ALIAS).reset_index()
         index_col: str = str(df_reset.columns[0])
         self._validate_unique_rows(
             df_reset,
             subset=[index_col],
-            entity_name="professor row",
-            sheet_name="Eligibility"
+            entity_name="professor",
+            sheet=Sheet.ELIGIBILITY,
+            row_key_column=index_col,
         )
 
         valid_profs: set[str] = set(self.loader.profs[Constants.PROF_ALIAS].dropna().astype(str))
@@ -395,34 +439,51 @@ class DataValidator:
         for pos, prof_row in enumerate(df.index, start=2):
             row_lines.setdefault(str(prof_row), pos)
 
-        # Skip when an axis has duplicates: the check above already reported that, and the
-        # set difference would produce misleading extra errors
+        # A duplicated axis is already reported above; the set difference would pile on
         if df.index.is_unique:
             invalid_profs: set[str] = set(df.index.astype(str)) - valid_profs
             if invalid_profs:
-                listed: str = ", ".join(
-                    f"'{alias}' (CSV line {row_lines[alias]})"
-                    for alias in sorted(invalid_profs)
-                )
-                self.errors.append(
-                    f"Referential Integrity Failed: The 'Eligibility' spreadsheet has rows for "
-                    f"professor aliases not defined in the Professors spreadsheet: {listed}."
-                )
+                listed: str = ", ".join(f"'{alias}'" for alias in sorted(invalid_profs))
+                self.problems.append(Problem(
+                    code=Code.S6,
+                    problem=(
+                        f"The matrix has rows for professor aliases the Professors "
+                        f"spreadsheet does not define: {listed}."
+                    ),
+                    fix="Add the professors to Professors, or remove the rows.",
+                    targets=tuple(
+                        ErrorTarget(
+                            sheet=Sheet.ELIGIBILITY,
+                            line=row_lines[alias],
+                            row_key=alias,
+                        )
+                        for alias in sorted(invalid_profs)
+                    ),
+                ))
 
         if df.columns.is_unique:
             invalid_discs: set[str] = {
                 self._clean_alias(col) for col in df.columns
             } - valid_discs
             if invalid_discs:
-                listed = ", ".join(
-                    f"'{alias}' (CSV column {column_positions[alias]})"
-                    for alias in sorted(invalid_discs)
-                )
-                self.errors.append(
-                    f"Referential Integrity Failed: The 'Eligibility' spreadsheet has columns "
-                    f"for discipline aliases not defined in the Disciplines spreadsheet: "
-                    f"{listed}."
-                )
+                listed = ", ".join(f"'{alias}'" for alias in sorted(invalid_discs))
+                self.problems.append(Problem(
+                    code=Code.S6,
+                    problem=(
+                        f"The matrix has columns for discipline aliases the Disciplines "
+                        f"spreadsheet does not define: {listed}."
+                    ),
+                    fix="Add the disciplines to Disciplines, or remove the columns.",
+                    targets=tuple(
+                        ErrorTarget(
+                            sheet=Sheet.ELIGIBILITY,
+                            line=1,
+                            column=column_positions[alias],
+                            col_key=alias,
+                        )
+                        for alias in sorted(invalid_discs)
+                    ),
+                ))
 
         # Cells must be blank, 0 or 1. E_pd is used directly as the fallback W_cp weight, so
         # an unnoticed 5 here would quietly outrank a stated preference
@@ -441,11 +502,26 @@ class DataValidator:
 
                 if val not in valid_values:
                     prof_str: str = str(prof_alias)
+                    line: int | None = row_lines.get(prof_str)
+                    column: int | None = column_positions.get(disc_clean)
 
-                    self.errors.append(
-                        f"Value Error: Non-binary value '{val}' found in the 'Eligibility' "
-                        f"spreadsheet for professor '{prof_str}' and discipline "
-                        f"'{disc_clean}', on CSV line {row_lines.get(prof_str, '?')}, column "
-                        f"{column_positions.get(disc_clean, '?')}. Only 1, 0 or an empty cell "
-                        f"are accepted."
-                    )
+                    self.problems.append(Problem(
+                        code=Code.S7,
+                        problem=(
+                            f"The cell for professor '{prof_str}' and discipline "
+                            f"'{disc_clean}' holds '{val}'."
+                        ),
+                        fix="Use 1, 0 or an empty cell.",
+                        # A position is missing only when an axis is already reported broken
+                        targets=(
+                            (ErrorTarget(
+                                sheet=Sheet.ELIGIBILITY,
+                                line=line,
+                                column=column,
+                                row_key=prof_str,
+                                col_key=disc_clean,
+                            ),)
+                            if line is not None and column is not None
+                            else ()
+                        ),
+                    ))

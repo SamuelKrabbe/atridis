@@ -109,6 +109,18 @@ body {
     color: var(--chakra-colors-fg-muted);
 }
 
+/* The cell, row or column an error jump landed on. Fades out on its own, so the
+   matrix is not left permanently marked. */
+.cell-flagged {
+    box-shadow: inset 0 0 0 2px var(--chakra-colors-red-500);
+    animation: cell-flash 2s ease-out forwards;
+}
+
+@keyframes cell-flash {
+    0%, 60% { background: var(--chakra-colors-red-subtle); }
+    100% { background: transparent; }
+}
+
 /* Preference bar */
 .pref-bar-track {
     height: 6px;

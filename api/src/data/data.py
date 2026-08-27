@@ -6,6 +6,7 @@ import pandas as pd
 from src.data.constants import Constants
 from src.data.loader import IDataLoader
 from src.utils.exceptions import DataValidationError
+from src.utils.problems import Code, ErrorTarget, Problem, Sheet
 
 
 class Data:
@@ -90,7 +91,7 @@ class Data:
 
         self.prof_pref: dict[tuple[int, int], int] = {
             (
-                self.prof_to_id[str(prof_name)], 
+                self.prof_to_id[str(prof_name)],
                 self.class_to_id[(int(class_num), self.disc_to_id[str(disc_alias)], int(semester))]
             ): int(pref)
             for prof_name, semester, disc_alias, class_num, pref in zip(
@@ -100,6 +101,17 @@ class Data:
                 loader.prefs[Constants.PREF_CLASS_NUM],
                 loader.prefs[Constants.PREF_VALUE]
             )
+        }
+
+        # CSV coordinates of the matrix, for the error targets. The alias column and the
+        # header take line and column 1, so both axes start at 2
+        self._eligibility_rows: dict[str, int] = {
+            str(alias): line
+            for line, alias in enumerate(loader.eligibility.index, start=2)
+        }
+        self._eligibility_columns: dict[str, int] = {
+            str(alias): column
+            for column, alias in enumerate(loader.eligibility.columns, start=2)
         }
 
     def _build_params(self) -> None:
@@ -253,25 +265,54 @@ class Data:
                 self.W_cp[(class_id, prof_id)] = weight
 
     @staticmethod
-    def _csv_line(row_index: Any) -> int:
+    def csv_line(row_index: Any) -> int:
         """
         CSV line of a sheet row: the header occupies line 1 and pandas indexes from 0, so
         error messages point at the line the user sees in the spreadsheet.
         """
         return int(row_index) + 2
 
+    def class_target(self, class_id: int) -> ErrorTarget:
+        """The Classes row a class was read from."""
+        return ErrorTarget(sheet=Sheet.CLASSES, line=self.csv_line(class_id))
+
+    def prof_target(self, prof_id: int) -> ErrorTarget:
+        """The Professors row a professor was read from."""
+        return ErrorTarget(sheet=Sheet.PROFESSORS, line=self.csv_line(prof_id))
+
+    def eligibility_target(self, prof_alias: str, disc_alias: str) -> ErrorTarget | None:
+        """The cell for a pair, or None when either axis is missing from the matrix."""
+        line: int | None = self._eligibility_rows.get(prof_alias)
+        column: int | None = self._eligibility_columns.get(disc_alias)
+        if line is None or column is None:
+            return None
+        return ErrorTarget(
+            sheet=Sheet.ELIGIBILITY,
+            line=line,
+            column=column,
+            row_key=prof_alias,
+            col_key=disc_alias,
+        )
+
+    def eligibility_column_target(self, disc_alias: str) -> ErrorTarget | None:
+        """The eligibility column of a discipline, pointing at the header line."""
+        column: int | None = self._eligibility_columns.get(disc_alias)
+        if column is None:
+            return None
+        return ErrorTarget(
+            sheet=Sheet.ELIGIBILITY, line=1, column=column, col_key=disc_alias
+        )
+
     def _run_logical_validation(self) -> None:
         """
         Runs checks V1-V5 on the derived parameters.
 
         These catch input that is provably unsolvable before CP-SAT is even built, so the
-        user gets a specific message instead of a bare INFEASIBLE. Every message that a
-        single row is responsible for names that row's sheet and CSV line, so the frontend
-        can offer a jump to it.
+        user gets a specific message instead of a bare INFEASIBLE.
         """
 
         loader: IDataLoader = self._loader
-        errors: list[str] = []
+        problems: list[Problem] = []
 
         classes_by_semester: dict[int, list[int]] = defaultdict(list)
         for class_id, semester in self.s_c.items():
@@ -290,28 +331,40 @@ class Data:
             for class_id in loader.classes.index
         )
 
+        # Neither total is one row's fault, so both point at the sheets to change
+        totals_targets: tuple[ErrorTarget, ...] = (
+            ErrorTarget(sheet=Sheet.PROFESSORS), ErrorTarget(sheet=Sheet.CLASSES)
+        )
+
         # (V1) total min ATL across all professors can't exceed total contact hours offered
         if total_min_ATL > total_disc_h:
-            errors.append(
-                f"Validation (V1) Failed: Total minimum annual teaching load of all professors "
-                f"({total_min_ATL} hrs) exceeds the total contact hours of all classes "
-                f"({total_disc_h} hrs). The system is under-demanded. Lower the minimum "
-                f"semester loads in the Professors spreadsheet or offer more classes in the "
-                f"Classes spreadsheet."
-            )
+            problems.append(Problem(
+                code=Code.V1,
+                problem=(
+                    f"The total minimum annual teaching load of all professors "
+                    f"({total_min_ATL} hrs) exceeds the total contact hours of all classes "
+                    f"({total_disc_h} hrs), so the system is under-demanded."
+                ),
+                fix="Lower the minimum semester loads, or offer more classes.",
+                targets=totals_targets,
+            ))
 
         # (V2) total contact hours can't exceed total professor capacity (min ATL + max TO)
         total_max_TO: int = sum(self.TO_max_p.values())
         abs_max_TL = total_min_ATL + total_max_TO
         if total_disc_h > abs_max_TL:
-            errors.append(
-                f"Validation (V2) Failed: Total contact hours of all classes ({total_disc_h} hrs) "
-                f"exceeds the maximum possible capacity of the professors "
-                f"({abs_max_TL} hrs, calculated as total minimum annual teaching load "
-                f"[{total_min_ATL} hrs] + total maximum teaching overload [{total_max_TO} hrs]). "
-                f"The system is over-demanded. Raise the maximum teaching overload in the "
-                f"Professors spreadsheet or offer fewer classes in the Classes spreadsheet."
-            )
+            problems.append(Problem(
+                code=Code.V2,
+                problem=(
+                    f"The total contact hours of all classes ({total_disc_h} hrs) exceed the "
+                    f"maximum capacity of the professors ({abs_max_TL} hrs, calculated as "
+                    f"total minimum annual teaching load [{total_min_ATL} hrs] + total "
+                    f"maximum teaching overload [{total_max_TO} hrs]), so the system is "
+                    f"over-demanded."
+                ),
+                fix="Raise the maximum teaching overload, or offer fewer classes.",
+                targets=totals_targets,
+            ))
 
         # (V3) every class needs at least one professor with W_cp > 0.
         #
@@ -329,10 +382,9 @@ class Data:
 
             class_num, disc_id, class_semester = self.id_to_class[class_id]
             disc_alias: str = self.id_to_disc[disc_id]
-            where: str = (
-                f"class '{class_num}' of discipline '{disc_alias}' in semester "
-                f"{class_semester} on CSV line {self._csv_line(class_id)} in the "
-                f"'Classes' spreadsheet"
+            which: str = (
+                f"Class '{class_num}' of discipline '{disc_alias}' in semester "
+                f"{class_semester}"
             )
 
             preassigned_id: int | None = self.preassigned.get(class_id)
@@ -340,35 +392,57 @@ class Data:
                 preassigned_id is not None
                 and not self.A_ps.get((preassigned_id, class_semester), 0)
             ):
-                errors.append(
-                    f"Validation (V3) Failed: {where} is preassigned to professor "
-                    f"'{self.id_to_prof[preassigned_id]}', who is marked inactive in semester "
-                    f"{class_semester}, so no professor can take it. Fix the preassignment or "
-                    f"the professor's active-semester flag in the Professors spreadsheet."
-                )
+                problems.append(Problem(
+                    code=Code.V3,
+                    problem=(
+                        f"{which} is preassigned to professor "
+                        f"'{self.id_to_prof[preassigned_id]}', who is marked inactive in "
+                        f"semester {class_semester}, so no professor can take it."
+                    ),
+                    fix="Fix the preassignment, or the professor's active-semester flag.",
+                    targets=(
+                        self.class_target(class_id), self.prof_target(preassigned_id)
+                    ),
+                ))
             else:
-                errors.append(
-                    f"Validation (V3) Failed: {where} has no professor with an assignment "
-                    f"weight greater than zero, so it cannot be assigned. Check that at least "
-                    f"one professor active in semester {class_semester} is marked eligible for "
-                    f"'{disc_alias}' in the Eligibility spreadsheet."
-                )
+                # The missing tick is in the discipline's column, so the second target
+                # lands there
+                column_target: ErrorTarget | None = self.eligibility_column_target(disc_alias)
+                problems.append(Problem(
+                    code=Code.V3,
+                    problem=(
+                        f"{which} has no professor with an assignment weight greater than "
+                        f"zero, so it cannot be assigned."
+                    ),
+                    fix=(
+                        f"Mark at least one professor active in semester {class_semester} as "
+                        f"eligible for '{disc_alias}'."
+                    ),
+                    targets=(
+                        (self.class_target(class_id), column_target)
+                        if column_target is not None
+                        else (self.class_target(class_id),)
+                    ),
+                ))
 
         for prof_id in loader.profs.index:
             prof_alias = self.id_to_prof[prof_id]
-            prof_line: int = self._csv_line(prof_id)
+            prof_target: ErrorTarget = self.prof_target(prof_id)
 
             # (V4) each professor's eligible classes (W_cp > 0) must cover their own ATL_min
             total_possible_ATL = weighted_H(list(loader.classes.index), prof_id)
             min_ATL: int = self.ATL_min_p[prof_id]
             if min_ATL > total_possible_ATL:
-                errors.append(
-                    f"Validation (V4) Failed: Professor '{prof_alias}' on CSV line {prof_line} "
-                    f"in the 'Professors' spreadsheet has a minimum annual teaching load "
-                    f"requirement ({min_ATL} hrs) that exceeds the total contact hours of all "
-                    f"classes they are eligible to teach ({total_possible_ATL} hrs). Lower "
-                    f"their minimum semester loads or widen their eligibility."
-                )
+                problems.append(Problem(
+                    code=Code.V4,
+                    problem=(
+                        f"Professor '{prof_alias}' has a minimum annual teaching load "
+                        f"({min_ATL} hrs) that exceeds the total contact hours of all classes "
+                        f"they are eligible to teach ({total_possible_ATL} hrs)."
+                    ),
+                    fix="Lower their minimum semester loads, or widen their eligibility.",
+                    targets=(prof_target,),
+                ))
 
             # (V5) per active semester, STL_min - DELTA_max can't exceed the professor's
             # available contact hours in that semester
@@ -381,17 +455,22 @@ class Data:
                 min_STL: int = self.STL_min_ps[prof_id, semester]
                 difference: int = min_STL - max_DELTA
                 if difference > total_possible_STL:
-                    errors.append(
-                        f"Validation (V5) Failed: For professor '{prof_alias}' on CSV line "
-                        f"{prof_line} in the 'Professors' spreadsheet, in semester {semester}, "
-                        f"the required math bound ({difference} hrs, calculated as minimum "
-                        f"semester teaching load [{min_STL} hrs] - maximum imbalance "
-                        f"[{max_DELTA} hrs]) exceeds the total contact hours of classes "
-                        f"available for them in this semester ({total_possible_STL} hrs). Lower "
-                        f"their minimum load for semester {semester} or raise their maximum "
-                        f"imbalance."
-                    )
+                    problems.append(Problem(
+                        code=Code.V5,
+                        problem=(
+                            f"For professor '{prof_alias}' in semester {semester}, the "
+                            f"required bound ({difference} hrs, calculated as minimum semester "
+                            f"teaching load [{min_STL} hrs] - maximum imbalance "
+                            f"[{max_DELTA} hrs]) exceeds the total contact hours of classes "
+                            f"available to them that semester ({total_possible_STL} hrs)."
+                        ),
+                        fix=(
+                            f"Lower their minimum load for semester {semester}, or raise their "
+                            f"maximum imbalance."
+                        ),
+                        targets=(prof_target,),
+                    ))
 
-        if errors:
-            raise DataValidationError(errors)
+        if problems:
+            raise DataValidationError(problems)
 

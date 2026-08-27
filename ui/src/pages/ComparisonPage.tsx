@@ -20,9 +20,11 @@ import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
 import { downloadText, timestamp } from '@/utils/solverResult';
 import { toaster } from '@/components/ui/toaster-instance';
-import { ErrorBanner } from '@/components/ErrorBanner';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { describeException, readApiError, type ApiFailure } from '@/utils/apiError';
+import { ProblemBanner } from '@/components/ProblemBanner';
+import type { PendingJump } from '@/components/ProblemList';
+import type { ErrorLocation } from '@/utils/errorLocation';
 import {
   getReadinessIssues,
   hasBlockingIssues,
@@ -30,6 +32,7 @@ import {
   type ReadinessIssue,
 } from '@/utils/dataReadiness';
 import type { Class, Discipline, Preference, Professor } from '@/types';
+import type { ApiProblem } from '@/types/solver';
 
 type GlobalComparisonRecord = {
   "Solution Name": string;
@@ -132,7 +135,12 @@ function Legend({
   );
 }
 
-export function ComparisonPage(): JSX.Element {
+interface ComparisonPageProps {
+  onGoTo: (location: ErrorLocation) => void;
+  pendingJump: PendingJump;
+}
+
+export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JSX.Element {
   const COMP_ENDPOINT = "/api/compare";
   const {
     professors, disciplines, classes, preferences, eligibility,
@@ -144,14 +152,15 @@ export function ComparisonPage(): JSX.Element {
 
   const [result, setResult] = usePersistentState<ComparisonResponse | null>('comp_result', null);
   const [error, setError] = usePersistentState<string | null>('comp_error', null);
-  const [validationErrors, setValidationErrors] = usePersistentState<string[] | null>(
+  const [validationErrors, setValidationErrors] = usePersistentState<ApiProblem[] | null>(
     'comp_val_errors',
     null
   );
   
   const [scrolledToResult, setScrolledToResult] = usePersistentState<boolean>('comp_scrolled_res', false);
-  const [notifiedVal, setNotifiedVal] = usePersistentState<boolean>('comp_notified_val', false);
-  const [notifiedErr, setNotifiedErr] = usePersistentState<boolean>('comp_notified_err', false);
+  const [notifiedFail, setNotifiedFail] = usePersistentState<boolean>(
+    'comp_notified_fail', false
+  );
 
   const profKeys: string[] = professors.map(p => p.Abreviação).filter(Boolean);
   const discKeys: string[] = disciplines.map(d => d.Abreviação).filter(Boolean);
@@ -185,34 +194,14 @@ export function ComparisonPage(): JSX.Element {
     }
   }, [result, scrolledToResult, setScrolledToResult]);
 
+  // No toast: the banner below reports the same failure, and a toast in the corner covers
+  // the jump buttons on the last rows of it for as long as it is up
   useEffect(() => {
-    if (validationErrors && validationErrors.length > 0 && !notifiedVal) {
-      toaster.create({
-        title: `Comparison rejected (${validationErrors.length} problem(s))`,
-        description: "The uploaded solutions or the base data failed validation. Each problem "
-          + "is listed below.",
-        type: "error",
-        duration: 6000,
-        closable: true,
-      });
-      setNotifiedVal(true);
+    if ((error || validationErrors?.length) && !notifiedFail) {
+      setNotifiedFail(true);
       scrollToBottom();
     }
-  }, [validationErrors, notifiedVal, setNotifiedVal]);
-
-  useEffect(() => {
-    if (error && !notifiedErr) {
-      toaster.create({
-        title: "Comparison failed",
-        description: error,
-        type: "error",
-        duration: 8000,
-        closable: true,
-      });
-      setNotifiedErr(true);
-      scrollToBottom();
-    }
-  }, [error, notifiedErr, setNotifiedErr]);
+  }, [error, validationErrors, notifiedFail, setNotifiedFail]);
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>): void => {
     const input = e.target;
@@ -262,7 +251,7 @@ export function ComparisonPage(): JSX.Element {
     setError(null);
     setValidationErrors(null);
     setScrolledToResult(false);
-    setNotifiedErr(false);
+    setNotifiedFail(false);
 
     try {
       const formData: FormData = new FormData();
@@ -293,7 +282,7 @@ export function ComparisonPage(): JSX.Element {
       if (!res.ok) {
         const failure: ApiFailure = await readApiError(res);
         if (failure.kind === 'validation') {
-          setValidationErrors(failure.errors);
+          setValidationErrors(failure.problems);
           return;
         }
         throw new Error(failure.message);
@@ -697,35 +686,13 @@ export function ComparisonPage(): JSX.Element {
         </VStack>
       )}
 
-      {validationErrors && validationErrors.length > 0 && (
-        <ErrorBanner
-          title={`Found ${validationErrors.length} issue(s) in uploaded files`}
-          copyText={validationErrors.join('\n')}
-        >
-          <VStack align="stretch" gap={1.5}>
-            {validationErrors.map((msg: string, i: number) => (
-              <HStack key={i} align="start" gap={2}>
-                <Text fontSize="xs" color="red.500" fontWeight="bold">•</Text>
-                <Text fontSize="xs" color="fg.error" flex="1" fontFamily="mono">{msg}</Text>
-              </HStack>
-            ))}
-          </VStack>
-        </ErrorBanner>
-      )}
-
-      {error && (
-        <ErrorBanner title="Comparison System Error" copyText={error}>
-          <Text
-            fontFamily="mono"
-            fontSize="xs"
-            color="fg.error"
-            whiteSpace="pre-wrap"
-            wordBreak="break-word"
-          >
-            {error}
-          </Text>
-        </ErrorBanner>
-      )}
+      <ProblemBanner
+        title={`Found ${validationErrors?.length ?? 0} issue(s) in uploaded files`}
+        error={error}
+        problems={validationErrors}
+        onGoTo={onGoTo}
+        pendingJump={pendingJump}
+      />
     </Box>
   );
 }

@@ -9,16 +9,18 @@ import { usePersistentState } from '@/hooks/usePersistentState';
 import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
 import { toaster } from '@/components/ui/toaster-instance';
-import { ErrorBanner } from '@/components/ErrorBanner';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { describeException, readApiError, type ApiFailure } from '@/utils/apiError';
+import { ProblemBanner } from '@/components/ProblemBanner';
+import type { PendingJump } from '@/components/ProblemList';
+import type { ErrorLocation } from '@/utils/errorLocation';
 import {
   getReadinessIssues,
   hasBlockingIssues,
   isDatasetEmpty,
   type ReadinessIssue,
 } from '@/utils/dataReadiness';
-import type { EvaluationResponse } from '@/types/solver';
+import type { ApiProblem, EvaluationResponse } from '@/types/solver';
 import { EvaluationResultPanel } from '@/components/results/EvaluationResultPanel';
 import type { Class, Discipline, Preference, Professor } from '@/types';
 
@@ -41,7 +43,12 @@ function ClassLabel({ children }: { children: ReactNode }) {
   );
 }
 
-export function EvaluationPage() {
+interface EvaluationPageProps {
+  onGoTo: (location: ErrorLocation) => void;
+  pendingJump: PendingJump;
+}
+
+export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
   const EVAL_ENDPOINT = "/api/evaluate";
   const {
     professors, disciplines, classes, preferences, eligibility,
@@ -53,12 +60,13 @@ export function EvaluationPage() {
 
   const [result, setResult] = usePersistentState<EvaluationResponse | null>('eval_result', null);
   const [error, setError] = usePersistentState<string | null>('eval_error', null);
-  const [validationErrors, setValidationErrors] = usePersistentState<string[] | null>('eval_val_errors', null);
+  const [validationErrors, setValidationErrors] = usePersistentState<ApiProblem[] | null>('eval_val_errors', null);
   const [showLogs, setShowLogs] = usePersistentState<boolean>('eval_show_logs', false);
 
   const [scrolledToResult, setScrolledToResult] = usePersistentState<boolean>('eval_scrolled_res', false);
-  const [notifiedVal, setNotifiedVal] = usePersistentState<boolean>('eval_notified_val', false);
-  const [notifiedErr, setNotifiedErr] = usePersistentState<boolean>('eval_notified_err', false);
+  const [notifiedFail, setNotifiedFail] = usePersistentState<boolean>(
+    'eval_notified_fail', false
+  );
 
   const profKeys = professors.map(p => p.Abreviação).filter(Boolean);
   const discKeys = disciplines.map(d => d.Abreviação).filter(Boolean);
@@ -92,34 +100,14 @@ export function EvaluationPage() {
     }
   }, [result, scrolledToResult, setScrolledToResult]);
 
+  // No toast: the banner below reports the same failure, and a toast in the corner covers
+  // the jump buttons on the last rows of it for as long as it is up
   useEffect(() => {
-    if (validationErrors && validationErrors.length > 0 && !notifiedVal) {
-      toaster.create({
-        title: `Solution rejected (${validationErrors.length} problem(s))`,
-        description: "The uploaded solution or the base data failed validation. Each problem "
-          + "is listed below.",
-        type: "error",
-        duration: 6000,
-        closable: true,
-      });
-      setNotifiedVal(true);
+    if ((error || validationErrors?.length) && !notifiedFail) {
+      setNotifiedFail(true);
       scrollToBottom();
     }
-  }, [validationErrors, notifiedVal, setNotifiedVal]);
-
-  useEffect(() => {
-    if (error && !notifiedErr) {
-      toaster.create({
-        title: "Evaluation failed",
-        description: error,
-        type: "error",
-        duration: 8000,
-        closable: true,
-      });
-      setNotifiedErr(true);
-      scrollToBottom();
-    }
-  }, [error, notifiedErr, setNotifiedErr]);
+  }, [error, validationErrors, notifiedFail, setNotifiedFail]);
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -156,8 +144,7 @@ export function EvaluationPage() {
     setError(null);
     setValidationErrors(null);
     setScrolledToResult(false);
-    setNotifiedVal(false);
-    setNotifiedErr(false);
+    setNotifiedFail(false);
 
     try {
       const formData = new FormData();
@@ -185,7 +172,7 @@ export function EvaluationPage() {
       if (!res.ok) {
         const failure: ApiFailure = await readApiError(res);
         if (failure.kind === 'validation') {
-          setValidationErrors(failure.errors);
+          setValidationErrors(failure.problems);
           return;
         }
         throw new Error(failure.message);
@@ -273,27 +260,13 @@ export function EvaluationPage() {
         />
       )}
 
-      {validationErrors && validationErrors.length > 0 && (
-        <ErrorBanner
-          title={`Found ${validationErrors.length} constraint violation(s) or error(s)`}
-          copyText={validationErrors.join('\n')}
-        >
-          <VStack align="stretch" gap={1.5}>
-            {validationErrors.map((msg, i) => (
-              <HStack key={i} align="start" gap={2}>
-                <Text fontSize="xs" color="red.500" fontWeight="bold">•</Text>
-                <Text fontSize="xs" color="fg.error" flex="1" fontFamily="mono">{msg}</Text>
-              </HStack>
-            ))}
-          </VStack>
-        </ErrorBanner>
-      )}
-
-      {error && (
-        <ErrorBanner title="Evaluation Error" copyText={error}>
-          <Text fontFamily="mono" fontSize="xs" color="fg.error" whiteSpace="pre-wrap" wordBreak="break-word">{error}</Text>
-        </ErrorBanner>
-      )}
+      <ProblemBanner
+        title={`Found ${validationErrors?.length ?? 0} constraint violation(s) or error(s)`}
+        error={error}
+        problems={validationErrors}
+        onGoTo={onGoTo}
+        pendingJump={pendingJump}
+      />
     </Box>
   );
 }

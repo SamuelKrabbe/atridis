@@ -2,6 +2,7 @@ import pandas as pd
 
 from src.data import Data
 from src.data.constants import Constants
+from src.utils.problems import Code, ErrorTarget, Problem
 
 
 def parse_solution_row(data: Data, row: pd.Series) -> tuple[int, int]:
@@ -35,24 +36,31 @@ class SolutionChecker:
     def __init__(self, data: Data) -> None:
         self._data: Data = data
 
-    def check(self, solution: pd.DataFrame) -> list[str]:
+    def check(self, solution: pd.DataFrame) -> list[Problem]:
         data: Data = self._data
-        errors: list[str] = []
+        problems: list[Problem] = []
         assignment: dict[int, int] = {}  # class_id -> prof_id
 
         for idx, row in solution.iterrows():
             try:
                 class_id, prof_id = parse_solution_row(data, row)
             except (KeyError, ValueError, IndexError) as e:
-                errors.append(f"Row {idx}: unrecognized reference in the solution ({e}).")
+                problems.append(Problem(
+                    code=Code.A1,
+                    problem=f"Row {idx} of the solution holds a reference that does not "
+                            f"resolve ({e}).",
+                ))
                 continue
 
             if class_id in assignment:
                 class_num, disc_id, semester = data.id_to_class[class_id]
-                errors.append(
-                    f"Row {idx}: class '{class_num}' ({data.id_to_disc[disc_id]}, "
-                    f"semester {semester}) appears more than once in the solution."
-                )
+                problems.append(Problem(
+                    code=Code.A2,
+                    problem=f"Class '{class_num}' ({data.id_to_disc[disc_id]}, semester "
+                            f"{semester}) appears more than once in the solution; the repeat "
+                            f"is at row {idx}.",
+                    targets=(data.class_target(class_id),),
+                ))
                 continue
 
             assignment[class_id] = prof_id
@@ -61,19 +69,30 @@ class SolutionChecker:
         for class_id in data.classes.index:
             if class_id not in assignment:
                 class_num, disc_id, semester = data.id_to_class[class_id]
-                errors.append(
-                    f"[R1 ] Class '{class_num}' ({data.id_to_disc[disc_id]}, semester "
-                    f"{semester}) was not assigned to any professor."
-                )
+                problems.append(Problem(
+                    code=Code.R1,
+                    problem=f"Class '{class_num}' ({data.id_to_disc[disc_id]}, semester "
+                            f"{semester}) was not assigned to any professor.",
+                    targets=(data.class_target(class_id),),
+                ))
 
         # (R2) the pair must carry a positive weight
         for class_id, prof_id in assignment.items():
             if data.W_cp.get((class_id, prof_id), 0) <= Constants.WEIGHT_ZERO:
                 class_num, disc_id, semester = data.id_to_class[class_id]
-                errors.append(
-                    f"[R2 ] Professor '{data.id_to_prof[prof_id]}' is not eligible for "
-                    f"class '{class_num}' ({data.id_to_disc[disc_id]}, semester {semester})."
-                )
+                prof_alias: str = data.id_to_prof[prof_id]
+                disc_alias: str = data.id_to_disc[disc_id]
+                cell: ErrorTarget | None = data.eligibility_target(prof_alias, disc_alias)
+                problems.append(Problem(
+                    code=Code.R2,
+                    problem=f"Professor '{prof_alias}' is not eligible for class "
+                            f"'{class_num}' ({disc_alias}, semester {semester}).",
+                    targets=(
+                        (data.class_target(class_id), cell)
+                        if cell is not None
+                        else (data.class_target(class_id),)
+                    ),
+                ))
 
         # Preassignments enter the model through W_cp, so a solution built elsewhere 
         # has to be checked against the Classes sheet directly
@@ -87,11 +106,13 @@ class SolutionChecker:
             if expected_prof_id is not None and actual_prof_id != expected_prof_id:
                 class_num, disc_id, semester = data.id_to_class[class_id]
                 got = data.id_to_prof[actual_prof_id] if actual_prof_id is not None else "NONE"
-                errors.append(
-                    f"[Preassignment] Class '{class_num}' ({data.id_to_disc[disc_id]}, "
-                    f"semester {semester}) should belong to professor '{preassigned}', but "
-                    f"was assigned to '{got}'."
-                )
+                problems.append(Problem(
+                    code=Code.PRE,
+                    problem=f"Class '{class_num}' ({data.id_to_disc[disc_id]}, semester "
+                            f"{semester}) should belong to professor '{preassigned}', but was "
+                            f"assigned to '{got}'.",
+                    targets=(data.class_target(class_id),),
+                ))
 
         classes_by_prof: dict[int, list[int]] = {}
         for class_id, prof_id in assignment.items():
@@ -109,25 +130,31 @@ class SolutionChecker:
             ATL_p: int = sum(STL_ps.values())
 
             if ATL_p < data.ATL_min_p[prof_id]:
-                errors.append(
-                    f"[R3 ] Professor '{prof_name}': ATL={ATL_p} below the minimum "
-                    f"({data.ATL_min_p[prof_id]})."
-                )
+                problems.append(Problem(
+                    code=Code.R3,
+                    problem=f"Professor '{prof_name}': ATL={ATL_p}, below the minimum of "
+                            f"{data.ATL_min_p[prof_id]}.",
+                    targets=(data.prof_target(prof_id),),
+                ))
 
             TO_p: int = ATL_p - data.ATL_min_p[prof_id]
             if TO_p > data.TO_max_p[prof_id]:
-                errors.append(
-                    f"[R4 ] Professor '{prof_name}': overload TO={TO_p} above the limit "
-                    f"({data.TO_max_p[prof_id]})."
-                )
+                problems.append(Problem(
+                    code=Code.R4,
+                    problem=f"Professor '{prof_name}': overload TO={TO_p}, above the limit of "
+                            f"{data.TO_max_p[prof_id]}.",
+                    targets=(data.prof_target(prof_id),),
+                ))
 
             if data.A_ps[prof_id, 1] and data.A_ps[prof_id, 2]:
                 DELTA_p: int = abs(STL_ps[1] - STL_ps[2])
                 if DELTA_p > data.DELTA_max_p[prof_id]:
-                    errors.append(
-                        f"[R5 ] Professor '{prof_name}': imbalance ∆={DELTA_p} above the limit "
-                        f"({data.DELTA_max_p[prof_id]})."
-                    )
+                    problems.append(Problem(
+                        code=Code.R5,
+                        problem=f"Professor '{prof_name}': imbalance ∆={DELTA_p}, above the "
+                                f"limit of {data.DELTA_max_p[prof_id]}.",
+                        targets=(data.prof_target(prof_id),),
+                    ))
 
             for semester in data.semesters:
                 pds_count: int = sum(
@@ -136,10 +163,13 @@ class SolutionChecker:
                 )
                 if pds_count > data.PDS_max_def:
                     pds_names = "/".join(Constants.PDS_DISC_ALIASES)
-                    errors.append(
-                        f"[R9 ] Professor '{prof_name}', semester {semester}: {pds_count} "
-                        f"{pds_names} classes above the limit ({data.PDS_max_def})."
-                    )
+                    problems.append(Problem(
+                        code=Code.R9,
+                        problem=f"Professor '{prof_name}', semester {semester}: {pds_count} "
+                                f"{pds_names} classes, above the limit of "
+                                f"{data.PDS_max_def}.",
+                        targets=(data.prof_target(prof_id),),
+                    ))
 
             disc_counts: dict[int, int] = {}
             for class_id in prof_classes:
@@ -150,9 +180,12 @@ class SolutionChecker:
 
             for disc_id, count in disc_counts.items():
                 if count > data.DR_max_p[prof_id]:
-                    errors.append(
-                        f"[R10] Professor '{prof_name}': {count} classes of "
-                        f"'{data.id_to_disc[disc_id]}' above the limit ({data.DR_max_p[prof_id]})."
-                    )
+                    problems.append(Problem(
+                        code=Code.R10,
+                        problem=f"Professor '{prof_name}': {count} classes of "
+                                f"'{data.id_to_disc[disc_id]}', above the limit of "
+                                f"{data.DR_max_p[prof_id]}.",
+                        targets=(data.prof_target(prof_id),),
+                    ))
 
-        return errors
+        return problems

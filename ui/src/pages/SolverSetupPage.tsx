@@ -9,7 +9,7 @@ import {
   Box, VStack, HStack, Heading, Text, Button,
   Spinner, Separator, NumberInput, Icon,
 } from '@chakra-ui/react';
-import { Play, ArrowRightToLine } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { toCSV } from '@/utils/csv';
@@ -17,14 +17,12 @@ import { buildEligibilityCSV } from '@/utils/eligibility';
 import { ResultPanel } from '@/components/results/ResultPanel';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { toaster } from '@/components/ui/toaster-instance';
-import { ErrorBanner } from '@/components/ErrorBanner';
-import { describeException, readApiError, type ApiFailure } from '@/utils/apiError';
 import {
-  parseErrorLocation,
-  DATA_TAB_LABELS,
-  type DataTabId,
-  type ErrorLocation,
-} from '@/utils/errorLocation';
+  asProblems, describeException, failureText, readApiError, type ApiFailure
+} from '@/utils/apiError';
+import { ProblemBanner } from '@/components/ProblemBanner';
+import type { PendingJump } from '@/components/ProblemList';
+import type { ErrorLocation } from '@/utils/errorLocation';
 import {
   getReadinessIssues,
   hasBlockingIssues,
@@ -32,6 +30,7 @@ import {
   type ReadinessIssue,
 } from '@/utils/dataReadiness';
 import type {
+  ApiProblem,
   SolverResponse,
   SolveSubmitResponse,
   SolveJobStatusResponse
@@ -124,56 +123,13 @@ function ParamInput({
   );
 }
 
-/** The row a jump is currently rendering, so the button that asked for it can show a spinner. */
-type PendingJump = { tab: DataTabId; line: number } | null;
-
 interface SolverSetupPageProps {
-  onGoToLine: (tab: DataTabId, line: number) => void;
+  onGoTo: (location: ErrorLocation) => void;
   pendingJump: PendingJump;
-}
-
-/**
- * Jump buttons for the row(s) a validation message names. Renders nothing for the messages
- * that point at no single row, such as the V1/V2 totals.
- */
-function GoToRowButtons({
-  message,
-  onGoToLine,
-  pendingJump,
-}: {
-  message: string;
-  onGoToLine: (tab: DataTabId, line: number) => void;
-  pendingJump: PendingJump;
-}): JSX.Element | null {
-  const location: ErrorLocation | null = parseErrorLocation(message);
-  if (!location) return null;
-
-  const sheetLabel: string = DATA_TAB_LABELS[location.sheet];
-
-  return (
-    <>
-      {location.lines.map((line: number) => (
-        <Button
-          key={line}
-          size="2xs"
-          variant="outline"
-          colorPalette="red"
-          fontFamily="mono"
-          flexShrink={0}
-          loading={pendingJump?.tab === location.sheet && pendingJump.line === line}
-          title={`Open ${sheetLabel} at CSV line ${line}`}
-          onClick={() => onGoToLine(location.sheet, line)}
-        >
-          <Icon as={ArrowRightToLine} boxSize={3} />
-          {sheetLabel} L{line}
-        </Button>
-      ))}
-    </>
-  );
 }
 
 export function SolverSetupPage({
-  onGoToLine,
+  onGoTo,
   pendingJump,
 }: SolverSetupPageProps): JSX.Element {
   const SOLVER_ENDPOINT = "/api/solve";
@@ -201,7 +157,7 @@ export function SolverSetupPage({
 
   const [result, setResult] = usePersistentState<SolverResponse | null>('solver_result', null);
   const [error, setError] = usePersistentState<string | null>('solver_error', null);
-  const [validationErrors, setValidationErrors] = usePersistentState<string[] | null>(
+  const [validationErrors, setValidationErrors] = usePersistentState<ApiProblem[] | null>(
     'solver_val_errors',
     null
   );
@@ -212,8 +168,9 @@ export function SolverSetupPage({
     'solver_scrolled_res',
     false
   );
-  const [notifiedVal, setNotifiedVal] = usePersistentState<boolean>('solver_notified_val', false);
-  const [notifiedErr, setNotifiedErr] = usePersistentState<boolean>('solver_notified_err', false);
+  const [notifiedFail, setNotifiedFail] = usePersistentState<boolean>(
+    'solver_notified_fail', false
+  );
 
   const [solverMaxTime, setSolverMaxTime] = usePersistentState<number>('solver_max_time', 70);
 
@@ -296,9 +253,7 @@ export function SolverSetupPage({
             );
           }
           const failure: ApiFailure = await readApiError(res);
-          throw new Error(
-            failure.kind === 'validation' ? failure.errors.join('; ') : failure.message
-          );
+          throw new Error(failureText(failure));
         }
 
         const data: SolveJobStatusResponse = await res.json();
@@ -311,6 +266,10 @@ export function SolverSetupPage({
           setActiveJobId(null);
           setLoading(false);
         } else if (data.status === 'FAILED') {
+          // The infeasibility core names the clashing bounds, each on a professor's row
+          setValidationErrors(
+            data.problems && data.problems.length > 0 ? asProblems(data.problems) : null
+          );
           setError(
             data.error
             || 'The solver stopped without producing a solution and reported no reason.'
@@ -334,7 +293,7 @@ export function SolverSetupPage({
       isSubscribed = false;
       clearInterval(interval);
     };
-  }, [activeJobId, setActiveJobId, setError, setResult]);
+  }, [activeJobId, setActiveJobId, setError, setResult, setValidationErrors]);
 
   useEffect(() => {
     if (result && !scrolledToResult) {
@@ -343,28 +302,14 @@ export function SolverSetupPage({
     }
   }, [result, scrolledToResult, setScrolledToResult]);
 
-  // No toast here: the banner below already lists every problem, and a toast in the corner
-  // covers the jump buttons on the last rows of that list for as long as it is up
+  // No toast: the banner below reports the same failure, and a toast in the corner covers
+  // the jump buttons on the last rows of it for as long as it is up
   useEffect(() => {
-    if (validationErrors && validationErrors.length > 0 && !notifiedVal) {
-      setNotifiedVal(true);
+    if ((error || validationErrors?.length) && !notifiedFail) {
+      setNotifiedFail(true);
       scrollToBottom();
     }
-  }, [validationErrors, notifiedVal, setNotifiedVal]);
-
-  useEffect(() => {
-    if (error && !notifiedErr) {
-      toaster.create({
-        title: "Solver run failed",
-        description: error,
-        type: "error",
-        duration: 8000,
-        closable: true,
-      });
-      setNotifiedErr(true);
-      scrollToBottom();
-    }
-  }, [error, notifiedErr, setNotifiedErr]);
+  }, [error, validationErrors, notifiedFail, setNotifiedFail]);
 
   const handleRun = async (): Promise<void> => {
     setRunAttempted(true);
@@ -388,8 +333,7 @@ export function SolverSetupPage({
     setJobStatus('PENDING');
     
     setScrolledToResult(false);
-    setNotifiedVal(false);
-    setNotifiedErr(false);
+    setNotifiedFail(false);
 
     try {
       const formData: FormData = new FormData();
@@ -420,7 +364,7 @@ export function SolverSetupPage({
       if (!res.ok) {
         const failure: ApiFailure = await readApiError(res);
         if (failure.kind === 'validation') {
-          setValidationErrors(failure.errors);
+          setValidationErrors(failure.problems);
           setLoading(false);
           return;
         }
@@ -556,44 +500,13 @@ export function SolverSetupPage({
         />
       )}
 
-      {validationErrors && validationErrors.length > 0 && (
-        <ErrorBanner
-          title={`Found ${validationErrors.length} validation rule conflict(s)`}
-          copyText={validationErrors.join('\n')}
-        >
-          <VStack align="stretch" gap={1.5}>
-            {validationErrors.map((msg: string, i: number) => (
-              <HStack key={i} align="start" gap={2}>
-                <Text fontSize="xs" color="red.500" fontWeight="bold" lineHeight="tall">
-                  •
-                </Text>
-                <Text fontSize="xs" color="fg.error" flex="1" lineHeight="tall" fontFamily="mono">
-                  {msg}
-                </Text>
-                <GoToRowButtons
-                  message={msg}
-                  onGoToLine={onGoToLine}
-                  pendingJump={pendingJump}
-                />
-              </HStack>
-            ))}
-          </VStack>
-        </ErrorBanner>
-      )}
-
-      {error && (
-        <ErrorBanner title="Solver Execution Failure" copyText={error}>
-          <Text 
-            fontFamily="mono" 
-            fontSize="xs" 
-            color="fg.error" 
-            whiteSpace="pre-wrap" 
-            wordBreak="break-word"
-          >
-            {error}
-          </Text>
-        </ErrorBanner>
-      )}
+      <ProblemBanner
+        title={`Found ${validationErrors?.length ?? 0} validation rule conflict(s)`}
+        error={error}
+        problems={validationErrors}
+        onGoTo={onGoTo}
+        pendingJump={pendingJump}
+      />
     </Box>
   );
 }

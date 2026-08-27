@@ -23,6 +23,7 @@ from src.utils.exceptions import (
     SolverTimeLimitError,
 )
 from src.utils.logger import ExecutionLogger
+from src.utils.problems import Code, ErrorTarget, Problem, Sheet
 
 
 class TCCModel:
@@ -177,16 +178,15 @@ class TCCModel:
 
             if status not in (OPTIMAL, FEASIBLE):
                 if status == INFEASIBLE:
-                    violations = self._diagnose_infeasibility()
-                    if violations:
-                        msg = (
-                            f"Stage {objective['key']} failed: Model is INFEASIBLE. "
-                            f"Conflicting hard constraint(s): " + " | ".join(violations)
-                        )
-                    else:
-                        msg = f"Stage {objective['key']} failed: Model is INFEASIBLE."
-                    self.logger.log(msg, level="ERROR")
-                    raise ModelInfeasibleError(msg)
+                    violations: list[Problem] = self._diagnose_infeasibility()
+                    msg = f"Stage {objective['key']} failed: Model is INFEASIBLE."
+                    # The conflicting bounds ride along as problems, so the message stays a
+                    # headline; only the log, which has no structure, spells them out
+                    self.logger.log(
+                        msg + "".join(f"\n  - {v.message}" for v in violations),
+                        level="ERROR",
+                    )
+                    raise ModelInfeasibleError(msg, problems=violations)
                 elif status == UNKNOWN:
                     msg = (
                         f"Stage {objective['key']} failed: "
@@ -262,7 +262,7 @@ class TCCModel:
         for _, variable in self.x_cp.items():
             self.model.add_hint(variable, self.solver.value(variable))
 
-    def _diagnose_infeasibility(self) -> list[str]:
+    def _diagnose_infeasibility(self) -> list[Problem]:
         """
         Names the per-professor bounds (R3, R4, R5, R9, R10) that make the model INFEASIBLE.
 
@@ -287,11 +287,13 @@ class TCCModel:
 
         PDS_ids: frozenset[int] = data.PDS_disc_ids
         literals: list[IntVar] = []
-        descriptions: dict[int, str] = {}
+        findings: dict[int, Problem] = {}
 
-        def register(literal: IntVar, description: str) -> None:
+        def register(literal: IntVar, code: Code, problem: str, prof_id: int) -> None:
             literals.append(literal)
-            descriptions[literal.index] = description
+            findings[literal.index] = Problem(
+                code=code, problem=problem, targets=(data.prof_target(prof_id),)
+            )
 
         for prof_id in data.profs.index:
             prof_name: str = data.id_to_prof[prof_id]
@@ -303,9 +305,10 @@ class TCCModel:
             r3_lit: IntVar = diag_model.new_bool_var(f"r3[{prof_id}]")
             diag_model.add(atl_expr >= data.ATL_min_p[prof_id]).only_enforce_if(r3_lit)
             register(
-                r3_lit,
-                f"[R3] Professor '{prof_name}': cannot reach the minimum annual load "
-                f"(ATL_min={data.ATL_min_p[prof_id]})."
+                r3_lit, Code.R3,
+                f"Professor '{prof_name}': cannot reach the minimum annual load "
+                f"(ATL_min={data.ATL_min_p[prof_id]}).",
+                prof_id
             )
 
             r4_lit: IntVar = diag_model.new_bool_var(f"r4[{prof_id}]")
@@ -313,9 +316,10 @@ class TCCModel:
                 atl_expr - data.ATL_min_p[prof_id] <= data.TO_max_p[prof_id]
             ).only_enforce_if(r4_lit)
             register(
-                r4_lit,
-                f"[R4] Professor '{prof_name}': cannot stay within the overload limit "
-                f"(TO_max={data.TO_max_p[prof_id]})."
+                r4_lit, Code.R4,
+                f"Professor '{prof_name}': cannot stay within the overload limit "
+                f"(TO_max={data.TO_max_p[prof_id]}).",
+                prof_id
             )
 
             if data.A_ps[prof_id, 1] and data.A_ps[prof_id, 2]:
@@ -335,9 +339,10 @@ class TCCModel:
                 r5_lit: IntVar = diag_model.new_bool_var(f"r5[{prof_id}]")
                 diag_model.add(delta <= data.DELTA_max_p[prof_id]).only_enforce_if(r5_lit)
                 register(
-                    r5_lit,
-                    f"[R5] Professor '{prof_name}': cannot stay within the semester imbalance "
-                    f"limit (DELTA_max={data.DELTA_max_p[prof_id]})."
+                    r5_lit, Code.R5,
+                    f"Professor '{prof_name}': cannot stay within the semester imbalance "
+                    f"limit (DELTA_max={data.DELTA_max_p[prof_id]}).",
+                    prof_id
                 )
 
             for semester in data.semesters:
@@ -349,9 +354,10 @@ class TCCModel:
                 r9_lit: IntVar = diag_model.new_bool_var(f"r9[{prof_id},{semester}]")
                 diag_model.add(pds_expr <= data.PDS_max_def).only_enforce_if(r9_lit)
                 register(
-                    r9_lit,
-                    f"[R9] Professor '{prof_name}', semester {semester}: cannot stay within "
-                    f"the {'/'.join(Constants.PDS_DISC_ALIASES)} cap ({data.PDS_max_def})."
+                    r9_lit, Code.R9,
+                    f"Professor '{prof_name}', semester {semester}: cannot stay within the "
+                    f"{'/'.join(Constants.PDS_DISC_ALIASES)} cap ({data.PDS_max_def}).",
+                    prof_id
                 )
 
             for disc_id in data.discs.index:
@@ -364,9 +370,10 @@ class TCCModel:
                 r10_lit: IntVar = diag_model.new_bool_var(f"r10[{prof_id},{disc_id}]")
                 diag_model.add(disc_expr <= data.DR_max_p[prof_id]).only_enforce_if(r10_lit)
                 register(
-                    r10_lit,
-                    f"[R10] Professor '{prof_name}': cannot stay within the repeated-class cap "
-                    f"for '{data.id_to_disc[disc_id]}' ({data.DR_max_p[prof_id]})."
+                    r10_lit, Code.R10,
+                    f"Professor '{prof_name}': cannot stay within the repeated-class cap for "
+                    f"'{data.id_to_disc[disc_id]}' ({data.DR_max_p[prof_id]}).",
+                    prof_id
                 )
 
         diag_model.add_assumptions(literals)
@@ -381,7 +388,7 @@ class TCCModel:
             return []
 
         core = diag_solver.sufficient_assumptions_for_infeasibility()
-        return sorted({descriptions[lit_index] for lit_index in core if lit_index in descriptions})
+        return [findings[lit_index] for lit_index in sorted(core) if lit_index in findings]
 
     def _build_variables(self) -> None:
         """
@@ -399,9 +406,26 @@ class TCCModel:
         N_p_upper_bound: int = len(data.discs) - max(0, len(PDS_ids) - 1)
 
         W_p_num_upper_bound_scaled: int = Constants.WEIGHT_MAX * len(data.classes) * self.SCALE
-        positive_ATL_profs = [p for p in data.profs.index if data.ATL_min_p[p] > 0]
-        if not positive_ATL_profs:
-            raise DataValidationError(["No valid professors found"])
+
+        self.valid_profs = [
+            prof_id for prof_id in data.profs.index
+            if data.ATL_min_p[prof_id] > 0
+            and not any(excl in data.id_to_prof[prof_id] for excl in self.EXCLUDED_PROF_TYPES)
+        ]
+        # Objectives 1 and 2 range over this list and W_min is its minimum, so an empty one
+        # would leave the solver optimizing nothing
+        if not self.valid_profs:
+            raise DataValidationError([Problem(
+                code=Code.S9,
+                problem=(
+                    "No professor takes part in the objectives: each one either has a minimum "
+                    f"annual teaching load of zero, which marks them as fully preassigned, or "
+                    f"is one of the types left out of the fairness objectives "
+                    f"({', '.join(self.EXCLUDED_PROF_TYPES)})."
+                ),
+                fix="Set a minimum semester load for at least one ordinary professor.",
+                targets=(ErrorTarget(sheet=Sheet.PROFESSORS),),
+            )])
 
         # W_p averages W_cp over the classes assigned to p, so it never exceeds a single weight
         W_p_upper_bound_scaled: int = Constants.WEIGHT_MAX * self.SCALE
@@ -505,11 +529,6 @@ class TCCModel:
                     self.W_p[prof_id], numerator_scaled, denominator
                 )
 
-        self.valid_profs = [
-            prof_id for prof_id in data.profs.index
-            if data.ATL_min_p[prof_id] > 0
-            and not any(excl in data.id_to_prof[prof_id] for excl in self.EXCLUDED_PROF_TYPES)
-        ]
         # A non-default DR_max_p means the repeated-class cap was widened on purpose, so that
         # professor's fragmentation is an intended outlier: out of objectives 3 and 4, still
         # in the satisfaction ones

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Box, HStack, Text, Button } from '@chakra-ui/react';
 import { Upload } from 'lucide-react';
 import { useData } from '@/hooks/useData';
@@ -6,7 +6,27 @@ import { parseCSV, readFileAsText } from '@/utils/csv';
 import { PageShell } from '@/components/PageShell';
 import { buildEligibilityFromCSV } from '@/utils/eligibility';
 
-export function EligibilityPage() {
+/**
+ * A cell to open, named by alias: this grid follows the Professors and Disciplines lists,
+ * whose order the eligibility CSV need not share, so a line number would land wrong.
+ */
+export interface EligibilityGotoRequest {
+  rowKey: string | null;
+  colKey: string | null;
+}
+
+const HIGHLIGHT_MS = 2000;
+const FLAG_CLASS = 'cell-flagged';
+
+function cellId(prof: string, disc: string): string {
+  return `elig-${prof}-${disc}`;
+}
+
+function headerId(disc: string): string {
+  return `elig-head-${disc}`;
+}
+
+export function EligibilityPage({ goto = null }: { goto?: EligibilityGotoRequest | null }) {
   const { eligibility, setEligibility, professors, disciplines } = useData();
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -37,6 +57,43 @@ export function EligibilityPage() {
   };
 
   const totalAssignments = profKeys.reduce((acc, p) => acc + Object.keys(eligibility[p] || {}).length, 0);
+
+  // Written straight to the DOM: a transient mark, not state the grid renders from. A new
+  // request object, not new aliases, is what asks for one
+  useEffect(() => {
+    if (!goto || (!goto.rowKey && !goto.colKey)) return;
+
+    const ids: string[] = [];
+    if (goto.rowKey && goto.colKey) {
+      ids.push(cellId(goto.rowKey, goto.colKey));
+    } else if (goto.rowKey) {
+      discKeys.forEach(disc => ids.push(cellId(goto.rowKey as string, disc)));
+    } else if (goto.colKey) {
+      ids.push(headerId(goto.colKey));
+      profKeys.forEach(prof => ids.push(cellId(prof, goto.colKey as string)));
+    }
+
+    // The grid mounts with the tab switch, so its cells exist only after paint
+    let flagged: HTMLElement[] = [];
+    const frame: number = window.requestAnimationFrame(() => {
+      flagged = ids
+        .map(id => document.getElementById(id))
+        .filter((cell): cell is HTMLElement => cell !== null);
+      flagged.forEach(cell => cell.classList.add(FLAG_CLASS));
+      flagged[0]?.scrollIntoView({ block: 'center', inline: 'center' });
+    });
+    const timer: number = window.setTimeout(
+      () => flagged.forEach(cell => cell.classList.remove(FLAG_CLASS)),
+      HIGHLIGHT_MS
+    );
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      flagged.forEach(cell => cell.classList.remove(FLAG_CLASS));
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goto]);
 
   return (
     <PageShell title="Eligibility Matrix" description="Click any cell to toggle teaching eligibility. Green ✓ = eligible.">
@@ -82,7 +139,11 @@ export function EligibilityPage() {
                     Prof \ Disc
                   </th>
                   {discKeys.map(d => (
-                    <th key={d} style={{ position: 'sticky', top: 0, zIndex: 2 }}>
+                    <th
+                      key={d}
+                      id={headerId(d)}
+                      style={{ position: 'sticky', top: 0, zIndex: 2 }}
+                    >
                       {d}
                     </th>
                   ))}
@@ -99,6 +160,7 @@ export function EligibilityPage() {
                       return (
                         <td
                           key={disc}
+                          id={cellId(prof, disc)}
                           className={yes ? 'cell-yes' : 'cell-no'}
                           onClick={() => toggle(prof, disc)}
                           title={`${prof} → ${disc}`}

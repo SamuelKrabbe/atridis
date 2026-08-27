@@ -193,18 +193,77 @@ objectives the solver optimizes, by fixing every `x_cp` to the given assignment 
 once. Nothing is chosen — the numbers come from the model's own expressions rather than a
 parallel hand-written computation that could drift.
 
+### One shape for every problem
+
+Every failure the user can see is a `Problem` (`api/src/utils/problems.py`): a rule code, what
+is wrong, how to fix it, and the places in the sheets it is about.
+
+```python
+Problem(
+    code=Code.S3,
+    problem="Column 'Nome' has no value.",
+    fix="Fill the cell, or delete the row.",
+    targets=(ErrorTarget(sheet=Sheet.PROFESSORS, line=7),),
+)
+```
+
+Its message is **derived**, never written by hand:
+
+```text
+[S3 ] Column 'Nome' has no value. In 'Professors', CSV line 7. Fill the cell, or delete the row.
+```
+
+The location clause is generated from `targets` alone, so a message and the row it points at
+cannot drift apart. `fix` is optional, but only for the `AUDIT` family (see below) — a `Problem`
+about input the user can edit raises if it names no fix.
+
+An `ErrorTarget` is a row (`line`), a cell (`line` + `column`, eligibility only) or a whole
+sheet (neither). Lines count the CSV as the user sees it, so the header is line 1. Eligibility
+targets also carry the professor and discipline aliases, because the UI grid is ordered by the
+Professors and Disciplines lists, which need not match the eligibility CSV's own order.
+
+### Rule codes
+
+`INPUT` family — the user owns this data, so each of these names an edit:
+
+| Code | Fails when |
+| ---- | ---------- |
+| S1 | wrong column count or order |
+| S2 | duplicate eligibility column header |
+| S3 | required cell empty |
+| S4 | value is not the required type |
+| S5 | two rows share an identity |
+| S6 | a reference points at something undefined |
+| S7 | eligibility cell outside `{blank, 0, 1}` |
+| S8 | an uploaded sheet is empty or is not valid CSV |
+| S9 | no professor takes part in the objectives — every one has a zero minimum load or is an excluded type |
+| V1–V5 | the logical checks above |
+
+`AUDIT` family — findings about a finished solution, where no single edit would fix them:
+
+| Code | Fails when |
+| ---- | ---------- |
+| A1 | a row of an uploaded solution does not resolve |
+| A2 | a class appears twice in an uploaded solution |
+| A3 | fewer than two solutions were uploaded for a comparison |
+| PRE | an uploaded solution contradicts a preassignment |
+| R1–R5, R9, R10 | the hard bounds above, checked by `SolutionChecker` or named by the solver's infeasibility core |
+| GEN | a failure with no rule behind it, for a caller that reports prose of its own |
+
 ### Locating an error
 
-Every message a single row is responsible for names that row's sheet and CSV line, in the
-clause `on CSV line <n> in the '<Sheet>' spreadsheet`. The UI parses it
-(`ui/src/utils/errorLocation.ts`) into a button that jumps straight to the row. When a message
-names a *second* sheet, that one is where the missing reference should have been — never where
-the offending row is. Messages that no single row is responsible for (the V1/V2 totals, the
-column-count checks) name the sheet and say what to change instead.
+The frontend turns each target into a button that opens the right tab and lands on the row,
+the cell, or the sheet (`ui/src/utils/errorLocation.ts`, rendered by
+`ui/src/components/ProblemList.tsx`). A problem with two targets gets two buttons: V3's
+preassignment case points at both the class and the professor whose active flag is wrong, and
+R2 points at both the class and the eligibility cell whose tick is missing.
 
 ### Errors over HTTP
 
-All exceptions inherit `TCCModelError` and carry a tag. `app.py` maps them:
+All exceptions inherit `TCCModelError`, carry a tag and may carry problems. `app.py` maps them
+onto one body — `{"detail": {"message": ..., "errors": [<problem>, ...]}}`, where each problem
+is serialized with its own derived `message`. `errors` is empty for a failure no sheet is
+responsible for, and the frontend then shows `message` alone.
 
 | Exception | Tag | Status |
 | --------- | --- | ------ |
@@ -213,6 +272,9 @@ All exceptions inherit `TCCModelError` and carry a tag. `app.py` maps them:
 | `ModelStateError` | `[MODEL ERROR]` | 409 |
 | `SolverTimeLimitError` | `[SOLVER ERROR]` | 408 |
 | anything else | — | 500 |
+
+A solve runs in a background job, so its failure never passes through a handler: `run_solver_job`
+writes the same serialized problems into the job's Redis payload instead.
 
 ## Tests
 

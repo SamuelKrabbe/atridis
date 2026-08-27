@@ -10,6 +10,7 @@ from src.model.model import TCCModel
 from src.model.reporter import SolutionReporter
 from src.utils.exceptions import DataValidationError, ModelInfeasibleError
 from src.utils.logger import ExecutionLogger
+from src.utils.problems import Code, Problem
 
 
 class SolutionEvaluator:
@@ -41,10 +42,12 @@ class SolutionEvaluator:
         eval_model = TCCModel(self.data, self.logger)
         eval_model.build()
 
-        violations = SolutionChecker(self.data).check(solution)
+        violations: list[Problem] = SolutionChecker(self.data).check(solution)
         if violations:
-            msg = f"External solution violates {len(violations)} hard constraint(s)."
-            raise ModelInfeasibleError(msg + "\n  - " + "\n  - ".join(violations))
+            raise ModelInfeasibleError(
+                f"External solution violates {len(violations)} hard constraint(s).",
+                problems=violations,
+            )
 
         active_assignments: set[tuple[int, int]] = set()
         for idx, row in solution.iterrows():
@@ -52,7 +55,11 @@ class SolutionEvaluator:
                 class_id, prof_id = parse_solution_row(self.data, row)
                 active_assignments.add((class_id, prof_id))
             except (KeyError, ValueError, IndexError) as e:
-                raise DataValidationError([f"Row {idx} unrecognized mapping: {e}"])
+                raise DataValidationError([Problem(
+                    code=Code.A1,
+                    problem=f"Row {idx} of the solution holds a reference that does not "
+                            f"resolve ({e}).",
+                )])
 
         for (class_id, prof_id), var in eval_model.x_cp.items():
             if (class_id, prof_id) in active_assignments:
@@ -121,7 +128,11 @@ class SolutionEvaluator:
         the per-professor table, so one bad file does not sink the whole benchmark.
         """
         if len(solutions) < 2:
-            raise DataValidationError(["At least two solutions must be provided for comparison."])
+            raise DataValidationError([Problem(
+                code=Code.A3,
+                problem=f"Only {len(solutions)} solution file(s) were uploaded.",
+                fix="Upload at least two solutions to compare.",
+            )])
 
         self.logger.header(f"Benchmarking {len(solutions)} Solutions")
         global_records: list[dict[str, Any]] = []

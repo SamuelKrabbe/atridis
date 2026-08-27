@@ -29,7 +29,28 @@ export type SolveJobStatusResponse = {
   status: SolveJobStatus;
   data?: SolverResponse | null;
   error?: string | null;
+  // The infeasibility core names professors, so a failed solve carries jump targets too
+  problems?: ApiProblem[] | null;
 };
+
+/** A place to jump to. `sheet` is the id of the tab that holds it. */
+export interface ApiTarget {
+  sheet: 'professors' | 'disciplines' | 'classes' | 'preferences' | 'eligibility';
+  line: number | null;
+  column: number | null;
+  row_key: string | null;
+  col_key: string | null;
+}
+
+/** One thing wrong with the input or with an uploaded solution. */
+export interface ApiProblem {
+  code: string;
+  problem: string;
+  // Null for a finding about a finished solution, where no single edit would fix it
+  fix: string | null;
+  message: string;
+  targets: ApiTarget[];
+}
 
 export interface EvaluationResponse {
   status: 'EVALUATED' | string;
@@ -51,7 +72,8 @@ export interface PydanticValidationError {
 
 export interface CustomDataValidationErrorDetail {
   message: string;
-  errors: string[];
+  // Plain strings come from an older API build, which sent no targets
+  errors: (ApiProblem | string)[];
 }
 
 // The 'detail' field can take 3 distinct shapes

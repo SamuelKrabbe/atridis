@@ -6,6 +6,7 @@ import threading
 import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from typing import Any
 
 import pandas as pd
@@ -24,8 +25,10 @@ from src.utils.exceptions import (
     ModelInfeasibleError,
     ModelStateError,
     SolverTimeLimitError,
+    TCCModelError,
 )
 from src.utils.logger import ExecutionLogger
+from src.utils.problems import Problem
 
 logging.basicConfig(
     level=logging.INFO,
@@ -80,34 +83,49 @@ app.add_middleware(
 # Each domain exception maps to one status code: 422 for input the user must fix, 409 for a
 # solver left in a bad state, 408 for a timeout. Anything else is logged and returned as a
 # bare 500, so internals never reach the client
-@app.exception_handler(DataValidationError)
-async def data_validation_error_handler(request: Request, exc: DataValidationError) -> JSONResponse:
+def problem_payload(problem: Problem) -> dict[str, Any]:
+    """One problem as JSON. `message` travels along so no client reassembles the prose."""
+    return {
+        "code": problem.code.value,
+        "problem": problem.problem,
+        "fix": problem.fix,
+        "message": problem.message,
+        "targets": [asdict(target) for target in problem.targets],
+    }
+
+def error_response(status_code: int, message: str, exc: TCCModelError) -> JSONResponse:
+    """The one body every domain exception returns. `errors` is empty when no sheet is
+    responsible, and the frontend then shows `message` alone."""
     return JSONResponse(
-        status_code=422,
+        status_code=status_code,
         content={
             "detail": {
-                "message": "Base structural data validation failed",
-                "errors": exc.errors,
+                "message": message,
+                "errors": [problem_payload(problem) for problem in exc.problems],
             }
         },
     )
+
+@app.exception_handler(DataValidationError)
+async def data_validation_error_handler(request: Request, exc: DataValidationError) -> JSONResponse:
+    return error_response(422, "Base structural data validation failed", exc)
 
 @app.exception_handler(ModelInfeasibleError)
 async def model_infeasible_error_handler(
     request: Request, exc: ModelInfeasibleError
 ) -> JSONResponse:
-    return JSONResponse(status_code=422, content={"detail": str(exc)})
+    return error_response(422, str(exc), exc)
 
 @app.exception_handler(ModelStateError)
 async def model_state_error_handler(request: Request, exc: ModelStateError) -> JSONResponse:
-    return JSONResponse(status_code=409, content={"detail": str(exc)})
+    return error_response(409, str(exc), exc)
 
 @app.exception_handler(SolverTimeLimitError)
 async def solver_time_limit_error_handler(
     request: Request, exc: SolverTimeLimitError
 ) -> JSONResponse:
     log.warning(f"Solver timed out: {exc}")
-    return JSONResponse(status_code=408, content={"detail": str(exc)})
+    return error_response(408, str(exc), exc)
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -178,7 +196,7 @@ def run_solver_job(
     redis_client.setex(
         key,
         JOB_TTL_SECONDS,
-        json.dumps({"status": "RUNNING", "data": None, "error": None}),
+        json.dumps({"status": "RUNNING", "data": None, "error": None, "problems": []}),
     )
 
     logger: ExecutionLogger = ExecutionLogger()
@@ -196,7 +214,7 @@ def run_solver_job(
                 loosen_obj3,
             )
 
-        payload = {
+        payload: dict[str, Any] = {
             "status": "COMPLETED",
             "data": {
                 "status": model.final_status,
@@ -217,6 +235,9 @@ def run_solver_job(
             "status": "FAILED",
             "data": None,
             "error": str(exc),
+            # The infeasibility core names professors, so a failed solve jumps like a
+            # validation failure does
+            "problems": [problem_payload(problem) for problem in exc.problems],
         }
         redis_client.setex(key, JOB_TTL_SECONDS, json.dumps(payload))
 
@@ -226,6 +247,7 @@ def run_solver_job(
             "status": "FAILED",
             "data": None,
             "error": "Internal server error during optimization.",
+            "problems": [],
         }
         redis_client.setex(key, JOB_TTL_SECONDS, json.dumps(payload))
 
@@ -257,7 +279,7 @@ async def solve(
     redis_client.setex(
         f"job:{job_id}",
         JOB_TTL_SECONDS,
-        json.dumps({"status": "PENDING", "data": None, "error": None}),
+        json.dumps({"status": "PENDING", "data": None, "error": None, "problems": []}),
     )
 
     background_tasks.add_task(

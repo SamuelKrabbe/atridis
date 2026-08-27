@@ -2,7 +2,7 @@
 Unit tests for SolutionChecker, which recomputes R1-R10 over a finished assignment.
 
 A rule it misses means the comparison tables benchmark an illegal solution. Each test breaks
-one rule and asserts on that rule's tag.
+one rule and asserts on that rule's code.
 """
 from collections.abc import Iterable, Sequence
 from typing import Any
@@ -11,6 +11,7 @@ import pandas as pd
 
 from src.data import Data
 from src.model.checker import SolutionChecker
+from src.utils.problems import Code, Problem, Sheet
 from tests.builders import discipline, klass, make_data, professor
 
 
@@ -19,8 +20,12 @@ def solution(rows: Iterable[Sequence[Any]]) -> pd.DataFrame:
     return pd.DataFrame(list(rows), columns=pd.Index(range(4)))
 
 
-def tags(data: Data, rows: Iterable[Sequence[Any]]) -> list[str]:
+def check(data: Data, rows: Iterable[Sequence[Any]]) -> list[Problem]:
     return SolutionChecker(data).check(solution(rows))
+
+
+def codes(data: Data, rows: Iterable[Sequence[Any]]) -> list[Code]:
+    return [problem.code for problem in check(data, rows)]
 
 
 def two_classes_data(**prof_kwargs: Any) -> Data:
@@ -35,28 +40,34 @@ def two_classes_data(**prof_kwargs: Any) -> Data:
 def test_a_legal_solution_reports_nothing() -> None:
     data: Data = two_classes_data()
 
-    assert tags(data, [(1, "DA", 1, "A"), (1, "DA", 2, "B")]) == []
+    assert check(data, [(1, "DA", 1, "A"), (1, "DA", 2, "B")]) == []
 
 
 def test_unassigned_class_is_R1() -> None:
     data: Data = two_classes_data()
 
-    errors: list[str] = tags(data, [(1, "DA", 1, "A")])
-    assert any(e.startswith("[R1 ]") for e in errors)
+    problems: list[Problem] = check(data, [(1, "DA", 1, "A")])
+
+    assert [p.code for p in problems] == [Code.R1]
+    # The class that went unassigned is the row the user has to look at
+    assert problems[0].targets[0].sheet is Sheet.CLASSES
+    assert problems[0].targets[0].line == 3
 
 
 def test_class_listed_twice_is_reported_before_the_rules() -> None:
     data: Data = two_classes_data()
 
-    errors: list[str] = tags(data, [(1, "DA", 1, "A"), (1, "DA", 1, "B"), (1, "DA", 2, "B")])
-    assert any("appears more than once" in e for e in errors)
+    assert Code.A2 in codes(data, [(1, "DA", 1, "A"), (1, "DA", 1, "B"), (1, "DA", 2, "B")])
 
 
 def test_unknown_alias_is_reported_as_an_unrecognized_row() -> None:
     data: Data = two_classes_data()
 
-    errors: list[str] = tags(data, [(1, "DA", 1, "NOBODY"), (1, "DA", 2, "B")])
-    assert any("unrecognized reference" in e for e in errors)
+    problems: list[Problem] = check(data, [(1, "DA", 1, "NOBODY"), (1, "DA", 2, "B")])
+
+    assert problems[0].code is Code.A1
+    # Nothing in the sheets is wrong, so there is nowhere to send the user
+    assert problems[0].targets == ()
 
 
 def test_ineligible_pair_is_R2() -> None:
@@ -67,8 +78,12 @@ def test_ineligible_pair_is_R2() -> None:
         eligibility={"B": ["DA"]},
     )
 
-    errors: list[str] = tags(data, [(1, "DA", 1, "A")])
-    assert any(e.startswith("[R2 ]") for e in errors)
+    problems: list[Problem] = check(data, [(1, "DA", 1, "A")])
+    r2: Problem = next(p for p in problems if p.code is Code.R2)
+
+    # The missing tick is in the matrix, so R2 points at the class and at that cell
+    assert [t.sheet for t in r2.targets] == [Sheet.CLASSES, Sheet.ELIGIBILITY]
+    assert (r2.targets[1].row_key, r2.targets[1].col_key) == ("A", "DA")
 
 
 def test_preassigned_class_given_to_someone_else_is_reported() -> None:
@@ -79,22 +94,24 @@ def test_preassigned_class_given_to_someone_else_is_reported() -> None:
         eligibility={"A": ["DA"], "B": ["DA"]},
     )
 
-    errors: list[str] = tags(data, [(1, "DA", 1, "B")])
-    assert any(e.startswith("[Preassignment]") for e in errors)
+    assert Code.PRE in codes(data, [(1, "DA", 1, "B")])
 
 
 def test_load_below_the_minimum_is_R3() -> None:
     data: Data = two_classes_data(min_load=(4, 0))
 
-    errors: list[str] = tags(data, [(1, "DA", 1, "B"), (1, "DA", 2, "B")])
-    assert any(e.startswith("[R3 ]") for e in errors)
+    problems: list[Problem] = check(data, [(1, "DA", 1, "B"), (1, "DA", 2, "B")])
+    r3: Problem = next(p for p in problems if p.code is Code.R3)
+
+    assert r3.targets[0].sheet is Sheet.PROFESSORS
+    # An audit of someone else's solution names no edit to make
+    assert r3.fix is None
 
 
 def test_overload_above_the_limit_is_R4() -> None:
     data: Data = two_classes_data(max_TO=0)
 
-    errors: list[str] = tags(data, [(1, "DA", 1, "A"), (1, "DA", 2, "B")])
-    assert any(e.startswith("[R4 ]") for e in errors)
+    assert Code.R4 in codes(data, [(1, "DA", 1, "A"), (1, "DA", 2, "B")])
 
 
 def test_semester_imbalance_above_the_limit_is_R5() -> None:
@@ -105,8 +122,7 @@ def test_semester_imbalance_above_the_limit_is_R5() -> None:
         eligibility={"A": ["DA", "DB"], "B": ["DA", "DB"]},
     )
 
-    errors: list[str] = tags(data, [(1, "DA", 1, "A"), (2, "DB", 1, "B")])
-    assert any(e.startswith("[R5 ]") for e in errors)
+    assert Code.R5 in codes(data, [(1, "DA", 1, "A"), (2, "DB", 1, "B")])
 
 
 def test_too_many_PDS_classes_in_one_semester_is_R9() -> None:
@@ -121,17 +137,15 @@ def test_too_many_PDS_classes_in_one_semester_is_R9() -> None:
         max_PDS=2,
     )
 
-    errors: list[str] = tags(
+    assert Code.R9 in codes(
         data, [(1, "PDS1", 1, "A"), (1, "PDS1", 2, "A"), (1, "PDS2", 1, "A")]
     )
-    assert any(e.startswith("[R9 ]") for e in errors)
 
 
 def test_repeating_a_discipline_beyond_the_cap_is_R10() -> None:
     data: Data = two_classes_data(max_DR=1)
 
-    errors: list[str] = tags(data, [(1, "DA", 1, "A"), (1, "DA", 2, "A")])
-    assert any(e.startswith("[R10]") for e in errors)
+    assert Code.R10 in codes(data, [(1, "DA", 1, "A"), (1, "DA", 2, "A")])
 
 
 def test_PDS_disciplines_are_exempt_from_R10() -> None:
@@ -144,5 +158,4 @@ def test_PDS_disciplines_are_exempt_from_R10() -> None:
         max_PDS=2,
     )
 
-    errors: list[str] = tags(data, [(1, "PDS1", 1, "A"), (1, "PDS1", 2, "A")])
-    assert not any(e.startswith("[R10]") for e in errors)
+    assert Code.R10 not in codes(data, [(1, "PDS1", 1, "A"), (1, "PDS1", 2, "A")])

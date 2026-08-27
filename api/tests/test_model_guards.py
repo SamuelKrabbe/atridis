@@ -1,0 +1,46 @@
+"""
+Tests for the guard on the professors the objectives range over.
+
+Objectives 1 and 2 act on `valid_profs`. If that list comes out empty the model asks CP-SAT
+for the minimum of an empty set, so the build has to stop first, with a message rather than
+whatever OR-Tools raises.
+"""
+import pytest
+
+from src.model import TCCModel
+from src.utils.exceptions import DataValidationError
+from src.utils.logger import ExecutionLogger
+from src.utils.problems import Code, Problem, Sheet
+from tests.builders import discipline, klass, make_data, professor
+
+
+def build_model(profs: list[list[object]]) -> None:
+    data = make_data(
+        profs=profs,
+        discs=[discipline("DA", hours=4)],
+        classes=[klass("DA", semester=1, number=1)],
+        eligibility={str(row[1]): ["DA"] for row in profs},
+    )
+    TCCModel(data, ExecutionLogger()).build()
+
+
+def test_no_professor_with_a_positive_minimum_load_is_reported() -> None:
+    with pytest.raises(DataValidationError) as excinfo:
+        build_model([professor("A", min_load=(0, 0))])
+
+    problem: Problem = excinfo.value.problems[0]
+    assert problem.code is Code.S9
+    assert problem.targets[0].sheet is Sheet.PROFESSORS
+
+
+def test_a_positive_load_held_only_by_an_excluded_type_is_reported_too() -> None:
+    """Substitutes are out of the fairness objectives, so a load of theirs leaves the
+    objectives just as empty as no load at all."""
+    with pytest.raises(DataValidationError) as excinfo:
+        build_model([professor("SUBST1", min_load=(4, 0))])
+
+    assert excinfo.value.problems[0].code is Code.S9
+
+
+def test_one_ordinary_professor_is_enough() -> None:
+    build_model([professor("A", min_load=(4, 0))])

@@ -8,6 +8,7 @@ from src.config import DEFAULTS
 from src.data import Data
 from src.data.loader import DataLoader
 from src.utils.exceptions import DataValidationError
+from src.utils.problems import Code, ErrorTarget, Problem, Sheet
 
 
 def read_uploaded_csv(raw: bytes, label: str, index_col: int | None = None) -> pd.DataFrame:
@@ -15,21 +16,33 @@ def read_uploaded_csv(raw: bytes, label: str, index_col: int | None = None) -> p
     Parses one uploaded CSV, converting an empty or unreadable upload into a
     DataValidationError so the caller gets a 422 naming the sheet instead of a 500.
     """
+    # The upload is named after its tab, so the label doubles as the jump target
+    target: ErrorTarget = ErrorTarget(sheet=Sheet(label))
+
     if not raw.strip():
-        raise DataValidationError(
-            [f"No {label} data was sent: the '{label}' file is empty."]
-        )
+        raise DataValidationError([Problem(
+            code=Code.S8,
+            problem="The uploaded file is empty.",
+            fix="Add at least one row to the sheet and run again.",
+            targets=(target,),
+        )])
 
     try:
         return pd.read_csv(BytesIO(raw), index_col=index_col)
     except pd.errors.EmptyDataError as exc:
-        raise DataValidationError(
-            [f"No {label} data was sent: the '{label}' file has no rows."]
-        ) from exc
+        raise DataValidationError([Problem(
+            code=Code.S8,
+            problem="The uploaded file has a header but no rows.",
+            fix="Add at least one row to the sheet and run again.",
+            targets=(target,),
+        )]) from exc
     except pd.errors.ParserError as exc:
-        raise DataValidationError(
-            [f"The '{label}' file is not valid CSV: {exc}"]
-        ) from exc
+        raise DataValidationError([Problem(
+            code=Code.S8,
+            problem=f"The uploaded file is not valid CSV: {exc}",
+            fix="Export the sheet as CSV again, without merged cells or stray separators.",
+            targets=(target,),
+        )]) from exc
 
 
 async def build_data(

@@ -1,83 +1,66 @@
-/** The data tabs backed by a DataTable, so a CSV line number can be scrolled to. */
-export type DataTabId = 'professors' | 'disciplines' | 'classes' | 'preferences';
+import type { ApiTarget } from '@/types/solver';
+
+/** The input tabs an error can send the user to. */
+export type DataTabId =
+  | 'professors' | 'disciplines' | 'classes' | 'preferences' | 'eligibility';
 
 export const DATA_TAB_LABELS: Record<DataTabId, string> = {
   professors: 'Professors',
   disciplines: 'Disciplines',
   classes: 'Classes',
   preferences: 'Preferences',
+  eligibility: 'Eligibility',
 };
 
+/** A target the UI knows how to open. */
 export interface ErrorLocation {
-  sheet: DataTabId;
-  lines: number[];
+  tab: DataTabId;
+  line: number | null;
+  column: number | null;
+  rowKey: string | null;
+  colKey: string | null;
 }
 
-const SHEET_BY_NAME: Record<string, DataTabId> = {
-  Professors: 'professors',
-  Disciplines: 'disciplines',
-  Classes: 'classes',
-  Preferences: 'preferences',
-};
-
-const SHEET_BY_ENTITY: Record<string, DataTabId> = {
-  professor: 'professors',
-  discipline: 'disciplines',
-  class: 'classes',
-  preference: 'preferences',
-};
-
-/**
- * The sheet a message names right next to its line number. The sheet the *row* lives in is
- * always the one quoted there, never a sheet named later in the sentence: several messages
- * go on to name a different sheet as the place the missing reference should have been.
- * The bare form is still accepted, from messages written before the clause was normalized.
- */
-const SHEET_NEAR_LINE = /on CSV line \d+ in (?:the )?'?(Professors|Disciplines|Classes|Preferences)'?/;
-const DUPLICATE_ENTITY = /^Duplicate (professor|discipline|class|preference) found\b/;
-const SINGLE_LINE = /on CSV line (\d+)/;
-const LINE_LIST = /on CSV lines:\s*([\d,\s]+)/;
-
-function findSheet(message: string): DataTabId | null {
-  const named = SHEET_NEAR_LINE.exec(message);
-  if (named) return SHEET_BY_NAME[named[1]];
-
-  const duplicate = DUPLICATE_ENTITY.exec(message);
-  if (duplicate) return SHEET_BY_ENTITY[duplicate[1]];
-
-  if (/^Referential Integrity Failed: Preference\b/.test(message)) return 'preferences';
-  if (/^Referential Integrity Failed: Class in\b/.test(message)) return 'classes';
-
-  return null;
+function isDataTab(sheet: string): sheet is DataTabId {
+  return sheet in DATA_TAB_LABELS;
 }
 
-function findLines(message: string): number[] {
-  const list = LINE_LIST.exec(message);
-  if (list) {
-    return list[1]
-      .split(',')
-      .map((part: string) => Number(part.trim()))
-      .filter((n: number) => Number.isInteger(n) && n > 0);
-  }
-
-  const single = SINGLE_LINE.exec(message);
-  if (single) return [Number(single[1])];
-
-  return [];
+/** Null for a target naming a sheet this build has no tab for. */
+export function toLocation(target: ApiTarget): ErrorLocation | null {
+  if (!target || typeof target.sheet !== 'string' || !isDataTab(target.sheet)) return null;
+  return {
+    tab: target.sheet,
+    line: target.line ?? null,
+    column: target.column ?? null,
+    rowKey: target.row_key ?? null,
+    colKey: target.col_key ?? null,
+  };
 }
 
-/**
- * Reads the sheet and CSV line(s) out of an API validation message so the UI can offer a
- * jump to the offending row. Returns null for the messages that name no row in one of the
- * four table-backed sheets — the V1/V2 totals, the eligibility matrix errors (that sheet is
- * edited as a matrix, not as rows) and the schema/column checks.
- */
-export function parseErrorLocation(message: string): ErrorLocation | null {
-  const sheet: DataTabId | null = findSheet(message);
-  if (!sheet) return null;
+export function toLocations(targets: ApiTarget[] | undefined): ErrorLocation[] {
+  if (!Array.isArray(targets)) return [];
+  return targets
+    .map(toLocation)
+    .filter((location): location is ErrorLocation => location !== null);
+}
 
-  const lines: number[] = findLines(message);
-  if (lines.length === 0) return null;
+/** `Classes L7`, `Eligibility L4 C7`, or `Open Professors` when no row is named. */
+export function locationLabel(location: ErrorLocation): string {
+  const sheet: string = DATA_TAB_LABELS[location.tab];
+  if (location.line === null) return `Open ${sheet}`;
+  if (location.column === null) return `${sheet} L${location.line}`;
+  return `${sheet} L${location.line} C${location.column}`;
+}
 
-  return { sheet, lines };
+export function locationTitle(location: ErrorLocation): string {
+  const sheet: string = DATA_TAB_LABELS[location.tab];
+  if (location.line === null) return `Open ${sheet}`;
+  if (location.column === null) return `Open ${sheet} at CSV line ${location.line}`;
+  return `Open ${sheet} at CSV line ${location.line}, column ${location.column}`;
+}
+
+/** Identifies a pending jump, so only the button clicked shows a spinner. */
+export function locationKey(location: ErrorLocation): string {
+  return [location.tab, location.line, location.column, location.rowKey, location.colKey]
+    .join('|');
 }
