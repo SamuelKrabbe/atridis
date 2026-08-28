@@ -10,6 +10,9 @@ import type { SolveProgress } from '@/types/solver';
 /** Squares in the bar, by viewport. Tablets get a shorter bar, not a cramped one. */
 const SQUARES: Record<string, number> = { base: 8, md: 12, lg: 20 };
 
+/** Square plus its gap, in px. Sets the bar's cap, not the squares themselves. */
+const SQUARE_PITCH = 22;
+
 /** How often the drawn time advances between polls. */
 const TICK_MS = 100;
 
@@ -59,7 +62,9 @@ function Bar({
   );
 
   return (
-    <HStack gap={2} align="stretch">
+    // Capped so the squares stay square on a wide screen instead of stretching
+    // into bars; below the cap they shrink with the viewport
+    <HStack gap={2} align="stretch" maxW={`${count * SQUARE_PITCH}px`}>
       {progress.stages.map((stage, stageIndex) => {
         const squares = perStage[stageIndex];
         const start = starts[stageIndex];
