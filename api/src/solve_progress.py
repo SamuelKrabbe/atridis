@@ -68,29 +68,26 @@ class RedisSolveControl:
     def run_started(self, total_budget: float, stages: list[StagePlan]) -> None:
         self._record["total_budget"] = total_budget
         self._record["stages"] = [
-            {
-                "key": stage.key, "label": stage.label, "share": stage.share,
-                "budget": round(total_budget * stage.share, 2), "status": "PENDING",
-            }
+            {"key": stage.key, "label": stage.label, "status": "PENDING", "ended_at": None}
             for stage in stages
         ]
         self._publish()
 
-    def stage_started(self, index: int, key: str, budget: float) -> None:
+    def stage_started(self, index: int, key: str) -> None:
         self._record["stage_index"] = index
         self._record["stage_key"] = key
         self._record["solutions"] = 0
         for stage in self._record["stages"]:
             if stage["key"] == key:
                 stage["status"] = "RUNNING"
-                stage["budget"] = round(budget, 2)
                 self._record["stage_label"] = stage["label"]
         self._publish()
 
-    def stage_finished(self, key: str, status: str) -> None:
+    def stage_finished(self, key: str, status: str, elapsed: float) -> None:
         for stage in self._record["stages"]:
             if stage["key"] == key:
                 stage["status"] = status
+                stage["ended_at"] = round(elapsed, 2)
         self._publish()
 
     def solution_found(self, count: int) -> None:

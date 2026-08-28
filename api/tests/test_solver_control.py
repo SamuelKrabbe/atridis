@@ -51,17 +51,19 @@ class RecordingControl:
         self.events: list[tuple[str, Any]] = []
         self.total_budget: float = 0.0
         self.plan: list[StagePlan] = []
+        self.ended_at: list[float] = []
 
     def run_started(self, total_budget: float, stages: list[StagePlan]) -> None:
         self.total_budget = total_budget
         self.plan = stages
         self.events.append(("run_started", len(stages)))
 
-    def stage_started(self, index: int, key: str, budget: float) -> None:
+    def stage_started(self, index: int, key: str) -> None:
         self.events.append(("stage_started", key))
 
-    def stage_finished(self, key: str, status: str) -> None:
+    def stage_finished(self, key: str, status: str, elapsed: float) -> None:
         self.events.append(("stage_finished", key))
+        self.ended_at.append(elapsed)
 
     def solution_found(self, count: int) -> None:
         self.events.append(("solution_found", count))
@@ -100,7 +102,7 @@ def test_the_control_is_told_the_plan_before_the_first_stage() -> None:
     assert control.total_budget == 20.0
     assert [stage.key for stage in control.plan] == ["1", "2", "3", "4"]
     assert [stage.label for stage in control.plan][0] == "Global satisfaction"
-    assert sum(stage.share for stage in control.plan) == pytest.approx(1.0)
+    assert [stage.label for stage in control.plan][-1] == "Fragmentation balance"
 
 
 def test_every_stage_reports_its_start_and_its_finish() -> None:
@@ -112,6 +114,9 @@ def test_every_stage_reports_its_start_and_its_finish() -> None:
     finished = [key for name, key in control.events if name == "stage_finished"]
     assert started == ["1", "2", "3", "4"]
     assert finished == ["1", "2", "3", "4"]
+    # The bar paints each objective's band up to where the last one ended, so
+    # these have to climb
+    assert control.ended_at == sorted(control.ended_at)
 
 
 def test_incumbents_are_reported_as_they_are_found() -> None:
@@ -148,8 +153,8 @@ class ScriptedControl(RecordingControl):
         self._stage_index = 0
         self.issued = False
 
-    def stage_started(self, index: int, key: str, budget: float) -> None:
-        super().stage_started(index, key, budget)
+    def stage_started(self, index: int, key: str) -> None:
+        super().stage_started(index, key)
         self._stage_index = index
 
     def command(self) -> str | None:

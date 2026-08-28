@@ -15,12 +15,10 @@ class StagePlan:
     Attributes:
         key: Objective number, "1" to "4".
         label: Human name, e.g. "Global satisfaction".
-        share: Fraction of the total budget this objective is allotted.
     """
 
     key: str
     label: str
-    share: float
 
 
 class SolveControl(Protocol):
@@ -30,12 +28,19 @@ class SolveControl(Protocol):
         """Announces the whole plan before the first stage runs."""
         ...
 
-    def stage_started(self, index: int, key: str, budget: float) -> None:
-        """Reports the objective now running and the seconds it was given."""
+    def stage_started(self, index: int, key: str) -> None:
+        """Reports which objective is now running."""
         ...
 
-    def stage_finished(self, key: str, status: str) -> None:
-        """Reports the CP-SAT status an objective ended on."""
+    def stage_finished(self, key: str, status: str, elapsed: float) -> None:
+        """Reports the status an objective ended on and when it ended.
+
+        Args:
+            key: Objective number.
+            status: CP-SAT status name, or "SKIPPED".
+            elapsed: Seconds since the run started, at the moment it ended.
+                This is where the objective's band ends on the progress bar.
+        """
         ...
 
     def solution_found(self, count: int) -> None:
@@ -57,10 +62,10 @@ class NullControl:
     def run_started(self, total_budget: float, stages: list[StagePlan]) -> None:
         return None
 
-    def stage_started(self, index: int, key: str, budget: float) -> None:
+    def stage_started(self, index: int, key: str) -> None:
         return None
 
-    def stage_finished(self, key: str, status: str) -> None:
+    def stage_finished(self, key: str, status: str, elapsed: float) -> None:
         return None
 
     def solution_found(self, count: int) -> None:

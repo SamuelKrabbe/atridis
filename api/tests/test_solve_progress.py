@@ -17,8 +17,8 @@ from src.solve_progress import (
 )
 
 PLAN: list[StagePlan] = [
-    StagePlan(key="1", label="Global satisfaction", share=0.4),
-    StagePlan(key="2", label="Satisfaction balance", share=0.1),
+    StagePlan(key="1", label="Global satisfaction"),
+    StagePlan(key="2", label="Satisfaction balance"),
 ]
 
 
@@ -58,7 +58,7 @@ def test_the_plan_is_published_before_any_stage_runs() -> None:
     assert record["total_budget"] == 40.0
     assert record["elapsed"] == 0.0
     assert [stage["key"] for stage in record["stages"]] == ["1", "2"]
-    assert [stage["share"] for stage in record["stages"]] == [0.4, 0.1]
+    assert [stage["ended_at"] for stage in record["stages"]] == [None, None]
     assert {stage["status"] for stage in record["stages"]} == {"PENDING"}
 
 
@@ -67,33 +67,35 @@ def test_a_started_stage_becomes_the_active_one() -> None:
     control = RedisSolveControl("job-1", client, ttl_seconds=3600)
     control.run_started(40.0, PLAN)
 
-    control.stage_started(1, "2", 4.0)
+    control.stage_started(1, "2")
 
     record = published(client)
     assert record["stage_index"] == 1
     assert record["stage_key"] == "2"
     assert record["stage_label"] == "Satisfaction balance"
     assert record["stages"][1]["status"] == "RUNNING"
-    assert record["stages"][1]["budget"] == 4.0
     assert record["solutions"] == 0, "the incumbent count belongs to one stage"
 
 
-def test_a_finished_stage_keeps_its_cp_sat_status() -> None:
+def test_a_finished_stage_keeps_its_status_and_when_it_ended() -> None:
     client = StubRedis()
     control = RedisSolveControl("job-1", client, ttl_seconds=3600)
     control.run_started(40.0, PLAN)
-    control.stage_started(0, "1", 16.0)
+    control.stage_started(0, "1")
 
-    control.stage_finished("1", "OPTIMAL")
+    control.stage_finished("1", "OPTIMAL", 12.345)
 
-    assert published(client)["stages"][0]["status"] == "OPTIMAL"
+    stage = published(client)["stages"][0]
+    assert stage["status"] == "OPTIMAL"
+    # Where this objective's band ends on the bar, so it is never revised
+    assert stage["ended_at"] == 12.35
 
 
 def test_solutions_and_heartbeats_are_published() -> None:
     client = StubRedis()
     control = RedisSolveControl("job-1", client, ttl_seconds=3600)
     control.run_started(40.0, PLAN)
-    control.stage_started(0, "1", 16.0)
+    control.stage_started(0, "1")
 
     control.solution_found(3)
     control.heartbeat(12.5)

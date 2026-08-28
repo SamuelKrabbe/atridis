@@ -250,11 +250,7 @@ class TCCModel:
         control.run_started(
             solver_max_time,
             [
-                StagePlan(
-                    key=objective["key"],
-                    label=objective["label"],
-                    share=objective["fraction"],
-                )
+                StagePlan(key=objective["key"], label=objective["label"])
                 for objective in objectives
             ],
         )
@@ -284,7 +280,7 @@ class TCCModel:
                 f"({stage_time:.2f}s allocated)"
             )
 
-            control.stage_started(stage_index, objective["key"], stage_time)
+            control.stage_started(stage_index, objective["key"])
 
             stage_start_time: float = time.perf_counter()
             status: CpSolverStatus | None
@@ -306,7 +302,9 @@ class TCCModel:
 
                 self.stage_statuses[objective["key"]] = "SKIPPED"
                 self.metrics[f"status_obj_{objective['key']}"] = "SKIPPED"
-                control.stage_finished(objective["key"], "SKIPPED")
+                control.stage_finished(
+                    objective["key"], "SKIPPED", time.perf_counter() - self.start_time
+                )
 
                 if command == "SKIP":
                     self.logger.log(
@@ -331,7 +329,9 @@ class TCCModel:
             stage_status: str = solver.status_name(status)
             self.stage_statuses[objective["key"]] = stage_status
             self.metrics[f"status_obj_{objective['key']}"] = stage_status
-            control.stage_finished(objective["key"], stage_status)
+            control.stage_finished(
+                objective["key"], stage_status, time.perf_counter() - self.start_time
+            )
 
             if status not in (OPTIMAL, FEASIBLE):
                 # A stopped search reports UNKNOWN, which is not the timeout the
