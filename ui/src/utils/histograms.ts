@@ -161,6 +161,20 @@ export function seriesKey(index: number): string {
 }
 
 /**
+ * Fits a solution's name into a legend entry of at most `maxChars`.
+ *
+ * The middle goes, not the end: solutions of one run share a prefix and differ
+ * only in the timestamp that closes them, so cutting the tail would leave four
+ * entries reading the same.
+ */
+export function shortenSeriesName(name: string, maxChars: number): string {
+  if (name.length <= maxChars) return name;
+  const kept = maxChars - 1;
+  const head = Math.ceil(kept / 2);
+  return `${name.slice(0, head)}…${name.slice(head - kept)}`;
+}
+
+/**
  * What the tooltip calls a bin: an interval when the metric is continuous.
  *
  * The interval stops short of its own right edge, which belongs to the next

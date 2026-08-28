@@ -7,7 +7,7 @@ import {
 import { useColorMode } from '@/hooks/useColorMode';
 import { FLAVORS } from '@/theme/flavors';
 import { seriesColor } from '@/theme/chartColors';
-import { seriesKey } from '@/utils/histograms';
+import { seriesKey, shortenSeriesName } from '@/utils/histograms';
 import { downloadChartPNG, downloadChartSVG } from '@/utils/chartExport';
 import { toaster } from '@/components/ui/toaster-instance';
 import { timestamp } from '@/utils/solverResult';
@@ -175,6 +175,10 @@ export function HistogramChart({
 
   const [savingFormat, setSavingFormat] = useState<'png' | 'svg' | null>(null);
 
+  // The legend is one unwrapped row above the plot, so past two solutions the
+  // names have to give way or they run over the y axis
+  const legendChars = seriesNames.length > 2 ? 18 : 32;
+
   const handleExport = async (format: 'png' | 'svg'): Promise<void> => {
     const svg = findPlotSurface(containerRef.current);
     if (!svg) return;
@@ -185,7 +189,7 @@ export function HistogramChart({
       color: ink,
       mutedColor: inkMuted,
       legend: seriesNames.map((seriesName, idx) => ({
-        name: seriesName,
+        name: shortenSeriesName(seriesName, legendChars),
         color: seriesColor(resolved, idx),
       })),
     };
@@ -262,11 +266,13 @@ export function HistogramChart({
       iconSize={9}
       // Recharts lists its own entries in the reverse of the bar order
       content={() => (
-        <HStack gap={3} justify="flex-end" pr={1}>
+        <HStack gap={3} justify="flex-end" pr={1} wrap="nowrap" overflow="hidden">
           {seriesNames.map((seriesName, idx) => (
-            <HStack key={seriesKey(idx)} gap={1.5}>
-              <Box boxSize="9px" bg={seriesColor(resolved, idx)} />
-              <Text fontSize="11px" color={inkMuted}>{seriesName}</Text>
+            <HStack key={seriesKey(idx)} gap={1.5} flexShrink={0}>
+              <Box boxSize="9px" bg={seriesColor(resolved, idx)} flexShrink={0} />
+              <Text fontSize="11px" color={inkMuted} whiteSpace="nowrap" title={seriesName}>
+                {shortenSeriesName(seriesName, legendChars)}
+              </Text>
             </HStack>
           ))}
         </HStack>
