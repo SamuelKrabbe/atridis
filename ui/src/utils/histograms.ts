@@ -79,11 +79,14 @@ export const METRIC_COLUMNS: Record<string, { single: string; compared: string }
 
 // A naming convention of the professors sheet, not a field of it, so an alias
 // breaking it counts as permanent. Hence a checkbox rather than a silent filter.
-export const TEMPORARY_PREFIXES = ['SUBST', 'VOLUNT', 'EXTERN'] as const;
+// Same markers, matched the same way (anywhere in the alias), as
+// TCCModel.EXCLUDED_PROF_TYPES: a chart that filtered differently would
+// disagree with the fairness objectives it is drawn from.
+export const TEMPORARY_MARKERS = ['SUBST', 'VOLUNT', 'EXTERNO'] as const;
 
 export function isTemporaryProfessor(alias: string): boolean {
   const upper = alias.trim().toUpperCase();
-  return TEMPORARY_PREFIXES.some(prefix => upper.startsWith(prefix));
+  return TEMPORARY_MARKERS.some(marker => upper.includes(marker));
 }
 
 function toNumber(raw: unknown): number | null {
