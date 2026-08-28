@@ -41,7 +41,7 @@ None. The runner script auto-detects Docker/Podman. If only one is installed it'
 │   │   ├── model/            CP-SAT model, checker, evaluator, reporter
 │   │   ├── utils/            exceptions, logging, problems, export
 │   │   ├── api_deps.py       uploads to a validated Data, shared by the endpoints
-│   │   ├── config.py         solver and data defaults
+│   │   ├── config.py         data defaults, and the per-stage SolveSettings
 │   │   └── solve_progress.py Redis side of a running solve
 │   ├── scripts/              one-off export of the Drive spreadsheets into data/
 │   ├── data/tests/           input datasets used as test fixtures
@@ -78,9 +78,12 @@ lower-priority objective can therefore never undo a higher-priority one by more 
 relaxation allows.
 
 Each stage also carries its own time budget and hands whatever it does not spend to the
-stages after it, so a run is bounded by the sum of the four rather than by each one. Both the
-budgets and the relaxation factors default from `api/src/config.py` and are set per run — by
-CLI flag for `main.py`, by query parameter for `/solve`.
+stages after it, so a run is bounded by the sum of the four rather than by each one.
+
+A budget and a relaxation factor per stage are what `solve()` takes, as one `SolveSettings`
+(`api/src/config.py`). The CLI flags and the `/solve` query parameters are flat and numbered
+— `max_time_obj1`, `relax_obj1`, and so on — and `build_solve_settings` is the one place they
+become that object, so nothing downstream carries eight loose numbers.
 
 ## Running the Application
 
@@ -170,8 +173,9 @@ slot just to stop. Both keep the best solution found so far — a command landin
 solution exists at all is the case that fails the job, there being nothing to keep.
 
 `SolveControl` (`api/src/model/control.py`) is a `Protocol`, which is what keeps Redis out of
-the model: the API passes the publishing implementation, the CLI and the tests pass
-`NullControl`, which discards everything and never commands.
+the model: the API passes the publishing implementation, and the CLI takes the default,
+`NullControl`, which discards everything and never commands. The tests pass scripted ones,
+which is the only way to make a skip land at a chosen moment.
 
 ## Validation
 
@@ -329,7 +333,7 @@ writes the same serialized problems into the job's Redis payload instead.
 cd api && pytest
 ```
 
-Two styles, for two different jobs.
+Two styles, for two different jobs, plus one guard on this README.
 
 **Fixture-driven** — `tests/test_datasets.py`. Every directory under `api/data/tests/` is a
 complete input dataset (five CSVs). The directory name prefix declares the expected outcome,
@@ -381,6 +385,10 @@ case, with no code change**:
 The overlap between `test_datasets.py` and `test_solution_checker.py` is intentional.
 R3/R4/R5/R9/R10 are reached from both sides, which cross-validates the model's constraints
 against the checker's independent implementation of the same rules.
+
+**The README guard** — `tests/test_readme_index.py` fails when the list above and
+`api/tests/` disagree in either direction. This section is the only index of the suite, and
+without it nothing notices a module renamed out from under the documentation.
 
 ## Development
 

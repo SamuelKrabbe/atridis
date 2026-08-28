@@ -12,9 +12,10 @@ src/
 ├── App.tsx           single page, switches between tabs
 ├── DataContext.tsx   shared state across tabs
 ├── main.tsx          entry point
+├── api/client.ts     every call to the API, and the shapes they take
 ├── components/       shared widgets; results/ holds the report tables and charts
 ├── pages/            one per tab
-├── hooks/
+├── hooks/            useData, usePersistentState, useColorMode, useRunOutcome, useDatasetReadiness
 ├── theme/
 ├── types/
 ├── utils/
@@ -23,17 +24,34 @@ src/
 
 `@` is aliased to `src/`.
 
+## The three run pages
+
+Solver Setup, Solution Evaluation and Solution Comparison all do the same three things: send
+the five sheets somewhere, wait, then show a result or a list of problems to jump to. Each
+part of that lives in one place rather than three.
+
+`api/client.ts` owns every request. It serializes the five sheets and the constraint bounds
+the same way for all three endpoints, so a sixth sheet is added once. A non-OK response
+becomes an `ApiError` carrying the API's own problems, which is what lets a page treat a
+network drop and a rejected upload through one `catch`.
+
+`useRunOutcome(prefix)` holds the result, the failure and the scroll-to-result behaviour,
+keyed in `sessionStorage` so a tab switch — which unmounts the page — does not throw away a
+finished run. `useDatasetReadiness(key)` answers whether the loaded data is complete enough
+to send, and whether the notice about it should be on screen yet.
+
 ## Solver run
 
-`SolverSetupPage` posts the five sheets to `/api/solve`, gets a `job_id` back and polls
-`/api/solve/status/{job_id}` once a second — often enough that a stage boundary never sits
-stale on screen, while `SolveProgress` interpolates the bar between polls and gives each
-objective a band of its own. The same component carries the skip and abort buttons, which
-post to the job's control endpoints; see [Solving](../README.md#solving) for what the API
-does with them.
+`SolverSetupPage` submits through `submitSolve`, gets a `job_id` back and polls
+`fetchSolveStatus` once a second — often enough that a stage boundary never sits stale on
+screen, while `SolveProgress` interpolates the bar between polls and gives each objective a
+band of its own. The same component carries the skip and abort buttons, which go through
+`commandSolve`; see [Solving](../README.md#solving) for what the API does with them.
 
-The job id lives in `sessionStorage`, so reloading the tab picks a running solve back up
-instead of losing it.
+The job id lives in `sessionStorage`, so switching to another tab and back rejoins a solve
+still running rather than losing it — App.tsx unmounts the page on every switch. A reload is
+the opposite gesture: each of the three pages drops its own storage keys on one, so a reload
+means start over and the run on the server is abandoned.
 
 ## Development
 
