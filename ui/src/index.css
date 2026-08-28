@@ -137,8 +137,7 @@ body {
     transition: width 0.3s;
 }
 
-/* The bar grows out of the Run button: squares arrive left to right, so the
-   eye follows the same direction the fill will travel. */
+/* Squares arrive left to right, the direction the fill will travel. */
 .solve-square {
     animation: solve-square-in 160ms ease-out backwards;
 }
@@ -154,8 +153,7 @@ body {
     }
 }
 
-/* The button leaves by shrinking toward the first square, so the bar reads as
-   the same object continuing rather than a new one appearing. */
+/* The button shrinks into the bar, rather than the bar replacing it. */
 .solve-run-button {
     transition: width 180ms ease-in, transform 180ms ease-in;
 }

@@ -319,11 +319,10 @@ export function SolverSetupPage({
     };
   }, [activeJobId, setActiveJobId, setError, setResult, setValidationErrors]);
 
-  // The bar takes the button's place at the foot of a form taller than the
-  // viewport, so the run would start off screen. It targets the anchor below
-  // the bar, since a sticky element counts as in view and never scrolls itself.
-  // Waiting for the first progress is deliberate: a queued bar is one short
-  // line that grows by its own height once the objectives arrive
+  // The bar sits at the foot of a form taller than the viewport, so a run would
+  // start off screen. Two traps: a sticky element counts as in view and never
+  // scrolls itself, hence the anchor below it; and a queued bar is one line that
+  // grows by its own height, so the scroll waits for the first progress
   const barIsLive: boolean = loading && progress !== null;
   useEffect(() => {
     if (!barIsLive) return;

@@ -19,8 +19,8 @@ const TICK_MS = 100;
 /**
  * The elapsed seconds to draw, advanced between polls by this browser's clock.
  *
- * Only the delta since the poll landed is borrowed from it: the server clock
- * and this one never agree, so the reported elapsed stays the baseline.
+ * Only the delta since the last poll comes from it: the two clocks never agree,
+ * so the server's elapsed stays the baseline.
  */
 function useDrawnElapsed(progress: SolveProgress | null): number {
   const [drawn, setDrawn] = useState<number>(progress?.elapsed ?? 0);
@@ -44,10 +44,10 @@ function useDrawnElapsed(progress: SolveProgress | null): number {
 }
 
 /**
- * How many squares fit the bar, measured rather than assumed.
+ * How many squares fit the bar at its measured width.
  *
- * Deriving the count from the width is what lets the bar span its container and
- * still hold square squares: a wide screen gets more of them, not wider ones.
+ * Taking the count from the width is what keeps the squares square in a
+ * full-width bar: a wide screen gets more of them, not wider ones.
  */
 function useSquareCount(): [(node: HTMLDivElement | null) => void, number] {
   const [node, setNode] = useState<HTMLDivElement | null>(null);
@@ -73,8 +73,8 @@ function Bar({ progress, elapsed }: { progress: SolveProgress; elapsed: number }
   return (
     <HStack ref={ref} gap="4px" align="stretch" w="100%">
       {Array.from({ length: count }, (_, index) => {
-        // The middle of the square's slice of time decides both questions, so a
-        // square is never half-filled or split between two objectives
+        // Midpoint, so a square is never half-filled nor split between two
+        // objectives
         const at = (index + 0.5) * perSquare;
         const filled = at <= elapsed;
 
@@ -111,8 +111,8 @@ export function SolveProgressBar({
   const elapsed = useDrawnElapsed(progress);
 
   return (
-    // Sticky, because a run outlives the scroll position it started at: the
-    // form above is long enough to push the bar off screen
+    // Sticky: the form above is taller than the viewport, and a run outlives
+    // the scroll position it started at
     <Box
       position="sticky"
       bottom={4}

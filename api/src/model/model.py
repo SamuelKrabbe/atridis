@@ -73,7 +73,7 @@ class TCCModel:
     EXCLUDED_PROF_TYPES: list[str] = ["SUBST", "VOLUNT", "EXTERNO"]
     # CP-SAT is integer-only; W_p is a ratio, scaled to keep 2 decimals
     SCALE: int = 100
-    # How often a running stage checks for a command
+    # Short enough that a click lands as one, cheap enough to keep up all run
     CONTROL_POLL_SECONDS: float = 0.25
 
     def __init__(self, data: Data, logger: ExecutionLogger) -> None:
