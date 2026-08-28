@@ -1,6 +1,5 @@
 import {
   useState,
-  useEffect,
   useMemo,
   useRef,
   type ReactNode,
@@ -15,37 +14,21 @@ import {
   GitCompare, Upload, FileSpreadsheet, Trash2, BarChart2, Users, Download, FileJson
 } from 'lucide-react';
 import { useData } from '@/hooks/useData';
-import { usePersistentState } from '@/hooks/usePersistentState';
+import { useRunOutcome } from '@/hooks/useRunOutcome';
+import { useDatasetReadiness } from '@/hooks/useDatasetReadiness';
+import { compareSolutions } from '@/api/client';
 import { toCSV } from '@/utils/csv';
-import { buildEligibilityCSV } from '@/utils/eligibility';
 import { downloadText, timestamp } from '@/utils/solverResult';
 import { toaster } from '@/components/ui/toaster-instance';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
-import { DataTable, type ResultColumn } from '@/components/results/DataTable';
+import { ReportTable, type ResultColumn } from '@/components/results/ReportTable';
 import { DistributionChartsPanel } from '@/components/results/DistributionChartsPanel';
 import type { ChartSource } from '@/components/results/DistributionCharts';
 import { METRIC_COLUMNS } from '@/utils/histograms';
-import { describeException, readApiError, type ApiFailure } from '@/utils/apiError';
 import { ProblemBanner } from '@/components/ProblemBanner';
 import type { PendingJump } from '@/components/ProblemList';
 import type { ErrorLocation } from '@/utils/errorLocation';
-import {
-  getReadinessIssues,
-  hasBlockingIssues,
-  isDatasetEmpty,
-  type ReadinessIssue,
-} from '@/utils/dataReadiness';
-import type { Class, Discipline, Preference, Professor } from '@/types';
-import type { ApiProblem } from '@/types/solver';
-
-type GlobalComparisonRecord = {
-  "Solution Name": string;
-  "Status": string;
-  "Global Satisfaction (Obj 1)": number | null;
-  "Satisfaction Balance (Obj 2)": number | null;
-  "Global Fragmentation (Obj 3)": number | null;
-  "Fragmentation Balance (Obj 4)": number | null;
-};
+import type { ComparisonResponse, GlobalComparisonRecord } from '@/types/solver';
 
 // Read down the transposed table, one row each
 const GLOBAL_METRICS = [
@@ -71,15 +54,6 @@ const MAX_SOLUTIONS = 4;
 // Prefixed so a file called "Metric.csv" cannot take over the column holding
 // the row labels
 const SOLUTION_KEY_PREFIX = 'solution:';
-
-type RowPrimitiveValue = string | number | boolean | null;
-
-type ComparisonResponse = {
-  status: string;
-  log: string[];
-  global_comparison: GlobalComparisonRecord[];
-  professors_comparison: Record<string, RowPrimitiveValue>[];
-};
 
 // The uploaded Files do not survive a reload, so their results must not either
 if (typeof window !== 'undefined') {
@@ -128,64 +102,17 @@ interface ComparisonPageProps {
 }
 
 export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JSX.Element {
-  const COMP_ENDPOINT = "/api/compare";
-  const {
-    professors, disciplines, classes, preferences, eligibility,
-    maxTeachingOverload, maxImbalance, maxDisciplineRepetition, maxPdsRepetition,
-  } = useData();
+  const dataset = useData();
 
   const [loading, setLoading] = useState<boolean>(false);
   const [solutionFiles, setSolutionFiles] = useState<File[]>([]);
 
-  const [result, setResult] = usePersistentState<ComparisonResponse | null>('comp_result', null);
-  const [error, setError] = usePersistentState<string | null>('comp_error', null);
-  const [validationErrors, setValidationErrors] = usePersistentState<ApiProblem[] | null>(
-    'comp_val_errors',
-    null
-  );
-  
-  const [scrolledToResult, setScrolledToResult] = usePersistentState<boolean>('comp_scrolled_res', false);
-  const [notifiedFail, setNotifiedFail] = usePersistentState<boolean>(
-    'comp_notified_fail', false
-  );
+  const {
+    result, error, problems, anchor, reset, succeed, fail,
+  } = useRunOutcome<ComparisonResponse>('comp');
+  const readiness = useDatasetReadiness('comp_run_attempted');
 
-  const profKeys: string[] = professors.map(p => p.Abreviação).filter(Boolean);
-  const discKeys: string[] = disciplines.map(d => d.Abreviação).filter(Boolean);
-  const eligibilityCSV: string = buildEligibilityCSV(eligibility, profKeys, discKeys);
-
-  const readinessIssues: ReadinessIssue[] = getReadinessIssues({
-    professors, disciplines, classes, preferences, eligibility,
-  });
-  const dataIncomplete: boolean = hasBlockingIssues(readinessIssues);
-
-  // Hidden on an untouched session, where everything is missing by definition
-  const [runAttempted, setRunAttempted] = usePersistentState<boolean>('comp_run_attempted', false);
-  const showReadiness: boolean = runAttempted || !isDatasetEmpty({
-    professors, disciplines, classes, preferences, eligibility,
-  });
-
-  const bottomRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  const scrollToBottom = (): void => {
-    setTimeout(() => {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 80);
-  };
-
-  useEffect(() => {
-    if (result && !scrolledToResult) {
-      setScrolledToResult(true);
-      scrollToBottom();
-    }
-  }, [result, scrolledToResult, setScrolledToResult]);
-
-  useEffect(() => {
-    if ((error || validationErrors?.length) && !notifiedFail) {
-      setNotifiedFail(true);
-      scrollToBottom();
-    }
-  }, [error, validationErrors, notifiedFail, setNotifiedFail]);
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>): void => {
     const input = e.target;
@@ -228,8 +155,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
           closable: true,
         });
       }
-      setResult(null);
-      setError(null);
+      reset();
     }
     // Reset so re-picking a file that was removed still fires a change event
     input.value = '';
@@ -237,20 +163,20 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
 
   const removeFile = (index: number): void => {
     setSolutionFiles(prev => prev.filter((_, i) => i !== index));
-    setResult(null);
+    reset();
   };
 
   const handleRun = async (): Promise<void> => {
-    setRunAttempted(true);
+    readiness.markRunAttempted();
 
     if (solutionFiles.length < 2) {
-      setError(
+      fail(new Error(
         `Only ${solutionFiles.length} solution file(s) selected. A comparison needs at least 2.`
-      );
+      ));
       return;
     }
 
-    if (dataIncomplete) {
+    if (readiness.incomplete) {
       toaster.create({
         title: "Input data missing",
         description: "Comparison scores each solution against the base data (professors, "
@@ -264,51 +190,12 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     }
 
     setLoading(true);
-    setResult(null);
-    setError(null);
-    setValidationErrors(null);
-    setScrolledToResult(false);
-    setNotifiedFail(false);
+    reset();
 
     try {
-      const formData: FormData = new FormData();
-      const toBlob = (csv: string) => new Blob([csv], { type: 'text/csv' });
-
-      formData.append('professors', toBlob(toCSV<Professor>(professors)), 'professors.csv');
-      formData.append('disciplines', toBlob(toCSV<Discipline>(disciplines)), 'disciplines.csv');
-      formData.append('classes', toBlob(toCSV<Class>(classes)), 'classes.csv');
-      formData.append('preferences', toBlob(toCSV<Preference>(preferences)), 'preferences.csv');
-      formData.append('eligibility', toBlob(eligibilityCSV), 'eligibility.csv');
-
-      solutionFiles.forEach((file: File) => {
-        formData.append('solutions', file);
-      });
-
-      const params: URLSearchParams = new URLSearchParams({
-        default_max_TO: String(maxTeachingOverload),
-        default_max_DELTA: String(maxImbalance),
-        default_max_DR: String(maxDisciplineRepetition),
-        default_max_PDS: String(maxPdsRepetition),
-      });
-
-      const res: Response = await fetch(`${COMP_ENDPOINT}?${params.toString()}`, {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!res.ok) {
-        const failure: ApiFailure = await readApiError(res);
-        if (failure.kind === 'validation') {
-          setValidationErrors(failure.problems);
-          return;
-        }
-        throw new Error(failure.message);
-      }
-
-      const data: ComparisonResponse = await res.json();
-      setResult(data);
+      succeed(await compareSolutions(dataset, solutionFiles));
     } catch (e: unknown) {
-      setError(describeException(e));
+      fail(e);
     } finally {
       setLoading(false);
     }
@@ -459,7 +346,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
         )}
       </Box>
 
-      {showReadiness && <DataReadinessNotice issues={readinessIssues} action="comparison" />}
+      {readiness.show && <DataReadinessNotice issues={readiness.issues} action="comparison" />}
 
       <Button
         size="lg"
@@ -471,7 +358,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
         title={
           solutionFiles.length < 2
             ? 'Select at least 2 solution CSVs first.'
-            : dataIncomplete
+            : readiness.incomplete
               ? 'Input data is missing — see the list above.'
               : undefined
         }
@@ -483,7 +370,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
         )}
       </Button>
 
-      <div ref={bottomRef} style={{ paddingBottom: '1px' }} />
+      <div ref={anchor} style={{ paddingBottom: '1px' }} />
 
       {result && (
         <VStack align="stretch" gap={8} mb={12}>
@@ -518,7 +405,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
             </HStack>
 
             <Box p={4}>
-              <DataTable
+              <ReportTable
                 rows={globalRows}
                 columns={globalColumns}
                 maxHeight="none"
@@ -604,7 +491,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                 </HStack>
 
                 <Box p={4}>
-                  <DataTable
+                  <ReportTable
                     rows={result.professors_comparison}
                     columns={professorColumns}
                     maxHeight="550px"
@@ -618,9 +505,9 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
       )}
 
       <ProblemBanner
-        title={`Found ${validationErrors?.length ?? 0} issue(s) in uploaded files`}
+        title={`Found ${problems?.length ?? 0} issue(s) in uploaded files`}
         error={error}
-        problems={validationErrors}
+        problems={problems}
         onGoTo={onGoTo}
         pendingJump={pendingJump}
       />

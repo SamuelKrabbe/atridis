@@ -6,23 +6,16 @@ import {
 import { Upload, FileSpreadsheet, Trash2 } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
-import { toCSV } from '@/utils/csv';
-import { buildEligibilityCSV } from '@/utils/eligibility';
+import { useRunOutcome } from '@/hooks/useRunOutcome';
+import { useDatasetReadiness } from '@/hooks/useDatasetReadiness';
+import { evaluateSolution } from '@/api/client';
 import { toaster } from '@/components/ui/toaster-instance';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
-import { describeException, readApiError, type ApiFailure } from '@/utils/apiError';
 import { ProblemBanner } from '@/components/ProblemBanner';
 import type { PendingJump } from '@/components/ProblemList';
 import type { ErrorLocation } from '@/utils/errorLocation';
-import {
-  getReadinessIssues,
-  hasBlockingIssues,
-  isDatasetEmpty,
-  type ReadinessIssue,
-} from '@/utils/dataReadiness';
-import type { ApiProblem, EvaluationResponse } from '@/types/solver';
+import type { EvaluationResponse } from '@/types/solver';
 import { EvaluationResultPanel } from '@/components/results/EvaluationResultPanel';
-import type { Class, Discipline, Preference, Professor } from '@/types';
 
 // The uploaded File does not survive a reload, so its results must not either
 if (typeof window !== 'undefined') {
@@ -53,78 +46,32 @@ interface EvaluationPageProps {
 }
 
 export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
-  const EVAL_ENDPOINT = "/api/evaluate";
-  const {
-    professors, disciplines, classes, preferences, eligibility,
-    maxTeachingOverload, maxImbalance, maxDisciplineRepetition, maxPdsRepetition,
-  } = useData();
+  const dataset = useData();
 
   const [loading, setLoading] = useState(false);
   const [solutionFile, setSolutionFile] = useState<File | null>(null);
-
-  const [result, setResult] = usePersistentState<EvaluationResponse | null>('eval_result', null);
-  const [error, setError] = usePersistentState<string | null>('eval_error', null);
-  const [validationErrors, setValidationErrors] = usePersistentState<ApiProblem[] | null>('eval_val_errors', null);
   const [showLogs, setShowLogs] = usePersistentState<boolean>('eval_show_logs', false);
 
-  const [scrolledToResult, setScrolledToResult] = usePersistentState<boolean>('eval_scrolled_res', false);
-  const [notifiedFail, setNotifiedFail] = usePersistentState<boolean>(
-    'eval_notified_fail', false
-  );
+  const {
+    result, error, problems, anchor, reset, succeed, fail,
+  } = useRunOutcome<EvaluationResponse>('eval');
+  const readiness = useDatasetReadiness('eval_run_attempted');
 
-  const profKeys = professors.map(p => p.Abreviação).filter(Boolean);
-  const discKeys = disciplines.map(d => d.Abreviação).filter(Boolean);
-  const eligibilityCSV = buildEligibilityCSV(eligibility, profKeys, discKeys);
-
-  const readinessIssues: ReadinessIssue[] = getReadinessIssues({
-    professors, disciplines, classes, preferences, eligibility,
-  });
-  const dataIncomplete: boolean = hasBlockingIssues(readinessIssues);
-
-  // Hidden on an untouched session, where everything is missing by definition
-  const [runAttempted, setRunAttempted] = usePersistentState<boolean>('eval_run_attempted', false);
-  const showReadiness: boolean = runAttempted || !isDatasetEmpty({
-    professors, disciplines, classes, preferences, eligibility,
-  });
-
-  const bottomRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   // Identity of the file already sent, so the auto-run fires once per pick
   const evaluatedKeyRef = useRef<string | null>(null);
   const runRef = useRef<(file: File) => void>(() => {});
 
-  const scrollToBottom = () => {
-    setTimeout(() => {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 80);
-  };
-
-  useEffect(() => {
-    if (result && !scrolledToResult) {
-      setScrolledToResult(true);
-      scrollToBottom();
-    }
-  }, [result, scrolledToResult, setScrolledToResult]);
-
-  useEffect(() => {
-    if ((error || validationErrors?.length) && !notifiedFail) {
-      setNotifiedFail(true);
-      scrollToBottom();
-    }
-  }, [error, validationErrors, notifiedFail, setNotifiedFail]);
-
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const input = e.target;
     if (input.files && input.files[0]) {
-      setRunAttempted(true);
+      readiness.markRunAttempted();
       setSolutionFile(input.files[0]);
-      setResult(null);
-      setError(null);
-      setValidationErrors(null);
+      reset();
 
-      // Not from the effect below: a toast raised during the commit phase
-      // makes React flush mid-render
-      if (dataIncomplete) {
+      // Not from an effect: a toast raised during the commit phase makes React
+      // flush mid-render
+      if (readiness.incomplete) {
         toaster.create({
           title: "Input data missing",
           description: "Evaluation scores the solution against the base data (professors, "
@@ -143,55 +90,17 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
   const clearFile = (): void => {
     evaluatedKeyRef.current = null;
     setSolutionFile(null);
-    setResult(null);
-    setError(null);
-    setValidationErrors(null);
+    reset();
   };
 
   const runEvaluation = async (file: File): Promise<void> => {
     setLoading(true);
-    setResult(null);
-    setError(null);
-    setValidationErrors(null);
-    setScrolledToResult(false);
-    setNotifiedFail(false);
+    reset();
 
     try {
-      const formData = new FormData();
-      const toBlob = (csv: string) => new Blob([csv], { type: 'text/csv' });
-
-      formData.append('professors', toBlob(toCSV<Professor>(professors)), 'professors.csv');
-      formData.append('disciplines', toBlob(toCSV<Discipline>(disciplines)), 'disciplines.csv');
-      formData.append('classes', toBlob(toCSV<Class>(classes)), 'classes.csv');
-      formData.append('preferences', toBlob(toCSV<Preference>(preferences)), 'preferences.csv');
-      formData.append('eligibility', toBlob(eligibilityCSV), 'eligibility.csv');
-      formData.append('solution', file);
-
-      const params = new URLSearchParams({
-        default_max_TO: String(maxTeachingOverload),
-        default_max_DELTA: String(maxImbalance),
-        default_max_DR: String(maxDisciplineRepetition),
-        default_max_PDS: String(maxPdsRepetition),
-      });
-
-      const res = await fetch(`${EVAL_ENDPOINT}?${params.toString()}`, {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!res.ok) {
-        const failure: ApiFailure = await readApiError(res);
-        if (failure.kind === 'validation') {
-          setValidationErrors(failure.problems);
-          return;
-        }
-        throw new Error(failure.message);
-      }
-
-      const data: EvaluationResponse = await res.json();
-      setResult(data);
+      succeed(await evaluateSolution(dataset, file));
     } catch (e: unknown) {
-      setError(describeException(e));
+      fail(e);
     } finally {
       setLoading(false);
     }
@@ -206,12 +115,12 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
   // picked before the data waits for it, but only while this page stays
   // mounted — App.tsx unmounts it on a tab switch and the pick is lost.
   useEffect(() => {
-    if (!solutionFile || dataIncomplete) return;
+    if (!solutionFile || readiness.incomplete) return;
     const key = fileIdentity(solutionFile);
     if (evaluatedKeyRef.current === key) return;
     evaluatedKeyRef.current = key;
     runRef.current(solutionFile);
-  }, [solutionFile, dataIncomplete]);
+  }, [solutionFile, readiness.incomplete]);
 
   return (
     <Box px={6} py={3} maxW="1800px">
@@ -258,7 +167,7 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
                   <Text fontSize="sm">Evaluating…</Text>
                 </HStack>
               )}
-              {!loading && dataIncomplete && (
+              {!loading && readiness.incomplete && (
                 <Text fontSize="sm" color="orange.600">
                   Waiting on the input data
                 </Text>
@@ -271,22 +180,22 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
         )}
       </Box>
 
-      {showReadiness && <DataReadinessNotice issues={readinessIssues} action="evaluation" />}
+      {readiness.show && <DataReadinessNotice issues={readiness.issues} action="evaluation" />}
 
-      <div ref={bottomRef} style={{ paddingBottom: '1px' }} />
+      <div ref={anchor} style={{ paddingBottom: '1px' }} />
 
       {result && (
-        <EvaluationResultPanel 
-          result={result} 
-          showLogs={showLogs} 
-          onToggleLogs={() => setShowLogs(prev => !prev)} 
+        <EvaluationResultPanel
+          result={result}
+          showLogs={showLogs}
+          onToggleLogs={() => setShowLogs(prev => !prev)}
         />
       )}
 
       <ProblemBanner
-        title={`Found ${validationErrors?.length ?? 0} constraint violation(s) or error(s)`}
+        title={`Found ${problems?.length ?? 0} constraint violation(s) or error(s)`}
         error={error}
-        problems={validationErrors}
+        problems={problems}
         onGoTo={onGoTo}
         pendingJump={pendingJump}
       />

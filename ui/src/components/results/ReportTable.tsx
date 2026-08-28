@@ -60,7 +60,7 @@ const GROUP_BORDER_COLOR = 'border.emphasized';
 
 const HEADER_ROW_HEIGHT = '30px';
 
-interface DataTableProps {
+interface ReportTableProps {
   rows: Record<string, unknown>[];
   columns: ResultColumn[];
   /** Overrides one cell's content. Returning undefined falls back to the plain value. */
@@ -68,7 +68,7 @@ interface DataTableProps {
   maxHeight?: string;
 }
 
-export function DataTable({ rows, columns, cellRender, maxHeight = '420px' }: DataTableProps) {
+export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: ReportTableProps) {
   const maxRows = rows.length;
 
   if (!rows.length) {

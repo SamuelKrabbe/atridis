@@ -2,7 +2,7 @@ import { VStack, HStack, Text, Button, Icon } from '@chakra-ui/react';
 import { Download, FileJson, Layers } from 'lucide-react';
 import type { Content } from '@/types/solver';
 import { toRows, toCSVString, toJSONString, timestamp, downloadText } from '@/utils/solverResult';
-import { DataTable } from '@/components/results/DataTable';
+import { ReportTable } from '@/components/results/ReportTable';
 import { resolveColumns } from '@/components/results/columnLayouts';
 import type { JSX } from 'react';
 
@@ -59,7 +59,7 @@ export function ResultView({ content, filenameBase, status }: ResultViewProps): 
         </HStack>
       </HStack>
 
-      <DataTable rows={rows} columns={columns} />
+      <ReportTable rows={rows} columns={columns} />
     </VStack>
   );
 }

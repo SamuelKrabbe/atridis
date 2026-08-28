@@ -1,7 +1,6 @@
 import {
   useState,
   useEffect,
-  useRef,
   type ReactNode,
   type JSX,
 } from 'react';
@@ -12,32 +11,22 @@ import {
 import { Play } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
-import { toCSV } from '@/utils/csv';
-import { buildEligibilityCSV } from '@/utils/eligibility';
+import { useRunOutcome } from '@/hooks/useRunOutcome';
+import { useDatasetReadiness } from '@/hooks/useDatasetReadiness';
+import { commandSolve, fetchSolveStatus, submitSolve } from '@/api/client';
 import { ResultPanel } from '@/components/results/ResultPanel';
 import { SolveProgressBar } from '@/components/SolveProgress';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { toaster } from '@/components/ui/toaster-instance';
-import {
-  asProblems, describeException, failureText, readApiError, type ApiFailure
-} from '@/utils/apiError';
+import { asProblems, describeException } from '@/utils/apiError';
 import { ProblemBanner } from '@/components/ProblemBanner';
 import type { PendingJump } from '@/components/ProblemList';
 import type { ErrorLocation } from '@/utils/errorLocation';
-import {
-  getReadinessIssues,
-  hasBlockingIssues,
-  isDatasetEmpty,
-  type ReadinessIssue,
-} from '@/utils/dataReadiness';
 import type {
-  ApiProblem,
   SolverResponse,
   SolveProgress,
-  SolveSubmitResponse,
   SolveJobStatusResponse
 } from '@/types/solver';
-import type { Class, Discipline, Preference, Professor } from '@/types';
 
 // A reload means "start over": drop any job still running on the server. A tab switch
 // remounts this page too, and must not
@@ -65,11 +54,6 @@ function ClassLabel({ children, mb = 2 }: { children: ReactNode; mb?: number }):
       {children}
     </Text>
   );
-}
-
-/** Smooth unless the reader asked the system for less motion. */
-function scrollBehavior(): ScrollBehavior {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 }
 
 function Panel({ children }: { children: ReactNode }): JSX.Element {
@@ -196,15 +180,18 @@ export function SolverSetupPage({
   onGoTo,
   pendingJump,
 }: SolverSetupPageProps): JSX.Element {
-  const SOLVER_ENDPOINT = "/api/solve";
-
+  const dataset = useData();
   const {
-    professors, disciplines, classes, preferences, eligibility,
     maxTeachingOverload, setMaxTeachingOverload,
     maxImbalance, setMaxImbalance,
     maxDisciplineRepetition, setMaxDisciplineRepetition,
     maxPdsRepetition, setMaxPdsRepetition,
-  } = useData();
+  } = dataset;
+
+  const {
+    result, error, problems, anchor, scrollToAnchor, reset, succeed, fail, failWith,
+  } = useRunOutcome<SolverResponse>('solver');
+  const readiness = useDatasetReadiness('solver_run_attempted');
 
   const [activeJobId, setActiveJobId] = usePersistentState<string | null>('solver_job_id', null);
   const [progress, setProgress] = useState<SolveProgress | null>(null);
@@ -229,22 +216,7 @@ export function SolverSetupPage({
     return false;
   });
 
-  const [result, setResult] = usePersistentState<SolverResponse | null>('solver_result', null);
-  const [error, setError] = usePersistentState<string | null>('solver_error', null);
-  const [validationErrors, setValidationErrors] = usePersistentState<ApiProblem[] | null>(
-    'solver_val_errors',
-    null
-  );
   const [showLogs, setShowLogs] = usePersistentState<boolean>('solver_show_logs', false);
-
-  // Remounting on every tab switch would otherwise re-scroll and re-toast
-  const [scrolledToResult, setScrolledToResult] = usePersistentState<boolean>(
-    'solver_scrolled_res',
-    false
-  );
-  const [notifiedFail, setNotifiedFail] = usePersistentState<boolean>(
-    'solver_notified_fail', false
-  );
 
   // A stage that ends early hands its leftover on, so these are budgets, not caps
   const [obj1MaxTime, setObj1MaxTime] = usePersistentState<number>('solver_obj1_time', 28);
@@ -265,158 +237,74 @@ export function SolverSetupPage({
     0
   );
 
-  const profKeys: string[] = professors.map(p => p.Abreviação).filter(Boolean);
-  const discKeys: string[] = disciplines.map(d => d.Abreviação).filter(Boolean);
-  const eligibilityCSV: string = buildEligibilityCSV(eligibility, profKeys, discKeys);
-
-  const readinessIssues: ReadinessIssue[] = getReadinessIssues({
-    professors, disciplines, classes, preferences, eligibility,
-  });
-  const dataIncomplete: boolean = hasBlockingIssues(readinessIssues);
-
-  // Hidden on an untouched session, where everything is missing by definition
-  const [runAttempted, setRunAttempted] = usePersistentState<boolean>(
-    'solver_run_attempted',
-    false
-  );
-  const showReadiness: boolean = runAttempted || !isDatasetEmpty({
-    professors, disciplines, classes, preferences, eligibility,
-  });
-
-  const bottomRef = useRef<HTMLDivElement | null>(null);
-  const pendingScrollRef = useRef<boolean>(false);
-
-  // Scrolling a hidden tab does nothing, so defer it until the user comes back
-  const scrollToBottom = (): void => {
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-      pendingScrollRef.current = true;
-      return;
-    }
-
-    setTimeout(() => {
-      bottomRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
-    }, 80);
-  };
-
-  useEffect(() => {
-    const handleVisibilityChange = (): void => {
-      if (document.visibilityState === 'visible' && pendingScrollRef.current) {
-        pendingScrollRef.current = false;
-        setTimeout(() => {
-          bottomRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
-        }, 100);
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, []);
-
   useEffect(() => {
     if (!activeJobId) return;
 
     let isSubscribed = true;
 
-    const pollJobStatus = async () => {
-      try {
-        const res = await fetch(`${SOLVER_ENDPOINT}/status/${activeJobId}`);
-        if (!res.ok) {
-          if (res.status === 404) {
-            throw new Error(
-              'This solve is no longer tracked by the API — it expired or the backend '
-              + 'restarted. Run the solver again.'
-            );
-          }
-          const failure: ApiFailure = await readApiError(res);
-          throw new Error(failureText(failure));
-        }
+    const endRun = (): void => {
+      setActiveJobId(null);
+      setProgress(null);
+      setIssued(null);
+      setLoading(false);
+    };
 
-        const data: SolveJobStatusResponse = await res.json();
+    const pollJobStatus = async (): Promise<void> => {
+      try {
+        const data: SolveJobStatusResponse = await fetchSolveStatus(activeJobId);
         if (!isSubscribed) return;
 
         setProgress(data.progress ?? null);
 
         if (data.status === 'COMPLETED' && data.data) {
-          setResult(data.data);
-          setActiveJobId(null);
-          setProgress(null);
-          setIssued(null);
-          setLoading(false);
+          succeed(data.data);
+          endRun();
         } else if (data.status === 'FAILED') {
-          // The infeasibility core names the clashing bounds, each on a professor's row
-          setValidationErrors(
-            data.problems && data.problems.length > 0 ? asProblems(data.problems) : null
-          );
-          setError(
+          // A failed job reports through its record, not through an HTTP error,
+          // and carries both halves: the solver's own message, and the
+          // infeasibility core naming the clashing bounds on professors' rows
+          failWith(
             data.error
-            || 'The solver stopped without producing a solution and reported no reason.'
+              || 'The solver stopped without producing a solution and reported no reason.',
+            data.problems?.length ? asProblems(data.problems) : null,
           );
-          setActiveJobId(null);
-          setProgress(null);
-          setIssued(null);
-          setLoading(false);
+          endRun();
         }
       } catch (e: unknown) {
         if (!isSubscribed) return;
-        setError(describeException(e));
-        setActiveJobId(null);
-        setProgress(null);
-        setIssued(null);
-        setLoading(false);
+        fail(e);
+        endRun();
       }
     };
 
-    pollJobStatus();
+    void pollJobStatus();
 
     // One second, not three: the bar interpolates between polls, but an
     // objective boundary landing mid-interval must not sit stale on screen
-    const interval = setInterval(pollJobStatus, 1000);
+    const interval = setInterval(() => void pollJobStatus(), 1000);
 
     return () => {
       isSubscribed = false;
       clearInterval(interval);
     };
-  }, [activeJobId, setActiveJobId, setError, setResult, setValidationErrors]);
+  }, [activeJobId, setActiveJobId, succeed, fail, failWith]);
 
   // The bar sits at the foot of a form taller than the viewport, so a run would
   // start off screen. Two traps: a sticky element counts as in view and never
   // scrolls itself, hence the anchor below it; and a queued bar is one line that
   // grows by its own height, so the scroll waits for the first progress
   const barIsLive: boolean = loading && progress !== null;
+
   useEffect(() => {
     if (!barIsLive) return;
-    const id = setTimeout(() => {
-      bottomRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
-    }, 80);
-    return () => clearTimeout(id);
-  }, [barIsLive]);
-
-  useEffect(() => {
-    if (result && !scrolledToResult) {
-      setScrolledToResult(true);
-      scrollToBottom();
-    }
-  }, [result, scrolledToResult, setScrolledToResult]);
-
-  useEffect(() => {
-    if ((error || validationErrors?.length) && !notifiedFail) {
-      setNotifiedFail(true);
-      scrollToBottom();
-    }
-  }, [error, validationErrors, notifiedFail, setNotifiedFail]);
+    scrollToAnchor();
+  }, [barIsLive, scrollToAnchor]);
 
   const sendCommand = async (command: 'skip' | 'abort'): Promise<void> => {
     if (!activeJobId) return;
     setIssued({ command, stageKey: progress?.stage_key ?? '' });
     try {
-      const res: Response = await fetch(`${SOLVER_ENDPOINT}/${activeJobId}/${command}`, {
-        method: 'POST',
-      });
-      // 409 means the run finished on its own between the click and the request
-      if (!res.ok && res.status !== 409) {
-        const failure: ApiFailure = await readApiError(res);
-        throw new Error(failureText(failure));
-      }
+      await commandSolve(activeJobId, command);
     } catch (e: unknown) {
       toaster.create({
         title: command === 'skip' ? 'Could not skip' : 'Could not abort',
@@ -430,9 +318,9 @@ export function SolverSetupPage({
   };
 
   const handleRun = async (): Promise<void> => {
-    setRunAttempted(true);
+    readiness.markRunAttempted();
 
-    if (dataIncomplete) {
+    if (readiness.incomplete) {
       toaster.create({
         title: "Input data missing",
         description: "The solver needs professors, disciplines, classes and eligibility data "
@@ -445,57 +333,20 @@ export function SolverSetupPage({
     }
 
     setLoading(true);
-    setResult(null);
-    setError(null);
-    setValidationErrors(null);
+    reset();
     setProgress(null);
 
-    setScrolledToResult(false);
-    setNotifiedFail(false);
-
     try {
-      const formData: FormData = new FormData();
-      const toBlob = (csv: string) => new Blob([csv], { type: 'text/csv' });
-
-      formData.append('professors', toBlob(toCSV<Professor>(professors)), 'professors.csv');
-      formData.append('disciplines', toBlob(toCSV<Discipline>(disciplines)), 'disciplines.csv');
-      formData.append('classes', toBlob(toCSV<Class>(classes)), 'classes.csv');
-      formData.append('preferences', toBlob(toCSV<Preference>(preferences)), 'preferences.csv');
-      formData.append('eligibility', toBlob(eligibilityCSV), 'eligibility.csv');
-
-      const params: URLSearchParams = new URLSearchParams({
-        max_time_obj1: String(obj1MaxTime),
-        max_time_obj2: String(obj2MaxTime),
-        max_time_obj3: String(obj3MaxTime),
-        max_time_obj4: String(obj4MaxTime),
-        default_max_TO: String(maxTeachingOverload),
-        default_max_DELTA: String(maxImbalance),
-        default_max_DR: String(maxDisciplineRepetition),
-        default_max_PDS: String(maxPdsRepetition),
-        relax_obj1: String(obj1Relaxation),
-        relax_obj2: String(obj2Relaxation),
-        relax_obj3: String(obj3Relaxation),
-      });
-
-      const res: Response = await fetch(`${SOLVER_ENDPOINT}?${params.toString()}`, { 
-        method: "POST", 
-        body: formData 
-      });
-
-      if (!res.ok) {
-        const failure: ApiFailure = await readApiError(res);
-        if (failure.kind === 'validation') {
-          setValidationErrors(failure.problems);
-          setLoading(false);
-          return;
-        }
-        throw new Error(failure.message);
-      }
-
-      const data: SolveSubmitResponse = await res.json();
-      setActiveJobId(data.job_id);
+      const submitted = await submitSolve(dataset, [
+        { time: obj1MaxTime, relaxation: obj1Relaxation },
+        { time: obj2MaxTime, relaxation: obj2Relaxation },
+        { time: obj3MaxTime, relaxation: obj3Relaxation },
+        { time: obj4MaxTime, relaxation: 0 },
+      ]);
+      // Loading stays on: the poll below owns it until the job ends
+      setActiveJobId(submitted.job_id);
     } catch (e: unknown) {
-      setError(describeException(e));
+      fail(e);
       setLoading(false);
     }
   };
@@ -608,7 +459,7 @@ export function SolverSetupPage({
         />
       </Panel>
 
-      {showReadiness && <DataReadinessNotice issues={readinessIssues} action="solve" />}
+      {readiness.show && <DataReadinessNotice issues={readiness.issues} action="solve" />}
 
       {loading ? (
         <SolveProgressBar
@@ -625,13 +476,13 @@ export function SolverSetupPage({
           colorPalette="green"
           className="solve-run-button"
           onClick={handleRun}
-          title={dataIncomplete ? 'Input data is missing — see the list above.' : undefined}
+          title={readiness.incomplete ? 'Input data is missing — see the list above.' : undefined}
         >
           <Icon as={Play} boxSize={4} /> Run Solver
         </Button>
       )}
 
-      <div ref={bottomRef} style={{ paddingBottom: '1px' }} />
+      <div ref={anchor} style={{ paddingBottom: '1px' }} />
 
       {result && (
         <ResultPanel
@@ -642,9 +493,9 @@ export function SolverSetupPage({
       )}
 
       <ProblemBanner
-        title={`Found ${validationErrors?.length ?? 0} validation rule conflict(s)`}
+        title={`Found ${problems?.length ?? 0} validation rule conflict(s)`}
         error={error}
-        problems={validationErrors}
+        problems={problems}
         onGoTo={onGoTo}
         pendingJump={pendingJump}
       />

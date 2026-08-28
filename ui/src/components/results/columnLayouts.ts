@@ -1,4 +1,4 @@
-import type { ResultColumn } from '@/components/results/DataTable';
+import type { ResultColumn } from '@/components/results/ReportTable';
 
 // API column names are too long for a readable table. Keys must match SolutionReporter's
 // output (api/src/model/reporter.py)
