@@ -32,6 +32,7 @@ import {
 import type {
   ApiProblem,
   SolverResponse,
+  SolveProgress,
   SolveSubmitResponse,
   SolveJobStatusResponse
 } from '@/types/solver';
@@ -143,7 +144,7 @@ export function SolverSetupPage({
   } = useData();
 
   const [activeJobId, setActiveJobId] = usePersistentState<string | null>('solver_job_id', null);
-  const [jobStatus, setJobStatus] = useState<string>('PENDING');
+  const [progress, setProgress] = useState<SolveProgress | null>(null);
 
   // A job id left in storage means a solve is still running: come back up loading, not idle
   const [loading, setLoading] = useState<boolean>(() => {
@@ -257,11 +258,12 @@ export function SolverSetupPage({
         const data: SolveJobStatusResponse = await res.json();
         if (!isSubscribed) return;
 
-        setJobStatus(data.status);
+        setProgress(data.progress ?? null);
 
         if (data.status === 'COMPLETED' && data.data) {
           setResult(data.data);
           setActiveJobId(null);
+          setProgress(null);
           setLoading(false);
         } else if (data.status === 'FAILED') {
           // The infeasibility core names the clashing bounds, each on a professor's row
@@ -273,19 +275,23 @@ export function SolverSetupPage({
             || 'The solver stopped without producing a solution and reported no reason.'
           );
           setActiveJobId(null);
+          setProgress(null);
           setLoading(false);
         }
       } catch (e: unknown) {
         if (!isSubscribed) return;
         setError(describeException(e));
         setActiveJobId(null);
+        setProgress(null);
         setLoading(false);
       }
     };
 
     pollJobStatus();
 
-    const interval = setInterval(pollJobStatus, 3000);
+    // One second, not three: the bar interpolates between polls, but an
+    // objective boundary landing mid-interval must not sit stale on screen
+    const interval = setInterval(pollJobStatus, 1000);
 
     return () => {
       isSubscribed = false;
@@ -326,8 +332,8 @@ export function SolverSetupPage({
     setResult(null);
     setError(null);
     setValidationErrors(null);
-    setJobStatus('PENDING');
-    
+    setProgress(null);
+
     setScrolledToResult(false);
     setNotifiedFail(false);
 
@@ -476,9 +482,12 @@ export function SolverSetupPage({
       >
         {loading ? (
           <>
-            <Spinner size="sm" /> 
-            {jobStatus === 'RUNNING' 
-              ? 'Running…' 
+            <Spinner size="sm" />
+            {/* A job reports RUNNING before it holds one of the two solver
+                slots; only a progress record means it is really solving */}
+            {progress
+              ? `Objective ${progress.stage_index + 1}/${progress.stages.length}`
+                + ` — ${progress.stage_label}…`
               : 'Queued in Background…'}
           </>
         ) : (

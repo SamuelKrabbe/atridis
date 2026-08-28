@@ -25,12 +25,40 @@ export type SolveSubmitResponse = {
 
 export type SolveJobStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
 
+/** One lexicographic objective, as the running solver reports it. */
+export interface SolveStageProgress {
+  key: string;
+  label: string;
+  /** Fixed fraction of the total budget. Drives the bar's block widths. */
+  share: number;
+  /** Seconds allotted — an estimate until this objective starts. */
+  budget: number;
+  // Anything but PENDING/RUNNING means the objective is done with: the other
+  // CP-SAT statuses raise rather than reaching a progress record
+  status: 'PENDING' | 'RUNNING' | 'OPTIMAL' | 'FEASIBLE' | 'SKIPPED';
+}
+
+/** Where a running solve has got to. Null until the first objective starts. */
+export interface SolveProgress {
+  stage_index: number;
+  stage_key: string;
+  stage_label: string;
+  /** Solutions found in the current objective. Skip needs at least one. */
+  solutions: number;
+  /** Seconds since the solve started, on the server's clock. */
+  elapsed: number;
+  total_budget: number;
+  stages: SolveStageProgress[];
+}
+
 export type SolveJobStatusResponse = {
   status: SolveJobStatus;
   data?: SolverResponse | null;
   error?: string | null;
   // The infeasibility core names professors, so a failed solve carries jump targets too
   problems?: ApiProblem[] | null;
+  // Null while the job is queued: a slot has to come free before a stage can start
+  progress?: SolveProgress | null;
 };
 
 /** A place to jump to. `sheet` is the id of the tab that holds it. */
