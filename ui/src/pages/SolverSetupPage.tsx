@@ -7,7 +7,7 @@ import {
 } from 'react';
 import {
   Box, VStack, HStack, Heading, Text, Button,
-  Spinner, Separator, NumberInput, Icon,
+  Separator, NumberInput, Icon,
 } from '@chakra-ui/react';
 import { Play } from 'lucide-react';
 import { useData } from '@/hooks/useData';
@@ -15,6 +15,7 @@ import { usePersistentState } from '@/hooks/usePersistentState';
 import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
 import { ResultPanel } from '@/components/results/ResultPanel';
+import { SolveProgressBar } from '@/components/SolveProgress';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { toaster } from '@/components/ui/toaster-instance';
 import {
@@ -146,6 +147,17 @@ export function SolverSetupPage({
   const [activeJobId, setActiveJobId] = usePersistentState<string | null>('solver_job_id', null);
   const [progress, setProgress] = useState<SolveProgress | null>(null);
 
+  // The objective a command was issued against, so a skip stops reading as
+  // pending the moment the solver has moved on. An abort holds until the job
+  // ends, since nothing after it changes
+  const [issued, setIssued] = useState<{ command: 'skip' | 'abort'; stageKey: string } | null>(
+    null
+  );
+  const pendingCommand: 'skip' | 'abort' | null =
+    issued && (issued.command === 'abort' || issued.stageKey === progress?.stage_key)
+      ? issued.command
+      : null;
+
   // A job id left in storage means a solve is still running: come back up loading, not idle
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
@@ -264,6 +276,7 @@ export function SolverSetupPage({
           setResult(data.data);
           setActiveJobId(null);
           setProgress(null);
+          setIssued(null);
           setLoading(false);
         } else if (data.status === 'FAILED') {
           // The infeasibility core names the clashing bounds, each on a professor's row
@@ -276,6 +289,7 @@ export function SolverSetupPage({
           );
           setActiveJobId(null);
           setProgress(null);
+          setIssued(null);
           setLoading(false);
         }
       } catch (e: unknown) {
@@ -283,6 +297,7 @@ export function SolverSetupPage({
         setError(describeException(e));
         setActiveJobId(null);
         setProgress(null);
+        setIssued(null);
         setLoading(false);
       }
     };
@@ -312,6 +327,30 @@ export function SolverSetupPage({
       scrollToBottom();
     }
   }, [error, validationErrors, notifiedFail, setNotifiedFail]);
+
+  const sendCommand = async (command: 'skip' | 'abort'): Promise<void> => {
+    if (!activeJobId) return;
+    setIssued({ command, stageKey: progress?.stage_key ?? '' });
+    try {
+      const res: Response = await fetch(`${SOLVER_ENDPOINT}/${activeJobId}/${command}`, {
+        method: 'POST',
+      });
+      // 409 means the run finished on its own between the click and the request
+      if (!res.ok && res.status !== 409) {
+        const failure: ApiFailure = await readApiError(res);
+        throw new Error(failureText(failure));
+      }
+    } catch (e: unknown) {
+      toaster.create({
+        title: command === 'skip' ? 'Could not skip' : 'Could not abort',
+        description: describeException(e),
+        type: 'error',
+        duration: 5000,
+        closable: true,
+      });
+      setIssued(null);
+    }
+  };
 
   const handleRun = async (): Promise<void> => {
     setRunAttempted(true);
@@ -471,29 +510,26 @@ export function SolverSetupPage({
 
       {showReadiness && <DataReadinessNotice issues={readinessIssues} action="solve" />}
 
-      <Button
-        size="lg"
-        width="100%"
-        mb={5}
-        colorPalette="green"
-        onClick={handleRun}
-        disabled={loading}
-        title={dataIncomplete ? 'Input data is missing — see the list above.' : undefined}
-      >
-        {loading ? (
-          <>
-            <Spinner size="sm" />
-            {/* A job reports RUNNING before it holds one of the two solver
-                slots; only a progress record means it is really solving */}
-            {progress
-              ? `Objective ${progress.stage_index + 1}/${progress.stages.length}`
-                + ` — ${progress.stage_label}…`
-              : 'Queued in Background…'}
-          </>
-        ) : (
-          <><Icon as={Play} boxSize={4} /> Run Solver</>
-        )}
-      </Button>
+      {loading ? (
+        <SolveProgressBar
+          progress={progress}
+          onSkip={() => void sendCommand('skip')}
+          onAbort={() => void sendCommand('abort')}
+          pendingCommand={pendingCommand}
+        />
+      ) : (
+        <Button
+          size="lg"
+          width="100%"
+          mb={5}
+          colorPalette="green"
+          className="solve-run-button"
+          onClick={handleRun}
+          title={dataIncomplete ? 'Input data is missing — see the list above.' : undefined}
+        >
+          <Icon as={Play} boxSize={4} /> Run Solver
+        </Button>
+      )}
 
       <div ref={bottomRef} style={{ paddingBottom: '1px' }} />
 

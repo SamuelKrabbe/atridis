@@ -153,3 +153,15 @@ body {
         animation: none;
     }
 }
+
+/* The button leaves by shrinking toward the first square, so the bar reads as
+   the same object continuing rather than a new one appearing. */
+.solve-run-button {
+    transition: width 180ms ease-in, transform 180ms ease-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .solve-run-button {
+        transition: none;
+    }
+}
