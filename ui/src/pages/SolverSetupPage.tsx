@@ -52,7 +52,7 @@ if (typeof window !== 'undefined') {
   }
 }
 
-function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
+function ClassLabel({ children, mb = 2 }: { children: ReactNode; mb?: number }): JSX.Element {
   return (
     <Text
       fontSize="xs"
@@ -60,7 +60,7 @@ function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
       textTransform="uppercase"
       letterSpacing="wide"
       color="fg.muted"
-      mb={2}
+      mb={mb}
     >
       {children}
     </Text>
@@ -173,7 +173,6 @@ function StageRow({ label, sense, time, onTimeChange, relaxation }: StageRowProp
         <Text fontSize="xs" fontFamily="mono" color="fg.muted">{sense}</Text>
       </VStack>
       <HStack gap={4} align="start">
-        <NumberField value={time} onChange={onTimeChange} min={1} step={1} />
         {relaxation
           ? <NumberField {...relaxation} />
           : (
@@ -182,6 +181,7 @@ function StageRow({ label, sense, time, onTimeChange, relaxation }: StageRowProp
               <Text fontSize="sm" color="fg.subtle">—</Text>
             </HStack>
           )}
+        <NumberField value={time} onChange={onTimeChange} min={1} step={1} />
       </HStack>
     </HStack>
   );
@@ -506,7 +506,7 @@ export function SolverSetupPage({
         Solver Setup
       </Heading>
       <Text fontSize="sm" color="fg.muted" mb={6}>
-        Configure constraint bounds, and the time limit and relaxation factor of each
+        Configure constraint bounds, and the relaxation factor and time limit of each
         objective stage.
       </Text>
 
@@ -547,13 +547,16 @@ export function SolverSetupPage({
         />
       </Panel>
 
-      <ClassLabel>Stages</ClassLabel>
-      <Panel>
-        <HStack justify="flex-end" gap={4} pt={3}>
-          <ColumnLabel>Time Limit [s]</ColumnLabel>
+      {/* The captions ride the section label, which is empty anyway, rather
+          than costing the panel a header row of its own */}
+      <HStack justify="space-between" align="baseline" mb={2}>
+        <ClassLabel mb={0}>Objective Stages</ClassLabel>
+        <HStack gap={4} pr={4}>
           <ColumnLabel>Relaxation Factor</ColumnLabel>
+          <ColumnLabel>Time Limit [s]</ColumnLabel>
         </HStack>
-        <Separator />
+      </HStack>
+      <Panel>
         <StageRow
           label="Objective 1 (Global Satisfaction)"
           sense="maximize"
