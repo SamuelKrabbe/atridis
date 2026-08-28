@@ -39,7 +39,11 @@ None. The runner script auto-detects Docker/Podman. If only one is installed it'
 │   ├── src/
 │   │   ├── data/             loading, validation, derived parameters
 │   │   ├── model/            CP-SAT model, checker, evaluator, reporter
-│   │   └── utils/            exceptions, logging
+│   │   ├── utils/            exceptions, logging, problems, export
+│   │   ├── api_deps.py       uploads to a validated Data, shared by the endpoints
+│   │   ├── config.py         solver and data defaults
+│   │   └── solve_progress.py Redis side of a running solve
+│   ├── scripts/              one-off export of the Drive spreadsheets into data/
 │   ├── data/tests/           input datasets used as test fixtures
 │   ├── tests/                pytest suite
 │   ├── app.py                HTTP layer
@@ -68,8 +72,15 @@ DataLoader ──▶ Data ──▶ TCCModel ──┬──▶ Reporter    outp
 
 `TCCModel` solves in four lexicographic stages: satisfaction, satisfaction balance,
 fragmentation, fragmentation balance. Each stage optimizes its objective, then fixes that
-optimum — within a tolerance — as a bound for the next, so a lower-priority objective cannot
-undo a higher-priority one.
+optimum as a bound on every stage after it, relaxed by that stage's **relaxation factor** —
+a strict lock usually leaves the lower-priority objectives no room to move at all. A
+lower-priority objective can therefore never undo a higher-priority one by more than its
+relaxation allows.
+
+Each stage also carries its own time budget and hands whatever it does not spend to the
+stages after it, so a run is bounded by the sum of the four rather than by each one. Both the
+budgets and the relaxation factors default from `api/src/config.py` and are set per run — by
+CLI flag for `main.py`, by query parameter for `/solve`.
 
 ## Running the Application
 
@@ -125,6 +136,42 @@ The API container publishes no host port. Nginx serves the frontend and reverse-
 ```text
 /api
 ```
+
+## Solving
+
+A solve runs for as long as its budget allows, so `/solve` does not answer with a result. It
+validates the uploaded sheets, queues the run and returns `202` with a `job_id`. CP-SAT
+blocks, so the run happens off the event loop, behind a semaphore that admits two at a time —
+each one pins a CPU for its whole budget.
+
+| Endpoint | Does |
+| -------- | ---- |
+| `POST /solve` | Queues a run. `202` with a `job_id` |
+| `GET /solve/status/{job_id}` | The job record: status, live progress, and the result once it is `COMPLETED` |
+| `POST /solve/{job_id}/skip` | Ends the stage now running, keeping its best solution |
+| `POST /solve/{job_id}/abort` | Ends the whole run, keeping whatever solution it has |
+| `POST /evaluate` | Scores one uploaded solution. Answers in-request |
+| `POST /compare` | Benchmarks two or more uploaded solutions. Answers in-request |
+
+Redis holds three keys per job, each on a one-hour TTL: the record (`job:{id}`), the live
+progress (`job:{id}:progress`) and the pending command (`job:{id}:control`). Progress is a
+key of its own on purpose — the solve thread and the code that writes `COMPLETED` would
+otherwise read-modify-write the same value and one of the two would lose.
+
+The frontend polls the status endpoint once a second and draws a band per stage. `progress`
+is `null` until the run starts publishing, which is also how a queued job is told from a
+running one.
+
+Skip and abort are cooperative. `TCCModel` runs each stage in a worker thread and polls the
+control key while it waits, so a command lands mid-search instead of at the next stage
+boundary. A skip is consumed by the one stage it applies to; an abort is remembered for the
+rest of the run, and is honoured while the job is still queued, so a run need not wait for a
+slot just to stop. Both keep the best solution found so far — a command landing before any
+solution exists at all is the case that fails the job, there being nothing to keep.
+
+`SolveControl` (`api/src/model/control.py`) is a `Protocol`, which is what keeps Redis out of
+the model: the API passes the publishing implementation, the CLI and the tests pass
+`NullControl`, which discards everything and never commands.
 
 ## Validation
 
@@ -284,7 +331,7 @@ cd api && pytest
 
 Two styles, for two different jobs.
 
-**Fixture-driven** — `tests/test_fixtures.py`. Every directory under `api/data/tests/` is a
+**Fixture-driven** — `tests/test_datasets.py`. Every directory under `api/data/tests/` is a
 complete input dataset (five CSVs). The directory name prefix declares the expected outcome,
 and the test is parametrized over whatever directories exist — **adding a dataset adds a test
 case, with no code change**:
@@ -297,37 +344,43 @@ case, with no code change**:
 
 **Unit tests**, built on small in-memory datasets with no CSV involved:
 
-* `tests/test_weights.py` — `W_cp`, the assignment-weight matrix. Its value is decided by the
-  first rule that applies: inactive professor → 0; preassigned → 10 to that professor and 0 to
-  everyone else; stated preference → that value, floored at 2; preference for a sibling class
-  of the same discipline and semester → 2; otherwise eligibility (1 or 0). A wrong weight
-  never throws — the solver returns `OPTIMAL` for the wrong objective and the mistake surfaces
-  as a schedule that merely looks plausible. Hence one test per rung.
-* `tests/test_checker.py` — one test per rule, each breaking exactly that rule, plus a legal
-  solution that must report nothing.
-* `tests/test_validation.py` — regression tests for the preferences referential check. A
-  preference naming a class that isn't offered used to be dropped silently, leaving the pair
-  on the bare eligibility weight while the run still reported `OPTIMAL`.
-* `tests/test_logical_validation.py` — V3 and V4 on small datasets, including the
-  preassignment to an inactive professor, which reports its own message rather than sending
-  the user into the eligibility matrix.
+* `tests/test_weight_matrix.py` — `W_cp`, the assignment-weight matrix. Its value is decided
+  by the first rule that applies: inactive professor → 0; preassigned → 10 to that professor
+  and 0 to everyone else; stated preference → that value, floored at 2; preference for a
+  sibling class of the same discipline and semester → 2; otherwise eligibility (1 or 0). A
+  wrong weight never throws — the solver returns `OPTIMAL` for the wrong objective and the
+  mistake surfaces as a schedule that merely looks plausible. Hence one test per rung.
+* `tests/test_solution_checker.py` — one test per rule, each breaking exactly that rule, plus
+  a legal solution that must report nothing.
+* `tests/test_preference_integrity.py` — regression tests for the preferences referential
+  check. A preference naming a class that isn't offered used to be dropped silently, leaving
+  the pair on the bare eligibility weight while the run still reported `OPTIMAL`.
+* `tests/test_unassignable_classes.py` — V3, including the preassignment to a professor who is
+  inactive that semester, which reports its own message rather than sending the user into the
+  eligibility matrix.
 * `tests/test_alias_uniqueness.py` — the *order* of the alias checks in `validate()`. A
   duplicate discipline alias also duplicates an eligibility column, and the Disciplines row is
   the one the user can actually fix.
-* `tests/test_model_guards.py` — the guard on the professors the objectives range over: with
-  no ordinary professor carrying a positive minimum load, stages 1 and 2 would optimize
+* `tests/test_objective_guards.py` — the guard on the professors the objectives range over:
+  with no ordinary professor carrying a positive minimum load, stages 1 and 2 would optimize
   nothing.
-* `tests/test_problems.py` — the `Problem` shape itself: which codes carry a fix, and how
-  targets render into a location clause.
-* `tests/test_structural_targets.py` — that a structural failure points at the right place: an
-  empty cell at its own row, a wrong column count at the sheet and no row, a bad eligibility
-  cell at line *and* column.
+* `tests/test_error_reporting.py` — how a failure is stated and where it points: which codes
+  carry a fix, how targets render into a location clause, and that a structural failure lands
+  in the right place — an empty cell at its own row, a wrong column count at the sheet and no
+  row, a bad eligibility cell at line *and* column.
+* `tests/test_csv_uploads.py` — `read_uploaded_csv`, which every endpoint reads its uploads
+  through. A solution arrives under a filename rather than a `Sheet` id, and building the
+  error target from it unconditionally turned every unreadable solution into a bare 500.
+* `tests/test_solver_control.py` — the skip/abort loop in `TCCModel`, driven by scripted
+  controls. Stopping a stage mid-search is the only way to make "skip" deterministic.
+* `tests/test_solve_progress.py` — what `RedisSolveControl` publishes and how it consumes a
+  command, against a dict-backed stub. Neither needs a Redis server.
 * `tests/builders.py` — the row and `Data` factories the unit tests import. Deliberately *not*
   named `conftest.py`: it defines no pytest fixtures, and the tests import from it explicitly.
 
-The overlap between `test_fixtures.py` and `test_checker.py` is intentional. R3/R4/R5/R9/R10
-are reached from both sides, which cross-validates the model's constraints against the
-checker's independent implementation of the same rules.
+The overlap between `test_datasets.py` and `test_solution_checker.py` is intentional.
+R3/R4/R5/R9/R10 are reached from both sides, which cross-validates the model's constraints
+against the checker's independent implementation of the same rules.
 
 ## Development
 

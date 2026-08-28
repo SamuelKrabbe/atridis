@@ -12,8 +12,8 @@ src/
 ├── App.tsx           single page, switches between tabs
 ├── DataContext.tsx   shared state across tabs
 ├── main.tsx          entry point
-├── components/
-├── pages/
+├── components/       shared widgets; results/ holds the report tables and charts
+├── pages/            one per tab
 ├── hooks/
 ├── theme/
 ├── types/
@@ -22,6 +22,18 @@ src/
 ```
 
 `@` is aliased to `src/`.
+
+## Solver run
+
+`SolverSetupPage` posts the five sheets to `/api/solve`, gets a `job_id` back and polls
+`/api/solve/status/{job_id}` once a second — often enough that a stage boundary never sits
+stale on screen, while `SolveProgress` interpolates the bar between polls and gives each
+objective a band of its own. The same component carries the skip and abort buttons, which
+post to the job's control endpoints; see [Solving](../README.md#solving) for what the API
+does with them.
+
+The job id lives in `sessionStorage`, so reloading the tab picks a running solve back up
+instead of losing it.
 
 ## Development
 
