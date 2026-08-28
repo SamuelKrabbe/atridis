@@ -57,8 +57,8 @@ export function DistributionCharts({
         const bins = buildBins(series, metric.cap);
         return {
           metric,
-          rows: toChartRows(bins, series.map(s => s.name)),
-          lastEdge: lastEdge(bins),
+          rows: toChartRows(bins, series.map(s => s.name), metric.continuous),
+          lastEdge: lastEdge(bins, metric.continuous),
         };
       }),
     [sources, excludeTemporary]
@@ -115,6 +115,7 @@ export function DistributionCharts({
             rows={rows}
             seriesNames={seriesNames}
             lastEdge={edge}
+            continuous={metric.continuous}
           />
         ))}
       </SimpleGrid>

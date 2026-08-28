@@ -24,6 +24,7 @@ function ChartTooltip({
   active,
   payload,
   axisLabel,
+  continuous,
   surface,
   border,
   ink,
@@ -32,6 +33,7 @@ function ChartTooltip({
   active?: boolean;
   payload?: TooltipPayloadEntry[];
   axisLabel: string;
+  continuous: boolean;
   surface: string;
   border: string;
   ink: string;
@@ -50,7 +52,7 @@ function ChartTooltip({
       boxShadow="md"
     >
       <Text fontSize="xs" color={inkMuted} fontFamily="mono" mb={1}>
-        {axisLabel} {payload[0].payload?.range}
+        {axisLabel} {continuous ? '' : '= '}{payload[0].payload?.range}
       </Text>
       {payload.map((entry, idx) => (
         <HStack key={idx} gap={2} align="center">
@@ -141,8 +143,10 @@ interface HistogramChartProps {
   rows: Record<string, string | number>[];
   /** One bar group member per name, in the order the colors are assigned. */
   seriesNames: string[];
-  /** Right edge of the last bin, or null when that bin is open-ended. */
+  /** Right edge of the last bin, or null when there is none to draw. */
   lastEdge: string | null;
+  /** Ticks the axis at the bin edges and lets the bars fill their bin. */
+  continuous: boolean;
 }
 
 /** "Teaching load" -> "teaching_load", so the saved file names itself. */
@@ -157,6 +161,7 @@ export function HistogramChart({
   rows,
   seriesNames,
   lastEdge,
+  continuous,
 }: HistogramChartProps): JSX.Element {
   const { flavor, resolved } = useColorMode();
   const palette = FLAVORS[flavor].palette;
@@ -238,6 +243,7 @@ export function HistogramChart({
       content={
         <ChartTooltip
           axisLabel={axisLabel}
+          continuous={continuous}
           surface={surface}
           border={grid}
           ink={ink}
@@ -310,13 +316,18 @@ export function HistogramChart({
               data={rows}
               margin={{ top: 8, right: 8, bottom: 22, left: 0 }}
               barGap={2}
-              // Bars fill their bin, so the ticks between them read as edges
-              barCategoryGap={2}
+              // An interval's bar fills its bin, so the ticks between them read
+              // as edges; a count's bar stays a column under its own tick
+              barCategoryGap={continuous ? 2 : '10%'}
             >
               {gridLines}
               <XAxis
                 dataKey="bin"
-                tick={<EdgeTick fill={inkMuted} lastEdge={lastEdge} />}
+                tick={
+                  continuous
+                    ? <EdgeTick fill={inkMuted} lastEdge={lastEdge} />
+                    : { fill: inkMuted, fontSize: 11 }
+                }
                 {...axisChrome}
               />
               {yAxis}
@@ -329,6 +340,7 @@ export function HistogramChart({
                   name={name}
                   fill={seriesColor(resolved, idx)}
                   radius={[4, 4, 0, 0]}
+                  maxBarSize={continuous ? undefined : 38}
                 />
               ))}
             </BarChart>

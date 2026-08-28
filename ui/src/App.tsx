@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useTransition, type JSX } from 'react';
-import { Box, HStack, VStack, Text, Heading, Separator, Icon } from '@chakra-ui/react';
+import { Box, HStack, VStack, Text, Heading, Separator, Icon, chakra } from '@chakra-ui/react';
 import {
   Users, BookOpen, CalendarDays, Star, Grid3X3,
   Settings2, ChartCandlestick, Scale, Info
@@ -225,13 +225,19 @@ function Inner(): JSX.Element {
             );
           })}
 
-          <VStack align="start" gap={0} mt="auto" pt={6} px={2}>
-            <Text fontSize="10px" fontFamily="mono" textTransform="uppercase" letterSpacing="widest" color="fg.subtle">
-              Developed by
+          {/* Attribution, not a third nav section: no overline, and one
+              low-emphasis line rather than a list the eye reads as items */}
+          <Box mt="auto" pt={4} px={2}>
+            <Separator mb={3} />
+            <Text fontSize="xs" color="fg.subtle" mb={0.5}>Developed by</Text>
+            {/* The drawer is too narrow for one line, so break where the phrase
+                does and never inside a name */}
+            <Text fontSize="xs" color="fg.muted" lineHeight="1.6">
+              <chakra.span whiteSpace="nowrap">Samuel Krabbe</chakra.span>
+              {' and '}
+              <chakra.span whiteSpace="nowrap">Nahri Moreano</chakra.span>
             </Text>
-            <Text fontSize="xs" color="fg.muted">Samuel Krabbe</Text>
-            <Text fontSize="xs" color="fg.muted">Nahri Moreano</Text>
-          </VStack>
+          </Box>
         </Box>
 
         <Box overflowY="auto" minH={0} bg="bg.panel">

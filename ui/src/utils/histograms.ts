@@ -19,6 +19,12 @@ export interface MetricSpec {
   axisLabel: string;
   /** Highest bin edge, or null to follow the data. */
   cap: number | null;
+  /**
+   * True when the metric averages out to values between whole numbers, so a
+   * bar stands for the interval [n, n+1) and the axis is ticked at the edges.
+   * A plain count is ticked under its bar instead.
+   */
+  continuous: boolean;
   caption: string;
 }
 
@@ -30,6 +36,7 @@ export const METRICS: MetricSpec[] = [
     title: 'Satisfaction',
     axisLabel: 'Weight (W)',
     cap: 10,
+    continuous: true,
     caption: 'How many professors fall in each satisfaction weight range.',
   },
   {
@@ -37,6 +44,7 @@ export const METRICS: MetricSpec[] = [
     title: 'Fragmentation',
     axisLabel: 'Different disciplines (N)',
     cap: null,
+    continuous: false,
     caption: 'How many professors teach each number of distinct disciplines.',
   },
   {
@@ -44,14 +52,16 @@ export const METRICS: MetricSpec[] = [
     title: 'Teaching load',
     axisLabel: 'Assigned average teaching load',
     cap: null,
-    caption: 'How many professors fall in each average per-semester load range.',
+    continuous: false,
+    caption: 'How many professors carry each average per-semester load.',
   },
   {
     id: 'overload',
     title: 'Overload',
     axisLabel: 'Teaching overload (TO)',
     cap: null,
-    caption: 'How many professors fall in each overload range.',
+    continuous: false,
+    caption: 'How many professors exceed their annual load, and by how much.',
   },
 ];
 
@@ -146,18 +156,20 @@ export function seriesKey(index: number): string {
   return `s${index}`;
 }
 
-/** Spelled-out interval for the tooltip, e.g. "8 – 9" or "10 and above". */
-function binRange(bin: Bin): string {
+/** What the tooltip calls a bin: an interval when the metric is continuous. */
+function binRange(bin: Bin, continuous: boolean): string {
+  if (!continuous) return String(bin.start);
   return bin.end === null ? `${bin.start} and above` : `${bin.start} – ${bin.end}`;
 }
 
 /**
  * Right edge of the last bin, which no bar starts at and so gets no tick of
- * its own. Null when that bin is open-ended and has no right edge to name.
+ * its own. Null when there is none to name: a discrete metric ticks under its
+ * bars, and an open-ended top bin has no right edge.
  */
-export function lastEdge(bins: Bin[]): string | null {
+export function lastEdge(bins: Bin[], continuous: boolean): string | null {
   const last = bins[bins.length - 1];
-  if (!last || last.end === null) return null;
+  if (!continuous || !last || last.end === null) return null;
   return String(last.end);
 }
 
@@ -165,11 +177,12 @@ export function lastEdge(bins: Bin[]): string | null {
 export function toChartRows(
   bins: Bin[],
   seriesNames: string[],
+  continuous: boolean,
 ): Record<string, string | number>[] {
   return bins.map(bin => {
     const row: Record<string, string | number> = {
       bin: String(bin.start),
-      range: binRange(bin),
+      range: binRange(bin, continuous),
     };
     seriesNames.forEach((name, idx) => { row[seriesKey(idx)] = bin.counts[name] ?? 0; });
     return row;
