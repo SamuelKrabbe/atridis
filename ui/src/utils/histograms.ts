@@ -6,7 +6,7 @@ export type ProfessorRow = Record<string, unknown>;
 export interface Bin {
   /** Left edge. The bar spans from here to `end`, and the tick sits under it. */
   start: number;
-  /** Right edge, or null when everything above `start` folds into this bin. */
+  /** Right edge, or null on a bin holding one exact value rather than a range. */
   end: number | null;
   /** Professors falling in this bin, per series name. */
   counts: Record<string, number>;
@@ -17,7 +17,10 @@ export interface MetricSpec {
   title: string;
   /** Axis caption, the metric's own symbol included. */
   axisLabel: string;
-  /** Highest bin edge, or null to follow the data. */
+  /**
+   * The metric's maximum. It is a value in its own right, not the start of a
+   * range, so it gets a bin of its own. Null to follow the data.
+   */
   cap: number | null;
   /**
    * True when the metric averages out to values between whole numbers, so a
@@ -99,7 +102,8 @@ export interface Series {
  * Counts each series into shared whole-number bins, so 8.5 lands in bin 8.
  *
  * Empty bins are kept: dropping one would draw a gap in the data as two
- * adjacent bars. Values at or above `cap` fold into a final open-ended bin.
+ * adjacent bars. `cap` is the top of the scale rather than a range, so it
+ * takes a bin holding only itself.
  */
 export function buildBins(series: Series[], cap: number | null): Bin[] {
   const all = series.flatMap(s => s.values);
@@ -112,15 +116,12 @@ export function buildBins(series: Series[], cap: number | null): Bin[] {
 
   const lowest = Math.min(...all.map(binOf));
   const highest = Math.max(...all.map(binOf));
-  // Only leave the last bin open-ended if something really folded in; a cap
-  // the data never reaches would promise a range the chart does not hold.
-  const folded = cap !== null && all.some(value => Math.floor(value) > cap);
 
   const bins: Bin[] = [];
   for (let start = lowest; start <= highest; start += 1) {
     bins.push({
       start,
-      end: folded && start === cap ? null : start + 1,
+      end: start === cap ? null : start + 1,
       counts: Object.fromEntries(series.map(s => [s.name, 0])),
     });
   }
@@ -156,16 +157,22 @@ export function seriesKey(index: number): string {
   return `s${index}`;
 }
 
-/** What the tooltip calls a bin: an interval when the metric is continuous. */
+/**
+ * What the tooltip calls a bin: an interval when the metric is continuous.
+ *
+ * The interval stops short of its own right edge, which belongs to the next
+ * bin. Reported values carry two decimals, so 0.99 is the largest one in
+ * [0, 1).
+ */
 function binRange(bin: Bin, continuous: boolean): string {
-  if (!continuous) return String(bin.start);
-  return bin.end === null ? `${bin.start} and above` : `${bin.start} – ${bin.end}`;
+  if (!continuous || bin.end === null) return String(bin.start);
+  return `${bin.start} – ${(bin.end - 0.01).toFixed(2)}`;
 }
 
 /**
  * Right edge of the last bin, which no bar starts at and so gets no tick of
  * its own. Null when there is none to name: a discrete metric ticks under its
- * bars, and an open-ended top bin has no right edge.
+ * bars, and a bin holding one exact value has no right edge.
  */
 export function lastEdge(bins: Bin[], continuous: boolean): string | null {
   const last = bins[bins.length - 1];
