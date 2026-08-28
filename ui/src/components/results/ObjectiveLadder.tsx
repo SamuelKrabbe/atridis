@@ -1,5 +1,5 @@
 import { Box, HStack, VStack, Text, Table, Icon } from '@chakra-ui/react';
-import { CircleCheck, CircleDashed } from 'lucide-react';
+import { CircleCheck, CircleDashed, CircleSlash } from 'lucide-react';
 import type { JSX } from 'react';
 import type { Content } from '@/types/solver';
 import { parseCSV, toCSVString } from '@/utils/solverResult';
@@ -103,14 +103,23 @@ function buildStages(
 
 function StatusMark({ status }: { status: string | null }): JSX.Element {
   const optimal = status === 'OPTIMAL';
+  // A skipped objective was never optimized, so it must not read like one that
+  // ran and settled for a feasible answer
+  const skipped = status === 'SKIPPED';
+  const icon = optimal ? CircleCheck : skipped ? CircleSlash : CircleDashed;
+
   return (
     <HStack gap={1.5} title={status ?? 'not reported'}>
       <Icon
-        as={optimal ? CircleCheck : CircleDashed}
+        as={icon}
         boxSize={4}
-        color={optimal ? 'green.500' : 'blue.500'}
+        color={optimal ? 'green.500' : skipped ? 'fg.subtle' : 'blue.500'}
       />
-      <Text fontSize="sm" color="fg.muted" textTransform="lowercase">
+      <Text
+        fontSize="sm"
+        color={skipped ? 'fg.subtle' : 'fg.muted'}
+        textTransform="lowercase"
+      >
         {status ? status.toLowerCase() : 'unknown'}
       </Text>
     </HStack>

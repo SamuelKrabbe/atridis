@@ -2,7 +2,7 @@ import {
   Card, VStack, HStack, Heading, Text, Badge, Button, Tabs, Box, Icon
 } from '@chakra-ui/react';
 import {
-  CheckCircle2, AlertTriangle, Check, FileText, Terminal
+  CheckCircle2, AlertTriangle, Check, CircleSlash, FileText, Terminal
 } from 'lucide-react';
 import type { SolverResponse } from '@/types/solver';
 import { ResultView } from '@/components/results/ResultView';
@@ -30,9 +30,12 @@ interface ResultPanelProps {
 export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps): JSX.Element {
   const isOptimal = result.status === 'OPTIMAL';
   const isFeasible = result.status === 'FEASIBLE';
-  const isSuccess = isOptimal || isFeasible;
+  // An aborted run stopped early but carries a real solution, so it gets the
+  // reports and the charts like any other; only the objective order is partial
+  const isAborted = result.status === 'ABORTED';
+  const isSuccess = isOptimal || isFeasible || isAborted;
 
-  const statusPalette = isOptimal ? 'green' : isFeasible ? 'blue' : 'red';
+  const statusPalette = isOptimal ? 'green' : isFeasible ? 'blue' : isAborted ? 'orange' : 'red';
 
   const chartSources: ChartSource[] = useMemo(
     () => [{
@@ -59,7 +62,7 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
           <HStack justify="space-between" align="center" flexWrap="wrap" gap={3}>
             <HStack gap={2.5}>
               <Icon 
-                as={isSuccess ? CheckCircle2 : AlertTriangle} 
+                as={isAborted ? CircleSlash : isSuccess ? CheckCircle2 : AlertTriangle}
                 boxSize={5} 
                 color={`${statusPalette}.500`} 
               />
