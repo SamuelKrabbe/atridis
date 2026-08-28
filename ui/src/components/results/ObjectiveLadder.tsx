@@ -141,7 +141,7 @@ function DeviationCell({ stage }: { stage: Stage }): JSX.Element {
         <Text fontSize="md" fontFamily="mono" fontWeight="600" color="green.600">
           {fmt(-deviation)} better
         </Text>
-        <Text fontSize="xs" color="fg.muted">found after this stage ended</Text>
+        <Text fontSize="xs" color="fg.muted">found after this objective ended</Text>
       </VStack>
     );
   }
@@ -154,7 +154,7 @@ function DeviationCell({ stage }: { stage: Stage }): JSX.Element {
   const share = allowance !== null && allowance > 0 ? Math.min(1, deviation / allowance) : null;
 
   const detail = allowance === null
-    ? 'given up to later stages'
+    ? 'given up to later objectives'
     : budgetIsPercent
       ? `${fmt(deviation)} (${pct(deviationPercent)}) of ${fmt(allowance)} (${pct(allowancePercent)}) allowed`
       : `${fmt(deviation)} of ${fmt(allowance)} allowed`;
@@ -193,7 +193,7 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
     <Box borderWidth="1px" borderColor="border" borderRadius="md" bg="bg.subtle" overflow="hidden">
       <HStack justify="space-between" px={4} py={2.5} borderBottomWidth="1px" borderColor="border">
         <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wider" color="fg.muted">
-          Lexicographic stages
+          Lexicographic Objectives
         </Text>
         <Text fontSize="sm" color="fg.muted">
           {proved} of {stages.length} proved optimal
@@ -205,7 +205,7 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
           <Table.Header>
             <Table.Row bg="transparent">
               <Table.ColumnHeader fontSize="xs" textTransform="uppercase" letterSpacing="wider" color="fg.muted">
-                Stage
+                Objective
               </Table.ColumnHeader>
               <Table.ColumnHeader w="130px" fontSize="xs" textTransform="uppercase" letterSpacing="wider" color="fg.muted">
                 Status
