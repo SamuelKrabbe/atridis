@@ -1,17 +1,17 @@
 import {
-  Box, HStack, Text, Button, Icon, useBreakpointValue,
+  Box, HStack, Text, Button, Icon, Spacer,
 } from '@chakra-ui/react';
 import { SkipForward, Square } from 'lucide-react';
 import { useEffect, useState, type JSX } from 'react';
 import { Tooltip } from '@/components/ui/tooltip';
-import { squareColor, squaresPerStage } from '@/utils/progressBar';
+import { objectiveAt, objectiveColor } from '@/utils/progressBar';
 import type { SolveProgress } from '@/types/solver';
 
-/** Squares in the bar, by viewport. Tablets get a shorter bar, not a cramped one. */
-const SQUARES: Record<string, number> = { base: 8, md: 12, lg: 20 };
+/** Square plus its gap, in px. The bar fits as many as its width allows. */
+const SQUARE_PITCH = 18;
 
-/** Square plus its gap, in px. Sets the bar's cap, not the squares themselves. */
-const SQUARE_PITCH = 22;
+/** Fewer than this and the bar stops reading as a scale. */
+const MIN_SQUARES = 8;
 
 /** How often the drawn time advances between polls. */
 const TICK_MS = 100;
@@ -43,64 +43,51 @@ function useDrawnElapsed(progress: SolveProgress | null): number {
   return Math.max(drawn, progress.elapsed);
 }
 
-function Bar({
-  progress,
-  filledFraction,
-}: {
-  progress: SolveProgress;
-  filledFraction: number;
-}): JSX.Element {
-  // ssr:false, or the first paint draws the "base" count and the bar visibly
-  // jumps from 8 squares to 20 a frame later
-  const count = useBreakpointValue(SQUARES, { ssr: false }) ?? SQUARES.lg;
-  const perStage = squaresPerStage(progress.stages.map(s => s.share), count);
-  const filled = Math.round(filledFraction * count);
-  // Where each block starts in the single left-to-right run of squares, which
-  // is what makes one hue ramp span the whole bar rather than restart per block
-  const starts = perStage.map(
-    (_, index) => perStage.slice(0, index).reduce((sum, n) => sum + n, 0)
-  );
+/**
+ * How many squares fit the bar, measured rather than assumed.
+ *
+ * Deriving the count from the width is what lets the bar span its container and
+ * still hold square squares: a wide screen gets more of them, not wider ones.
+ */
+function useSquareCount(): [(node: HTMLDivElement | null) => void, number] {
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState<number>(0);
+
+  useEffect(() => {
+    if (!node) return;
+    const observer = new ResizeObserver(entries => {
+      setWidth(entries[0].contentRect.width);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node]);
+
+  return [setNode, Math.max(MIN_SQUARES, Math.floor(width / SQUARE_PITCH))];
+}
+
+function Bar({ progress, elapsed }: { progress: SolveProgress; elapsed: number }): JSX.Element {
+  const [ref, count] = useSquareCount();
+  const endings: (number | null)[] = progress.stages.map(stage => stage.ended_at);
+  const perSquare: number = progress.total_budget / count;
 
   return (
-    // Capped so the squares stay square on a wide screen instead of stretching
-    // into bars; below the cap they shrink with the viewport
-    <HStack gap={2} align="stretch" maxW={`${count * SQUARE_PITCH}px`}>
-      {progress.stages.map((stage, stageIndex) => {
-        const squares = perStage[stageIndex];
-        const start = starts[stageIndex];
-        const active = stageIndex === progress.stage_index;
-        const done = !['PENDING', 'RUNNING'].includes(stage.status);
+    <HStack ref={ref} gap="4px" align="stretch" w="100%">
+      {Array.from({ length: count }, (_, index) => {
+        // The middle of the square's slice of time decides both questions, so a
+        // square is never half-filled or split between two objectives
+        const at = (index + 0.5) * perSquare;
+        const filled = at <= elapsed;
 
         return (
-          <Box key={stage.key} flex={`${squares} 1 0`} title={stage.label}>
-            <HStack gap={1} align="stretch">
-              {Array.from({ length: squares }, (_, offset) => {
-                const index = start + offset;
-                return (
-                  <Box
-                    key={index}
-                    className="solve-square"
-                    style={{ animationDelay: `${index * 25}ms` }}
-                    flex="1 1 0"
-                    minW="6px"
-                    h="14px"
-                    borderRadius="2px"
-                    bg={index < filled ? squareColor(index, count) : 'bg.muted'}
-                    borderWidth={active ? '1px' : 0}
-                    borderColor="border.emphasized"
-                  />
-                );
-              })}
-            </HStack>
-            {/* Two channels: the squares carry time, this mark carries which
-                objective is done. They drift apart, and the drift is the point */}
-            <Box
-              mt={1}
-              h="2px"
-              borderRadius="1px"
-              bg={done ? 'green.500' : active ? 'border.emphasized' : 'transparent'}
-            />
-          </Box>
+          <Box
+            key={index}
+            className="solve-square"
+            style={{ animationDelay: `${index * 15}ms` }}
+            flex="1 1 0"
+            h="14px"
+            borderRadius="2px"
+            bg={filled ? objectiveColor(objectiveAt(endings, at)) : 'bg.muted'}
+          />
         );
       })}
     </HStack>
@@ -123,86 +110,90 @@ export function SolveProgressBar({
 }: SolveProgressBarProps): JSX.Element {
   const elapsed = useDrawnElapsed(progress);
 
-  if (!progress) {
-    return (
-      <Box
-        mb={5}
-        px={4}
-        py={3}
-        borderWidth="1px"
-        borderColor="border"
-        borderRadius="md"
-        bg="bg.subtle"
-      >
+  return (
+    // Sticky, because a run outlives the scroll position it started at: the
+    // form above is long enough to push the bar off screen
+    <Box
+      position="sticky"
+      bottom={4}
+      zIndex={2}
+      mb={5}
+      px={4}
+      py={3}
+      borderWidth="1px"
+      borderColor="border"
+      borderRadius="md"
+      bg="bg.panel"
+      shadow="md"
+    >
+      {progress === null ? (
         <Text fontSize="sm" color="fg.muted">
           Queued — waiting for a solver slot.
         </Text>
-      </Box>
-    );
-  }
+      ) : (
+        <>
+          <HStack gap={2} mb={2} flexWrap="wrap">
+            <Box
+              w="10px"
+              h="10px"
+              borderRadius="2px"
+              bg={objectiveColor(progress.stage_index)}
+              flexShrink={0}
+            />
+            <Text fontSize="sm" fontFamily="mono" color="fg.muted">
+              Objective {progress.stage_index + 1}/{progress.stages.length} ·{' '}
+              {progress.stage_label}
+            </Text>
+            <Spacer />
+            <Text fontSize="sm" fontFamily="mono" color="fg.muted">
+              {Math.round(elapsed)}s / {Math.round(progress.total_budget)}s
+            </Text>
+          </HStack>
 
-  const total = progress.total_budget;
-  const filledFraction = total > 0 ? Math.min(1, elapsed / total) : 0;
+          <Bar progress={progress} elapsed={elapsed} />
 
-  return (
-    <Box mb={5}>
-      <HStack
-        justify="space-between"
-        align={{ base: 'start', md: 'center' }}
-        flexDirection={{ base: 'column', md: 'row' }}
-        gap={{ base: 1, md: 3 }}
-        mb={2}
-      >
-        <Text fontSize="sm" fontFamily="mono" color="fg.muted">
-          Objective {progress.stage_index + 1}/{progress.stages.length} ·{' '}
-          {progress.stage_label}
-        </Text>
-        <Text fontSize="sm" fontFamily="mono" color="fg.muted">
-          {Math.round(elapsed)}s / {Math.round(total)}s
-        </Text>
-      </HStack>
-
-      <Bar progress={progress} filledFraction={filledFraction} />
-
-      <HStack
-        mt={3}
-        gap={2}
-        flexDirection={{ base: 'column', md: 'row' }}
-        alignItems={{ base: 'stretch', md: 'center' }}
-      >
-        <Tooltip
-          content="No solution found in this objective yet"
-          disabled={progress.solutions > 0}
-        >
-          {/* The Box takes the hover: a disabled button fires no pointer
-              events, so the tooltip explaining the disable would never open */}
-          <Box width={{ base: '100%', md: 'auto' }}>
+          <HStack
+            mt={3}
+            gap={2}
+            justify="end"
+            flexDirection={{ base: 'column', md: 'row' }}
+            alignItems={{ base: 'stretch', md: 'center' }}
+          >
+            <Tooltip
+              content="No solution found in this objective yet"
+              disabled={progress.solutions > 0}
+            >
+              {/* The Box takes the hover: a disabled button fires no pointer
+                  events, so the tooltip explaining the disable would never open */}
+              <Box width={{ base: '100%', md: 'auto' }}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  minH="44px"
+                  width="100%"
+                  disabled={progress.solutions === 0 || pendingCommand !== null}
+                  onClick={onSkip}
+                >
+                  <Icon as={SkipForward} boxSize={4} />
+                  {pendingCommand === 'skip' ? 'Skipping…' : 'Skip to next objective'}
+                </Button>
+              </Box>
+            </Tooltip>
             <Button
               size="sm"
               variant="outline"
+              colorPalette="red"
               minH="44px"
-              width="100%"
-              disabled={progress.solutions === 0 || pendingCommand !== null}
-              onClick={onSkip}
+              width={{ base: '100%', md: 'auto' }}
+              disabled={pendingCommand !== null}
+              onClick={onAbort}
             >
-              <Icon as={SkipForward} boxSize={4} />
-              {pendingCommand === 'skip' ? 'Skipping…' : 'Skip to next objective'}
+              <Icon as={Square} boxSize={4} />
+              {pendingCommand === 'abort' ? 'Aborting…' : 'Abort run'}
             </Button>
-          </Box>
-        </Tooltip>
-        <Button
-          size="sm"
-          variant="outline"
-          colorPalette="red"
-          minH="44px"
-          width={{ base: '100%', md: 'auto' }}
-          disabled={pendingCommand !== null}
-          onClick={onAbort}
-        >
-          <Icon as={Square} boxSize={4} />
-          {pendingCommand === 'abort' ? 'Aborting…' : 'Abort run'}
-        </Button>
-      </HStack>
+          </HStack>
+        </>
+      )}
     </Box>
   );
 }

@@ -29,13 +29,14 @@ export type SolveJobStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
 export interface SolveStageProgress {
   key: string;
   label: string;
-  /** Fixed fraction of the total budget. Drives the bar's block widths. */
-  share: number;
-  /** Seconds allotted — an estimate until this objective starts. */
-  budget: number;
   // Anything but PENDING/RUNNING means the objective is done with: the other
   // CP-SAT statuses raise rather than reaching a progress record
   status: 'PENDING' | 'RUNNING' | 'OPTIMAL' | 'FEASIBLE' | 'SKIPPED';
+  /**
+   * Seconds into the run at which this objective ended, null while it has not.
+   * Where its band ends on the bar; set once and never revised.
+   */
+  ended_at: number | null;
 }
 
 /** Where a running solve has got to. Null until the first objective starts. */

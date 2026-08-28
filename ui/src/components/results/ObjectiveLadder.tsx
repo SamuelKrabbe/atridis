@@ -3,6 +3,7 @@ import { CircleCheck, CircleDashed, CircleSlash } from 'lucide-react';
 import type { JSX } from 'react';
 import type { Content } from '@/types/solver';
 import { parseCSV, toCSVString } from '@/utils/solverResult';
+import { objectiveColor } from '@/utils/progressBar';
 
 type Sense = 'max' | 'min';
 
@@ -231,18 +232,19 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
             </Table.Row>
           </Table.Header>
           <Table.Body>
-            {stages.map(stage => (
+            {stages.map((stage, index) => (
               <Table.Row key={stage.key} bg="transparent">
                 <Table.Cell>
                   <HStack gap={2.5}>
+                    {/* Same colour the objective's band had on the progress bar */}
                     <Text
                       fontFamily="mono"
                       fontSize="sm"
                       color="fg.muted"
                       w="18px"
                       textAlign="center"
-                      borderLeftWidth="2px"
-                      borderColor="blue.400"
+                      borderLeftWidth="3px"
+                      borderColor={objectiveColor(index)}
                       pl={2}
                     >
                       {stage.key}
