@@ -3,6 +3,43 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
+class StageSettings:
+    """Run-time controls for one lexicographic stage.
+
+    Attributes:
+        budget: Seconds this stage may spend. Whatever it does not use passes
+            to the stages after it, so a run is bounded by the sum of the
+            budgets rather than by each one.
+        relaxation: How far the stages after it may move this stage's result.
+            Stages 1 and 2 maximize, so it is the fraction of the optimum the
+            later stages must still reach; stage 3 minimizes, so it is absolute
+            slack in disciplines. Ignored on the last stage, which has none
+            after it.
+    """
+
+    budget: float
+    relaxation: float = 0.0
+
+
+@dataclass(frozen=True)
+class SolveSettings:
+    """Everything one run of TCCModel.solve() is steered by.
+
+    Attributes:
+        stages: One entry per lexicographic stage, in run order.
+        debug: Enables CP-SAT's own search log.
+    """
+
+    stages: tuple[StageSettings, ...]
+    debug: bool = False
+
+    @property
+    def total_budget(self) -> float:
+        """Seconds the whole run may spend."""
+        return sum(stage.budget for stage in self.stages)
+
+
+@dataclass(frozen=True)
 class SolverDefaults:
     """Single source of truth for the solver and data defaults."""
     max_TO: float = 4.0
@@ -23,3 +60,44 @@ class SolverDefaults:
     relax_obj3: int = 2
 
 DEFAULTS = SolverDefaults()
+
+
+def build_solve_settings(
+    max_time_obj1: float,
+    max_time_obj2: float,
+    max_time_obj3: float,
+    max_time_obj4: float,
+    solver_debug_mode: bool,
+    relax_obj1: float,
+    relax_obj2: float,
+    relax_obj3: int,
+) -> SolveSettings:
+    """Bundles the flat per-objective values into one SolveSettings.
+
+    The CLI flags and the /solve query parameters are flat and numbered, and
+    have to stay that way; this is the one place they become the object the
+    solver actually runs on.
+
+    Args:
+        max_time_obj1: Seconds budgeted for objective 1.
+        max_time_obj2: The same for objective 2.
+        max_time_obj3: The same for objective 3.
+        max_time_obj4: The same for objective 4.
+        solver_debug_mode: Enables CP-SAT's own search log.
+        relax_obj1: Fraction of objective 1's best value later stages must
+            still reach.
+        relax_obj2: The same for objective 2.
+        relax_obj3: Absolute slack on objective 3, in disciplines.
+
+    Returns:
+        The four stages in run order, objective 4 carrying no relaxation.
+    """
+    return SolveSettings(
+        stages=(
+            StageSettings(budget=max_time_obj1, relaxation=relax_obj1),
+            StageSettings(budget=max_time_obj2, relaxation=relax_obj2),
+            StageSettings(budget=max_time_obj3, relaxation=relax_obj3),
+            StageSettings(budget=max_time_obj4),
+        ),
+        debug=solver_debug_mode,
+    )

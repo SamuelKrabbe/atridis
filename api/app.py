@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from src.api_deps import build_data, read_uploaded_csv
-from src.config import DEFAULTS
+from src.config import DEFAULTS, SolveSettings, build_solve_settings
 from src.data import Data
 from src.model import SolutionEvaluator, SolutionReporter, SolveControl, TCCModel
 from src.solve_progress import (
@@ -149,30 +149,13 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 def solve_model_thread(
     data: Data,
     logger: ExecutionLogger,
-    max_time_obj1: float,
-    max_time_obj2: float,
-    max_time_obj3: float,
-    max_time_obj4: float,
-    solver_debug_mode: bool,
-    relax_obj1: float,
-    relax_obj2: float,
-    relax_obj3: int,
+    settings: SolveSettings,
     control: SolveControl | None = None,
 ) -> tuple[TCCModel, SolutionReporter]:
     """Builds and solves the model, returning it beside its reporter."""
     model: TCCModel = TCCModel(data, logger)
     model.build()
-    model.solve(
-        max_time_obj1=max_time_obj1,
-        max_time_obj2=max_time_obj2,
-        max_time_obj3=max_time_obj3,
-        max_time_obj4=max_time_obj4,
-        solver_debug_mode=solver_debug_mode,
-        relax_obj1=relax_obj1,
-        relax_obj2=relax_obj2,
-        relax_obj3=relax_obj3,
-        control=control,
-    )
+    model.solve(settings, control=control)
     reporter: SolutionReporter = SolutionReporter(model)
     return model, reporter
 
@@ -199,18 +182,7 @@ def compare_solutions_thread(
 
 
 
-def run_solver_job(
-    job_id: str,
-    data: Data,
-    max_time_obj1: float,
-    max_time_obj2: float,
-    max_time_obj3: float,
-    max_time_obj4: float,
-    solver_debug_mode: bool,
-    relax_obj1: float,
-    relax_obj2: float,
-    relax_obj3: int,
-) -> None:
+def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
     """Runs one solve to completion in a background task.
 
     Records PENDING -> RUNNING -> COMPLETED/FAILED in Redis, which the UI polls
@@ -220,14 +192,7 @@ def run_solver_job(
     Args:
         job_id: Redis key suffix the client polls with.
         data: The validated instance to solve.
-        max_time_obj1: Seconds budgeted for objective 1.
-        max_time_obj2: The same for objective 2.
-        max_time_obj3: The same for objective 3.
-        max_time_obj4: The same for objective 4.
-        solver_debug_mode: Enables CP-SAT's own search log.
-        relax_obj1: Share of objective 1's best value later stages must reach.
-        relax_obj2: The same for objective 2.
-        relax_obj3: Absolute slack on objective 3, in disciplines.
+        settings: Budget and relaxation factor per stage, plus the debug flag.
     """
     key = f"job:{job_id}"
     redis_client.setex(
@@ -251,19 +216,7 @@ def run_solver_job(
             if control.command() == "ABORT":
                 raise ModelStateError("Run aborted before it started.")
 
-            model, reporter = solve_model_thread(
-                data,
-                logger,
-                max_time_obj1,
-                max_time_obj2,
-                max_time_obj3,
-                max_time_obj4,
-                solver_debug_mode,
-                relax_obj1,
-                relax_obj2,
-                relax_obj3,
-                control,
-            )
+            model, reporter = solve_model_thread(data, logger, settings, control)
 
         payload: dict[str, Any] = {
             "status": "COMPLETED",
@@ -336,11 +289,22 @@ async def solve(
         The job id and a PENDING status, with HTTP 202. Poll
         /solve/status/{job_id} for the result.
     """
+    settings: SolveSettings = build_solve_settings(
+        max_time_obj1=max_time_obj1,
+        max_time_obj2=max_time_obj2,
+        max_time_obj3=max_time_obj3,
+        max_time_obj4=max_time_obj4,
+        solver_debug_mode=solver_debug_mode,
+        relax_obj1=relax_obj1,
+        relax_obj2=relax_obj2,
+        relax_obj3=relax_obj3,
+    )
+
     job_id = str(uuid.uuid4())
     log.info(
         f"/solve request received -> Queued job {job_id} "
-        f"(max_time_obj=[{max_time_obj1}, {max_time_obj2}, {max_time_obj3}, "
-        f"{max_time_obj4}]s, solver_debug_mode={solver_debug_mode})"
+        f"(budgets={[stage.budget for stage in settings.stages]}s, "
+        f"solver_debug_mode={settings.debug})"
     )
 
     redis_client.setex(
@@ -349,19 +313,7 @@ async def solve(
         json.dumps({"status": "PENDING", "data": None, "error": None, "problems": []}),
     )
 
-    background_tasks.add_task(
-        run_solver_job,
-        job_id,
-        data,
-        max_time_obj1,
-        max_time_obj2,
-        max_time_obj3,
-        max_time_obj4,
-        solver_debug_mode,
-        relax_obj1,
-        relax_obj2,
-        relax_obj3,
-    )
+    background_tasks.add_task(run_solver_job, job_id, data, settings)
 
     return {"job_id": job_id, "status": "PENDING"}
 

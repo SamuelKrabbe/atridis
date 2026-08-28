@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from src.config import build_solve_settings
 from src.model import SolutionReporter, TCCModel
 from src.model.control import SolveControl, StagePlan
 from src.utils.exceptions import ModelStateError, SolverTimeLimitError
@@ -76,14 +77,12 @@ class RecordingControl:
 
 
 def solve(model: TCCModel, control: SolveControl | None = None) -> None:
-    kwargs: dict[str, Any] = dict(
+    settings = build_solve_settings(
         max_time_obj1=8.0, max_time_obj2=2.0, max_time_obj3=8.0, max_time_obj4=2.0,
         solver_debug_mode=False,
         relax_obj1=1.0, relax_obj2=1.0, relax_obj3=0,
     )
-    if control is not None:
-        kwargs["control"] = control
-    model.solve(**kwargs)
+    model.solve(settings, control=control)
 
 
 def test_a_solve_without_a_control_is_unchanged() -> None:

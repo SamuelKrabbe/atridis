@@ -2,13 +2,16 @@
 import threading
 import time
 from collections import defaultdict
-from typing import Any, cast
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Any, NoReturn, cast
 
 from ortools.sat.python.cp_model import (
     FEASIBLE,
     INFEASIBLE,
     OPTIMAL,
     UNKNOWN,
+    Constraint,
     CpModel,
     CpSolver,
     CpSolverSolutionCallback,
@@ -17,6 +20,7 @@ from ortools.sat.python.cp_model import (
     LinearExpr,
 )
 
+from src.config import SolveSettings
 from src.data import Data
 from src.data.constants import Constants
 from src.model.control import NullControl, SolveControl, StagePlan
@@ -28,6 +32,32 @@ from src.utils.exceptions import (
 )
 from src.utils.logger import ExecutionLogger
 from src.utils.problems import Code, ErrorTarget, Problem, Sheet
+
+
+@dataclass(frozen=True)
+class Stage:
+    """One lexicographic objective, as the solve runs it.
+
+    Attributes:
+        key: Objective number, "1" to "4".
+        label: Human name, e.g. "Global satisfaction".
+        scale: Divisor undoing SCALE for reporting. 1 where the objective
+            already counts whole disciplines.
+        sense: "max" or "min".
+        expr: Builds the objective's expression over the model's variables.
+            Called again after the run to re-read the final value.
+        budget: Seconds configured for this stage.
+        bound: Posts this stage's result as a constraint on the stages after
+            it, already relaxed. None on the last stage: nothing follows it.
+    """
+
+    key: str
+    label: str
+    scale: int
+    sense: str
+    expr: Callable[[], LinearExpr]
+    budget: float
+    bound: Callable[[LinearExpr, int], Constraint] | None
 
 
 class _IncumbentCounter(CpSolverSolutionCallback):
@@ -53,9 +83,9 @@ class TCCModel:
       3. min sum(N_p)  global fragmentation
       4. min N_max     fragmentation balance
 
-    Each stage fixes its own best value as a constraint (with a tolerance)
-    before the next one runs, so a lower-priority objective cannot undo a
-    higher-priority one.
+    Each stage fixes its own best value as a constraint on the stages after
+    it, relaxed by its relaxation factor, so a lower-priority objective cannot
+    undo a higher-priority one.
 
     Attributes:
         data: The validated instance the model is built over.
@@ -75,6 +105,9 @@ class TCCModel:
     SCALE: int = 100
     # Short enough that a click lands as one, cheap enough to keep up all run
     CONTROL_POLL_SECONDS: float = 0.25
+    # The formulation fixes the four objectives, so a SolveSettings that
+    # describes any other number cannot be run
+    STAGE_COUNT: int = 4
 
     def __init__(self, data: Data, logger: ExecutionLogger) -> None:
         self.data: Data = data
@@ -170,48 +203,161 @@ class TCCModel:
 
         return outcome["status"], counter.count, command
 
-    def solve(
-        self, max_time_obj1: float, max_time_obj2: float, max_time_obj3: float,
-        max_time_obj4: float, solver_debug_mode: bool,
-        relax_obj1: float, relax_obj2: float, relax_obj3: int,
-        control: SolveControl | None = None
-    ) -> None:
+    def _build_stages(self, settings: SolveSettings) -> list[Stage]:
+        """Pairs the four objectives with one run's budgets and relaxations.
+
+        Args:
+            settings: Per-stage controls, in run order.
+
+        Returns:
+            The stages in lexicographic order.
+        """
+        model: CpModel = self.model
+        relax_obj1: float = settings.stages[0].relaxation
+        relax_obj2: float = settings.stages[1].relaxation
+        # Objective 3 counts disciplines, so its slack has to land on an integer
+        relax_obj3: int = int(settings.stages[2].relaxation)
+
+        return [
+            Stage(  # (29) max sum(W_p)
+                key="1", label="Global satisfaction", sense="max", scale=self.SCALE,
+                budget=settings.stages[0].budget,
+                expr=lambda: LinearExpr.sum(
+                    [self.W_p[prof_id] for prof_id in self.valid_profs]
+                ),
+                bound=lambda expr, val: model.add(expr >= int(val * relax_obj1)),
+            ),
+            Stage(  # (30) max W_min
+                key="2", label="Satisfaction balance", sense="max", scale=self.SCALE,
+                budget=settings.stages[1].budget,
+                expr=lambda: self.W_min,
+                bound=lambda expr, val: model.add(expr >= int(val * relax_obj2)),
+            ),
+            Stage(  # (31) min sum(N_p)
+                key="3", label="Global fragmentation", sense="min", scale=1,
+                budget=settings.stages[2].budget,
+                expr=lambda: LinearExpr.sum(
+                    [self.N_p[prof_id] for prof_id in self.frag_profs]
+                ),
+                bound=lambda expr, val: model.add(expr <= val + relax_obj3),
+            ),
+            Stage(  # (32) min N_max
+                key="4", label="Fragmentation balance", sense="min", scale=1,
+                budget=settings.stages[3].budget,
+                expr=lambda: self.N_max,
+                bound=None,
+            ),
+        ]
+
+    @staticmethod
+    def _stage_time_budget(remaining_budgets: Sequence[float], time_left: float) -> float:
+        """Splits the time left over the stages still to run.
+
+        A stage that ends early leaves time behind, so the share is worked out
+        again at every stage rather than fixed before the run.
+
+        Args:
+            remaining_budgets: Configured budgets of the stage about to run and
+                of the ones after it, that stage first.
+            time_left: Seconds left in the whole run.
+
+        Returns:
+            Seconds for the stage about to run, never below 1: CP-SAT returns
+            UNKNOWN immediately on a zero budget.
+        """
+        total_remaining: float = sum(remaining_budgets)
+        if total_remaining <= 0:
+            return 1.0
+        return max(1.0, time_left * remaining_budgets[0] / total_remaining)
+
+    def _mark_remaining_skipped(self, stages: Sequence[Stage], from_index: int) -> None:
+        """Records every stage from `from_index` on as SKIPPED."""
+        for later in stages[from_index:]:
+            self.stage_statuses[later.key] = "SKIPPED"
+            self.metrics[f"status_obj_{later.key}"] = "SKIPPED"
+
+    def _raise_for_stage_status(
+        self, stage: Stage, status: CpSolverStatus, command: str | None, stage_time: float
+    ) -> NoReturn:
+        """Raises for a stage that ended with no solution to hand on.
+
+        Args:
+            stage: The stage that ended.
+            status: Its CP-SAT status, known to be neither OPTIMAL nor FEASIBLE.
+            command: The command that cut it short, if any. A stopped search
+                reports UNKNOWN, which is not the timeout it would otherwise
+                be read as.
+            stage_time: Seconds the stage was given, for the timeout message.
+
+        Raises:
+            ModelStateError: The run was aborted, or the status is one nothing
+                else accounts for.
+            SolverTimeLimitError: The stage was skipped, or ran out of time.
+            ModelInfeasibleError: The stage proved the model infeasible.
+                Carries the bounds behind the conflict as problems.
+        """
+        if command == "ABORT":
+            msg = f"Run aborted during stage {stage.key} before any solution was found."
+            self.logger.log(msg, level="ERROR")
+            raise ModelStateError(msg)
+
+        if command == "SKIP":
+            msg = f"Stage {stage.key} was skipped before any solution was found."
+            self.logger.log(msg, level="ERROR")
+            raise SolverTimeLimitError(msg)
+
+        if status == INFEASIBLE:
+            violations: list[Problem] = self._diagnose_infeasibility()
+            msg = f"Stage {stage.key} failed: Model is INFEASIBLE."
+            # The bounds ride along as problems; the log has no structure
+            # for them
+            self.logger.log(
+                msg + "".join(f"\n  - {v.message}" for v in violations), level="ERROR"
+            )
+            raise ModelInfeasibleError(msg, problems=violations)
+
+        if status == UNKNOWN:
+            msg = f"Stage {stage.key} failed: Solver timed out after {stage_time:.2f}s."
+            self.logger.log(msg, level="ERROR")
+            raise SolverTimeLimitError(msg)
+
+        raise ModelStateError(
+            f"Stage {stage.key} terminated with status: {self.solver.status_name(status)}."
+        )
+
+    def solve(self, settings: SolveSettings, control: SolveControl | None = None) -> None:
         """Runs the 4 objectives in priority order, each on its own budget.
 
-        Each stage's best value becomes a constraint on the next ones,
-        relaxed by the relaxation factors: a strict lock often leaves the
+        Each stage's best value becomes a constraint on the stages after it,
+        relaxed by its relaxation factor: a strict lock often leaves the
         lower-priority objectives no room at all, so the caller trades a little
         satisfaction for balance.
 
         Args:
-            max_time_obj1: Seconds budgeted for objective 1. A stage that ends
-                early hands what it did not spend to the stages after it, so
-                the run is bounded by the sum of the four, not by each one.
-            max_time_obj2: The same for objective 2.
-            max_time_obj3: The same for objective 3.
-            max_time_obj4: The same for objective 4.
-            solver_debug_mode: Enables CP-SAT's own search log.
-            relax_obj1: Fraction of objective 1's best value later stages must
-                still reach, e.g. 0.99.
-            relax_obj2: The same for objective 2, which also maximizes.
-            relax_obj3: Absolute slack on objective 3, in disciplines, since
-                it minimizes.
+            settings: Budget and relaxation factor per stage, plus the debug
+                flag. Must carry exactly STAGE_COUNT stages.
             control: Progress sink and command source. Defaults to a control
                 that discards everything, which is what the CLI uses.
 
         Raises:
+            ModelStateError: `settings` does not describe every stage, a stage
+                was aborted before it solved anything, or one ended in a status
+                nothing else accounts for.
             ModelInfeasibleError: A stage proved the model infeasible. Carries
                 the bounds behind the conflict as problems.
             SolverTimeLimitError: A stage ran out of time with no solution.
-            ModelStateError: A stage ended in any other status.
         """
         model: CpModel = self.model
         solver: CpSolver = self.solver
         control = control or NullControl()
 
-        total_max_time: float = (
-            max_time_obj1 + max_time_obj2 + max_time_obj3 + max_time_obj4
-        )
+        if len(settings.stages) != self.STAGE_COUNT:
+            raise ModelStateError(
+                f"The solve needs settings for {self.STAGE_COUNT} stages, "
+                f"but {len(settings.stages)} were given."
+            )
+
+        total_max_time: float = settings.total_budget
 
         self.start_time = time.perf_counter()
         aborted: bool = False
@@ -219,87 +365,51 @@ class TCCModel:
         self.solved_successfully = False
         self.final_status = "Model has not been solved yet."
         self.stage_statuses = {}
+        # The units the results tables print: a percentage given up for the two
+        # that maximize, absolute slack in disciplines for the one that does not
         self.metrics = {
-            "relax_obj1": round((1 - relax_obj1) * 100, 2),
-            "relax_obj2": round((1 - relax_obj2) * 100, 2),
-            "relax_obj3": relax_obj3
+            "relax_obj1": round((1 - settings.stages[0].relaxation) * 100, 2),
+            "relax_obj2": round((1 - settings.stages[1].relaxation) * 100, 2),
+            "relax_obj3": int(settings.stages[2].relaxation),
         }
 
         self.logger.header("Initializing Optimization Solver")
         self.logger.log(f"Total solver time set to: {total_max_time:.2f}s")
-        solver.parameters.log_search_progress = solver_debug_mode
+        solver.parameters.log_search_progress = settings.debug
 
-        # In lexicographic order. "budget" is the stage's own time in seconds,
-        # "scale" undoes SCALE for reporting, "relax" carries this stage's
-        # result into the next ones
-        objectives: list[dict[str, Any]] = [
-            {  # (29) max sum(W_p)
-                "key": "1", "label": "Global satisfaction",
-                "budget": max_time_obj1, "scale": self.SCALE,
-                "expr": lambda: sum(self.W_p[prof_id] for prof_id in self.valid_profs),
-                "sense": "max",
-                "relax": lambda expr, val: model.add(expr >= int(val * relax_obj1))
-            },
-            {  # (30) max W_min
-                "key": "2", "label": "Satisfaction balance",
-                "budget": max_time_obj2, "scale": self.SCALE,
-                "expr": lambda: self.W_min, "sense": "max",
-                "relax": lambda expr, val: model.add(expr >= int(val * relax_obj2))
-            },
-            {  # (31) min sum(N_p)
-                "key": "3", "label": "Global fragmentation",
-                "budget": max_time_obj3, "scale": 1,
-                "expr": lambda: sum(self.N_p[prof_id] for prof_id in self.frag_profs),
-                "sense": "min",
-                "relax": lambda expr, val: model.add(expr <= val + relax_obj3)
-            },
-            {  # (32) min N_max
-                "key": "4", "label": "Fragmentation balance",
-                "budget": max_time_obj4, "scale": 1,
-                "expr": lambda: self.N_max, "sense": "min", "relax": None
-            },
-        ]
+        stages: list[Stage] = self._build_stages(settings)
 
         control.run_started(
             total_max_time,
-            [
-                StagePlan(key=objective["key"], label=objective["label"])
-                for objective in objectives
-            ],
+            [StagePlan(key=stage.key, label=stage.label) for stage in stages],
         )
 
-        for stage_index, objective in enumerate(objectives):
-            expression: LinearExpr = objective["expr"]()
-            if objective["sense"] == "max":
+        for stage_index, stage in enumerate(stages):
+            expression: LinearExpr = stage.expr()
+            if stage.sense == "max":
                 model.maximize(expression)
             else:
                 model.minimize(expression)
 
-            # Split over the stages still to run, so one that finishes early
-            # hands its leftover on. Floor of 1s: CP-SAT returns UNKNOWN
-            # immediately on a zero budget
-            remaining_budget: float = sum(
-                other["budget"] for other in objectives[stage_index:]
-            )
             time_left: float = total_max_time - (time.perf_counter() - self.start_time)
-            stage_time: float = 1.0 if remaining_budget <= 0 else max(
-                1.0, time_left * objective["budget"] / remaining_budget
+            stage_time: float = self._stage_time_budget(
+                [later.budget for later in stages[stage_index:]], time_left
             )
             solver.parameters.max_time_in_seconds = stage_time
 
-            self.metrics[f"max_time_obj_{objective['key']}"] = round(stage_time, 2)
+            self.metrics[f"max_time_obj_{stage.key}"] = round(stage_time, 2)
             self.logger.log(
-                f"Solving stage {objective['key']}/{len(objectives)}: {objective['label']} "
+                f"Solving stage {stage.key}/{len(stages)}: {stage.label} "
                 f"({stage_time:.2f}s allocated)"
             )
 
-            control.stage_started(stage_index, objective["key"])
+            control.stage_started(stage_index, stage.key)
 
             stage_start_time: float = time.perf_counter()
             status: CpSolverStatus | None
-            solutions: int
             command: str | None
-            status, solutions, command = self._run_stage(control)
+            # The solution count reaches the control through the callback
+            status, _solutions, command = self._run_stage(control)
 
             if status is None:
                 if stage_index == 0:
@@ -313,115 +423,74 @@ class TCCModel:
                         raise ModelStateError(msg)
                     raise SolverTimeLimitError(msg)
 
-                self.stage_statuses[objective["key"]] = "SKIPPED"
-                self.metrics[f"status_obj_{objective['key']}"] = "SKIPPED"
+                self.stage_statuses[stage.key] = "SKIPPED"
+                self.metrics[f"status_obj_{stage.key}"] = "SKIPPED"
                 control.stage_finished(
-                    objective["key"], "SKIPPED", time.perf_counter() - self.start_time
+                    stage.key, "SKIPPED", time.perf_counter() - self.start_time
                 )
 
                 if command == "SKIP":
                     self.logger.log(
-                        f"Stage {objective['key']} skipped before it started.",
-                        level="WARN",
+                        f"Stage {stage.key} skipped before it started.", level="WARN"
                     )
                     continue
 
-                for later in objectives[stage_index + 1:]:
-                    self.stage_statuses[later["key"]] = "SKIPPED"
-                    self.metrics[f"status_obj_{later['key']}"] = "SKIPPED"
+                self._mark_remaining_skipped(stages, stage_index + 1)
                 self.logger.log(
-                    f"Run aborted before stage {objective['key']} started.", level="WARN"
+                    f"Run aborted before stage {stage.key} started.", level="WARN"
                 )
                 aborted = True
                 break
 
-            self.metrics[f"time_obj_{objective['key']}"] = round(
+            self.metrics[f"time_obj_{stage.key}"] = round(
                 time.perf_counter() - stage_start_time, 2
             )
             self.solver_total_time += solver.wall_time
             stage_status: str = solver.status_name(status)
-            self.stage_statuses[objective["key"]] = stage_status
-            self.metrics[f"status_obj_{objective['key']}"] = stage_status
+            self.stage_statuses[stage.key] = stage_status
+            self.metrics[f"status_obj_{stage.key}"] = stage_status
             control.stage_finished(
-                objective["key"], stage_status, time.perf_counter() - self.start_time
+                stage.key, stage_status, time.perf_counter() - self.start_time
             )
 
             if status not in (OPTIMAL, FEASIBLE):
-                # A stopped search reports UNKNOWN, which is not the timeout the
-                # branch below would otherwise call it
-                if command == "ABORT":
-                    msg = (
-                        f"Run aborted during stage {objective['key']} before any "
-                        f"solution was found."
-                    )
-                    self.logger.log(msg, level="ERROR")
-                    raise ModelStateError(msg)
-                if command == "SKIP":
-                    msg = (
-                        f"Stage {objective['key']} was skipped before any solution "
-                        f"was found."
-                    )
-                    self.logger.log(msg, level="ERROR")
-                    raise SolverTimeLimitError(msg)
-                if status == INFEASIBLE:
-                    violations: list[Problem] = self._diagnose_infeasibility()
-                    msg = f"Stage {objective['key']} failed: Model is INFEASIBLE."
-                    # The bounds ride along as problems; the log has no
-                    # structure for them
-                    self.logger.log(
-                        msg + "".join(f"\n  - {v.message}" for v in violations),
-                        level="ERROR",
-                    )
-                    raise ModelInfeasibleError(msg, problems=violations)
-                elif status == UNKNOWN:
-                    msg = (
-                        f"Stage {objective['key']} failed: "
-                        f"Solver timed out after {stage_time:.2f}s."
-                    )
-                    self.logger.log(msg, level="ERROR")
-                    raise SolverTimeLimitError(msg)
-                else:
-                    raise ModelStateError(
-                        f"Stage {objective['key']} terminated with status: {stage_status}."
-                    )
+                self._raise_for_stage_status(stage, status, command, stage_time)
 
-            best_value: float = solver.value(expression)
-            result: float = best_value / objective["scale"]
+            best_value: int = solver.value(expression)
+            result: float = best_value / stage.scale
 
-            self.metrics[f"stage_result_obj_{objective['key']}"] = self._format_objective(
-                objective["key"], result
+            self.metrics[f"stage_result_obj_{stage.key}"] = self._format_objective(
+                stage.key, result
             )
 
             self.logger.log(
-                f"Stage {objective['key']} optimized successfully. Value recorded: {result:.2f}"
+                f"Stage {stage.key} optimized successfully. Value recorded: {result:.2f}"
             )
 
             if command == "ABORT":
-                for later in objectives[stage_index + 1:]:
-                    self.stage_statuses[later["key"]] = "SKIPPED"
-                    self.metrics[f"status_obj_{later['key']}"] = "SKIPPED"
+                self._mark_remaining_skipped(stages, stage_index + 1)
                 self.logger.log(
-                    f"Run aborted after stage {objective['key']}: "
-                    f"{len(objectives) - stage_index - 1} objective(s) skipped.",
+                    f"Run aborted after stage {stage.key}: "
+                    f"{len(stages) - stage_index - 1} objective(s) skipped.",
                     level="WARN",
                 )
                 aborted = True
                 break
 
-            if objective["relax"]:
-                objective["relax"](expression, best_value)
+            if stage.bound is not None:
+                stage.bound(expression, best_value)
 
             self._add_current_solution_as_hint()
 
         self.solved_successfully = True
 
-        # Later stages may move an objective anywhere inside its relaxation
-        # tolerance, so the final values are re-read from the solution instead
-        # of taken from the stage records
-        for objective in objectives:
-            final_value: float = solver.value(objective["expr"]()) / objective["scale"]
-            self.metrics[f"result_obj_{objective['key']}"] = self._format_objective(
-                objective["key"], final_value
+        # Later stages may move an objective anywhere its relaxation allows, so
+        # the final values are re-read from the solution instead of taken from
+        # the stage records
+        for stage in stages:
+            final_value: float = solver.value(stage.expr()) / stage.scale
+            self.metrics[f"result_obj_{stage.key}"] = self._format_objective(
+                stage.key, final_value
             )
 
         # One FEASIBLE stage means part of the lexicographic order was decided
@@ -441,13 +510,12 @@ class TCCModel:
 
         self.logger.header("Final Statistics")
         self.logger.log(f"Status (overall)     : {self.final_status}")
-        for objective in objectives:
-            key = objective["key"]
+        for stage in stages:
             self.logger.log(
-                f"Objective {key} ({objective['label']}): "
-                f"status={self.stage_statuses.get(key, 'SKIPPED')}, "
-                f"stage best={self.metrics.get(f'stage_result_obj_{key}', 'n/a')}, "
-                f"final={self.metrics.get(f'result_obj_{key}', 'n/a')}"
+                f"Objective {stage.key} ({stage.label}): "
+                f"status={self.stage_statuses.get(stage.key, 'SKIPPED')}, "
+                f"stage best={self.metrics.get(f'stage_result_obj_{stage.key}', 'n/a')}, "
+                f"final={self.metrics.get(f'result_obj_{stage.key}', 'n/a')}"
             )
         self.logger.log(f"Solver total time    : {self.solver_total_time:.2f}s")
         self.logger.log(f"Total execution time : {total_duration:.2f}s")

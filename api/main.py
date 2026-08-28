@@ -4,11 +4,11 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.config import DEFAULTS
+from src.config import DEFAULTS, SolveSettings, build_solve_settings
 from src.data import Data
 from src.data.loader import DataLoader
 from src.model import SolutionEvaluator, SolutionReporter, TCCModel
-from src.utils.exceptions import DataValidationError, ModelStateError
+from src.utils.exceptions import DataValidationError, TCCModelError
 from src.utils.exporter import SolutionExporter
 from src.utils.logger import ExecutionLogger
 from src.utils.parser import Parser
@@ -17,7 +17,7 @@ BASE_DIR: Path = Path(__file__).resolve().parent
 DATA_DIR: Path = BASE_DIR / "data" / "raw"
 SOLUTIONS_DIR: Path = BASE_DIR / "data" / "solutions"
 
-def main():
+def main() -> None:
     """Solves the instance in data/raw and writes the results.
 
     The assignment goes to data/solutions. When data/raw also holds a
@@ -26,15 +26,23 @@ def main():
     parser: Parser = Parser(DEFAULTS)
     args: Namespace = parser.parse_args()
 
+    settings: SolveSettings = build_solve_settings(
+        max_time_obj1=args.max_time_obj1,
+        max_time_obj2=args.max_time_obj2,
+        max_time_obj3=args.max_time_obj3,
+        max_time_obj4=args.max_time_obj4,
+        solver_debug_mode=args.debug_mode,
+        relax_obj1=args.relax_obj1,
+        relax_obj2=args.relax_obj2,
+        relax_obj3=args.relax_obj3,
+    )
+
     logger: ExecutionLogger = ExecutionLogger()
     logger.start()
     logger.header("TCC Model CLI")
     logger.log(f"Data Directory     : {DATA_DIR}")
-    total_max_time: float = (
-        args.max_time_obj1 + args.max_time_obj2 + args.max_time_obj3 + args.max_time_obj4
-    )
-    logger.log(f"Solver Max Time    : {total_max_time:.2f}s")
-    logger.log(f"Solver Debug Mode  : {args.debug_mode}")
+    logger.log(f"Solver Max Time    : {settings.total_budget:.2f}s")
+    logger.log(f"Solver Debug Mode  : {settings.debug}")
 
     try:
         loader = DataLoader.from_csvs(
@@ -53,16 +61,7 @@ def main():
         model.build()
         logger.log("Model built successfully.")
 
-        model.solve(
-            max_time_obj1=args.max_time_obj1,
-            max_time_obj2=args.max_time_obj2,
-            max_time_obj3=args.max_time_obj3,
-            max_time_obj4=args.max_time_obj4,
-            solver_debug_mode=args.debug_mode,
-            relax_obj1=args.relax_obj1,
-            relax_obj2=args.relax_obj2,
-            relax_obj3=args.relax_obj3
-        )
+        model.solve(settings)
 
         reporter = SolutionReporter(model)
         latest_solution: pd.DataFrame = reporter.get_assignments_df()
@@ -100,9 +99,13 @@ def main():
         for error in e.errors:
             logger.log(error, level="ERROR")
 
-    except ModelStateError as e:
-        logger.header("Model State Error")
+    # An infeasible model or a timed-out stage is a normal outcome of a CLI run,
+    # so it is reported rather than raised as a traceback
+    except TCCModelError as e:
+        logger.header("Solve Failed")
         logger.log(str(e), level="ERROR")
+        for error in e.errors:
+            logger.log(error, level="ERROR")
 
     except Exception as e:
         logger.header("Unexpected Error")

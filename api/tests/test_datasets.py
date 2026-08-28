@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from src.config import DEFAULTS
+from src.config import DEFAULTS, build_solve_settings
 from src.data import Data
 from src.data.loader import DataLoader
 from src.model import TCCModel
@@ -56,7 +56,7 @@ def test_dataset(test_dir: Path) -> None:
         model = _load_and_build(test_dir, logger)
         # "infeasible_*" datasets are only provably wrong once CP-SAT runs
         if test_dir.name.startswith("infeasible"):
-            model.solve(
+            model.solve(build_solve_settings(
                 max_time_obj1=6.0,
                 max_time_obj2=1.5,
                 max_time_obj3=6.0,
@@ -65,4 +65,4 @@ def test_dataset(test_dir: Path) -> None:
                 relax_obj1=DEFAULTS.relax_obj1,
                 relax_obj2=DEFAULTS.relax_obj2,
                 relax_obj3=DEFAULTS.relax_obj3,
-            )
+            ))
