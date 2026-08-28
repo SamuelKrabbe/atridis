@@ -1,0 +1,143 @@
+"""Tests for the Redis-backed control the API hands to a running solve.
+
+A dict-backed stub stands in for Redis: the point is what gets written and how
+a command is consumed, neither of which needs a server.
+"""
+import json
+from typing import Any
+
+from src.model.control import StagePlan
+from src.solve_progress import (
+    RedisSolveControl,
+    clear_progress,
+    control_key,
+    progress_key,
+    read_progress,
+    request_command,
+)
+
+PLAN: list[StagePlan] = [
+    StagePlan(key="1", label="Global satisfaction", share=0.4),
+    StagePlan(key="2", label="Satisfaction balance", share=0.1),
+]
+
+
+class StubRedis:
+    """The four calls this module makes, over a dict."""
+
+    def __init__(self) -> None:
+        self.store: dict[str, str] = {}
+        self.ttls: dict[str, int] = {}
+
+    def setex(self, key: str, ttl: int, value: str) -> None:
+        self.store[key] = value
+        self.ttls[key] = ttl
+
+    def get(self, key: str) -> str | None:
+        return self.store.get(key)
+
+    def getdel(self, key: str) -> str | None:
+        return self.store.pop(key, None)
+
+    def delete(self, key: str) -> None:
+        self.store.pop(key, None)
+
+
+def published(client: StubRedis, job_id: str = "job-1") -> dict[str, Any]:
+    raw = client.store[progress_key(job_id)]
+    return json.loads(raw)
+
+
+def test_the_plan_is_published_before_any_stage_runs() -> None:
+    client = StubRedis()
+    control = RedisSolveControl("job-1", client, ttl_seconds=3600)
+
+    control.run_started(40.0, PLAN)
+
+    record = published(client)
+    assert record["total_budget"] == 40.0
+    assert record["elapsed"] == 0.0
+    assert [stage["key"] for stage in record["stages"]] == ["1", "2"]
+    assert [stage["share"] for stage in record["stages"]] == [0.4, 0.1]
+    assert {stage["status"] for stage in record["stages"]} == {"PENDING"}
+
+
+def test_a_started_stage_becomes_the_active_one() -> None:
+    client = StubRedis()
+    control = RedisSolveControl("job-1", client, ttl_seconds=3600)
+    control.run_started(40.0, PLAN)
+
+    control.stage_started(1, "2", 4.0)
+
+    record = published(client)
+    assert record["stage_index"] == 1
+    assert record["stage_key"] == "2"
+    assert record["stage_label"] == "Satisfaction balance"
+    assert record["stages"][1]["status"] == "RUNNING"
+    assert record["stages"][1]["budget"] == 4.0
+    assert record["solutions"] == 0, "the incumbent count belongs to one stage"
+
+
+def test_a_finished_stage_keeps_its_cp_sat_status() -> None:
+    client = StubRedis()
+    control = RedisSolveControl("job-1", client, ttl_seconds=3600)
+    control.run_started(40.0, PLAN)
+    control.stage_started(0, "1", 16.0)
+
+    control.stage_finished("1", "OPTIMAL")
+
+    assert published(client)["stages"][0]["status"] == "OPTIMAL"
+
+
+def test_solutions_and_heartbeats_are_published() -> None:
+    client = StubRedis()
+    control = RedisSolveControl("job-1", client, ttl_seconds=3600)
+    control.run_started(40.0, PLAN)
+    control.stage_started(0, "1", 16.0)
+
+    control.solution_found(3)
+    control.heartbeat(12.5)
+
+    record = published(client)
+    assert record["solutions"] == 3
+    assert record["elapsed"] == 12.5
+
+
+def test_heartbeats_inside_the_same_second_are_not_republished() -> None:
+    """The watchdog beats four times a second and the bar interpolates."""
+    client = StubRedis()
+    control = RedisSolveControl("job-1", client, ttl_seconds=3600)
+    control.run_started(40.0, PLAN)
+
+    control.heartbeat(4.0)
+    control.heartbeat(4.25)
+    assert published(client)["elapsed"] == 4.0
+
+    control.heartbeat(5.1)
+    assert published(client)["elapsed"] == 5.1
+
+
+def test_a_skip_is_consumed_once_and_an_abort_sticks() -> None:
+    client = StubRedis()
+    control = RedisSolveControl("job-1", client, ttl_seconds=3600)
+
+    request_command(client, "job-1", "SKIP", ttl_seconds=3600)
+    assert control.command() == "SKIP"
+    assert control.command() is None
+
+    # An abort ends the run, so the control keeps answering it even though the
+    # key it came from is gone
+    request_command(client, "job-1", "ABORT", ttl_seconds=3600)
+    assert control.command() == "ABORT"
+    assert control_key("job-1") not in client.store
+    assert control.command() == "ABORT"
+
+
+def test_progress_is_readable_and_clearable() -> None:
+    client = StubRedis()
+    control = RedisSolveControl("job-1", client, ttl_seconds=3600)
+    control.run_started(40.0, PLAN)
+
+    assert read_progress(client, "job-1") is not None
+    clear_progress(client, "job-1")
+    assert read_progress(client, "job-1") is None
