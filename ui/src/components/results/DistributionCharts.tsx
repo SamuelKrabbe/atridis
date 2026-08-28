@@ -1,13 +1,13 @@
 import { useMemo, type JSX } from 'react';
 import {
-  Box, HStack, VStack, Text, Icon, Checkbox, SimpleGrid, NativeSelect,
+  Box, HStack, Text, Icon, Checkbox, SimpleGrid,
 } from '@chakra-ui/react';
 import { BarChart3 } from 'lucide-react';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { HistogramChart } from '@/components/results/HistogramChart';
 import {
-  METRICS, buildBins, collectValues, toChartRows, toLineRows,
-  type ChartVariant, type ProfessorRow, type Series,
+  METRICS, buildBins, collectValues, lastEdge, toChartRows,
+  type ProfessorRow, type Series,
 } from '@/utils/histograms';
 
 /** Column of the professor rows holding the alias the exclusion filter reads. */
@@ -23,7 +23,7 @@ export interface ChartSource {
 
 interface DistributionChartsProps {
   sources: ChartSource[];
-  /** Keeps the checkbox and chart-type choices separate per page. */
+  /** Keeps each page's exclusion choice separate. */
   storageKey: string;
 }
 
@@ -41,10 +41,6 @@ export function DistributionCharts({
     `${storageKey}_exclude_temp`,
     true
   );
-  const [variant, setVariant] = usePersistentState<ChartVariant>(
-    `${storageKey}_variant`,
-    'bar'
-  );
 
   const charts = useMemo(
     () =>
@@ -58,14 +54,14 @@ export function DistributionCharts({
             excludeTemporary
           ),
         }));
+        const bins = buildBins(series, metric.cap);
         return {
           metric,
-          rows: variant === 'line'
-            ? toLineRows(series)
-            : toChartRows(buildBins(series, metric.cap), series.map(s => s.name)),
+          rows: toChartRows(bins, series.map(s => s.name)),
+          lastEdge: lastEdge(bins),
         };
       }),
-    [sources, excludeTemporary, variant]
+    [sources, excludeTemporary]
   );
 
   if (!sources.length) return null;
@@ -91,47 +87,26 @@ export function DistributionCharts({
       >
         <HStack gap={2.5}>
           <Icon as={BarChart3} boxSize={4} color="fg.muted" />
-          <VStack align="start" gap={0}>
-            <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wider" color="fg.muted">
-              Histograms
-            </Text>
-          </VStack>
+          <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wider" color="fg.muted">
+            Histograms
+          </Text>
         </HStack>
 
-        <HStack gap={5} flexWrap="wrap">
-          {/* Temporary, until the line or the bars win. See ChartVariant. */}
-          <HStack gap={2}>
-            <Text fontSize="xs" color="fg.muted" fontWeight="500" whiteSpace="nowrap">
-              Chart type
-            </Text>
-            <NativeSelect.Root size="xs" width="120px">
-              <NativeSelect.Field
-                value={variant}
-                onChange={(e) => setVariant(e.currentTarget.value as ChartVariant)}
-              >
-                <option value="bar">Histogram</option>
-                <option value="line">Line</option>
-              </NativeSelect.Field>
-              <NativeSelect.Indicator />
-            </NativeSelect.Root>
-          </HStack>
-
-          <Checkbox.Root
-            size="sm"
-            checked={excludeTemporary}
-            onCheckedChange={(details) => setExcludeTemporary(details.checked === true)}
-          >
-            <Checkbox.HiddenInput />
-            <Checkbox.Control />
-            <Checkbox.Label fontSize="xs" color="fg.muted" fontWeight="500">
-              Exclude substitute, voluntary and external professors
-            </Checkbox.Label>
-          </Checkbox.Root>
-        </HStack>
+        <Checkbox.Root
+          size="sm"
+          checked={excludeTemporary}
+          onCheckedChange={(details) => setExcludeTemporary(details.checked === true)}
+        >
+          <Checkbox.HiddenInput />
+          <Checkbox.Control />
+          <Checkbox.Label fontSize="xs" color="fg.muted" fontWeight="500">
+            Exclude substitute, voluntary and external professors
+          </Checkbox.Label>
+        </Checkbox.Root>
       </HStack>
 
       <SimpleGrid columns={{ base: 1, xl: 2 }} gap={4} p={4}>
-        {charts.map(({ metric, rows }) => (
+        {charts.map(({ metric, rows, lastEdge: edge }) => (
           <HistogramChart
             key={metric.id}
             title={metric.title}
@@ -139,7 +114,7 @@ export function DistributionCharts({
             axisLabel={metric.axisLabel}
             rows={rows}
             seriesNames={seriesNames}
-            variant={variant}
+            lastEdge={edge}
           />
         ))}
       </SimpleGrid>

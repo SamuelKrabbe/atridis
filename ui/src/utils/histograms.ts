@@ -3,15 +3,11 @@
 /** A professor's row of a `professors_results` report, values already parsed. */
 export type ProfessorRow = Record<string, unknown>;
 
-// Temporary: the line is on trial because it keeps fractional values visible
-// instead of flooring them into a bin. Drop the loser and this type with it.
-export type ChartVariant = 'bar' | 'line';
-
 export interface Bin {
-  /** Axis tick, e.g. "3" or "10+". */
-  label: string;
-  /** Lower edge, used only for ordering. */
+  /** Left edge. The bar spans from here to `end`, and the tick sits under it. */
   start: number;
+  /** Right edge, or null when everything above `start` folds into this bin. */
+  end: number | null;
   /** Professors falling in this bin, per series name. */
   counts: Record<string, number>;
 }
@@ -34,7 +30,7 @@ export const METRICS: MetricSpec[] = [
     title: 'Satisfaction',
     axisLabel: 'Weight (W)',
     cap: 10,
-    caption: 'How many professors ended up at each satisfaction weight.',
+    caption: 'How many professors fall in each satisfaction weight range.',
   },
   {
     id: 'disciplines',
@@ -48,19 +44,19 @@ export const METRICS: MetricSpec[] = [
     title: 'Teaching load',
     axisLabel: 'Assigned average teaching load',
     cap: null,
-    caption: 'How many professors carry each average per-semester load.',
+    caption: 'How many professors fall in each average per-semester load range.',
   },
   {
     id: 'overload',
     title: 'Overload',
     axisLabel: 'Teaching overload (TO)',
     cap: null,
-    caption: 'How many professors exceed their annual load, and by how much.',
+    caption: 'How many professors fall in each overload range.',
   },
 ];
 
 // `single` is the professors_results column; `compared` is what /compare puts
-// before "[solution name]" (evaluator.py)
+// before "[solution name]" (evaluator.py).
 export const METRIC_COLUMNS: Record<string, { single: string; compared: string }> = {
   weight: { single: 'Weight (W_p)', compared: 'Weight' },
   disciplines: { single: 'Different disciplines (N_p)', compared: 'Disciplines' },
@@ -93,7 +89,7 @@ export interface Series {
  * Counts each series into shared whole-number bins, so 8.5 lands in bin 8.
  *
  * Empty bins are kept: dropping one would draw a gap in the data as two
- * adjacent bars. Values at or above `cap` fold into a final "cap+" bin.
+ * adjacent bars. Values at or above `cap` fold into a final open-ended bin.
  */
 export function buildBins(series: Series[], cap: number | null): Bin[] {
   const all = series.flatMap(s => s.values);
@@ -106,16 +102,15 @@ export function buildBins(series: Series[], cap: number | null): Bin[] {
 
   const lowest = Math.min(...all.map(binOf));
   const highest = Math.max(...all.map(binOf));
-  // Only say "10+" if something really folded in; a cap the data never reaches
-  // would promise a range the chart does not hold
+  // Only leave the last bin open-ended if something really folded in; a cap
+  // the data never reaches would promise a range the chart does not hold.
   const folded = cap !== null && all.some(value => Math.floor(value) > cap);
 
   const bins: Bin[] = [];
   for (let start = lowest; start <= highest; start += 1) {
-    const capped = folded && start === cap;
     bins.push({
-      label: capped ? `${start}+` : String(start),
       start,
+      end: folded && start === cap ? null : start + 1,
       counts: Object.fromEntries(series.map(s => [s.name, 0])),
     });
   }
@@ -151,38 +146,19 @@ export function seriesKey(index: number): string {
   return `s${index}`;
 }
 
-/**
- * Rows for the line variant: one per distinct value, counted exactly.
- *
- * Unlike the bins, 8.5 keeps its own place. A series with nobody at a value
- * gets 0 rather than a gap, which would read as missing data instead of none.
- */
-export function toLineRows(series: Series[]): Record<string, number>[] {
-  const counted = series.map(s => {
-    const counts = new Map<number, number>();
-    for (const value of s.values) counts.set(value, (counts.get(value) ?? 0) + 1);
-    return counts;
-  });
-
-  const values = new Set<number>();
-  for (const counts of counted) for (const value of counts.keys()) values.add(value);
-
-  return [...values].sort((a, b) => a - b).map(x => {
-    const row: Record<string, number> = { x };
-    counted.forEach((counts, idx) => { row[seriesKey(idx)] = counts.get(x) ?? 0; });
-    return row;
-  });
+/** Spelled-out interval for the tooltip, e.g. "8 – 9" or "10 and above". */
+function binRange(bin: Bin): string {
+  return bin.end === null ? `${bin.start} and above` : `${bin.start} – ${bin.end}`;
 }
 
-/** Whole-number ticks spanning the values, so a 7.5 point sits between two. */
-export function integerTicks(rows: Record<string, number>[]): number[] {
-  if (!rows.length) return [];
-  const lowest = Math.floor(rows[0].x);
-  const highest = Math.ceil(rows[rows.length - 1].x);
-
-  const ticks: number[] = [];
-  for (let tick = lowest; tick <= highest; tick += 1) ticks.push(tick);
-  return ticks;
+/**
+ * Right edge of the last bin, which no bar starts at and so gets no tick of
+ * its own. Null when that bin is open-ended and has no right edge to name.
+ */
+export function lastEdge(bins: Bin[]): string | null {
+  const last = bins[bins.length - 1];
+  if (!last || last.end === null) return null;
+  return String(last.end);
 }
 
 /** Rows Recharts reads: one per bin, one key per series. */
@@ -191,7 +167,10 @@ export function toChartRows(
   seriesNames: string[],
 ): Record<string, string | number>[] {
   return bins.map(bin => {
-    const row: Record<string, string | number> = { bin: bin.label };
+    const row: Record<string, string | number> = {
+      bin: String(bin.start),
+      range: binRange(bin),
+    };
     seriesNames.forEach((name, idx) => { row[seriesKey(idx)] = bin.counts[name] ?? 0; });
     return row;
   });

@@ -2,13 +2,12 @@ import { useRef, useState, type JSX } from 'react';
 import { Box, HStack, VStack, Text, Button, Icon } from '@chakra-ui/react';
 import { Download } from 'lucide-react';
 import {
-  Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer,
-  Tooltip, XAxis, YAxis,
+  Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { useColorMode } from '@/hooks/useColorMode';
 import { FLAVORS } from '@/theme/flavors';
 import { seriesColor } from '@/theme/chartColors';
-import { integerTicks, seriesKey, type ChartVariant } from '@/utils/histograms';
+import { seriesKey } from '@/utils/histograms';
 import { downloadChartPNG, downloadChartSVG } from '@/utils/chartExport';
 import { toaster } from '@/components/ui/toaster-instance';
 import { timestamp } from '@/utils/solverResult';
@@ -17,12 +16,13 @@ interface TooltipPayloadEntry {
   name?: string | number;
   value?: string | number;
   color?: string;
+  /** The whole row, which carries the bin's spelled-out interval. */
+  payload?: { range?: string };
 }
 
 function ChartTooltip({
   active,
   payload,
-  label,
   axisLabel,
   surface,
   border,
@@ -31,7 +31,6 @@ function ChartTooltip({
 }: {
   active?: boolean;
   payload?: TooltipPayloadEntry[];
-  label?: string | number;
   axisLabel: string;
   surface: string;
   border: string;
@@ -51,7 +50,7 @@ function ChartTooltip({
       boxShadow="md"
     >
       <Text fontSize="xs" color={inkMuted} fontFamily="mono" mb={1}>
-        {axisLabel} = {label}
+        {axisLabel} {payload[0].payload?.range}
       </Text>
       {payload.map((entry, idx) => (
         <HStack key={idx} gap={2} align="center">
@@ -88,6 +87,53 @@ function findPlotSurface(container: HTMLElement | null): SVGSVGElement | null {
   return plot;
 }
 
+interface EdgeTickProps {
+  x?: number;
+  y?: number;
+  payload?: { value?: string | number };
+  index?: number;
+  /** Ticks on the axis, which is also the number of bins. */
+  visibleTicksCount?: number;
+  /** Axis width in pixels, the only route to a band's width. */
+  width?: number;
+  fill: string;
+  lastEdge: string | null;
+}
+
+/**
+ * Tick labels at the bin edges rather than under the bars.
+ *
+ * A bar covers the values between two whole numbers, so a label centered under
+ * it claims a precision the bin does not have. Recharts hands each tick its
+ * band's center, so every label shifts half a band left, and the last bin draws
+ * its right edge as well.
+ */
+function EdgeTick({
+  x = 0,
+  y = 0,
+  payload,
+  index = 0,
+  visibleTicksCount = 1,
+  width = 0,
+  fill,
+  lastEdge,
+}: EdgeTickProps): JSX.Element {
+  const halfBand = width / visibleTicksCount / 2;
+  const isLast = index === visibleTicksCount - 1;
+  return (
+    <g>
+      <text x={x - halfBand} y={y} dy={10} textAnchor="middle" fill={fill} fontSize={11}>
+        {payload?.value}
+      </text>
+      {isLast && lastEdge !== null && (
+        <text x={x + halfBand} y={y} dy={10} textAnchor="middle" fill={fill} fontSize={11}>
+          {lastEdge}
+        </text>
+      )}
+    </g>
+  );
+}
+
 interface HistogramChartProps {
   title: string;
   caption: string;
@@ -95,7 +141,8 @@ interface HistogramChartProps {
   rows: Record<string, string | number>[];
   /** One bar group member per name, in the order the colors are assigned. */
   seriesNames: string[];
-  variant: ChartVariant;
+  /** Right edge of the last bin, or null when that bin is open-ended. */
+  lastEdge: string | null;
 }
 
 /** "Teaching load" -> "teaching_load", so the saved file names itself. */
@@ -109,7 +156,7 @@ export function HistogramChart({
   axisLabel,
   rows,
   seriesNames,
-  variant,
+  lastEdge,
 }: HistogramChartProps): JSX.Element {
   const { flavor, resolved } = useColorMode();
   const palette = FLAVORS[flavor].palette;
@@ -127,7 +174,7 @@ export function HistogramChart({
     const svg = findPlotSurface(containerRef.current);
     if (!svg) return;
 
-    const name = `${variant === 'line' ? 'line' : 'histogram'}_${slug(title)}_${timestamp()}`;
+    const name = `histogram_${slug(title)}_${timestamp()}`;
     const exportCaption = {
       title: `${title} — ${axisLabel}`,
       color: ink,
@@ -159,11 +206,7 @@ export function HistogramChart({
     }
   };
 
-  const isLine = variant === 'line';
-
-  // Shared so switching variant changes the marks and nothing else
   const axisChrome = {
-    tick: { fill: inkMuted, fontSize: 11 },
     stroke: grid,
     tickLine: false,
     label: {
@@ -263,52 +306,32 @@ export function HistogramChart({
           </Box>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            {isLine ? (
-              <LineChart data={rows} margin={{ top: 4, right: 12, bottom: 22, left: 0 }}>
-                {gridLines}
-                <XAxis
-                  dataKey="x"
-                  // Numeric, so a professor at 8.5 sits between two ticks
-                  type="number"
-                  domain={['dataMin', 'dataMax']}
-                  ticks={integerTicks(rows as Record<string, number>[])}
-                  {...axisChrome}
+            <BarChart
+              data={rows}
+              margin={{ top: 8, right: 8, bottom: 22, left: 0 }}
+              barGap={2}
+              // Bars fill their bin, so the ticks between them read as edges
+              barCategoryGap={2}
+            >
+              {gridLines}
+              <XAxis
+                dataKey="bin"
+                tick={<EdgeTick fill={inkMuted} lastEdge={lastEdge} />}
+                {...axisChrome}
+              />
+              {yAxis}
+              {tooltip}
+              {legend}
+              {seriesNames.map((name, idx) => (
+                <Bar
+                  key={name}
+                  dataKey={seriesKey(idx)}
+                  name={name}
+                  fill={seriesColor(resolved, idx)}
+                  radius={[4, 4, 0, 0]}
                 />
-                {yAxis}
-                {tooltip}
-                {legend}
-                {seriesNames.map((name, idx) => (
-                  <Line
-                    key={name}
-                    type="linear"
-                    dataKey={seriesKey(idx)}
-                    name={name}
-                    stroke={seriesColor(resolved, idx)}
-                    strokeWidth={2}
-                    dot={{ r: 3, fill: seriesColor(resolved, idx), strokeWidth: 0 }}
-                    activeDot={{ r: 5, stroke: surface, strokeWidth: 2 }}
-                  />
-                ))}
-              </LineChart>
-            ) : (
-              <BarChart data={rows} margin={{ top: 4, right: 8, bottom: 22, left: 0 }} barGap={2}>
-                {gridLines}
-                <XAxis dataKey="bin" {...axisChrome} />
-                {yAxis}
-                {tooltip}
-                {legend}
-                {seriesNames.map((name, idx) => (
-                  <Bar
-                    key={name}
-                    dataKey={seriesKey(idx)}
-                    name={name}
-                    fill={seriesColor(resolved, idx)}
-                    radius={[4, 4, 0, 0]}
-                    maxBarSize={38}
-                  />
-                ))}
-              </BarChart>
-            )}
+              ))}
+            </BarChart>
           </ResponsiveContainer>
         )}
       </Box>
