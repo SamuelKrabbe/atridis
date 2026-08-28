@@ -547,10 +547,9 @@ export function SolverSetupPage({
         />
       </Panel>
 
-      {/* The captions ride the section label, which is empty anyway, rather
-          than costing the panel a header row of its own */}
       <HStack justify="space-between" align="baseline" mb={2}>
         <ClassLabel mb={0}>Objective Stages</ClassLabel>
+        {/* pr matches Panel's px, which is what puts a caption over its field */}
         <HStack gap={4} pr={4}>
           <ColumnLabel>Relaxation Factor</ColumnLabel>
           <ColumnLabel>Time Limit [s]</ColumnLabel>
