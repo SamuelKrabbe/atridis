@@ -103,7 +103,6 @@ export function DataTable({ rows, columns, cellRender, maxHeight = '420px' }: Da
                   zIndex={3}
                   fontFamily="mono"
                   fontSize="xs"
-                  // Shouting a filename back is not the string the user picked.
                   textTransform={g.verbatim ? 'none' : 'uppercase'}
                   letterSpacing="wide"
                   color="fg.muted"

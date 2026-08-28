@@ -58,7 +58,7 @@ function Inner(): JSX.Element {
     });
   };
 
-  // Memoized: a new object every render would jump again
+  // A new object every render would jump again
   const rowGoto: GotoRequest | null = useMemo(
     () => (jump && jump.location.line !== null ? { line: jump.location.line } : null),
     [jump]

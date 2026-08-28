@@ -65,7 +65,7 @@ export function EvaluationResultPanel({
                 color={`${statusPalette}.500`} 
               />
               <Heading size="md">
-                Evaluation Output Diagnostics
+                Solution Analysis
               </Heading>
               <Badge size="md" colorPalette={statusPalette} variant="solid" fontFamily="mono">
                 {result.status}

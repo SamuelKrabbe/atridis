@@ -57,9 +57,12 @@ def test_dataset(test_dir: Path) -> None:
         # "infeasible_*" datasets are only provably wrong once CP-SAT runs
         if test_dir.name.startswith("infeasible"):
             model.solve(
-                solver_max_time=15.0,
+                max_time_obj1=6.0,
+                max_time_obj2=1.5,
+                max_time_obj3=6.0,
+                max_time_obj4=1.5,
                 solver_debug_mode=False,
-                loosen_obj1=DEFAULTS.loosen_obj1,
-                loosen_obj2=DEFAULTS.loosen_obj2,
-                loosen_obj3=DEFAULTS.loosen_obj3,
+                relax_obj1=DEFAULTS.relax_obj1,
+                relax_obj2=DEFAULTS.relax_obj2,
+                relax_obj3=DEFAULTS.relax_obj3,
             )

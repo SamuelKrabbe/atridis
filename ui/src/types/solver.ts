@@ -105,7 +105,6 @@ export interface CustomDataValidationErrorDetail {
   errors: (ApiProblem | string)[];
 }
 
-// The 'detail' field can take 3 distinct shapes
 export type FastApiErrorDetail =
   | string
   | CustomDataValidationErrorDetail

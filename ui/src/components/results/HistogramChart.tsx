@@ -70,8 +70,8 @@ function ChartTooltip({
 /**
  * The `<svg>` holding the plot itself, which is simply the biggest one.
  *
- * Recharts gives every legend icon its own `svg.recharts-surface` ahead of the
- * plot, so taking the first match exports a 9px square.
+ * Recharts can emit a `svg.recharts-surface` per decoration ahead of the plot,
+ * so taking the first match risks exporting a few pixels of one.
  */
 function findPlotSurface(container: HTMLElement | null): SVGSVGElement | null {
   if (!container) return null;
@@ -260,9 +260,17 @@ export function HistogramChart({
       height={24}
       iconType="square"
       iconSize={9}
-      wrapperStyle={{ fontSize: 11 }}
-      // The swatch carries identity, so the label stays legible ink
-      formatter={(value: string) => <span style={{ color: inkMuted }}>{value}</span>}
+      // Recharts lists its own entries in the reverse of the bar order
+      content={() => (
+        <HStack gap={3} justify="flex-end" pr={1}>
+          {seriesNames.map((seriesName, idx) => (
+            <HStack key={seriesKey(idx)} gap={1.5}>
+              <Box boxSize="9px" bg={seriesColor(resolved, idx)} />
+              <Text fontSize="11px" color={inkMuted}>{seriesName}</Text>
+            </HStack>
+          ))}
+        </HStack>
+      )}
     />
   ) : undefined;
 

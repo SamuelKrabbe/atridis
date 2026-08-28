@@ -7,8 +7,8 @@ import { objectiveColor } from '@/utils/progressBar';
 
 type Sense = 'max' | 'min';
 
-// `budget` names the metric carrying the loosen factor: 'percent' is a share of the stage
-// best value, 'absolute' is raw objective units. Objective 4 is never loosened — nothing follows
+// `budget` names the metric carrying the relaxation factor: 'percent' is a share of the stage
+// best value, 'absolute' is raw objective units. Objective 4 is never relaxed — nothing follows
 const OBJECTIVES: {
   key: string;
   label: string;
@@ -17,15 +17,15 @@ const OBJECTIVES: {
 }[] = [
   {
     key: '1', label: 'Global satisfaction', sense: 'max',
-    budget: { metric: 'Loosen Factor obj 1 [%]', unit: 'percent' },
+    budget: { metric: 'Relaxation Factor obj 1 [%]', unit: 'percent' },
   },
   {
     key: '2', label: 'Satisfaction balance', sense: 'max',
-    budget: { metric: 'Loosen Factor obj 2 [%]', unit: 'percent' },
+    budget: { metric: 'Relaxation Factor obj 2 [%]', unit: 'percent' },
   },
   {
     key: '3', label: 'Global fragmentation', sense: 'min',
-    budget: { metric: 'Loosen Factor obj 3', unit: 'absolute' },
+    budget: { metric: 'Relaxation Factor obj 3', unit: 'absolute' },
   },
   { key: '4', label: 'Fragmentation balance', sense: 'min', budget: null },
 ];
@@ -46,7 +46,7 @@ interface Stage {
   deviation: number | null;
   /** Drift as a share of the stage best value, in percent. */
   deviationPercent: number | null;
-  /** How far the loosen factor allowed this stage to deviate, in the objective's own units. */
+  /** How far the relaxation factor let this stage deviate, in the objective's own units. */
   allowance: number | null;
   /** The same allowance as a share of the stage best value, in percent. */
   allowancePercent: number | null;
@@ -104,8 +104,7 @@ function buildStages(
 
 function StatusMark({ status }: { status: string | null }): JSX.Element {
   const optimal = status === 'OPTIMAL';
-  // A skipped objective was never optimized, so it must not read like one that
-  // ran and settled for a feasible answer
+  // A skipped objective was never optimized: not the same as settling for feasible
   const skipped = status === 'SKIPPED';
   const icon = optimal ? CircleCheck : skipped ? CircleSlash : CircleDashed;
 
@@ -156,7 +155,7 @@ function DeviationCell({ stage }: { stage: Stage }): JSX.Element {
     );
   }
 
-  // Headline uses the unit the loosen factor was set in, matching the knob on Solver Setup
+  // Headline uses the unit the relaxation factor was set in, matching the knob on Solver Setup
   const headline = budgetIsPercent && deviationPercent !== null
     ? `${pct(deviationPercent)} worse`
     : `${fmt(deviation)} worse`;
@@ -203,7 +202,7 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
     <Box borderWidth="1px" borderColor="border" borderRadius="md" bg="bg.subtle" overflow="hidden">
       <HStack justify="space-between" px={4} py={2.5} borderBottomWidth="1px" borderColor="border">
         <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wider" color="fg.muted">
-          Lexicographic Objectives
+          Objective Stages
         </Text>
         <Text fontSize="sm" color="fg.muted">
           {proved} of {stages.length} proved optimal

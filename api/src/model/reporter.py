@@ -83,13 +83,12 @@ class SolutionReporter:
         """Returns the time budget and the time actually spent, per stage."""
         report_data: dict[str, list[Any]] = {
             "Metric": [
-                "Solver max time (global) [s]", "Max time obj 1 [s]", "Max time obj 2 [s]",
+                "Max time obj 1 [s]", "Max time obj 2 [s]",
                 "Max time obj 3 [s]", "Max time obj 4 [s]", "Solver total time (internal) [s]",
                 "Total execution time [s]", "Execution time obj 1 [s]", "Execution time obj 2 [s]",
                 "Execution time obj 3 [s]", "Execution time obj 4 [s]"
             ],
             "Value": [
-                self.model.metrics.get("solver_max_time"),
                 self.model.metrics.get("max_time_obj_1"),
                 self.model.metrics.get("max_time_obj_2"),
                 self.model.metrics.get("max_time_obj_3"),
@@ -105,17 +104,7 @@ class SolutionReporter:
         return pd.DataFrame(report_data)
 
     def get_global_result_metrics_df(self) -> pd.DataFrame:
-        """Returns the objective values, stage statuses and loosen factors."""
-        solver: CpSolver = self.model.solver
-        # Missing on an instance with no valid professors; blank them rather
-        # than fail
-        try:
-            min_weight: float | None = solver.value(self.model.W_min) / self.model.SCALE
-            max_discs: int | None = solver.value(self.model.N_max)
-
-        except Exception:
-            min_weight = max_discs = None
-
+        """Returns objective values, stage statuses and relaxation factors."""
         metrics = self.model.metrics
         labels: dict[str, str] = {
             "1": "Global satisfaction", "2": "Satisfaction balance",
@@ -123,23 +112,19 @@ class SolutionReporter:
         }
 
         names: list[str] = [
-            "Min weight (W_min)", "Max disciplines (N_max)",
-            "Loosen Factor obj 1 [%]", "Loosen Factor obj 2 [%]",
-            "Loosen Factor obj 3", "Status (overall)"
+            "Relaxation Factor obj 1 [%]", "Relaxation Factor obj 2 [%]",
+            "Relaxation Factor obj 3", "Status (overall)"
         ]
         values: list[Any] = [
-            f"{min_weight:g}" if min_weight is not None else None,
-            str(max_discs) if max_discs is not None else None,
-            metrics.get("loosen_obj1"), metrics.get("loosen_obj2"),
-            metrics.get("loosen_obj3"), metrics.get("final_status")
+            metrics.get("relax_obj1"), metrics.get("relax_obj2"),
+            metrics.get("relax_obj3"), metrics.get("final_status")
         ]
 
         for key, label in labels.items():
             names.append(f"Status obj {key} ({label})")
             values.append(metrics.get(f"status_obj_{key}"))
 
-        # Reported beside the final value: the gap is what the loosen factors
-        # bought
+        # The gap against the final value is what the relaxation factors bought
         for key, label in labels.items():
             names.append(f"Best value obj {key} ({label})")
             values.append(metrics.get(f"stage_result_obj_{key}"))

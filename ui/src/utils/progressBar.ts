@@ -20,7 +20,7 @@ export function objectiveColor(index: number): string {
  *
  * Objectives end in order, so the first one still unfinished at that point owns
  * it. Time between two of them falls to the later one, which is who the solver
- * spends it on: hints and loosened bounds for the stage to come.
+ * spends it on: hints and relaxed bounds for the stage to come.
  */
 export function objectiveAt(endings: (number | null)[], seconds: number): number {
   const index = endings.findIndex(end => end === null || seconds <= end);

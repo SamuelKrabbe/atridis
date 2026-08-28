@@ -30,7 +30,10 @@ def main():
     logger.start()
     logger.header("TCC Model CLI")
     logger.log(f"Data Directory     : {DATA_DIR}")
-    logger.log(f"Solver Max Time    : {args.max_time:.2f}s")
+    total_max_time: float = (
+        args.max_time_obj1 + args.max_time_obj2 + args.max_time_obj3 + args.max_time_obj4
+    )
+    logger.log(f"Solver Max Time    : {total_max_time:.2f}s")
     logger.log(f"Solver Debug Mode  : {args.debug_mode}")
 
     try:
@@ -51,11 +54,14 @@ def main():
         logger.log("Model built successfully.")
 
         model.solve(
-            solver_max_time=args.max_time, 
+            max_time_obj1=args.max_time_obj1,
+            max_time_obj2=args.max_time_obj2,
+            max_time_obj3=args.max_time_obj3,
+            max_time_obj4=args.max_time_obj4,
             solver_debug_mode=args.debug_mode,
-            loosen_obj1=args.loosen_obj1,
-            loosen_obj2=args.loosen_obj2,
-            loosen_obj3=args.loosen_obj3
+            relax_obj1=args.relax_obj1,
+            relax_obj2=args.relax_obj2,
+            relax_obj3=args.relax_obj3
         )
 
         reporter = SolutionReporter(model)

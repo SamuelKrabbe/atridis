@@ -105,7 +105,7 @@ class SolutionEvaluator:
         obj4_val: int = solver.value(eval_model.N_max)
 
         metrics: dict[str, Any] = {
-            "solver_max_time": 0.0, "loosen_obj1": 0.0, "loosen_obj2": 0.0, "loosen_obj3": 0,
+            "relax_obj1": 0.0, "relax_obj2": 0.0, "relax_obj3": 0,
             "result_obj_1": round(obj1_val, 2), "result_obj_2": round(obj2_val, 2),
             "result_obj_3": obj3_val, "result_obj_4": obj4_val,
             "final_status": self.final_status,
@@ -177,17 +177,6 @@ class SolutionEvaluator:
                 metrics: dict[str, Any] = self.evaluate_solution(df_sol)
                 eval_model = self.last_eval_model
                 assert eval_model is not None
-                solver = eval_model.solver
-
-                # W_min/N_max are absent with no valid professors; the
-                # objective values are still reported
-                try:
-                    W_min: float | None = round(
-                        solver.value(eval_model.W_min) / eval_model.SCALE, 2
-                    )
-                    N_max: int | None = solver.value(eval_model.N_max)
-                except Exception:
-                    W_min = N_max = None
 
                 global_records.append({
                     "Solution Name": name, "Status": "EVALUATED",
@@ -195,8 +184,6 @@ class SolutionEvaluator:
                     "Satisfaction Balance (Obj 2)": metrics.get("result_obj_2"),
                     "Global Fragmentation (Obj 3)": metrics.get("result_obj_3"),
                     "Fragmentation Balance (Obj 4)": metrics.get("result_obj_4"),
-                    "Min Weight (W_min)": W_min, "Max Disciplines (N_max)": N_max,
-                    "Evaluation Time [s]": metrics.get("total_execution_time")
                 })
 
                 reporter = SolutionReporter(eval_model)
@@ -222,8 +209,6 @@ class SolutionEvaluator:
                     "Solution Name": name, "Status": "FAILED",
                     "Global Satisfaction (Obj 1)": None, "Satisfaction Balance (Obj 2)": None,
                     "Global Fragmentation (Obj 3)": None, "Fragmentation Balance (Obj 4)": None,
-                    "Min Weight (W_min)": None, "Max Disciplines (N_max)": None,
-                    "Evaluation Time [s]": None
                 })
 
         df_global_comp = pd.DataFrame(global_records)

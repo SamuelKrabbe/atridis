@@ -45,9 +45,6 @@ type GlobalComparisonRecord = {
   "Satisfaction Balance (Obj 2)": number | null;
   "Global Fragmentation (Obj 3)": number | null;
   "Fragmentation Balance (Obj 4)": number | null;
-  "Min Weight (W_min)": number | null;
-  "Max Disciplines (N_max)": number | null;
-  "Evaluation Time [s]": number | null;
 };
 
 // Read down the transposed table, one row each
@@ -57,10 +54,15 @@ const GLOBAL_METRICS = [
   "Satisfaction Balance (Obj 2)",
   "Global Fragmentation (Obj 3)",
   "Fragmentation Balance (Obj 4)",
-  "Min Weight (W_min)",
-  "Max Disciplines (N_max)",
-  "Evaluation Time [s]",
 ] as const satisfies readonly (keyof GlobalComparisonRecord)[];
+
+/** Printed under the metric name, as the objective ladder prints it. */
+const METRIC_SENSE: Partial<Record<keyof GlobalComparisonRecord, string>> = {
+  "Global Satisfaction (Obj 1)": "maximize",
+  "Satisfaction Balance (Obj 2)": "maximize",
+  "Global Fragmentation (Obj 3)": "minimize",
+  "Fragmentation Balance (Obj 4)": "minimize",
+};
 
 // Spares the round trip; /compare enforces the same bound in
 // SolutionEvaluator.MAX_COMPARED_SOLUTIONS
@@ -521,7 +523,16 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                 columns={globalColumns}
                 maxHeight="none"
                 cellRender={(row, column) => {
-                  if (column.key === 'Metric') return undefined;
+                  if (column.key === 'Metric') {
+                    const sense = METRIC_SENSE[row.Metric as keyof GlobalComparisonRecord];
+                    if (!sense) return undefined;
+                    return (
+                      <VStack align="start" gap={0}>
+                        <Text>{String(row.Metric)}</Text>
+                        <Text fontSize="2xs" color="fg.muted">{sense}</Text>
+                      </VStack>
+                    );
+                  }
                   const value = row[column.key];
                   if (value === null || value === undefined) return '—';
                   if (row.Metric !== 'Status') return undefined;

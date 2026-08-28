@@ -80,9 +80,9 @@ function Panel({ children }: { children: ReactNode }): JSX.Element {
   );
 }
 
-type ParamInputProps = {
-  label: string;
-  hint?: string;
+const FIELD_WIDTH = '140px';
+
+type NumberFieldProps = {
   value: number;
   onChange: (value: number) => void;
   min?: number;
@@ -91,41 +91,98 @@ type ParamInputProps = {
   formatHint?: (value: number) => string;
 };
 
-function ParamInput({
-  label,
-  hint,
+function NumberField({
   value,
   onChange,
   min,
   max,
   step = 1,
   formatHint,
-}: ParamInputProps): JSX.Element {
+}: NumberFieldProps): JSX.Element {
+  return (
+    <VStack align="end" gap={1} width={FIELD_WIDTH}>
+      <NumberInput.Root
+        value={String(value)}
+        onValueChange={(e) => onChange(e.valueAsNumber)}
+        min={min}
+        max={max}
+        step={step}
+        width="100%"
+      >
+        <NumberInput.Input />
+        <NumberInput.Control>
+          <NumberInput.IncrementTrigger />
+          <NumberInput.DecrementTrigger />
+        </NumberInput.Control>
+      </NumberInput.Root>
+      {formatHint && (
+        <Text fontSize="xs" color="fg.muted">{formatHint(value)}</Text>
+      )}
+    </VStack>
+  );
+}
+
+type ParamInputProps = NumberFieldProps & {
+  label: string;
+  hint?: string;
+};
+
+function ParamInput({ label, hint, ...field }: ParamInputProps): JSX.Element {
   return (
     <HStack justify="space-between" align="center" py={3}>
       <VStack align="start" gap={0}>
         <Text fontSize="sm" fontWeight="500">{label}</Text>
         {hint && <Text fontSize="xs" color="fg.muted">{hint}</Text>}
       </VStack>
-      <VStack align="end" gap={1}>
-        <NumberInput.Root
-          value={String(value)}
-          onValueChange={(e) => onChange(e.valueAsNumber)}
-          min={min}
-          max={max}
-          step={step}
-          width="140px"
-        >
-          <NumberInput.Input />
-          <NumberInput.Control>
-            <NumberInput.IncrementTrigger />
-            <NumberInput.DecrementTrigger />
-          </NumberInput.Control>
-        </NumberInput.Root>
-        {formatHint && (
-          <Text fontSize="xs" color="fg.muted">{formatHint(value)}</Text>
-        )}
+      <NumberField {...field} />
+    </HStack>
+  );
+}
+
+function ColumnLabel({ children }: { children: ReactNode }): JSX.Element {
+  return (
+    <Text
+      fontSize="xs"
+      fontFamily="mono"
+      textTransform="uppercase"
+      letterSpacing="wide"
+      color="fg.muted"
+      textAlign="right"
+      width={FIELD_WIDTH}
+    >
+      {children}
+    </Text>
+  );
+}
+
+type StageRowProps = {
+  label: string;
+  /** Direction the stage optimizes in, worded as the results tables word it. */
+  sense: 'maximize' | 'minimize';
+  time: number;
+  onTimeChange: (value: number) => void;
+  /** Null for the last stage: nothing runs after it, so nothing is relaxed. */
+  relaxation: NumberFieldProps | null;
+};
+
+function StageRow({ label, sense, time, onTimeChange, relaxation }: StageRowProps): JSX.Element {
+  return (
+    <HStack justify="space-between" align="center" py={3} gap={4}>
+      <VStack align="start" gap={0}>
+        <Text fontSize="sm" fontWeight="500">{label}</Text>
+        <Text fontSize="xs" fontFamily="mono" color="fg.muted">{sense}</Text>
       </VStack>
+      <HStack gap={4} align="start">
+        <NumberField value={time} onChange={onTimeChange} min={1} step={1} />
+        {relaxation
+          ? <NumberField {...relaxation} />
+          : (
+            // 40px is a number input's height, so the dash keeps their line
+            <HStack width={FIELD_WIDTH} height="40px" justify="flex-end">
+              <Text fontSize="sm" color="fg.subtle">—</Text>
+            </HStack>
+          )}
+      </HStack>
     </HStack>
   );
 }
@@ -189,20 +246,22 @@ export function SolverSetupPage({
     'solver_notified_fail', false
   );
 
-  const [solverMaxTime, setSolverMaxTime] = usePersistentState<number>('solver_max_time', 70);
+  // A stage that ends early hands its leftover on, so these are budgets, not caps
+  const [obj1MaxTime, setObj1MaxTime] = usePersistentState<number>('solver_obj1_time', 28);
+  const [obj2MaxTime, setObj2MaxTime] = usePersistentState<number>('solver_obj2_time', 7);
+  const [obj3MaxTime, setObj3MaxTime] = usePersistentState<number>('solver_obj3_time', 28);
+  const [obj4MaxTime, setObj4MaxTime] = usePersistentState<number>('solver_obj4_time', 7);
 
-  const [obj1LoosenFactor, setObj1LoosenFactor] = usePersistentState<number>(
-    'solver_obj1_factor',
+  const [obj1Relaxation, setObj1Relaxation] = usePersistentState<number>(
+    'solver_obj1_relaxation',
     1.0
   );
-  // _v2: objective 2 became a maximization, so its factor went from a >1 multiplier to a
-  // <1 fraction. Anything under the old key is invalid
-  const [obj2LoosenFactor, setObj2LoosenFactor] = usePersistentState<number>(
-    'solver_obj2_factor_v2',
+  const [obj2Relaxation, setObj2Relaxation] = usePersistentState<number>(
+    'solver_obj2_relaxation',
     1.0
   );
-  const [obj3LoosenFactor, setObj3LoosenFactor] = usePersistentState<number>(
-    'solver_obj3_factor',
+  const [obj3Relaxation, setObj3Relaxation] = usePersistentState<number>(
+    'solver_obj3_relaxation',
     0
   );
 
@@ -405,14 +464,17 @@ export function SolverSetupPage({
       formData.append('eligibility', toBlob(eligibilityCSV), 'eligibility.csv');
 
       const params: URLSearchParams = new URLSearchParams({
-        solver_max_time: String(solverMaxTime),
+        max_time_obj1: String(obj1MaxTime),
+        max_time_obj2: String(obj2MaxTime),
+        max_time_obj3: String(obj3MaxTime),
+        max_time_obj4: String(obj4MaxTime),
         default_max_TO: String(maxTeachingOverload),
         default_max_DELTA: String(maxImbalance),
         default_max_DR: String(maxDisciplineRepetition),
         default_max_PDS: String(maxPdsRepetition),
-        loosen_obj1: String(obj1LoosenFactor),
-        loosen_obj2: String(obj2LoosenFactor),
-        loosen_obj3: String(obj3LoosenFactor),
+        relax_obj1: String(obj1Relaxation),
+        relax_obj2: String(obj2Relaxation),
+        relax_obj3: String(obj3Relaxation),
       });
 
       const res: Response = await fetch(`${SOLVER_ENDPOINT}?${params.toString()}`, { 
@@ -444,21 +506,11 @@ export function SolverSetupPage({
         Solver Setup
       </Heading>
       <Text fontSize="sm" color="fg.muted" mb={6}>
-        Configure search timeout, constraint bounds, and objective relaxation factors.
+        Configure constraint bounds, and the time limit and relaxation factor of each
+        objective stage.
       </Text>
 
       <Separator mb={6} />
-
-      <ClassLabel>Execution Scope</ClassLabel>
-      <Panel>
-        <ParamInput
-          label="Solver Max Time"
-          value={solverMaxTime}
-          onChange={setSolverMaxTime}
-          min={0}
-          step={10}
-        />
-      </Panel>
 
       <ClassLabel>Constraint Bounds</ClassLabel>
       <Panel>
@@ -495,34 +547,62 @@ export function SolverSetupPage({
         />
       </Panel>
 
-      <ClassLabel>Objective Relaxation Factors</ClassLabel>
+      <ClassLabel>Stages</ClassLabel>
       <Panel>
-        <ParamInput
+        <HStack justify="flex-end" gap={4} pt={3}>
+          <ColumnLabel>Time Limit [s]</ColumnLabel>
+          <ColumnLabel>Relaxation Factor</ColumnLabel>
+        </HStack>
+        <Separator />
+        <StageRow
           label="Objective 1 (Global Satisfaction)"
-          value={obj1LoosenFactor}
-          onChange={setObj1LoosenFactor}
-          min={0}
-          max={1}
-          step={0.01}
-          formatHint={(v: number) => `${((1 - v) * 100).toFixed(1)}% slack`}
+          sense="maximize"
+          time={obj1MaxTime}
+          onTimeChange={setObj1MaxTime}
+          relaxation={{
+            value: obj1Relaxation,
+            onChange: setObj1Relaxation,
+            min: 0,
+            max: 1,
+            step: 0.01,
+            formatHint: (v: number) => `${((1 - v) * 100).toFixed(1)}% slack`,
+          }}
         />
         <Separator />
-        <ParamInput
+        <StageRow
           label="Objective 2 (Satisfaction Balance)"
-          value={obj2LoosenFactor}
-          onChange={setObj2LoosenFactor}
-          min={0}
-          max={1}
-          step={0.01}
-          formatHint={(v: number) => `${((1 - v) * 100).toFixed(1)}% slack`}
+          sense="maximize"
+          time={obj2MaxTime}
+          onTimeChange={setObj2MaxTime}
+          relaxation={{
+            value: obj2Relaxation,
+            onChange: setObj2Relaxation,
+            min: 0,
+            max: 1,
+            step: 0.01,
+            formatHint: (v: number) => `${((1 - v) * 100).toFixed(1)}% slack`,
+          }}
         />
         <Separator />
-        <ParamInput
+        <StageRow
           label="Objective 3 (Global Fragmentation)"
-          value={obj3LoosenFactor}
-          onChange={setObj3LoosenFactor}
-          min={0}
-          step={1}
+          sense="minimize"
+          time={obj3MaxTime}
+          onTimeChange={setObj3MaxTime}
+          relaxation={{
+            value: obj3Relaxation,
+            onChange: setObj3Relaxation,
+            min: 0,
+            step: 1,
+          }}
+        />
+        <Separator />
+        <StageRow
+          label="Objective 4 (Fragmentation Balance)"
+          sense="minimize"
+          time={obj4MaxTime}
+          onTimeChange={setObj4MaxTime}
+          relaxation={null}
         />
       </Panel>
 

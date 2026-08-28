@@ -77,8 +77,9 @@ class RecordingControl:
 
 def solve(model: TCCModel, control: SolveControl | None = None) -> None:
     kwargs: dict[str, Any] = dict(
-        solver_max_time=20.0, solver_debug_mode=False,
-        loosen_obj1=1.0, loosen_obj2=1.0, loosen_obj3=0,
+        max_time_obj1=8.0, max_time_obj2=2.0, max_time_obj3=8.0, max_time_obj4=2.0,
+        solver_debug_mode=False,
+        relax_obj1=1.0, relax_obj2=1.0, relax_obj3=0,
     )
     if control is not None:
         kwargs["control"] = control

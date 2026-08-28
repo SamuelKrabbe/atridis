@@ -171,24 +171,30 @@ class TCCModel:
         return outcome["status"], counter.count, command
 
     def solve(
-        self, solver_max_time: float, solver_debug_mode: bool,
-        loosen_obj1: float, loosen_obj2: float, loosen_obj3: int,
+        self, max_time_obj1: float, max_time_obj2: float, max_time_obj3: float,
+        max_time_obj4: float, solver_debug_mode: bool,
+        relax_obj1: float, relax_obj2: float, relax_obj3: int,
         control: SolveControl | None = None
     ) -> None:
-        """Runs the 4 objectives in priority order, each on a time slice.
+        """Runs the 4 objectives in priority order, each on its own budget.
 
         Each stage's best value becomes a constraint on the next ones,
-        relaxed by the loosen factors: a strict lock often leaves the
+        relaxed by the relaxation factors: a strict lock often leaves the
         lower-priority objectives no room at all, so the caller trades a little
         satisfaction for balance.
 
         Args:
-            solver_max_time: Total budget in seconds, split across the stages.
+            max_time_obj1: Seconds budgeted for objective 1. A stage that ends
+                early hands what it did not spend to the stages after it, so
+                the run is bounded by the sum of the four, not by each one.
+            max_time_obj2: The same for objective 2.
+            max_time_obj3: The same for objective 3.
+            max_time_obj4: The same for objective 4.
             solver_debug_mode: Enables CP-SAT's own search log.
-            loosen_obj1: Fraction of objective 1's best value later stages must
+            relax_obj1: Fraction of objective 1's best value later stages must
                 still reach, e.g. 0.99.
-            loosen_obj2: The same for objective 2, which also maximizes.
-            loosen_obj3: Absolute slack on objective 3, in disciplines, since
+            relax_obj2: The same for objective 2, which also maximizes.
+            relax_obj3: Absolute slack on objective 3, in disciplines, since
                 it minimizes.
             control: Progress sink and command source. Defaults to a control
                 that discards everything, which is what the CLI uses.
@@ -203,6 +209,10 @@ class TCCModel:
         solver: CpSolver = self.solver
         control = control or NullControl()
 
+        total_max_time: float = (
+            max_time_obj1 + max_time_obj2 + max_time_obj3 + max_time_obj4
+        )
+
         self.start_time = time.perf_counter()
         aborted: bool = False
         self.solver_total_time = 0.0
@@ -210,45 +220,48 @@ class TCCModel:
         self.final_status = "Model has not been solved yet."
         self.stage_statuses = {}
         self.metrics = {
-            "solver_max_time": round(solver_max_time, 2),
-            "loosen_obj1": round((1 - loosen_obj1) * 100, 2),
-            "loosen_obj2": round((1 - loosen_obj2) * 100, 2),
-            "loosen_obj3": loosen_obj3
+            "relax_obj1": round((1 - relax_obj1) * 100, 2),
+            "relax_obj2": round((1 - relax_obj2) * 100, 2),
+            "relax_obj3": relax_obj3
         }
 
         self.logger.header("Initializing Optimization Solver")
-        self.logger.log(f"Solver max time set to: {solver_max_time:.2f}s")
+        self.logger.log(f"Total solver time set to: {total_max_time:.2f}s")
         solver.parameters.log_search_progress = solver_debug_mode
 
-        # In lexicographic order. "fraction" is the stage's share of
-        # solver_max_time, "scale" undoes SCALE for reporting, "loosen" carries
-        # this stage's result into the next ones
+        # In lexicographic order. "budget" is the stage's own time in seconds,
+        # "scale" undoes SCALE for reporting, "relax" carries this stage's
+        # result into the next ones
         objectives: list[dict[str, Any]] = [
             {  # (29) max sum(W_p)
-                "key": "1", "label": "Global satisfaction", "fraction": 0.4, "scale": self.SCALE,
+                "key": "1", "label": "Global satisfaction",
+                "budget": max_time_obj1, "scale": self.SCALE,
                 "expr": lambda: sum(self.W_p[prof_id] for prof_id in self.valid_profs),
                 "sense": "max",
-                "loosen": lambda expr, val: model.add(expr >= int(val * loosen_obj1))
+                "relax": lambda expr, val: model.add(expr >= int(val * relax_obj1))
             },
             {  # (30) max W_min
-                "key": "2", "label": "Satisfaction balance", "fraction": 0.1, "scale": self.SCALE,
+                "key": "2", "label": "Satisfaction balance",
+                "budget": max_time_obj2, "scale": self.SCALE,
                 "expr": lambda: self.W_min, "sense": "max",
-                "loosen": lambda expr, val: model.add(expr >= int(val * loosen_obj2))
+                "relax": lambda expr, val: model.add(expr >= int(val * relax_obj2))
             },
             {  # (31) min sum(N_p)
-                "key": "3", "label": "Global fragmentation", "fraction": 0.4, "scale": 1,
+                "key": "3", "label": "Global fragmentation",
+                "budget": max_time_obj3, "scale": 1,
                 "expr": lambda: sum(self.N_p[prof_id] for prof_id in self.frag_profs),
                 "sense": "min",
-                "loosen": lambda expr, val: model.add(expr <= val + loosen_obj3)
+                "relax": lambda expr, val: model.add(expr <= val + relax_obj3)
             },
             {  # (32) min N_max
-                "key": "4", "label": "Fragmentation balance", "fraction": 0.1, "scale": 1,
-                "expr": lambda: self.N_max, "sense": "min", "loosen": None
+                "key": "4", "label": "Fragmentation balance",
+                "budget": max_time_obj4, "scale": 1,
+                "expr": lambda: self.N_max, "sense": "min", "relax": None
             },
         ]
 
         control.run_started(
-            solver_max_time,
+            total_max_time,
             [
                 StagePlan(key=objective["key"], label=objective["label"])
                 for objective in objectives
@@ -265,12 +278,12 @@ class TCCModel:
             # Split over the stages still to run, so one that finishes early
             # hands its leftover on. Floor of 1s: CP-SAT returns UNKNOWN
             # immediately on a zero budget
-            remaining_fraction: float = sum(
-                other["fraction"] for other in objectives[stage_index:]
+            remaining_budget: float = sum(
+                other["budget"] for other in objectives[stage_index:]
             )
-            time_left: float = solver_max_time - (time.perf_counter() - self.start_time)
-            stage_time: float = max(
-                1.0, time_left * objective["fraction"] / remaining_fraction
+            time_left: float = total_max_time - (time.perf_counter() - self.start_time)
+            stage_time: float = 1.0 if remaining_budget <= 0 else max(
+                1.0, time_left * objective["budget"] / remaining_budget
             )
             solver.parameters.max_time_in_seconds = stage_time
 
@@ -395,14 +408,14 @@ class TCCModel:
                 aborted = True
                 break
 
-            if objective["loosen"]:
-                objective["loosen"](expression, best_value)
+            if objective["relax"]:
+                objective["relax"](expression, best_value)
 
             self._add_current_solution_as_hint()
 
         self.solved_successfully = True
 
-        # Later stages may move an objective anywhere inside its loosen
+        # Later stages may move an objective anywhere inside its relaxation
         # tolerance, so the final values are re-read from the solution instead
         # of taken from the stage records
         for objective in objectives:
@@ -586,7 +599,7 @@ class TCCModel:
         diag_solver.parameters.max_time_in_seconds = 10.0
         if diag_solver.solve(diag_model) != INFEASIBLE:
             # Either the conflict is in something not reproduced here (a
-            # loosening constraint from an earlier stage, say), or 10s ran out.
+            # relaxation constraint from an earlier stage, say), or 10s ran out.
             # Blaming the wrong rule is worse
             return []
 
