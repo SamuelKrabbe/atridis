@@ -16,24 +16,47 @@ interface HeaderGroup {
   span: number;
   grouped: boolean;
   verbatim: boolean;
+  /** First column of a group that follows another one, so a rule opens it. */
+  boundary: boolean;
 }
 
 function buildHeaderGroups(columns: ResultColumn[]): HeaderGroup[] {
   const groups: HeaderGroup[] = [];
+  let grouped = 0;
   for (const c of columns) {
     const label = c.group ?? c.label;
     const last = groups[groups.length - 1];
     if (last && c.group && last.grouped && last.label === label) last.span += 1;
-    else groups.push({
-      label,
-      span: 1,
-      grouped: Boolean(c.group),
-      // A group label is always a solution's name; a plain one only when said so.
-      verbatim: Boolean(c.group) || Boolean(c.verbatim),
-    });
+    else {
+      if (c.group) grouped += 1;
+      groups.push({
+        label,
+        span: 1,
+        grouped: Boolean(c.group),
+        // A group label is always a solution's name; a plain one only when said so.
+        verbatim: Boolean(c.group) || Boolean(c.verbatim),
+        boundary: Boolean(c.group) && grouped > 1,
+      });
+    }
   }
   return groups;
 }
+
+// Groups sit side by side with nothing but alignment telling them apart, so the
+// column opening each one carries a rule down the whole table.
+function groupBoundaryKeys(columns: ResultColumn[]): Set<string> {
+  const keys = new Set<string>();
+  let grouped = 0;
+  columns.forEach((c, idx) => {
+    if (!c.group || columns[idx - 1]?.group === c.group) return;
+    grouped += 1;
+    if (grouped > 1) keys.add(c.key);
+  });
+  return keys;
+}
+
+const GROUP_BORDER = '2px solid';
+const GROUP_BORDER_COLOR = 'border.emphasized';
 
 const HEADER_ROW_HEIGHT = '30px';
 
@@ -59,6 +82,7 @@ export function DataTable({ rows, columns, cellRender, maxHeight = '420px' }: Da
   const display = rows.slice(0, maxRows);
   const hasGroups = columns.some(c => Boolean(c.group));
   const headerGroups = buildHeaderGroups(columns);
+  const boundaries = groupBoundaryKeys(columns);
 
   return (
     <Box>
@@ -83,6 +107,8 @@ export function DataTable({ rows, columns, cellRender, maxHeight = '420px' }: Da
                   textTransform={g.verbatim ? 'none' : 'uppercase'}
                   letterSpacing="wide"
                   color="fg.muted"
+                  borderLeft={g.boundary ? GROUP_BORDER : undefined}
+                  borderLeftColor={GROUP_BORDER_COLOR}
                   h={HEADER_ROW_HEIGHT}
                   whiteSpace="nowrap"
                 >
@@ -105,6 +131,8 @@ export function DataTable({ rows, columns, cellRender, maxHeight = '420px' }: Da
                     textTransform="uppercase"
                     letterSpacing="wide"
                     color="fg.muted"
+                    borderLeft={boundaries.has(c.key) ? GROUP_BORDER : undefined}
+                    borderLeftColor={GROUP_BORDER_COLOR}
                     h={HEADER_ROW_HEIGHT}
                     whiteSpace="nowrap"
                   >
@@ -129,6 +157,8 @@ export function DataTable({ rows, columns, cellRender, maxHeight = '420px' }: Da
                       fontSize="xs"
                       fontFamily="mono"
                       textAlign={c.group ? 'center' : 'left'}
+                      borderLeft={boundaries.has(c.key) ? GROUP_BORDER : undefined}
+                      borderLeftColor={GROUP_BORDER_COLOR}
                       whiteSpace="nowrap"
                     >
                       {custom ?? String(row[c.key] ?? '')}
