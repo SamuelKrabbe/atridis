@@ -23,12 +23,24 @@ COMPOSE_CMD=""
 COMPOSE_FILES=""
 SELECTED_RUNTIME=""
 
+# Compose derives it from the directory name; the label filters below and the
+# compose files have to agree on it.
+PROJECT_NAME="${COMPOSE_PROJECT_NAME:-tcc}"
+
+# Host ports the compose file publishes, checked before starting. Follows the
+# compose file in use, like UI_PORT.
+REQUIRED_PORTS=(8000)
+
 # Browser launch. UI_PORT follows the compose file in use: nginx publishes 8000,
 # the Vite dev server 8080.
 UI_PORT=8000
 OPEN_BROWSER=1
 BROWSER_PID=""
 BROWSER_TIMEOUT=120
+# Identifies the served page as ours rather than any listener on the port. Kept
+# in step with the <title> in ui/index.html.
+UI_TITLE_MARKER="<title>Atridis"
+INTERRUPTED=0
 # The port binds before the first page is served: nginx accepts connections
 # while starting, Vite answers with a half-built bundle
 BROWSER_DELAY="${BROWSER_DELAY:-5}"
@@ -287,6 +299,51 @@ port_open() {
     && curl -sS -o /dev/null --max-time 2 "http://127.0.0.1:${port}/" &>/dev/null
 }
 
+# Name of whatever holds a port, for the error message. Best effort: neither
+# tool is guaranteed, and a port owned by another user shows no name at all.
+port_holder() {
+  local port="$1" listener=""
+  if command -v ss &>/dev/null; then
+    listener="$(ss -tlnpH "sport = :${port}" 2>/dev/null | head -1)"
+  elif command -v lsof &>/dev/null; then
+    listener="$(lsof -nP -iTCP:"${port}" -sTCP:LISTEN 2>/dev/null | sed -n 2p)"
+  fi
+  echo "$listener" | grep -oE '"[^"]+"' | head -1 | tr -d '"'
+}
+
+# Our own containers already holding the port is what `up` over a running stack
+# looks like; compose replaces them rather than colliding with them.
+port_owned_by_project() {
+  $RUNTIME ps --filter "label=com.docker.compose.project=${PROJECT_NAME}" \
+    --format "{{.Ports}}" 2>/dev/null | grep -q ":${1}->"
+}
+
+# Compose reports a taken host port as an opaque rootlessport bind error buried
+# in the container output, and keeps going, so catch it here where the message
+# can name the port and what holds it.
+check_ports() {
+  local port holder busy=0
+  for port in "${REQUIRED_PORTS[@]}"; do
+    port_open "$port" || continue
+    port_owned_by_project "$port" && continue
+    holder="$(port_holder "$port")"
+    warn "Port ${port} is already in use${holder:+ by ${holder}}."
+    busy=1
+  done
+  (( busy )) && error "Stop whatever holds the port(s) above, then run ./run.sh again."
+  return 0
+}
+
+# Something answering on the port is not proof our interface is behind it: an
+# unrelated server squatting it would get a browser opened onto the wrong app.
+serves_ui() {
+  if ! command -v curl &>/dev/null; then
+    port_open "$UI_PORT"
+    return
+  fi
+  curl -sS --max-time 3 "$(ui_url)" 2>/dev/null | grep -q "$UI_TITLE_MARKER"
+}
+
 # Hands a URL to the desktop's own opener.
 open_url() {
   local url="$1"
@@ -322,10 +379,18 @@ open_url() {
 # alongside it rather than after it.
 wait_then_open() {
   local url; url="$(ui_url)"
-  local waited=0
+  local waited=0 settled=0
   while (( waited < BROWSER_TIMEOUT )); do
-    if port_open "$UI_PORT"; then
-      sleep "$BROWSER_DELAY"
+    if serves_ui; then
+      # First answer only means the port bound: nginx accepts connections while
+      # starting and Vite serves a half-built bundle, so confirm it once more
+      # after the delay rather than handing that to a browser.
+      if (( ! settled )); then
+        settled=1
+        sleep "$BROWSER_DELAY"
+        waited=$(( waited + BROWSER_DELAY ))
+        continue
+      fi
       if open_url "$url"; then
         success "Opened ${url} in your browser."
       else
@@ -333,6 +398,7 @@ wait_then_open() {
       fi
       return 0
     fi
+    settled=0
     sleep 1
     waited=$(( waited + 1 ))
   done
@@ -363,6 +429,20 @@ wait_browser_watch() {
   BROWSER_PID=""
 }
 
+# Ctrl+C reaches compose too — it shares the terminal's process group — and it
+# stops the containers itself. This only keeps the exit quiet and removes what
+# it leaves behind, so the next `up` starts from a clean slate.
+on_interrupt() {
+  INTERRUPTED=1
+  trap - INT TERM
+  echo
+  warn "Interrupted. Shutting down containers..."
+  stop_browser_watch
+  $COMPOSE_CMD $COMPOSE_FILES down >/dev/null 2>&1
+  success "Containers stopped."
+  exit 130
+}
+
 run() {
   local detach=0
   local quiet=0
@@ -374,7 +454,10 @@ run() {
     esac
   done
 
-  local up_opts=("--remove-orphans")
+  # Every `up` builds first, so it means "start what was just built". Without
+  # this, podman keeps the running container and goes on serving the old bundle
+  # after a source change; docker compose recreates on its own.
+  local up_opts=("--remove-orphans" "--force-recreate")
   if (( detach )); then
     up_opts+=("-d")
   fi
@@ -384,12 +467,16 @@ run() {
   if (( quiet )); then
     $COMPOSE_CMD $COMPOSE_FILES build >/dev/null 2>&1 || return 1
     start_browser_watch
+    # Detached mode leaves the containers up on purpose, so Ctrl+C there is
+    # nothing more than the script's own exit.
+    (( detach )) || { trap on_interrupt INT TERM; dim "Ctrl+C stops the containers."; }
     $COMPOSE_CMD $COMPOSE_FILES up "${up_opts[@]}" >/dev/null 2>&1 || return 1
     return
   fi
 
   $COMPOSE_CMD $COMPOSE_FILES build || return 1
   start_browser_watch
+  (( detach )) || { trap on_interrupt INT TERM; dim "Ctrl+C stops the containers."; }
   $COMPOSE_CMD $COMPOSE_FILES up "${up_opts[@]}" || return 1
 }
 
@@ -429,6 +516,8 @@ main() {
   if [[ "${1:-}" == "dev" || "${1:-}" == "--dev" ]]; then
     COMPOSE_FILES="-f docker-compose.dev.yaml"
     UI_PORT=8080
+    # Dev also publishes redis, which prod keeps to the internal network.
+    REQUIRED_PORTS=(8080 6379)
     info "Dev mode: using docker-compose.dev.yaml (hot-reload dev servers)"
     shift
   fi
@@ -446,8 +535,9 @@ main() {
   local action="${1:-up}"
   case "$action" in
     up | --up | -u)
+      check_ports
       info "Building and starting containers..."
-      run "$@" || error "Failed to start containers."
+      run "$@" || (( INTERRUPTED )) || error "Failed to start containers."
       if [[ " $* " =~ " -d " || " $* " =~ " --detach " ]]; then
         wait_browser_watch
         success "Containers started in detached mode."
@@ -468,8 +558,9 @@ main() {
     restart | --restart | -r)
       warn "Restarting containers..."
       $COMPOSE_CMD $COMPOSE_FILES down || error "Failed to stop containers before restart."
+      check_ports
       info "Building and starting containers..."
-      run "$@" || error "Failed to restart containers."
+      run "$@" || (( INTERRUPTED )) || error "Failed to restart containers."
       if [[ " $* " =~ " -d " || " $* " =~ " --detach " ]]; then
         wait_browser_watch
         success "Containers restarted in detached mode."
@@ -492,11 +583,11 @@ main() {
       $COMPOSE_CMD $COMPOSE_FILES down --remove-orphans >/dev/null 2>&1 || true
 
       info "Removing project containers..."
-      $RUNTIME container ls -a --filter "label=com.docker.compose.project=tcc" --format "{{.ID}}" \
+      $RUNTIME container ls -a --filter "label=com.docker.compose.project=${PROJECT_NAME}" --format "{{.ID}}" \
         | xargs -r $RUNTIME container rm -f >/dev/null 2>&1
 
       info "Removing project images..."
-      $RUNTIME image ls --filter "reference=localhost/tcc_*" --format "{{.ID}}" \
+      $RUNTIME image ls --filter "reference=localhost/${PROJECT_NAME}_*" --format "{{.ID}}" \
         | xargs -r $RUNTIME image rm -f >/dev/null 2>&1
 
       info "Wiping intermediate multi-stage build caches..."
@@ -507,7 +598,7 @@ main() {
       fi
 
       info "Removing volumes..."
-      $RUNTIME volume ls --filter "label=com.docker.compose.project=tcc" --format "{{.Name}}" \
+      $RUNTIME volume ls --filter "label=com.docker.compose.project=${PROJECT_NAME}" --format "{{.Name}}" \
         | xargs -r $RUNTIME volume rm >/dev/null 2>&1
 
       success "Cleaned up."

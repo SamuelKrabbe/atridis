@@ -26,12 +26,25 @@ $script:ComposeExe = ""
 $script:ComposeSubArgs = @()
 $script:ComposeFiles = @()
 
+# Compose derives it from the directory name; the label filters below and the
+# compose files have to agree on it.
+$script:ProjectName = if ($env:COMPOSE_PROJECT_NAME) { $env:COMPOSE_PROJECT_NAME } else { "tcc" }
+
+# Host ports the compose file publishes, checked before starting. Follows the
+# compose file in use, like UiPort.
+$script:RequiredPorts = @(8000)
+
 # Browser launch. UiPort follows the compose file in use: nginx publishes 8000,
 # the Vite dev server 8080.
 $script:UiPort = 8000
 $script:OpenBrowser = $true
 $script:BrowserJob = $null
 $script:BrowserTimeout = 120
+# Identifies the served page as ours rather than any listener on the port. Kept
+# in step with the <title> in ui/index.html.
+$script:UiTitleMarker = "<title>Atridis"
+# Cleared once a foreground `up` returns; still set means Ctrl+C unwound out of it.
+$script:ForegroundUp = $false
 # The port binds before the first page is served: nginx accepts connections
 # while starting, Vite answers with a half-built bundle
 $script:BrowserDelay = if ($env:BROWSER_DELAY) { [int]$env:BROWSER_DELAY } else { 5 }
@@ -191,6 +204,46 @@ function Invoke-Compose {
 
 function Get-UiUrl { "http://localhost:$($script:UiPort)" }
 
+function Test-PortOpen ($port) {
+    try {
+        $client = New-Object System.Net.Sockets.TcpClient
+        $answered = $client.ConnectAsync("127.0.0.1", $port).Wait(1000)
+        $client.Close()
+        return $answered
+    } catch { return $false }
+}
+
+# Name of whatever holds a port, for the error message. Best effort: the cmdlet
+# is Windows-only and a port owned by another user shows no name at all.
+function Get-PortHolder ($port) {
+    try {
+        $conn = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction Stop | Select-Object -First 1
+        return (Get-Process -Id $conn.OwningProcess -ErrorAction Stop).ProcessName
+    } catch { return "" }
+}
+
+# Our own containers already holding the port is what `up` over a running stack
+# looks like; compose replaces them rather than colliding with them.
+function Test-PortOwnedByProject ($port) {
+    $published = & $script:Runtime ps --filter "label=com.docker.compose.project=$($script:ProjectName)" --format "{{.Ports}}" 2>$null
+    return [bool]($published | Select-String -SimpleMatch ":${port}->")
+}
+
+# Compose reports a taken host port as an opaque bind error buried in the
+# container output, and keeps going, so catch it here where the message can
+# name the port and what holds it.
+function Check-Ports {
+    $busy = $false
+    foreach ($port in $script:RequiredPorts) {
+        if (-not (Test-PortOpen $port)) { continue }
+        if (Test-PortOwnedByProject $port) { continue }
+        $holder = Get-PortHolder $port
+        if ($holder) { Warn "Port $port is already in use by $holder." } else { Warn "Port $port is already in use." }
+        $busy = $true
+    }
+    if ($busy) { Err "Stop whatever holds the port(s) above, then run .\run.ps1 again." }
+}
+
 # Waits for the interface to answer, then opens it. Runs as a background job: a
 # foreground `compose up` never returns on its own, so the wait has to happen
 # alongside it rather than after it.
@@ -198,22 +251,35 @@ function Start-BrowserWatch {
     if (-not $script:OpenBrowser) { return }
     Info "Opening $(Get-UiUrl) as soon as the interface answers..."
     $script:BrowserJob = Start-Job -ScriptBlock {
-        param($url, $port, $timeout, $delay)
-        for ($i = 0; $i -lt $timeout; $i++) {
-            $answered = $false
+        param($url, $timeout, $delay, $marker)
+        # Something answering on the port is not proof our interface is behind
+        # it: an unrelated server squatting it would get a browser opened onto
+        # the wrong app.
+        function Test-ServesUi {
             try {
-                $client = New-Object System.Net.Sockets.TcpClient
-                $answered = $client.ConnectAsync("127.0.0.1", $port).Wait(1000)
-                $client.Close()
-            } catch { }
-            if ($answered) {
-                Start-Sleep -Seconds $delay
+                return (Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 3).Content -like "*$marker*"
+            } catch { return $false }
+        }
+        $settled = $false
+        for ($i = 0; $i -lt $timeout; $i++) {
+            if (Test-ServesUi) {
+                # First answer only means the port bound: nginx accepts
+                # connections while starting and Vite serves a half-built
+                # bundle, so confirm it once more after the delay rather than
+                # handing that to a browser.
+                if (-not $settled) {
+                    $settled = $true
+                    Start-Sleep -Seconds $delay
+                    $i += $delay
+                    continue
+                }
                 Start-Process $url
                 return
             }
+            $settled = $false
             Start-Sleep -Seconds 1
         }
-    } -ArgumentList (Get-UiUrl), $script:UiPort, $script:BrowserTimeout, $script:BrowserDelay
+    } -ArgumentList (Get-UiUrl), $script:BrowserTimeout, $script:BrowserDelay, $script:UiTitleMarker
 }
 
 function Stop-BrowserWatch {
@@ -238,7 +304,10 @@ function Run-UpFlow {
     $detach = $Args -contains "-d" -or $Args -contains "--detach"
     $quiet = $Args -contains "-q" -or $Args -contains "--quiet"
 
-    $upOpts = @("--remove-orphans")
+    # Every `up` builds first, so it means "start what was just built". Without
+    # this, podman keeps the running container and goes on serving the old
+    # bundle after a source change; docker compose recreates on its own.
+    $upOpts = @("--remove-orphans", "--force-recreate")
     if ($detach) { $upOpts += "-d" }
 
     # The watch starts after the build so its timeout covers only the container
@@ -246,13 +315,19 @@ function Run-UpFlow {
     if ($quiet) {
         if ((Invoke-Compose @("build") -Quiet) -ne 0) { return $false }
         Start-BrowserWatch
-        if ((Invoke-Compose (@("up") + $upOpts) -Quiet) -ne 0) { return $false }
+        # Detached mode leaves the containers up on purpose, so Ctrl+C there is
+        # nothing more than the script's own exit.
+        if (-not $detach) { $script:ForegroundUp = $true; Dim "Ctrl+C stops the containers." }
+        $rc = Invoke-Compose (@("up") + $upOpts) -Quiet
     } else {
         if ((Invoke-Compose @("build")) -ne 0) { return $false }
         Start-BrowserWatch
-        if ((Invoke-Compose (@("up") + $upOpts)) -ne 0) { return $false }
+        if (-not $detach) { $script:ForegroundUp = $true; Dim "Ctrl+C stops the containers." }
+        $rc = Invoke-Compose (@("up") + $upOpts)
     }
-    return $true
+    # Only an unwind past this point (Ctrl+C) leaves the flag set.
+    $script:ForegroundUp = $false
+    return ($rc -eq 0)
 }
 
 function Show-Usage {
@@ -289,6 +364,8 @@ Check-Env
 if ($allArgs.Count -gt 0 -and ($allArgs[0] -eq "dev" -or $allArgs[0] -eq "--dev")) {
     $script:ComposeFiles = @("-f", "docker-compose.dev.yaml")
     $script:UiPort = 8080
+    # Dev also publishes redis, which prod keeps to the internal network.
+    $script:RequiredPorts = @(8080, 6379)
     Info "Dev mode: using docker-compose.dev.yaml (hot-reload dev servers)"
     $allArgs = Get-Tail $allArgs
 }
@@ -305,6 +382,7 @@ try {
 
 switch -Regex ($action) {
     '^(up|--up|-u)$' {
+        Check-Ports
         Info "Building and starting containers..."
         if (-not (Run-UpFlow $allArgs)) { Err "Failed to start containers." }
         if ($allArgs -contains "-d" -or $allArgs -contains "--detach") {
@@ -327,6 +405,7 @@ switch -Regex ($action) {
     '^(restart|--restart|-r)$' {
         Warn "Restarting containers..."
         Invoke-Compose @("down")
+        Check-Ports
         Info "Building and starting containers..."
         if (-not (Run-UpFlow $allArgs)) { Err "Failed to restart containers." }
         if ($allArgs -contains "-d" -or $allArgs -contains "--detach") {
@@ -353,18 +432,18 @@ switch -Regex ($action) {
         $rt = $script:Runtime
 
         Info "Removing project containers..."
-        & $rt container ls -a --filter "label=com.docker.compose.project=tcc" --format "{{.ID}}" |
+        & $rt container ls -a --filter "label=com.docker.compose.project=$($script:ProjectName)" --format "{{.ID}}" |
             ForEach-Object { & $rt container rm -f $_ *> $null }
 
         Info "Removing project images..."
-        & $rt image ls --filter "reference=localhost/tcc_*" --format "{{.ID}}" |
+        & $rt image ls --filter "reference=localhost/$($script:ProjectName)_*" --format "{{.ID}}" |
             ForEach-Object { & $rt image rm -f $_ *> $null }
 
         Info "Wiping intermediate multi-stage build caches..."
         & $rt image prune --external -f *> $null
 
         Info "Removing volumes..."
-        & $rt volume ls --filter "label=com.docker.compose.project=tcc" --format "{{.Name}}" |
+        & $rt volume ls --filter "label=com.docker.compose.project=$($script:ProjectName)" --format "{{.Name}}" |
             ForEach-Object { & $rt volume rm $_ *> $null }
 
         Success "Cleaned up."
@@ -376,4 +455,11 @@ switch -Regex ($action) {
 } finally {
     # Covers every exit path, so a failed start never leaves the job waiting.
     Stop-BrowserWatch
+    # Ctrl+C reaches compose too and it stops the containers itself; this only
+    # removes what it leaves behind, so the next `up` starts from a clean slate.
+    if ($script:ForegroundUp) {
+        Warn "Interrupted. Shutting down containers..."
+        Invoke-Compose @("down") *> $null
+        Success "Containers stopped."
+    }
 }
