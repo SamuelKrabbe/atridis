@@ -7,12 +7,15 @@ export interface ResultColumn {
   label: string;
   /** Header shared with adjacent columns, so related metrics read as one block. */
   group?: string;
+  /** Set on a header the user wrote, such as a filename, to keep its own case. */
+  verbatim?: boolean;
 }
 
 interface HeaderGroup {
   label: string;
   span: number;
   grouped: boolean;
+  verbatim: boolean;
 }
 
 function buildHeaderGroups(columns: ResultColumn[]): HeaderGroup[] {
@@ -21,7 +24,13 @@ function buildHeaderGroups(columns: ResultColumn[]): HeaderGroup[] {
     const label = c.group ?? c.label;
     const last = groups[groups.length - 1];
     if (last && c.group && last.grouped && last.label === label) last.span += 1;
-    else groups.push({ label, span: 1, grouped: Boolean(c.group) });
+    else groups.push({
+      label,
+      span: 1,
+      grouped: Boolean(c.group),
+      // A group label is always a solution's name; a plain one only when said so.
+      verbatim: Boolean(c.group) || Boolean(c.verbatim),
+    });
   }
   return groups;
 }
@@ -54,7 +63,9 @@ export function DataTable({ rows, columns, cellRender, maxHeight = '420px' }: Da
   return (
     <Box>
       <Box maxH={maxHeight} overflow="auto" border="1px solid" borderColor="border" borderRadius="md">
-        <Table.Root size="sm" variant="line" striped>
+        {/* No striping, like the input tables: its tone sits too close to the
+            status badge fills and costs them their contrast. */}
+        <Table.Root size="sm" variant="line">
           <Table.Header>
             <Table.Row>
               {headerGroups.map((g, idx) => (
@@ -68,6 +79,10 @@ export function DataTable({ rows, columns, cellRender, maxHeight = '420px' }: Da
                   zIndex={3}
                   fontFamily="mono"
                   fontSize="xs"
+                  // Shouting a filename back is not the string the user picked.
+                  textTransform={g.verbatim ? 'none' : 'uppercase'}
+                  letterSpacing="wide"
+                  color="fg.muted"
                   h={HEADER_ROW_HEIGHT}
                   whiteSpace="nowrap"
                 >
@@ -87,6 +102,9 @@ export function DataTable({ rows, columns, cellRender, maxHeight = '420px' }: Da
                     zIndex={2}
                     fontFamily="mono"
                     fontSize="xs"
+                    textTransform="uppercase"
+                    letterSpacing="wide"
+                    color="fg.muted"
                     h={HEADER_ROW_HEIGHT}
                     whiteSpace="nowrap"
                   >
@@ -98,7 +116,11 @@ export function DataTable({ rows, columns, cellRender, maxHeight = '420px' }: Da
           </Table.Header>
           <Table.Body>
             {display.map((row, i) => (
-              <Table.Row key={i}>
+              <Table.Row
+                key={i}
+                _hover={{ bg: 'bg.subtle' }}
+                transition="background 0.12s ease"
+              >
                 {columns.map(c => {
                   const custom = cellRender?.(row, c);
                   return (

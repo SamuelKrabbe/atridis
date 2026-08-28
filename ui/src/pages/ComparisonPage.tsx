@@ -333,7 +333,11 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
   const globalColumns: ResultColumn[] = useMemo(
     () => [
       { key: 'Metric', label: 'Metric' },
-      ...solutionNames.map(name => ({ key: `${SOLUTION_KEY_PREFIX}${name}`, label: name })),
+      ...solutionNames.map(name => ({
+        key: `${SOLUTION_KEY_PREFIX}${name}`,
+        label: name,
+        verbatim: true,
+      })),
     ],
     [solutionNames]
   );
