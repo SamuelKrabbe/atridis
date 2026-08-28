@@ -136,3 +136,20 @@ body {
     border-radius: 3px;
     transition: width 0.3s;
 }
+
+/* The bar grows out of the Run button: squares arrive left to right, so the
+   eye follows the same direction the fill will travel. */
+.solve-square {
+    animation: solve-square-in 160ms ease-out backwards;
+}
+
+@keyframes solve-square-in {
+    from { opacity: 0; transform: scale(0.4); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .solve-square {
+        animation: none;
+    }
+}
