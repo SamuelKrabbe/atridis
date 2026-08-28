@@ -67,6 +67,11 @@ function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
   );
 }
 
+/** Smooth unless the reader asked the system for less motion. */
+function scrollBehavior(): ScrollBehavior {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+}
+
 function Panel({ children }: { children: ReactNode }): JSX.Element {
   return (
     <Box bg="bg.subtle" border="1px solid" borderColor="border" borderRadius="md" px={4} mb={6}>
@@ -230,7 +235,7 @@ export function SolverSetupPage({
     }
 
     setTimeout(() => {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      bottomRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     }, 80);
   };
 
@@ -239,7 +244,7 @@ export function SolverSetupPage({
       if (document.visibilityState === 'visible' && pendingScrollRef.current) {
         pendingScrollRef.current = false;
         setTimeout(() => {
-          bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          bottomRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
         }, 100);
       }
     };
@@ -313,6 +318,20 @@ export function SolverSetupPage({
       clearInterval(interval);
     };
   }, [activeJobId, setActiveJobId, setError, setResult, setValidationErrors]);
+
+  // The bar takes the button's place at the foot of a form taller than the
+  // viewport, so the run would start off screen. It targets the anchor below
+  // the bar, since a sticky element counts as in view and never scrolls itself.
+  // Waiting for the first progress is deliberate: a queued bar is one short
+  // line that grows by its own height once the objectives arrive
+  const barIsLive: boolean = loading && progress !== null;
+  useEffect(() => {
+    if (!barIsLive) return;
+    const id = setTimeout(() => {
+      bottomRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+    }, 80);
+    return () => clearTimeout(id);
+  }, [barIsLive]);
 
   useEffect(() => {
     if (result && !scrolledToResult) {
