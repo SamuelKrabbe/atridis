@@ -62,14 +62,12 @@ const GLOBAL_METRICS = [
   "Evaluation Time [s]",
 ] as const satisfies readonly (keyof GlobalComparisonRecord)[];
 
-// Solution names head their own columns, so more than a handful stops fitting.
-// Kept in step with SolutionEvaluator.MAX_COMPARED_SOLUTIONS, which /compare
-// enforces on its own — this only spares the user the round trip
+// Spares the round trip; /compare enforces the same bound in
+// SolutionEvaluator.MAX_COMPARED_SOLUTIONS
 const MAX_SOLUTIONS = 4;
 
-// Solution names share the transposed table's rows with the metric column, so
-// they are prefixed: a file called "Metric.csv" would otherwise take over the
-// column holding the row labels
+// Prefixed so a file called "Metric.csv" cannot take over the column holding
+// the row labels
 const SOLUTION_KEY_PREFIX = 'solution:';
 
 type RowPrimitiveValue = string | number | boolean | null;
@@ -106,14 +104,8 @@ function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
   );
 }
 
-/**
- * The name a solution answers to.
- *
- * /compare keys its solutions by the filename minus its last extension
- * (app.py), so two files sharing a base name silently collapse into one server
- * side however different their contents. Picking is deduplicated by the same
- * name to keep the list and the result in agreement.
- */
+// /compare keys solutions by the filename minus its last extension (app.py),
+// so two files sharing one collapse there. Deduplicated by the same name here.
 function solutionLabel(file: File): string {
   return file.name.replace(/\.[^./\\]*$/, '');
 }
@@ -326,8 +318,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     [result]
   );
 
-  // Metrics down the rows, solutions across the columns: a solution's numbers are
-  // read against its neighbours', which is the whole point of the page
+  // Solutions across the columns, since they are read against each other
   const globalRows: Record<string, unknown>[] = useMemo(() => {
     if (!result) return [];
     return GLOBAL_METRICS.map(metric => {
@@ -354,8 +345,8 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     return map;
   }, [result]);
 
-  // Every solution shares the one professors_comparison table; they differ only
-  // in which "<Metric> [<solution>]" column each reads
+  // All share the one professors_comparison table, differing only in which
+  // "<Metric> [<solution>]" column each reads
   const chartSources: ChartSource[] = useMemo(() => {
     const rows = result?.professors_comparison ?? [];
     if (!rows.length) return [];

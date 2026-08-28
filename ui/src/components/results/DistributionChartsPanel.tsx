@@ -2,8 +2,8 @@ import { lazy, Suspense, type JSX } from 'react';
 import { Box, Spinner } from '@chakra-ui/react';
 import type { ChartSource } from '@/components/results/DistributionCharts';
 
-// Recharts is the heaviest thing the interface pulls in, and nothing charts
-// until a run has finished, so the whole panel stays out of the initial bundle
+// Recharts is the heaviest import here and nothing charts until a run
+// finishes, so the panel stays out of the initial bundle
 const DistributionCharts = lazy(() =>
   import('@/components/results/DistributionCharts')
     .then(module => ({ default: module.DistributionCharts }))

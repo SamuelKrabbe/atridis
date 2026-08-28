@@ -122,8 +122,8 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
       setError(null);
       setValidationErrors(null);
 
-      // Said here rather than from the effect that starts the run: a toast
-      // raised during the commit phase makes React flush mid-render
+      // Not from the effect below: a toast raised during the commit phase
+      // makes React flush mid-render
       if (dataIncomplete) {
         toaster.create({
           title: "Input data missing",
@@ -202,11 +202,9 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
     runRef.current = (file: File) => { void runEvaluation(file); };
   });
 
-  // Picking a file is the whole gesture — there is no Evaluate button. A file
-  // picked while the base data is still missing waits for it, but only while
-  // this page stays mounted: App.tsx renders one page at a time, so leaving to
-  // fix the data on another tab drops the pick and the file must be chosen
-  // again. The card says so rather than looking idle for no reason.
+  // Picking the file is the whole gesture; there is no Evaluate button. One
+  // picked before the data waits for it, but only while this page stays
+  // mounted — App.tsx unmounts it on a tab switch and the pick is lost.
   useEffect(() => {
     if (!solutionFile || dataIncomplete) return;
     const key = fileIdentity(solutionFile);

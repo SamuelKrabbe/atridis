@@ -32,9 +32,8 @@ $script:UiPort = 8000
 $script:OpenBrowser = $true
 $script:BrowserJob = $null
 $script:BrowserTimeout = 120
-# The port binds well before the first page is served — nginx accepts connections
-# while still starting, and Vite answers with a half-built bundle. Overridable so
-# a slow machine can wait longer.
+# The port binds before the first page is served: nginx accepts connections
+# while starting, Vite answers with a half-built bundle
 $script:BrowserDelay = if ($env:BROWSER_DELAY) { [int]$env:BROWSER_DELAY } else { 5 }
 
 function Info    ($msg) { Write-Host "${BLUE}${BOLD}❯${RESET} $msg" }

@@ -1,12 +1,11 @@
-/**
- * Binning for the four professor-distribution charts.
- *
- * Every chart counts professors on the y axis and buckets one per-professor
- * metric on the x axis, so one binning routine serves all of them.
- */
+/** Binning for the four professor-distribution charts. */
 
 /** A professor's row of a `professors_results` report, values already parsed. */
 export type ProfessorRow = Record<string, unknown>;
+
+// Temporary: the line is on trial because it keeps fractional values visible
+// instead of flooring them into a bin. Drop the loser and this type with it.
+export type ChartVariant = 'bar' | 'line';
 
 export interface Bin {
   /** Axis tick, e.g. "3" or "10+". */
@@ -24,17 +23,11 @@ export interface MetricSpec {
   axisLabel: string;
   /** Highest bin edge, or null to follow the data. */
   cap: number | null;
-  /** Short sentence under the title explaining what one bar means. */
   caption: string;
 }
 
-/**
- * The four distributions, in the order they are laid out.
- *
- * Weight stops at 10 because W_cp is capped there (Constants.WEIGHT_MAX); the
- * rest follow whatever the instance produced, since teaching loads differ per
- * course and a hard cap would silently clip a real professor off the chart.
- */
+// Weight stops at 10 because W_cp does (Constants.WEIGHT_MAX). The rest follow
+// the data: a fixed cap would clip a real professor off the chart.
 export const METRICS: MetricSpec[] = [
   {
     id: 'weight',
@@ -66,12 +59,8 @@ export const METRICS: MetricSpec[] = [
   },
 ];
 
-/**
- * Column each metric reads, per report shape.
- *
- * `single` names the column in a `professors_results` report; `compared` is the
- * prefix the comparison endpoint puts before "[solution name]" (evaluator.py).
- */
+// `single` is the professors_results column; `compared` is what /compare puts
+// before "[solution name]" (evaluator.py)
 export const METRIC_COLUMNS: Record<string, { single: string; compared: string }> = {
   weight: { single: 'Weight (W_p)', compared: 'Weight' },
   disciplines: { single: 'Different disciplines (N_p)', compared: 'Disciplines' },
@@ -79,14 +68,8 @@ export const METRIC_COLUMNS: Record<string, { single: string; compared: string }
   overload: { single: 'Teaching Overload (TO_p)', compared: 'Overload' },
 };
 
-/**
- * Alias prefixes of professors who are not permanent staff.
- *
- * A convention of the professors sheet rather than a field of it: the
- * coordination names substitutes SUBST1..n, volunteers VOLUNT1..n and external
- * lecturers EXTERNO1..n. An alias that breaks the convention is counted as
- * permanent, which is why the filter is a checkbox and not a silent default.
- */
+// A naming convention of the professors sheet, not a field of it, so an alias
+// breaking it counts as permanent. Hence a checkbox rather than a silent filter.
 export const TEMPORARY_PREFIXES = ['SUBST', 'VOLUNT', 'EXTERN'] as const;
 
 export function isTemporaryProfessor(alias: string): boolean {
@@ -107,14 +90,10 @@ export interface Series {
 }
 
 /**
- * Counts each series into shared integer bins.
+ * Counts each series into shared whole-number bins, so 8.5 lands in bin 8.
  *
- * Bins are whole numbers — a value lands in the bin it floors to, so an average
- * load of 8.5 counts as 8. Every bin between the lowest and highest is emitted
- * even when empty, otherwise a gap in the data would read as adjacent bars.
- *
- * @param series One entry per solution being charted.
- * @param cap Values at or above this fold into a final "cap+" bin.
+ * Empty bins are kept: dropping one would draw a gap in the data as two
+ * adjacent bars. Values at or above `cap` fold into a final "cap+" bin.
  */
 export function buildBins(series: Series[], cap: number | null): Bin[] {
   const all = series.flatMap(s => s.values);
@@ -127,8 +106,8 @@ export function buildBins(series: Series[], cap: number | null): Bin[] {
 
   const lowest = Math.min(...all.map(binOf));
   const highest = Math.max(...all.map(binOf));
-  // Only say "10+" when something actually folded into that bin; a cap the data
-  // never reaches would otherwise promise a range the chart does not hold
+  // Only say "10+" if something really folded in; a cap the data never reaches
+  // would promise a range the chart does not hold
   const folded = cap !== null && all.some(value => Math.floor(value) > cap);
 
   const bins: Bin[] = [];
@@ -150,14 +129,7 @@ export function buildBins(series: Series[], cap: number | null): Bin[] {
   return bins;
 }
 
-/**
- * Pulls one metric's values out of professor rows.
- *
- * @param rows Professor rows of a report.
- * @param column Column holding the metric.
- * @param aliasColumn Column holding the professor alias.
- * @param excludeTemporary Drops substitutes, volunteers and external lecturers.
- */
+/** Pulls one metric's values out of professor rows. */
 export function collectValues(
   rows: ProfessorRow[],
   column: string,
@@ -173,16 +145,44 @@ export function collectValues(
   return values;
 }
 
-/**
- * The key a series is stored under in the chart rows.
- *
- * Positional rather than the solution's own name: Recharts resolves a dotted
- * `dataKey` as a nested path, and a solution name keeps whatever the uploaded
- * file was called minus its last extension ("run 1.2 final.csv" survives as
- * "run 1.2 final"), which would silently read as an empty series.
- */
+// Positional, not the solution's name: Recharts reads a dotted dataKey as a
+// nested path, and "run 1.2 final.csv" keeps its dots. It would chart as empty.
 export function seriesKey(index: number): string {
   return `s${index}`;
+}
+
+/**
+ * Rows for the line variant: one per distinct value, counted exactly.
+ *
+ * Unlike the bins, 8.5 keeps its own place. A series with nobody at a value
+ * gets 0 rather than a gap, which would read as missing data instead of none.
+ */
+export function toLineRows(series: Series[]): Record<string, number>[] {
+  const counted = series.map(s => {
+    const counts = new Map<number, number>();
+    for (const value of s.values) counts.set(value, (counts.get(value) ?? 0) + 1);
+    return counts;
+  });
+
+  const values = new Set<number>();
+  for (const counts of counted) for (const value of counts.keys()) values.add(value);
+
+  return [...values].sort((a, b) => a - b).map(x => {
+    const row: Record<string, number> = { x };
+    counted.forEach((counts, idx) => { row[seriesKey(idx)] = counts.get(x) ?? 0; });
+    return row;
+  });
+}
+
+/** Whole-number ticks spanning the values, so a 7.5 point sits between two. */
+export function integerTicks(rows: Record<string, number>[]): number[] {
+  if (!rows.length) return [];
+  const lowest = Math.floor(rows[0].x);
+  const highest = Math.ceil(rows[rows.length - 1].x);
+
+  const ticks: number[] = [];
+  for (let tick = lowest; tick <= highest; tick += 1) ticks.push(tick);
+  return ticks;
 }
 
 /** Rows Recharts reads: one per bin, one key per series. */

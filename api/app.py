@@ -389,8 +389,8 @@ async def compare(
             detail="You must upload at least 2 solution files to perform a comparison.",
         )
 
-    # Checked before the files are read, so too many uploads is reported as
-    # such rather than as whatever the sixth file happens to be wrong about
+    # Before the files are read, so too many uploads is reported as such rather
+    # than as whatever the sixth file happens to be wrong about
     max_solutions: int = SolutionEvaluator.MAX_COMPARED_SOLUTIONS
     if len(solutions) > max_solutions:
         raise HTTPException(

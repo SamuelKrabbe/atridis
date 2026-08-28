@@ -1,14 +1,12 @@
 /**
  * Categorical colors for the distribution charts.
  *
- * Deliberately not the Catppuccin accents: those are tuned for text and UI
- * chrome, and their green/yellow pair sits at a colorblind separation of
- * ΔE 1.3 (protanopia) — two adjacent bars nobody could tell apart. These four
- * are stepped per mode and pass the lightness, chroma, CVD-separation and
- * normal-vision checks against both the Latte and Mocha surfaces.
+ * Not the Catppuccin accents: their green and yellow sit at ΔE 1.3 under
+ * protanopia, which is two adjacent bars nobody could tell apart. These pass
+ * the lightness, chroma and CVD checks on both the Latte and Mocha surfaces.
  *
- * Slots are assigned in order and never cycled: solution 1 is always slot 1,
- * so removing a solution never repaints the ones that remain.
+ * Assigned in order, never cycled, so removing a solution does not repaint the
+ * ones that remain.
  */
 export const CHART_SERIES_COLORS: Record<'light' | 'dark', string[]> = {
   light: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100'],

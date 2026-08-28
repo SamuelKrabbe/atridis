@@ -22,8 +22,7 @@ class SolutionEvaluator:
     comparable with a generated solution.
     """
 
-    # The comparison tables put one column per solution and the charts one bar
-    # per solution inside each bin; past four, neither is readable
+    # One table column and one bar per solution; past four, neither is readable
     MAX_COMPARED_SOLUTIONS: int = 4
 
     def __init__(self, data: Data, logger: ExecutionLogger) -> None:
@@ -203,8 +202,7 @@ class SolutionEvaluator:
                 reporter = SolutionReporter(eval_model)
                 df_profs: pd.DataFrame = reporter.get_profs_results_df()
                 
-                # Weight, disciplines, load and overload are also what the
-                # distribution charts bin, so they have to survive the subset
+                # Also what the distribution charts bin, so they must survive
                 df_profs_subset: pd.DataFrame | pd.Series = df_profs[[
                     "Professor", "Weight (W_p)", "Imbalance (∆_p)",
                     "Different disciplines (N_p)", "Assigned Average Teaching Load",

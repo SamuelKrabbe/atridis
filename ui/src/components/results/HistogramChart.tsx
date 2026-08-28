@@ -1,14 +1,14 @@
 import { useRef, useState, type JSX } from 'react';
-import { Box, HStack, VStack, Text, Button, Icon, Menu, Portal } from '@chakra-ui/react';
+import { Box, HStack, VStack, Text, Button, Icon } from '@chakra-ui/react';
 import { Download } from 'lucide-react';
 import {
-  Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer,
+  Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer,
   Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { useColorMode } from '@/hooks/useColorMode';
 import { FLAVORS } from '@/theme/flavors';
 import { seriesColor } from '@/theme/chartColors';
-import { seriesKey } from '@/utils/histograms';
+import { integerTicks, seriesKey, type ChartVariant } from '@/utils/histograms';
 import { downloadChartPNG, downloadChartSVG } from '@/utils/chartExport';
 import { toaster } from '@/components/ui/toaster-instance';
 import { timestamp } from '@/utils/solverResult';
@@ -67,11 +67,10 @@ function ChartTooltip({
 }
 
 /**
- * The `<svg>` holding the plot itself.
+ * The `<svg>` holding the plot itself, which is simply the biggest one.
  *
- * Recharts draws every legend icon as its own `svg.recharts-surface`, and those
- * come first in the document, so taking the first match exports a 9px square.
- * The plot is simply the biggest of them.
+ * Recharts gives every legend icon its own `svg.recharts-surface` ahead of the
+ * plot, so taking the first match exports a 9px square.
  */
 function findPlotSurface(container: HTMLElement | null): SVGSVGElement | null {
   if (!container) return null;
@@ -96,7 +95,12 @@ interface HistogramChartProps {
   rows: Record<string, string | number>[];
   /** One bar group member per name, in the order the colors are assigned. */
   seriesNames: string[];
-  filenameBase: string;
+  variant: ChartVariant;
+}
+
+/** "Teaching load" -> "teaching_load", so the saved file names itself. */
+function slug(title: string): string {
+  return title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 }
 
 export function HistogramChart({
@@ -105,7 +109,7 @@ export function HistogramChart({
   axisLabel,
   rows,
   seriesNames,
-  filenameBase,
+  variant,
 }: HistogramChartProps): JSX.Element {
   const { flavor, resolved } = useColorMode();
   const palette = FLAVORS[flavor].palette;
@@ -117,11 +121,13 @@ export function HistogramChart({
   const grid = palette.surface1;
   const surface = palette.base;
 
+  const [savingFormat, setSavingFormat] = useState<'png' | 'svg' | null>(null);
+
   const handleExport = async (format: 'png' | 'svg'): Promise<void> => {
     const svg = findPlotSurface(containerRef.current);
     if (!svg) return;
 
-    const name = `${filenameBase}_${timestamp()}`;
+    const name = `${variant === 'line' ? 'line' : 'histogram'}_${slug(title)}_${timestamp()}`;
     const exportCaption = {
       title: `${title} — ${axisLabel}`,
       color: ink,
@@ -132,6 +138,7 @@ export function HistogramChart({
       })),
     };
     setExporting(true);
+    setSavingFormat(format);
     try {
       if (format === 'svg') {
         downloadChartSVG(svg, name, surface, exportCaption);
@@ -148,8 +155,67 @@ export function HistogramChart({
       });
     } finally {
       setExporting(false);
+      setSavingFormat(null);
     }
   };
+
+  const isLine = variant === 'line';
+
+  // Shared so switching variant changes the marks and nothing else
+  const axisChrome = {
+    tick: { fill: inkMuted, fontSize: 11 },
+    stroke: grid,
+    tickLine: false,
+    label: {
+      value: axisLabel,
+      position: 'insideBottom' as const,
+      offset: -14,
+      fill: inkMuted,
+      fontSize: 11,
+    },
+  };
+
+  const gridLines = (
+    <CartesianGrid stroke={grid} strokeDasharray="2 4" vertical={false} />
+  );
+
+  const yAxis = (
+    <YAxis
+      allowDecimals={false}
+      tick={{ fill: inkMuted, fontSize: 11 }}
+      stroke={grid}
+      tickLine={false}
+      width={34}
+    />
+  );
+
+  const tooltip = (
+    <Tooltip
+      cursor={{ fill: grid, fillOpacity: 0.25 }}
+      content={
+        <ChartTooltip
+          axisLabel={axisLabel}
+          surface={surface}
+          border={grid}
+          ink={ink}
+          inkMuted={inkMuted}
+        />
+      }
+    />
+  );
+
+  const legend = seriesNames.length > 1 ? (
+    <Legend
+      verticalAlign="top"
+      align="right"
+      height={24}
+      iconType="square"
+      iconSize={9}
+      wrapperStyle={{ fontSize: 11 }}
+      // The swatch carries identity, so the label stays legible ink
+      formatter={(value: string) => <span style={{ color: inkMuted }}>{value}</span>}
+    />
+  ) : undefined;
 
   return (
     <Box
@@ -166,25 +232,28 @@ export function HistogramChart({
           <Text fontSize="xs" color="fg.muted">{caption}</Text>
         </VStack>
 
-        <Menu.Root>
-          <Menu.Trigger asChild>
-            <Button size="xs" variant="ghost" colorPalette="gray" loading={exporting}>
-              <Icon as={Download} boxSize={3.5} />
-            </Button>
-          </Menu.Trigger>
-          <Portal>
-            <Menu.Positioner>
-              <Menu.Content>
-                <Menu.Item value="png" onClick={() => void handleExport('png')}>
-                  Save as PNG
-                </Menu.Item>
-                <Menu.Item value="svg" onClick={() => void handleExport('svg')}>
-                  Save as SVG
-                </Menu.Item>
-              </Menu.Content>
-            </Menu.Positioner>
-          </Portal>
-        </Menu.Root>
+        <HStack gap={2} flexShrink={0}>
+          <Button
+            size="xs"
+            variant="outline"
+            colorPalette="gray"
+            disabled={exporting || rows.length === 0}
+            loading={savingFormat === 'png'}
+            onClick={() => void handleExport('png')}
+          >
+            <Icon as={Download} boxSize={3} /> PNG
+          </Button>
+          <Button
+            size="xs"
+            variant="outline"
+            colorPalette="gray"
+            disabled={exporting || rows.length === 0}
+            loading={savingFormat === 'svg'}
+            onClick={() => void handleExport('svg')}
+          >
+            <Icon as={Download} boxSize={3} /> SVG
+          </Button>
+        </HStack>
       </HStack>
 
       <Box ref={containerRef} h="240px" mt={2}>
@@ -194,66 +263,52 @@ export function HistogramChart({
           </Box>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={rows} margin={{ top: 4, right: 8, bottom: 22, left: 0 }} barGap={2}>
-              <CartesianGrid stroke={grid} strokeDasharray="2 4" vertical={false} />
-              <XAxis
-                dataKey="bin"
-                tick={{ fill: inkMuted, fontSize: 11 }}
-                stroke={grid}
-                tickLine={false}
-                label={{
-                  value: axisLabel,
-                  position: 'insideBottom',
-                  offset: -14,
-                  fill: inkMuted,
-                  fontSize: 11,
-                }}
-              />
-              <YAxis
-                allowDecimals={false}
-                tick={{ fill: inkMuted, fontSize: 11 }}
-                stroke={grid}
-                tickLine={false}
-                width={34}
-              />
-              <Tooltip
-                cursor={{ fill: grid, fillOpacity: 0.25 }}
-                content={
-                  <ChartTooltip
-                    axisLabel={axisLabel}
-                    surface={surface}
-                    border={grid}
-                    ink={ink}
-                    inkMuted={inkMuted}
+            {isLine ? (
+              <LineChart data={rows} margin={{ top: 4, right: 12, bottom: 22, left: 0 }}>
+                {gridLines}
+                <XAxis
+                  dataKey="x"
+                  // Numeric, so a professor at 8.5 sits between two ticks
+                  type="number"
+                  domain={['dataMin', 'dataMax']}
+                  ticks={integerTicks(rows as Record<string, number>[])}
+                  {...axisChrome}
+                />
+                {yAxis}
+                {tooltip}
+                {legend}
+                {seriesNames.map((name, idx) => (
+                  <Line
+                    key={name}
+                    type="linear"
+                    dataKey={seriesKey(idx)}
+                    name={name}
+                    stroke={seriesColor(resolved, idx)}
+                    strokeWidth={2}
+                    dot={{ r: 3, fill: seriesColor(resolved, idx), strokeWidth: 0 }}
+                    activeDot={{ r: 5, stroke: surface, strokeWidth: 2 }}
                   />
-                }
-              />
-              {seriesNames.length > 1 && (
-                <Legend
-                  verticalAlign="top"
-                  align="right"
-                  height={24}
-                  iconType="square"
-                  iconSize={9}
-                  wrapperStyle={{ fontSize: 11 }}
-                  // Identity is carried by the swatch; the label stays ink, so
-                  // it is legible at every series color
-                  formatter={(value: string) => (
-                    <span style={{ color: inkMuted }}>{value}</span>
-                  )}
-                />
-              )}
-              {seriesNames.map((name, idx) => (
-                <Bar
-                  key={name}
-                  dataKey={seriesKey(idx)}
-                  name={name}
-                  fill={seriesColor(resolved, idx)}
-                  radius={[4, 4, 0, 0]}
-                  maxBarSize={38}
-                />
-              ))}
-            </BarChart>
+                ))}
+              </LineChart>
+            ) : (
+              <BarChart data={rows} margin={{ top: 4, right: 8, bottom: 22, left: 0 }} barGap={2}>
+                {gridLines}
+                <XAxis dataKey="bin" {...axisChrome} />
+                {yAxis}
+                {tooltip}
+                {legend}
+                {seriesNames.map((name, idx) => (
+                  <Bar
+                    key={name}
+                    dataKey={seriesKey(idx)}
+                    name={name}
+                    fill={seriesColor(resolved, idx)}
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={38}
+                  />
+                ))}
+              </BarChart>
+            )}
           </ResponsiveContainer>
         )}
       </Box>

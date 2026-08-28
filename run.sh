@@ -29,9 +29,8 @@ UI_PORT=8000
 OPEN_BROWSER=1
 BROWSER_PID=""
 BROWSER_TIMEOUT=120
-# The port binds well before the first page is served — nginx accepts connections
-# while still starting, and Vite answers with a half-built bundle. Overridable so
-# a slow machine can wait longer.
+# The port binds before the first page is served: nginx accepts connections
+# while starting, Vite answers with a half-built bundle
 BROWSER_DELAY="${BROWSER_DELAY:-5}"
 
 info()    { echo -e "${BLUE}${BOLD}❯${RESET} $*"; }

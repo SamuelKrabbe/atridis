@@ -1,15 +1,12 @@
 /**
  * Saves a rendered chart as a standalone image.
  *
- * The charts are the part of a run that ends up in a report or a slide, so they
- * have to leave the page as a file. Recharts already draws real SVG, so the
- * export serializes the plot rather than redrawing it. The title and the legend
- * are the exception: on screen they are HTML around the chart, so they have to
- * be drawn into the SVG or the saved file would arrive without them — and a
+ * Serializes the plot Recharts already drew. The title and legend are redrawn
+ * into it because on screen they are HTML around the chart, and a saved
  * four-solution chart with no legend says nothing.
  */
 
-/** Canvas scale for PNG export, so the file survives being printed. */
+/** So the PNG survives being printed. */
 const PNG_SCALE = 2;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -18,7 +15,7 @@ const TITLE_HEIGHT = 30;
 const LEGEND_HEIGHT = 22;
 const LEGEND_SWATCH = 9;
 const LEGEND_GAP = 16;
-/** Rough width per character at the legend's font size, for laying entries out. */
+/** Rough per-character width at the legend's font size, for laying entries out. */
 const LEGEND_CHAR_WIDTH = 6;
 
 export interface ChartLegendEntry {
@@ -28,9 +25,8 @@ export interface ChartLegendEntry {
 
 export interface ChartCaption {
   title: string;
-  /** Ink for the title. The page's own text color does not travel with the SVG. */
+  // The page's own text colors do not travel with the SVG
   color: string;
-  /** Ink for the legend labels. */
   mutedColor: string;
   /** Empty for a single-series chart, which needs no legend. */
   legend: ChartLegendEntry[];
@@ -55,7 +51,7 @@ function text(
   return node;
 }
 
-/** Swatch-and-label pairs laid out left to right, mirroring the on-screen legend. */
+/** Swatch-and-label pairs, mirroring the on-screen legend. */
 function buildLegend(entries: ChartLegendEntry[], mutedColor: string, y: number): SVGGElement {
   const group = document.createElementNS(SVG_NS, 'g');
   let x = 8;
@@ -93,14 +89,13 @@ function serialize(
 
   const band = bandHeight(caption);
 
-  // The card around the chart supplies the title on screen; the file leaves
-  // without it, so the plot slides down and the caption takes the space
+  // The card supplies the title on screen, so the plot slides down to make room
   const body = document.createElementNS(SVG_NS, 'g');
   body.setAttribute('transform', `translate(0, ${band})`);
   while (clone.firstChild) body.appendChild(clone.firstChild);
 
-  // A transparent PNG disappears against a dark viewer, and the on-screen
-  // surface comes from the page rather than the SVG, so paint it in
+  // The surface comes from the page, not the SVG; without it the PNG is
+  // transparent and vanishes against a dark viewer
   const rect = document.createElementNS(SVG_NS, 'rect');
   rect.setAttribute('width', '100%');
   rect.setAttribute('height', '100%');
@@ -145,9 +140,8 @@ export function downloadChartSVG(
 /**
  * Rasterizes the chart and saves it.
  *
- * @throws Error The browser could not decode the serialized SVG, or refused a
- *     2D context. Both are reported rather than swallowed: a download that
- *     silently produces nothing looks like a broken button.
+ * Throws rather than swallowing: a download that silently produces nothing
+ * looks like a broken button.
  */
 export async function downloadChartPNG(
   svg: SVGSVGElement,
