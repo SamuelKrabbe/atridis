@@ -1,4 +1,5 @@
 """CP-SAT formulation of the class assignment problem (R1-R10)."""
+import threading
 import time
 from collections import defaultdict
 from typing import Any, cast
@@ -10,6 +11,7 @@ from ortools.sat.python.cp_model import (
     UNKNOWN,
     CpModel,
     CpSolver,
+    CpSolverSolutionCallback,
     CpSolverStatus,
     IntVar,
     LinearExpr,
@@ -17,6 +19,7 @@ from ortools.sat.python.cp_model import (
 
 from src.data import Data
 from src.data.constants import Constants
+from src.model.control import NullControl, SolveControl, StagePlan
 from src.utils.exceptions import (
     DataValidationError,
     ModelInfeasibleError,
@@ -25,6 +28,19 @@ from src.utils.exceptions import (
 )
 from src.utils.logger import ExecutionLogger
 from src.utils.problems import Code, ErrorTarget, Problem, Sheet
+
+
+class _IncumbentCounter(CpSolverSolutionCallback):
+    """Counts a stage's solutions, reporting each one to the control."""
+
+    def __init__(self, control: SolveControl) -> None:
+        super().__init__()
+        self.count: int = 0
+        self._control: SolveControl = control
+
+    def on_solution_callback(self) -> None:
+        self.count += 1
+        self._control.solution_found(self.count)
 
 
 class TCCModel:
@@ -57,6 +73,8 @@ class TCCModel:
     EXCLUDED_PROF_TYPES: list[str] = ["SUBST", "VOLUNT", "EXTERNO"]
     # CP-SAT is integer-only; W_p is a ratio, scaled to keep 2 decimals
     SCALE: int = 100
+    # Short enough that a click lands as one, cheap enough to keep up all run
+    CONTROL_POLL_SECONDS: float = 0.25
 
     def __init__(self, data: Data, logger: ExecutionLogger) -> None:
         self.data: Data = data
@@ -96,9 +114,66 @@ class TCCModel:
         self._build_variables()
         self._build_constraints()
 
+    def _run_stage(
+        self, control: SolveControl
+    ) -> tuple[CpSolverStatus | None, int, str | None]:
+        """Solves the current objective while watching for a command.
+
+        The solve runs in its own thread so the caller can stop it. CP-SAT only
+        calls back on an improved solution, so a stage that finds nothing would
+        otherwise ignore an abort for as long as it runs. stop_search() is
+        re-issued every poll because it is a no-op until CpSolver.solve() has
+        built the wrapper it talks to, and a command landing in that gap would
+        be lost.
+
+        A command already pending when the stage starts is honoured without
+        searching at all: between two stages there is no watchdog running, and
+        a click landing there would otherwise be dropped.
+
+        Args:
+            control: Where progress goes and commands come from.
+
+        Returns:
+            The CP-SAT status, how many solutions the stage found, and the
+            command that cut it short, if any. The status is None when a
+            pending command stopped the stage from running.
+        """
+        pending: str | None = control.command()
+        if pending is not None:
+            return None, 0, pending
+
+        counter: _IncumbentCounter = _IncumbentCounter(control)
+        outcome: dict[str, CpSolverStatus] = {}
+        failure: list[BaseException] = []
+
+        def run() -> None:
+            try:
+                outcome["status"] = self.solver.solve(self.model, counter)
+            except BaseException as exc:
+                failure.append(exc)
+
+        worker: threading.Thread = threading.Thread(target=run, daemon=True)
+        worker.start()
+
+        command: str | None = None
+        while worker.is_alive():
+            worker.join(self.CONTROL_POLL_SECONDS)
+            if command is None:
+                command = control.command()
+            if command is not None:
+                self.solver.stop_search()
+            else:
+                control.heartbeat(time.perf_counter() - self.start_time)
+
+        if failure:
+            raise failure[0]
+
+        return outcome["status"], counter.count, command
+
     def solve(
         self, solver_max_time: float, solver_debug_mode: bool,
-        loosen_obj1: float, loosen_obj2: float, loosen_obj3: int
+        loosen_obj1: float, loosen_obj2: float, loosen_obj3: int,
+        control: SolveControl | None = None
     ) -> None:
         """Runs the 4 objectives in priority order, each on a time slice.
 
@@ -115,6 +190,8 @@ class TCCModel:
             loosen_obj2: The same for objective 2, which also maximizes.
             loosen_obj3: Absolute slack on objective 3, in disciplines, since
                 it minimizes.
+            control: Progress sink and command source. Defaults to a control
+                that discards everything, which is what the CLI uses.
 
         Raises:
             ModelInfeasibleError: A stage proved the model infeasible. Carries
@@ -124,8 +201,10 @@ class TCCModel:
         """
         model: CpModel = self.model
         solver: CpSolver = self.solver
+        control = control or NullControl()
 
         self.start_time = time.perf_counter()
+        aborted: bool = False
         self.solver_total_time = 0.0
         self.solved_successfully = False
         self.final_status = "Model has not been solved yet."
@@ -168,6 +247,14 @@ class TCCModel:
             },
         ]
 
+        control.run_started(
+            solver_max_time,
+            [
+                StagePlan(key=objective["key"], label=objective["label"])
+                for objective in objectives
+            ],
+        )
+
         for stage_index, objective in enumerate(objectives):
             expression: LinearExpr = objective["expr"]()
             if objective["sense"] == "max":
@@ -193,8 +280,47 @@ class TCCModel:
                 f"({stage_time:.2f}s allocated)"
             )
 
+            control.stage_started(stage_index, objective["key"])
+
             stage_start_time: float = time.perf_counter()
-            status: CpSolverStatus = solver.solve(model)
+            status: CpSolverStatus | None
+            solutions: int
+            command: str | None
+            status, solutions, command = self._run_stage(control)
+
+            if status is None:
+                if stage_index == 0:
+                    # Nothing is solved yet, so there is no solution to keep
+                    msg = (
+                        f"Run {'aborted' if command == 'ABORT' else 'skipped'} before "
+                        f"any solution was found."
+                    )
+                    self.logger.log(msg, level="ERROR")
+                    if command == "ABORT":
+                        raise ModelStateError(msg)
+                    raise SolverTimeLimitError(msg)
+
+                self.stage_statuses[objective["key"]] = "SKIPPED"
+                self.metrics[f"status_obj_{objective['key']}"] = "SKIPPED"
+                control.stage_finished(
+                    objective["key"], "SKIPPED", time.perf_counter() - self.start_time
+                )
+
+                if command == "SKIP":
+                    self.logger.log(
+                        f"Stage {objective['key']} skipped before it started.",
+                        level="WARN",
+                    )
+                    continue
+
+                for later in objectives[stage_index + 1:]:
+                    self.stage_statuses[later["key"]] = "SKIPPED"
+                    self.metrics[f"status_obj_{later['key']}"] = "SKIPPED"
+                self.logger.log(
+                    f"Run aborted before stage {objective['key']} started.", level="WARN"
+                )
+                aborted = True
+                break
 
             self.metrics[f"time_obj_{objective['key']}"] = round(
                 time.perf_counter() - stage_start_time, 2
@@ -203,8 +329,27 @@ class TCCModel:
             stage_status: str = solver.status_name(status)
             self.stage_statuses[objective["key"]] = stage_status
             self.metrics[f"status_obj_{objective['key']}"] = stage_status
+            control.stage_finished(
+                objective["key"], stage_status, time.perf_counter() - self.start_time
+            )
 
             if status not in (OPTIMAL, FEASIBLE):
+                # A stopped search reports UNKNOWN, which is not the timeout the
+                # branch below would otherwise call it
+                if command == "ABORT":
+                    msg = (
+                        f"Run aborted during stage {objective['key']} before any "
+                        f"solution was found."
+                    )
+                    self.logger.log(msg, level="ERROR")
+                    raise ModelStateError(msg)
+                if command == "SKIP":
+                    msg = (
+                        f"Stage {objective['key']} was skipped before any solution "
+                        f"was found."
+                    )
+                    self.logger.log(msg, level="ERROR")
+                    raise SolverTimeLimitError(msg)
                 if status == INFEASIBLE:
                     violations: list[Problem] = self._diagnose_infeasibility()
                     msg = f"Stage {objective['key']} failed: Model is INFEASIBLE."
@@ -238,6 +383,18 @@ class TCCModel:
                 f"Stage {objective['key']} optimized successfully. Value recorded: {result:.2f}"
             )
 
+            if command == "ABORT":
+                for later in objectives[stage_index + 1:]:
+                    self.stage_statuses[later["key"]] = "SKIPPED"
+                    self.metrics[f"status_obj_{later['key']}"] = "SKIPPED"
+                self.logger.log(
+                    f"Run aborted after stage {objective['key']}: "
+                    f"{len(objectives) - stage_index - 1} objective(s) skipped.",
+                    level="WARN",
+                )
+                aborted = True
+                break
+
             if objective["loosen"]:
                 objective["loosen"](expression, best_value)
 
@@ -255,9 +412,11 @@ class TCCModel:
             )
 
         # One FEASIBLE stage means part of the lexicographic order was decided
-        # under a time limit, so the whole run is only FEASIBLE
+        # under a time limit, so the whole run is only FEASIBLE. An aborted run
+        # holds a real solution; it is the order that is incomplete
         self.final_status = (
-            solver.status_name(OPTIMAL)
+            "ABORTED" if aborted
+            else solver.status_name(OPTIMAL)
             if all(s == solver.status_name(OPTIMAL) for s in self.stage_statuses.values())
             else solver.status_name(FEASIBLE)
         )
@@ -273,9 +432,9 @@ class TCCModel:
             key = objective["key"]
             self.logger.log(
                 f"Objective {key} ({objective['label']}): "
-                f"status={self.stage_statuses[key]}, "
-                f"stage best={self.metrics[f'stage_result_obj_{key}']}, "
-                f"final={self.metrics[f'result_obj_{key}']}"
+                f"status={self.stage_statuses.get(key, 'SKIPPED')}, "
+                f"stage best={self.metrics.get(f'stage_result_obj_{key}', 'n/a')}, "
+                f"final={self.metrics.get(f'result_obj_{key}', 'n/a')}"
             )
         self.logger.log(f"Solver total time    : {self.solver_total_time:.2f}s")
         self.logger.log(f"Total execution time : {total_duration:.2f}s")

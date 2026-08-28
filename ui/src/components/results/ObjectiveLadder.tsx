@@ -1,8 +1,9 @@
 import { Box, HStack, VStack, Text, Table, Icon } from '@chakra-ui/react';
-import { CircleCheck, CircleDashed } from 'lucide-react';
+import { CircleCheck, CircleDashed, CircleSlash } from 'lucide-react';
 import type { JSX } from 'react';
 import type { Content } from '@/types/solver';
 import { parseCSV, toCSVString } from '@/utils/solverResult';
+import { objectiveColor } from '@/utils/progressBar';
 
 type Sense = 'max' | 'min';
 
@@ -103,14 +104,23 @@ function buildStages(
 
 function StatusMark({ status }: { status: string | null }): JSX.Element {
   const optimal = status === 'OPTIMAL';
+  // A skipped objective was never optimized, so it must not read like one that
+  // ran and settled for a feasible answer
+  const skipped = status === 'SKIPPED';
+  const icon = optimal ? CircleCheck : skipped ? CircleSlash : CircleDashed;
+
   return (
     <HStack gap={1.5} title={status ?? 'not reported'}>
       <Icon
-        as={optimal ? CircleCheck : CircleDashed}
+        as={icon}
         boxSize={4}
-        color={optimal ? 'green.500' : 'blue.500'}
+        color={optimal ? 'green.500' : skipped ? 'fg.subtle' : 'blue.500'}
       />
-      <Text fontSize="sm" color="fg.muted" textTransform="lowercase">
+      <Text
+        fontSize="sm"
+        color={skipped ? 'fg.subtle' : 'fg.muted'}
+        textTransform="lowercase"
+      >
         {status ? status.toLowerCase() : 'unknown'}
       </Text>
     </HStack>
@@ -141,7 +151,7 @@ function DeviationCell({ stage }: { stage: Stage }): JSX.Element {
         <Text fontSize="md" fontFamily="mono" fontWeight="600" color="green.600">
           {fmt(-deviation)} better
         </Text>
-        <Text fontSize="xs" color="fg.muted">found after this stage ended</Text>
+        <Text fontSize="xs" color="fg.muted">found after this objective ended</Text>
       </VStack>
     );
   }
@@ -154,7 +164,7 @@ function DeviationCell({ stage }: { stage: Stage }): JSX.Element {
   const share = allowance !== null && allowance > 0 ? Math.min(1, deviation / allowance) : null;
 
   const detail = allowance === null
-    ? 'given up to later stages'
+    ? 'given up to later objectives'
     : budgetIsPercent
       ? `${fmt(deviation)} (${pct(deviationPercent)}) of ${fmt(allowance)} (${pct(allowancePercent)}) allowed`
       : `${fmt(deviation)} of ${fmt(allowance)} allowed`;
@@ -193,7 +203,7 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
     <Box borderWidth="1px" borderColor="border" borderRadius="md" bg="bg.subtle" overflow="hidden">
       <HStack justify="space-between" px={4} py={2.5} borderBottomWidth="1px" borderColor="border">
         <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wider" color="fg.muted">
-          Lexicographic stages
+          Lexicographic Objectives
         </Text>
         <Text fontSize="sm" color="fg.muted">
           {proved} of {stages.length} proved optimal
@@ -205,7 +215,7 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
           <Table.Header>
             <Table.Row bg="transparent">
               <Table.ColumnHeader fontSize="xs" textTransform="uppercase" letterSpacing="wider" color="fg.muted">
-                Stage
+                Objective
               </Table.ColumnHeader>
               <Table.ColumnHeader w="130px" fontSize="xs" textTransform="uppercase" letterSpacing="wider" color="fg.muted">
                 Status
@@ -222,18 +232,19 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
             </Table.Row>
           </Table.Header>
           <Table.Body>
-            {stages.map(stage => (
+            {stages.map((stage, index) => (
               <Table.Row key={stage.key} bg="transparent">
                 <Table.Cell>
                   <HStack gap={2.5}>
+                    {/* Same colour the objective's band had on the progress bar */}
                     <Text
                       fontFamily="mono"
                       fontSize="sm"
                       color="fg.muted"
                       w="18px"
                       textAlign="center"
-                      borderLeftWidth="2px"
-                      borderColor="blue.400"
+                      borderLeftWidth="3px"
+                      borderColor={objectiveColor(index)}
                       pl={2}
                     >
                       {stage.key}

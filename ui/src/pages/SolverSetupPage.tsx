@@ -7,7 +7,7 @@ import {
 } from 'react';
 import {
   Box, VStack, HStack, Heading, Text, Button,
-  Spinner, Separator, NumberInput, Icon,
+  Separator, NumberInput, Icon,
 } from '@chakra-ui/react';
 import { Play } from 'lucide-react';
 import { useData } from '@/hooks/useData';
@@ -15,6 +15,7 @@ import { usePersistentState } from '@/hooks/usePersistentState';
 import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
 import { ResultPanel } from '@/components/results/ResultPanel';
+import { SolveProgressBar } from '@/components/SolveProgress';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { toaster } from '@/components/ui/toaster-instance';
 import {
@@ -32,6 +33,7 @@ import {
 import type {
   ApiProblem,
   SolverResponse,
+  SolveProgress,
   SolveSubmitResponse,
   SolveJobStatusResponse
 } from '@/types/solver';
@@ -63,6 +65,11 @@ function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
       {children}
     </Text>
   );
+}
+
+/** Smooth unless the reader asked the system for less motion. */
+function scrollBehavior(): ScrollBehavior {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 }
 
 function Panel({ children }: { children: ReactNode }): JSX.Element {
@@ -143,7 +150,18 @@ export function SolverSetupPage({
   } = useData();
 
   const [activeJobId, setActiveJobId] = usePersistentState<string | null>('solver_job_id', null);
-  const [jobStatus, setJobStatus] = useState<string>('PENDING');
+  const [progress, setProgress] = useState<SolveProgress | null>(null);
+
+  // The objective a command was issued against, so a skip stops reading as
+  // pending the moment the solver has moved on. An abort holds until the job
+  // ends, since nothing after it changes
+  const [issued, setIssued] = useState<{ command: 'skip' | 'abort'; stageKey: string } | null>(
+    null
+  );
+  const pendingCommand: 'skip' | 'abort' | null =
+    issued && (issued.command === 'abort' || issued.stageKey === progress?.stage_key)
+      ? issued.command
+      : null;
 
   // A job id left in storage means a solve is still running: come back up loading, not idle
   const [loading, setLoading] = useState<boolean>(() => {
@@ -217,7 +235,7 @@ export function SolverSetupPage({
     }
 
     setTimeout(() => {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      bottomRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     }, 80);
   };
 
@@ -226,7 +244,7 @@ export function SolverSetupPage({
       if (document.visibilityState === 'visible' && pendingScrollRef.current) {
         pendingScrollRef.current = false;
         setTimeout(() => {
-          bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          bottomRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
         }, 100);
       }
     };
@@ -257,11 +275,13 @@ export function SolverSetupPage({
         const data: SolveJobStatusResponse = await res.json();
         if (!isSubscribed) return;
 
-        setJobStatus(data.status);
+        setProgress(data.progress ?? null);
 
         if (data.status === 'COMPLETED' && data.data) {
           setResult(data.data);
           setActiveJobId(null);
+          setProgress(null);
+          setIssued(null);
           setLoading(false);
         } else if (data.status === 'FAILED') {
           // The infeasibility core names the clashing bounds, each on a professor's row
@@ -273,25 +293,44 @@ export function SolverSetupPage({
             || 'The solver stopped without producing a solution and reported no reason.'
           );
           setActiveJobId(null);
+          setProgress(null);
+          setIssued(null);
           setLoading(false);
         }
       } catch (e: unknown) {
         if (!isSubscribed) return;
         setError(describeException(e));
         setActiveJobId(null);
+        setProgress(null);
+        setIssued(null);
         setLoading(false);
       }
     };
 
     pollJobStatus();
 
-    const interval = setInterval(pollJobStatus, 3000);
+    // One second, not three: the bar interpolates between polls, but an
+    // objective boundary landing mid-interval must not sit stale on screen
+    const interval = setInterval(pollJobStatus, 1000);
 
     return () => {
       isSubscribed = false;
       clearInterval(interval);
     };
   }, [activeJobId, setActiveJobId, setError, setResult, setValidationErrors]);
+
+  // The bar sits at the foot of a form taller than the viewport, so a run would
+  // start off screen. Two traps: a sticky element counts as in view and never
+  // scrolls itself, hence the anchor below it; and a queued bar is one line that
+  // grows by its own height, so the scroll waits for the first progress
+  const barIsLive: boolean = loading && progress !== null;
+  useEffect(() => {
+    if (!barIsLive) return;
+    const id = setTimeout(() => {
+      bottomRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+    }, 80);
+    return () => clearTimeout(id);
+  }, [barIsLive]);
 
   useEffect(() => {
     if (result && !scrolledToResult) {
@@ -306,6 +345,30 @@ export function SolverSetupPage({
       scrollToBottom();
     }
   }, [error, validationErrors, notifiedFail, setNotifiedFail]);
+
+  const sendCommand = async (command: 'skip' | 'abort'): Promise<void> => {
+    if (!activeJobId) return;
+    setIssued({ command, stageKey: progress?.stage_key ?? '' });
+    try {
+      const res: Response = await fetch(`${SOLVER_ENDPOINT}/${activeJobId}/${command}`, {
+        method: 'POST',
+      });
+      // 409 means the run finished on its own between the click and the request
+      if (!res.ok && res.status !== 409) {
+        const failure: ApiFailure = await readApiError(res);
+        throw new Error(failureText(failure));
+      }
+    } catch (e: unknown) {
+      toaster.create({
+        title: command === 'skip' ? 'Could not skip' : 'Could not abort',
+        description: describeException(e),
+        type: 'error',
+        duration: 5000,
+        closable: true,
+      });
+      setIssued(null);
+    }
+  };
 
   const handleRun = async (): Promise<void> => {
     setRunAttempted(true);
@@ -326,8 +389,8 @@ export function SolverSetupPage({
     setResult(null);
     setError(null);
     setValidationErrors(null);
-    setJobStatus('PENDING');
-    
+    setProgress(null);
+
     setScrolledToResult(false);
     setNotifiedFail(false);
 
@@ -465,26 +528,26 @@ export function SolverSetupPage({
 
       {showReadiness && <DataReadinessNotice issues={readinessIssues} action="solve" />}
 
-      <Button
-        size="lg"
-        width="100%"
-        mb={5}
-        colorPalette="green"
-        onClick={handleRun}
-        disabled={loading}
-        title={dataIncomplete ? 'Input data is missing — see the list above.' : undefined}
-      >
-        {loading ? (
-          <>
-            <Spinner size="sm" /> 
-            {jobStatus === 'RUNNING' 
-              ? 'Running…' 
-              : 'Queued in Background…'}
-          </>
-        ) : (
-          <><Icon as={Play} boxSize={4} /> Run Solver</>
-        )}
-      </Button>
+      {loading ? (
+        <SolveProgressBar
+          progress={progress}
+          onSkip={() => void sendCommand('skip')}
+          onAbort={() => void sendCommand('abort')}
+          pendingCommand={pendingCommand}
+        />
+      ) : (
+        <Button
+          size="lg"
+          width="100%"
+          mb={5}
+          colorPalette="green"
+          className="solve-run-button"
+          onClick={handleRun}
+          title={dataIncomplete ? 'Input data is missing — see the list above.' : undefined}
+        >
+          <Icon as={Play} boxSize={4} /> Run Solver
+        </Button>
+      )}
 
       <div ref={bottomRef} style={{ paddingBottom: '1px' }} />
 
