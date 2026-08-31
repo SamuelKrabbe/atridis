@@ -7,8 +7,8 @@ import { objectiveColor } from '@/utils/progressBar';
 
 type Sense = 'max' | 'min';
 
-// `budget` names the metric carrying the relaxation factor: 'percent' is a share of the stage
-// best value, 'absolute' is raw objective units. Objective 4 is never relaxed — nothing follows
+// `budget` names the metric carrying the relaxation factor: 'percent' is a share of the
+// stage value, 'absolute' is raw objective units. Objective 4 is never relaxed — nothing follows
 const OBJECTIVES: {
   key: string;
   label: string;
@@ -35,22 +35,31 @@ interface Stage {
   label: string;
   sense: Sense;
   status: string | null;
-  best: number | null;
+  stageValue: number | null;
   final: number | null;
-  bestText: string;
+  stageValueText: string;
   finalText: string;
   /**
-   * Signed distance from the stage best value, in "worse" terms. Negative is possible: a stage
+   * Signed distance from the stage value, in "worse" terms. Negative is possible: a stage
    * that timed out before proving optimality can be beaten by a later one.
    */
   deviation: number | null;
-  /** Drift as a share of the stage best value, in percent. */
+  /** Drift as a share of the stage value, in percent. */
   deviationPercent: number | null;
   /** How far the relaxation factor let this stage deviate, in the objective's own units. */
   allowance: number | null;
-  /** The same allowance as a share of the stage best value, in percent. */
+  /** The same allowance as a share of the stage value, in percent. */
   allowancePercent: number | null;
   budgetIsPercent: boolean;
+  /** Best bound CP-SAT proved for this objective, in the objective's own units. */
+  bound: number | null;
+  /** Distance from that bound the stage never closed, in the objective's own units. */
+  absGap: number | null;
+  /**
+   * The same distance as a share of the stage value, which is the MIP relative gap.
+   * Every percentage here shares that denominator, so the gap and the deviation add up.
+   */
+  relGap: number | null;
 }
 
 function num(raw: string | undefined): number | null {
@@ -69,14 +78,14 @@ function buildStages(
   statuses: Record<string, string>,
 ): Stage[] {
   return OBJECTIVES.map(({ key, label, sense, budget }) => {
-    const best = num(metrics[`Best value obj ${key} (${label})`]);
+    const stageValue = num(metrics[`Stage value obj ${key} (${label})`]);
     const final = num(metrics[`Final value obj ${key} (${label})`]);
-    const scale = best === null || best === 0 ? null : Math.abs(best);
+    const scale = stageValue === null || stageValue === 0 ? null : Math.abs(stageValue);
 
     const deviation =
-      best === null || final === null
+      stageValue === null || final === null
         ? null
-        : sense === 'max' ? best - final : final - best;
+        : sense === 'max' ? stageValue - final : final - stageValue;
 
     const factor = budget === null ? null : num(metrics[budget.metric]);
     const allowance =
@@ -84,44 +93,76 @@ function buildStages(
         ? null
         : budget?.unit === 'percent' ? scale * (factor / 100) : factor;
 
+    const bound = num(metrics[`Bound obj ${key} (${label})`]);
+    const absGap = num(metrics[`Absolute gap obj ${key} (${label})`]);
+    const relGap = num(metrics[`Relative gap obj ${key} (${label}) [% of stage value]`]);
+
     return {
       key,
       label,
       sense,
       status: statuses[key] ?? null,
-      best,
+      stageValue,
       final,
-      bestText: fmt(best),
+      stageValueText: fmt(stageValue),
       finalText: fmt(final),
       deviation,
       deviationPercent: deviation === null || scale === null ? null : (deviation / scale) * 100,
       allowance,
       allowancePercent: allowance === null || scale === null ? null : (allowance / scale) * 100,
       budgetIsPercent: budget?.unit === 'percent',
+      bound,
+      absGap,
+      relGap,
     };
   });
 }
 
-function StatusMark({ status }: { status: string | null }): JSX.Element {
+/** Names every unit between the bound and the final value, in the objective's own units. */
+function boundTitle(stage: Stage): string {
+  const { status, bound, absGap, deviation } = stage;
+  const head = status ? status.toLowerCase() : 'not reported';
+  if (bound === null || absGap === null) return head;
+
+  const parts = [`bound ${fmt(bound)}`];
+  if (absGap > 0) parts.push(`${fmt(absGap)} never proved`);
+  if (deviation !== null && deviation > 0) {
+    parts.push(`${fmt(deviation)} relaxed`);
+  } else if (deviation !== null && deviation < 0) {
+    parts.push(`${fmt(-deviation)} regained after this objective ended`);
+  }
+  return `${head} — ${parts.join(', ')}`;
+}
+
+function StatusMark({ stage }: { stage: Stage }): JSX.Element {
+  const { status, relGap } = stage;
   const optimal = status === 'OPTIMAL';
   // A skipped objective was never optimized: not the same as settling for feasible
   const skipped = status === 'SKIPPED';
   const icon = optimal ? CircleCheck : skipped ? CircleSlash : CircleDashed;
+  // Only an unproven stage has a gap to name: OPTIMAL closed it, SKIPPED never opened one
+  const margin = optimal || skipped ? null : relGap;
 
   return (
-    <HStack gap={1.5} title={status ?? 'not reported'}>
+    <HStack gap={1.5} align="start" title={boundTitle(stage)}>
       <Icon
         as={icon}
         boxSize={4}
+        mt={0.5}
         color={optimal ? 'green.500' : skipped ? 'fg.subtle' : 'blue.500'}
       />
-      <Text
-        fontSize="sm"
-        color={skipped ? 'fg.subtle' : 'fg.muted'}
-        textTransform="lowercase"
-      >
-        {status ? status.toLowerCase() : 'unknown'}
-      </Text>
+      <VStack align="start" gap={0}>
+        <Text
+          fontSize="sm"
+          color={skipped ? 'fg.subtle' : 'fg.muted'}
+          textTransform="lowercase"
+        >
+          {status ? status.toLowerCase() : 'unknown'}
+        </Text>
+        {margin !== null && (
+          <Text fontSize="xs" color="fg.subtle">{pct(margin)} gap</Text>
+        )}
+      </VStack>
     </HStack>
   );
 }
@@ -194,7 +235,7 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
   rows.forEach(row => { metrics[row['Metric']] = row['Value']; });
 
   const stages = buildStages(metrics, statuses);
-  if (stages.every(s => s.best === null && s.final === null && s.status === null)) return null;
+  if (stages.every(s => s.stageValue === null && s.final === null && s.status === null)) return null;
 
   const proved = stages.filter(s => s.status === 'OPTIMAL').length;
 
@@ -210,17 +251,17 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
       </HStack>
 
       <Box overflowX="auto">
-        <Table.Root size="md" variant="line" minW="780px">
+        <Table.Root size="md" variant="line" minW="800px">
           <Table.Header>
             <Table.Row bg="transparent">
               <Table.ColumnHeader fontSize="xs" textTransform="uppercase" letterSpacing="wider" color="fg.muted">
                 Objective
               </Table.ColumnHeader>
-              <Table.ColumnHeader w="130px" fontSize="xs" textTransform="uppercase" letterSpacing="wider" color="fg.muted">
+              <Table.ColumnHeader w="150px" fontSize="xs" textTransform="uppercase" letterSpacing="wider" color="fg.muted">
                 Status
               </Table.ColumnHeader>
               <Table.ColumnHeader w="150px" fontSize="xs" textTransform="uppercase" letterSpacing="wider" color="fg.muted" textAlign="end">
-                Best value
+                Stage value
               </Table.ColumnHeader>
               <Table.ColumnHeader w="120px" fontSize="xs" textTransform="uppercase" letterSpacing="wider" color="fg.muted" textAlign="end">
                 Final value
@@ -256,9 +297,9 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
                     </VStack>
                   </HStack>
                 </Table.Cell>
-                <Table.Cell><StatusMark status={stage.status} /></Table.Cell>
+                <Table.Cell><StatusMark stage={stage} /></Table.Cell>
                 <Table.Cell textAlign="end" fontFamily="mono" fontSize="md" color="fg.muted">
-                  {stage.bestText}
+                  {stage.stageValueText}
                 </Table.Cell>
                 <Table.Cell textAlign="end" fontFamily="mono" fontSize="md" fontWeight="600">
                   {stage.finalText}
@@ -269,6 +310,17 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
           </Table.Body>
         </Table.Root>
       </Box>
+
+      <Text
+        fontSize="xs"
+        color="fg.subtle"
+        px={4}
+        py={2.5}
+        borderTopWidth="1px"
+        borderColor="border"
+      >
+        Percentages are shares of each objective&rsquo;s stage value.
+      </Text>
     </Box>
   );
 }

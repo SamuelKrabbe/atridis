@@ -46,12 +46,12 @@ class SolverDefaults:
     max_DELTA: float = 4.0
     max_DR: int = 2
     max_PDS: int = 2
-    # Seconds per stage. The balance objectives are cheap searches, so they get
-    # a tenth each of what the global ones take
-    max_time_obj1: float = 28.0
-    max_time_obj2: float = 7.0
-    max_time_obj3: float = 28.0
-    max_time_obj4: float = 7.0
+    # Only the ratio matters: each stage takes its share of the time still
+    # left, and the balance objectives, cheap to prove, donate theirs forward
+    max_time_obj1: float = 50.0
+    max_time_obj2: float = 10.0
+    max_time_obj3: float = 50.0
+    max_time_obj4: float = 10.0
     solver_debug_mode: bool = False
     relax_obj1: float = 0.99
     # Objective 2 maximizes W_min: a fraction like objective 1's, not a
@@ -84,7 +84,7 @@ def build_solve_settings(
         max_time_obj3: The same for objective 3.
         max_time_obj4: The same for objective 4.
         solver_debug_mode: Enables CP-SAT's own search log.
-        relax_obj1: Fraction of objective 1's best value later stages must
+        relax_obj1: Fraction of objective 1's stage value later stages must
             still reach.
         relax_obj2: The same for objective 2.
         relax_obj3: Absolute slack on objective 3, in disciplines.

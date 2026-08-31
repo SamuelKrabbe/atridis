@@ -1,4 +1,5 @@
 """CP-SAT formulation of the class assignment problem (R1-R10)."""
+import math
 import threading
 import time
 from collections import defaultdict
@@ -83,7 +84,7 @@ class TCCModel:
       3. min sum(N_p)  global fragmentation
       4. min N_max     fragmentation balance
 
-    Each stage fixes its own best value as a constraint on the stages after
+    Each stage fixes its own stage value as a constraint on the stages after
     it, relaxed by its relaxation factor, so a lower-priority objective cannot
     undo a higher-priority one.
 
@@ -328,7 +329,7 @@ class TCCModel:
     def solve(self, settings: SolveSettings, control: SolveControl | None = None) -> None:
         """Runs the 4 objectives in priority order, each on its own budget.
 
-        Each stage's best value becomes a constraint on the stages after it,
+        Each stage's value becomes a constraint on the stages after it,
         relaxed by its relaxation factor: a strict lock often leaves the
         lower-priority objectives no room at all, so the caller trades a little
         satisfaction for balance.
@@ -456,15 +457,27 @@ class TCCModel:
             if status not in (OPTIMAL, FEASIBLE):
                 self._raise_for_stage_status(stage, status, command, stage_time)
 
-            best_value: int = solver.value(expression)
-            result: float = best_value / stage.scale
+            stage_value: int = solver.value(expression)
+            result: float = stage_value / stage.scale
 
             self.metrics[f"stage_result_obj_{stage.key}"] = self._format_objective(
                 stage.key, result
             )
 
+            bound: float = solver.best_objective_bound
+            proven: bool = math.isfinite(bound)
+            abs_gap: float | None = (
+                round(abs(stage_value - bound) / stage.scale, 2) if proven else None
+            )
+            self.metrics[f"bound_obj_{stage.key}"] = (
+                round(bound / stage.scale, 2) if proven else None
+            )
+            self.metrics[f"abs_gap_obj_{stage.key}"] = abs_gap
+            self.metrics[f"gap_obj_{stage.key}"] = self._relative_gap(abs_gap, result)
+
             self.logger.log(
-                f"Stage {stage.key} optimized successfully. Value recorded: {result:.2f}"
+                f"Stage {stage.key} optimized successfully. Value recorded: {result:.2f} "
+                f"({'no bound proven' if abs_gap is None else f'{abs_gap:.2f} from the bound'})"
             )
 
             if command == "ABORT":
@@ -478,7 +491,7 @@ class TCCModel:
                 break
 
             if stage.bound is not None:
-                stage.bound(expression, best_value)
+                stage.bound(expression, stage_value)
 
             self._add_current_solution_as_hint()
 
@@ -514,8 +527,11 @@ class TCCModel:
             self.logger.log(
                 f"Objective {stage.key} ({stage.label}): "
                 f"status={self.stage_statuses.get(stage.key, 'SKIPPED')}, "
-                f"stage best={self.metrics.get(f'stage_result_obj_{stage.key}', 'n/a')}, "
-                f"final={self.metrics.get(f'result_obj_{stage.key}', 'n/a')}"
+                f"stage value={self.metrics.get(f'stage_result_obj_{stage.key}', 'n/a')}, "
+                f"bound={self.metrics.get(f'bound_obj_{stage.key}', 'n/a')}, "
+                f"final={self.metrics.get(f'result_obj_{stage.key}', 'n/a')}, "
+                f"gap={self.metrics.get(f'abs_gap_obj_{stage.key}', 'n/a')} "
+                f"({self.metrics.get(f'gap_obj_{stage.key}', 'n/a')}%)"
             )
         self.logger.log(f"Solver total time    : {self.solver_total_time:.2f}s")
         self.logger.log(f"Total execution time : {total_duration:.2f}s")
@@ -533,6 +549,29 @@ class TCCModel:
             rounded to 2 decimals otherwise.
         """
         return int(value) if key in ("3", "4") else round(value, 2)
+
+    @staticmethod
+    def _relative_gap(abs_gap: float | None, stage_value: float) -> float | None:
+        """Reads the absolute gap as a share of the value the stage reached.
+
+        The stage value, not the final one: this is the MIP relative gap, and
+        it answers for the stage that ran, not for what later stages did to
+        the objective afterwards.
+
+        Args:
+            abs_gap: Distance from the bound, in the objective's own units, or
+                None where the stage proved no bound.
+            stage_value: The value that stage reached.
+
+        Returns:
+            The gap as a percentage, or None where no bound was proven.
+        """
+        if abs_gap is None:
+            return None
+        if stage_value == 0.0:
+            # Nothing to divide by, and a zero objective makes any gap total
+            return 0.0 if abs_gap == 0.0 else 100.0
+        return round(abs(abs_gap) / abs(stage_value) * 100, 2)
 
     def _add_current_solution_as_hint(self) -> None:
         """Warm-starts the next stage with the current assignment.

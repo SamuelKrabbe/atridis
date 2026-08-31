@@ -218,11 +218,12 @@ export function SolverSetupPage({
 
   const [showLogs, setShowLogs] = usePersistentState<boolean>('solver_show_logs', false);
 
-  // A stage that ends early hands its leftover on, so these are budgets, not caps
-  const [obj1MaxTime, setObj1MaxTime] = usePersistentState<number>('solver_obj1_time', 28);
-  const [obj2MaxTime, setObj2MaxTime] = usePersistentState<number>('solver_obj2_time', 7);
-  const [obj3MaxTime, setObj3MaxTime] = usePersistentState<number>('solver_obj3_time', 28);
-  const [obj4MaxTime, setObj4MaxTime] = usePersistentState<number>('solver_obj4_time', 7);
+  // Budgets, not caps: a stage that ends early hands its leftover on, so only
+  // the ratio between these decides how the run is really spent
+  const [obj1MaxTime, setObj1MaxTime] = usePersistentState<number>('solver_obj1_time', 50);
+  const [obj2MaxTime, setObj2MaxTime] = usePersistentState<number>('solver_obj2_time', 10);
+  const [obj3MaxTime, setObj3MaxTime] = usePersistentState<number>('solver_obj3_time', 50);
+  const [obj4MaxTime, setObj4MaxTime] = usePersistentState<number>('solver_obj4_time', 10);
 
   const [obj1Relaxation, setObj1Relaxation] = usePersistentState<number>(
     'solver_obj1_relaxation',

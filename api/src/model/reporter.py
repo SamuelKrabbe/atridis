@@ -124,10 +124,25 @@ class SolutionReporter:
             names.append(f"Status obj {key} ({label})")
             values.append(metrics.get(f"status_obj_{key}"))
 
-        # The gap against the final value is what the relaxation factors bought
+        # What a stage reached before the later ones moved it is what the
+        # relaxation factors bought
         for key, label in labels.items():
-            names.append(f"Best value obj {key} ({label})")
+            names.append(f"Stage value obj {key} ({label})")
             values.append(metrics.get(f"stage_result_obj_{key}"))
+
+        for key, label in labels.items():
+            names.append(f"Bound obj {key} ({label})")
+            values.append(metrics.get(f"bound_obj_{key}"))
+
+        # FEASIBLE says optimality went unproven, never by how much. Both the
+        # gap and the deviation are shares of the stage value, so they add up
+        for key, label in labels.items():
+            names.append(f"Absolute gap obj {key} ({label})")
+            values.append(metrics.get(f"abs_gap_obj_{key}"))
+
+        for key, label in labels.items():
+            names.append(f"Relative gap obj {key} ({label}) [% of stage value]")
+            values.append(metrics.get(f"gap_obj_{key}"))
 
         for key, label in labels.items():
             names.append(f"Final value obj {key} ({label})")
