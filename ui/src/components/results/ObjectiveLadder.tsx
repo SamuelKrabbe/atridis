@@ -4,6 +4,7 @@ import type { JSX } from 'react';
 import type { Content } from '@/types/solver';
 import { parseCSV, toCSVString } from '@/utils/solverResult';
 import { objectiveColor } from '@/utils/progressBar';
+import { Tooltip } from '@/components/ui/tooltip';
 
 type Sense = 'max' | 'min';
 
@@ -115,20 +116,41 @@ function buildStages(
   });
 }
 
-/** The distance from the bound, split into what went unproved and what was relaxed. */
-function boundTitle(stage: Stage): string {
-  const { status, bound, absGap, deviation } = stage;
-  const head = status ? status.toLowerCase() : 'not reported';
-  if (bound === null || absGap === null) return head;
+function GapRow({ label, value }: { label: string; value: string }): JSX.Element {
+  return (
+    <>
+      <Text>{label}</Text>
+      <Text textAlign="end" fontFamily="mono">{value}</Text>
+    </>
+  );
+}
 
-  const parts = [`bound ${fmt(bound)}`];
-  if (absGap > 0) parts.push(`${fmt(absGap)} never proved`);
-  if (deviation !== null && deviation > 0) {
-    parts.push(`${fmt(deviation)} relaxed`);
-  } else if (deviation !== null && deviation < 0) {
-    parts.push(`${fmt(-deviation)} regained after this objective ended`);
+/** Shows the subtraction and the division behind the percentage on the status cell. */
+function GapExplainer({ stage }: { stage: Stage }): JSX.Element {
+  const { status, bound, absGap, relGap, stageValue } = stage;
+  const head = status ? status.toLowerCase() : 'not reported';
+
+  if (bound === null || absGap === null || stageValue === null) {
+    return <Text>{head}</Text>;
   }
-  return `${head} — ${parts.join(', ')}`;
+
+  return (
+    <VStack align="stretch" gap={2}>
+      <Text fontWeight="600">{head}</Text>
+
+      <Box display="grid" gridTemplateColumns="1fr auto" columnGap={4} rowGap={0.5}>
+        <GapRow label="bound" value={fmt(bound)} />
+        <GapRow label="stage value" value={fmt(stageValue)} />
+        <GapRow label="gap" value={fmt(absGap)} />
+      </Box>
+
+      {relGap !== null && (
+        <Text fontFamily="mono">
+          {fmt(absGap)} / {fmt(stageValue)} = {pct(relGap)}
+        </Text>
+      )}
+    </VStack>
+  );
 }
 
 function StatusMark({ stage }: { stage: Stage }): JSX.Element {
@@ -141,26 +163,35 @@ function StatusMark({ stage }: { stage: Stage }): JSX.Element {
   const margin = optimal || skipped ? null : relGap;
 
   return (
-    <HStack gap={1.5} align="start" title={boundTitle(stage)}>
-      <Icon
-        as={icon}
-        boxSize={4}
-        mt={0.5}
-        color={optimal ? 'green.500' : skipped ? 'fg.subtle' : 'blue.500'}
-      />
-      <VStack align="start" gap={0}>
-        <Text
-          fontSize="sm"
-          color={skipped ? 'fg.subtle' : 'fg.muted'}
-          textTransform="lowercase"
-        >
-          {status ? status.toLowerCase() : 'unknown'}
-        </Text>
-        {margin !== null && (
-          <Text fontSize="xs" color="fg.subtle">{pct(margin)} gap</Text>
-        )}
-      </VStack>
-    </HStack>
+    <Tooltip
+      showArrow
+      openDelay={200}
+      closeDelay={100}
+      positioning={{ placement: 'right' }}
+      contentProps={{ maxW: '260px', fontSize: 'xs', px: 3, py: 2.5 }}
+      content={<GapExplainer stage={stage} />}
+    >
+      <HStack gap={1.5} align="start" width="fit-content" cursor="help">
+        <Icon
+          as={icon}
+          boxSize={4}
+          mt={0.5}
+          color={optimal ? 'green.500' : skipped ? 'fg.subtle' : 'blue.500'}
+        />
+        <VStack align="start" gap={0}>
+          <Text
+            fontSize="sm"
+            color={skipped ? 'fg.subtle' : 'fg.muted'}
+            textTransform="lowercase"
+          >
+            {status ? status.toLowerCase() : 'unknown'}
+          </Text>
+          {margin !== null && (
+            <Text fontSize="xs" color="fg.muted">{pct(margin)} gap</Text>
+          )}
+        </VStack>
+      </HStack>
+    </Tooltip>
   );
 }
 
@@ -252,7 +283,7 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
           <Table.Header>
             <Table.Row bg="transparent">
               <Table.ColumnHeader fontSize="xs" textTransform="uppercase" letterSpacing="wider" color="fg.muted">
-                Objective
+                Stage
               </Table.ColumnHeader>
               <Table.ColumnHeader w="150px" fontSize="xs" textTransform="uppercase" letterSpacing="wider" color="fg.muted">
                 Status
@@ -277,7 +308,7 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
                     <Text
                       fontFamily="mono"
                       fontSize="sm"
-                      color="fg.muted"
+                      color="fg"
                       w="18px"
                       textAlign="center"
                       borderLeftWidth="3px"
@@ -288,7 +319,7 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
                     </Text>
                     <VStack align="start" gap={0}>
                       <Text fontSize="md" fontWeight="600">{stage.label}</Text>
-                      <Text fontSize="xs" fontFamily="mono" color="fg.subtle">
+                      <Text fontSize="xs" fontFamily="mono" color="fg.muted">
                         {stage.sense === 'max' ? 'maximize' : 'minimize'}
                       </Text>
                     </VStack>
@@ -310,7 +341,7 @@ export function ObjectiveLadder({ globalResults, statuses }: ObjectiveLadderProp
 
       <Text
         fontSize="xs"
-        color="fg.subtle"
+        color="fg.muted"
         px={4}
         py={2.5}
         borderTopWidth="1px"
