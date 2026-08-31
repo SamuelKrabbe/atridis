@@ -11,6 +11,7 @@ from src.solve_progress import (
     RedisSolveControl,
     clear_progress,
     control_key,
+    job_key,
     progress_key,
     read_progress,
     request_command,
@@ -23,7 +24,7 @@ PLAN: list[StagePlan] = [
 
 
 class StubRedis:
-    """The four calls this module makes, over a dict."""
+    """The five calls this module makes, over a dict."""
 
     def __init__(self) -> None:
         self.store: dict[str, str] = {}
@@ -41,6 +42,13 @@ class StubRedis:
 
     def delete(self, key: str) -> None:
         self.store.pop(key, None)
+
+    def expire(self, key: str, ttl: int) -> int:
+        """Renews a TTL, ignoring a key already gone, as Redis does."""
+        if key not in self.store:
+            return 0
+        self.ttls[key] = ttl
+        return 1
 
 
 def published(client: StubRedis, job_id: str = "job-1") -> dict[str, Any]:
@@ -117,6 +125,27 @@ def test_heartbeats_inside_the_same_second_are_not_republished() -> None:
 
     control.heartbeat(5.1)
     assert published(client)["elapsed"] == 5.1
+
+
+def test_a_publish_renews_the_job_records_ttl() -> None:
+    """A solve longer than the TTL would otherwise outlive its own record."""
+    client = StubRedis()
+    client.setex(job_key("job-1"), 3600, "{}")
+    client.ttls[job_key("job-1")] = 12
+    control = RedisSolveControl("job-1", client, ttl_seconds=3600)
+
+    control.run_started(40.0, PLAN)
+
+    assert client.ttls[job_key("job-1")] == 3600
+
+
+def test_a_publish_does_not_resurrect_a_job_record_that_expired() -> None:
+    client = StubRedis()
+    control = RedisSolveControl("job-1", client, ttl_seconds=3600)
+
+    control.run_started(40.0, PLAN)
+
+    assert job_key("job-1") not in client.store
 
 
 def test_a_skip_is_consumed_once_and_an_abort_sticks() -> None:

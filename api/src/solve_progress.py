@@ -10,6 +10,11 @@ from typing import Any
 from src.model.control import StagePlan
 
 
+def job_key(job_id: str) -> str:
+    """Returns the key a job's status and result are stored under."""
+    return f"job:{job_id}"
+
+
 def progress_key(job_id: str) -> str:
     """Returns the key a running solve publishes its progress under."""
     return f"job:{job_id}:progress"
@@ -114,3 +119,5 @@ class RedisSolveControl:
         self._client.setex(
             progress_key(self._job_id), self._ttl, json.dumps(self._record)
         )
+        # Written once at submit, so a run past the TTL would outlive it
+        self._client.expire(job_key(self._job_id), self._ttl)

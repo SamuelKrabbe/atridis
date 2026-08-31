@@ -25,6 +25,7 @@ from src.solve_progress import (
     RedisSolveControl,
     clear_progress,
     control_key,
+    job_key,
     read_progress,
     request_command,
 )
@@ -194,7 +195,7 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
         data: The validated instance to solve.
         settings: Budget and relaxation factor per stage, plus the debug flag.
     """
-    key = f"job:{job_id}"
+    key = job_key(job_id)
     redis_client.setex(
         key,
         JOB_TTL_SECONDS,
@@ -308,7 +309,7 @@ async def solve(
     )
 
     redis_client.setex(
-        f"job:{job_id}",
+        job_key(job_id),
         JOB_TTL_SECONDS,
         json.dumps({"status": "PENDING", "data": None, "error": None, "problems": []}),
     )
@@ -328,7 +329,7 @@ async def get_solve_status(job_id: str) -> dict[str, Any]:
     Raises:
         HTTPException: 404, the job is unknown or its hour-long TTL expired.
     """
-    raw_job = redis_client.get(f"job:{job_id}")
+    raw_job = redis_client.get(job_key(job_id))
     if not raw_job:
         raise HTTPException(status_code=404, detail="Job ID not found or expired.")
 
@@ -351,7 +352,7 @@ def queue_command(job_id: str, command: str) -> dict[str, str]:
         HTTPException: 404 when the job is unknown or expired, 409 when it has
             already finished.
     """
-    raw_job = redis_client.get(f"job:{job_id}")
+    raw_job = redis_client.get(job_key(job_id))
     if not raw_job:
         raise HTTPException(status_code=404, detail="Job ID not found or expired.")
 
