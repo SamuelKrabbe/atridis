@@ -46,8 +46,8 @@ class SolverDefaults:
     max_DELTA: float = 4.0
     max_DR: int = 2
     max_PDS: int = 2
-    # Only the ratio matters: each stage takes its share of the time still
-    # left, and the balance objectives, cheap to prove, donate theirs forward
+    # Only the ratio matters: each stage takes a share of the time left, and
+    # the balance objectives, proved in under a second, donate theirs forward
     max_time_obj1: float = 50.0
     max_time_obj2: float = 10.0
     max_time_obj3: float = 50.0

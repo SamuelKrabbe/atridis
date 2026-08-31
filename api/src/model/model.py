@@ -554,9 +554,7 @@ class TCCModel:
     def _relative_gap(abs_gap: float | None, stage_value: float) -> float | None:
         """Reads the absolute gap as a share of the value the stage reached.
 
-        The stage value, not the final one: this is the MIP relative gap, and
-        it answers for the stage that ran, not for what later stages did to
-        the objective afterwards.
+        The stage value, not the final one: this is the MIP relative gap.
 
         Args:
             abs_gap: Distance from the bound, in the objective's own units, or
@@ -569,7 +567,7 @@ class TCCModel:
         if abs_gap is None:
             return None
         if stage_value == 0.0:
-            # Nothing to divide by, and a zero objective makes any gap total
+            # A zero objective has no denominator, and any gap over it is total
             return 0.0 if abs_gap == 0.0 else 100.0
         return round(abs(abs_gap) / abs(stage_value) * 100, 2)
 

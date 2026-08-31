@@ -55,10 +55,7 @@ interface Stage {
   bound: number | null;
   /** Distance from that bound the stage never closed, in the objective's own units. */
   absGap: number | null;
-  /**
-   * The same distance as a share of the stage value, which is the MIP relative gap.
-   * Every percentage here shares that denominator, so the gap and the deviation add up.
-   */
+  /** The same distance as a share of the stage value: the MIP relative gap. */
   relGap: number | null;
 }
 
@@ -118,7 +115,7 @@ function buildStages(
   });
 }
 
-/** Names every unit between the bound and the final value, in the objective's own units. */
+/** The distance from the bound, split into what went unproved and what was relaxed. */
 function boundTitle(stage: Stage): string {
   const { status, bound, absGap, deviation } = stage;
   const head = status ? status.toLowerCase() : 'not reported';
@@ -140,7 +137,7 @@ function StatusMark({ stage }: { stage: Stage }): JSX.Element {
   // A skipped objective was never optimized: not the same as settling for feasible
   const skipped = status === 'SKIPPED';
   const icon = optimal ? CircleCheck : skipped ? CircleSlash : CircleDashed;
-  // Only an unproven stage has a gap to name: OPTIMAL closed it, SKIPPED never opened one
+  // OPTIMAL closed its gap, and SKIPPED never opened one
   const margin = optimal || skipped ? null : relGap;
 
   return (
