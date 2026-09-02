@@ -730,8 +730,6 @@ class TCCModel:
         # extra ones
         N_p_upper_bound: int = len(data.discs) - max(0, len(PDS_ids) - 1)
 
-        W_p_num_upper_bound_scaled: int = Constants.WEIGHT_MAX * len(data.classes) * self.SCALE
-
         self.valid_profs = [
             prof_id for prof_id in data.profs.index
             if data.ATL_min_p[prof_id] > 0
@@ -782,16 +780,21 @@ class TCCModel:
                 self.STL_ps[prof_id, semester] = model.new_int_var(
                     0, total_possible_STL, f"STL_ps[{prof_id}, {semester}]"
                 )
+                semester_classes: list[int] = [
+                    class_id for class_id in class_ids if (class_id, prof_id) in self.x_cp
+                ]
                 model.add(
-                    self.STL_ps[prof_id, semester] == sum(
-                        data.H_d[data.d_c[class_id]] * self.x_cp[class_id, prof_id]
-                        for class_id in data.classes.index
-                        if data.s_c[class_id] == semester and (class_id, prof_id) in self.x_cp
+                    self.STL_ps[prof_id, semester] == LinearExpr.weighted_sum(
+                        [self.x_cp[class_id, prof_id] for class_id in semester_classes],
+                        [data.H_d[data.d_c[class_id]] for class_id in semester_classes],
                     )
                 )
 
             self.ATL_p[prof_id] = model.new_int_var(0, total_possible_ATL, f"ATL_p[{prof_id}]")
-            model.add(self.ATL_p[prof_id] == sum(self.STL_ps[prof_id, s] for s in data.semesters))
+            model.add(
+                self.ATL_p[prof_id]
+                == LinearExpr.sum([self.STL_ps[prof_id, s] for s in data.semesters])
+            )
 
             # (7)/(8) The [0, TO_max_p] domain already encodes R3 and R4; the
             # explicit constraints in _build_constraints() restate them for
@@ -818,39 +821,58 @@ class TCCModel:
             self.N_p[prof_id] = model.new_int_var(0, N_p_upper_bound, f"N_p[{prof_id}]")
             model.add(
                 self.N_p[prof_id]
-                == sum(
-                    self.y_pd[prof_id, disc_id] for disc_id in data.discs.index
-                    if disc_id not in PDS_ids
-                ) + self.y_p_PDS[prof_id]
+                == LinearExpr.sum(
+                    [
+                        self.y_pd[prof_id, disc_id] for disc_id in data.discs.index
+                        if disc_id not in PDS_ids
+                    ]
+                    + [self.y_p_PDS[prof_id]]
+                )
             )
 
             # (11)/(12) W_p = sum(W_cp * x_cp) / sum(x_cp), scaled to survive
             # integer division. ATL_min_p = 0 means every class is preassigned,
             # so there is no W_p to compute
             if data.ATL_min_p[prof_id] > 0:
+                # R3/R4 cap p's load at ATL_min + TO_max, and the shortest class
+                # they may teach fills the least of it, so nothing fits more
+                eligible_classes: list[int] = [
+                    class_id for class_id in data.classes.index
+                    if (class_id, prof_id) in self.x_cp
+                ]
+                eligible_H: list[int] = [
+                    data.H_d[data.d_c[class_id]] for class_id in eligible_classes
+                ]
+                # V4 forces an eligible class whenever ATL_min_p > 0. The floor
+                # hits 0 only where R3 and R4 conflict, and an empty domain
+                # would hide that
+                max_classes: int = max(1, min(
+                    len(eligible_H),
+                    (data.ATL_min_p[prof_id] + data.TO_max_p[prof_id]) // min(eligible_H),
+                ))
+
                 numerator_scaled: IntVar = model.new_int_var(
-                    0, W_p_num_upper_bound_scaled, f"W_p_num[{prof_id}]"
+                    0, Constants.WEIGHT_MAX * max_classes * self.SCALE, f"W_p_num[{prof_id}]"
                 )
                 # add_division_equality rejects a domain containing 0, hence
                 # the lower bound of 1. Safe: R3 forces at least one class here
                 # (ATL_p >= ATL_min_p > 0)
                 denominator: IntVar = model.new_int_var(
-                    1, len(self.data.classes), f"W_p_den[{prof_id}]"
+                    1, max_classes, f"W_p_den[{prof_id}]"
                 )
+                eligible_x: list[IntVar] = [
+                    self.x_cp[class_id, prof_id] for class_id in eligible_classes
+                ]
                 model.add(
-                    numerator_scaled == self.SCALE * sum(
-                        data.W_cp[class_id, prof_id] * self.x_cp[class_id, prof_id]
-                        for class_id in data.classes.index
-                        if (class_id, prof_id) in self.x_cp
+                    numerator_scaled == LinearExpr.weighted_sum(
+                        eligible_x,
+                        [
+                            self.SCALE * data.W_cp[class_id, prof_id]
+                            for class_id in eligible_classes
+                        ],
                     )
                 )
-                model.add(
-                    denominator == sum(
-                        self.x_cp[class_id, prof_id]
-                        for class_id in data.classes.index
-                        if (class_id, prof_id) in self.x_cp
-                    )
-                )
+                model.add(denominator == LinearExpr.sum(eligible_x))
                 self.W_p[prof_id] = model.new_int_var(0, W_p_upper_bound_scaled, f"W_p[{prof_id}]")
                 model.add_division_equality(
                     self.W_p[prof_id], numerator_scaled, denominator
@@ -922,12 +944,12 @@ class TCCModel:
 
             # (R9) Cap on PDS classes per professor per semester
             for semester in data.semesters:
-                PDS_classes = sum(
+                PDS_classes = [
                     self.x_cp[c_id, prof_id] for c_id in data.classes.index
                     if data.s_c[c_id] == semester and data.d_c[c_id] in PDS_ids
                     and (c_id, prof_id) in self.x_cp
-                )
-                model.add(PDS_classes <= data.PDS_max_def)
+                ]
+                model.add(LinearExpr.sum(PDS_classes) <= data.PDS_max_def)
 
             # (R10) Cap on classes of the same discipline per year. PDS
             # disciplines are excluded: R9 already caps them, per semester
@@ -938,4 +960,4 @@ class TCCModel:
                     self.x_cp[c_id, prof_id] for c_id in data.classes.index
                     if data.d_c[c_id] == disc_id and (c_id, prof_id) in self.x_cp
                 ]
-                model.add(sum(disc_classes) <= data.DR_max_p[prof_id])
+                model.add(LinearExpr.sum(disc_classes) <= data.DR_max_p[prof_id])
