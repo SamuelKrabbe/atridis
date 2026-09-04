@@ -1,0 +1,148 @@
+ATRIDIS — NOTA TÉCNICA
+Por que o solver não atinge OPTIMAL
+
+Samuel Krabbe — 4 de setembro de 2026
+Texto redigido com auxílio de IA a partir dos experimentos aqui descritos.
+
+
+RESUMO
+===============================================================================
+O solver termina em FEASIBLE, e não OPTIMAL, mesmo com 30 minutos de execução.
+Isso não indica solução ruim. Nesta instância a qualidade da solução converge
+em menos de dois minutos; o que não termina é a demonstração de que nada melhor
+existe. Os relatórios passaram a exibir o gap, que torna essa diferença visível.
+
+
+1. O QUE OPTIMAL SIGNIFICA
+===============================================================================
+O CP-SAT mantém dois números durante a busca:
+
+  INCUMBENTE   a melhor solução já construída. Só melhora.
+  BOUND        o melhor limite já demonstrado. Num objetivo de maximização,
+               é um teto: nenhuma solução viável pode ultrapassá-lo.
+
+OPTIMAL é retornado quando os dois se encontram — a solução em mãos é
+comprovadamente a melhor possível. FEASIBLE significa que o tempo acabou antes.
+
+A distinção importante está no que FEASIBLE não afirma. Ele não diz que existe
+solução melhor, apenas que essa possibilidade não foi descartada. A solução
+entregue pode já ser a ótima sem que o solver consiga demonstrá-lo: encontrar
+é barato, demonstrar é caro.
+
+
+2. COMO LER O GAP
+===============================================================================
+O gap absoluto é a distância entre o incumbente e o bound. O gap relativo é
+essa distância como fração do bound. Exemplo de execução real, objetivo 1
+(satisfação global):
+
+  bound 470,91     valor da etapa 439,45     gap 31,46 (6,68% do bound)
+
+Leitura correta:
+  "Se existir solução melhor, ela está no máximo 31,46 unidades acima — 6,68%
+   do teto demonstrado —, e isso não pôde ser descartado no tempo disponível."
+
+Leitura incorreta:
+  "A solução obtida é 6,68% pior que a ótima."
+
+O bound deriva de uma relaxação do problema que admite soluções fracionárias,
+sem sentido prático, e por isso é sistematicamente pessimista. O gap mede o que
+ainda não foi demonstrado, não a qualidade do que foi entregue.
+
+O denominador é o bound, não o valor da etapa. A consequência é assimétrica:
+num objetivo de maximização o gap relativo é 1 − valor/bound e nunca passa de
+100%; num de minimização é valor/bound − 1 e não tem teto. O objetivo 3
+(fragmentação global) começa por volta de 118% nesta instância, o que é
+esperado e não indica erro.
+
+
+3. EXECUÇÕES IDÊNTICAS PRODUZEM RESULTADOS DIFERENTES
+===============================================================================
+O CP-SAT executa vários processos de busca em paralelo, um por núcleo, que
+trocam informação entre si. O instante em que cada processo lê o que os outros
+publicaram depende do escalonamento de threads pelo sistema operacional, e uma
+diferença de milissegundos leva a árvores de busca distintas. Ao final, o
+relógio dispara e prevalece a solução daquele instante.
+
+Fixar a semente aleatória não elimina o efeito: a semente governa as escolhas
+internas de cada processo, não o entrelaçamento entre eles.
+
+Consequência prática: a solução de uma única execução é válida e pode ser
+usada. Comparar duas execuções, porém, não prova nada: a diferença entre elas
+pode ser apenas ruído.
+
+
+4. EVIDÊNCIA
+===============================================================================
+(a) Trinta minutos dedicados exclusivamente ao objetivo 1:
+
+      tempo       incumbente     bound       gap
+      -------     ----------     -------     ------
+        1,5 s       339,89       494,60      31,28%
+        197 s       442,69       464,54       4,70%
+       1750 s       446,90       462,74       3,42%
+
+    Dezessete vezes mais tempo de processamento produziu 4,21 unidades de
+    ganho, ou 0,95%. Nos últimos 26 minutos o bound avançou apenas 1,80
+    unidades, restando 15,84 para fechar: cerca de quatro horas no ritmo
+    observado, que ainda está em desaceleração.
+
+(b) Três repetições na configuração padrão (50s|10s|50s|10s = 2 minutos),
+    entrada idêntica e mesma máquina:
+
+      execução    valor da etapa (obj 1)     gap
+      --------    ----------------------     -----
+         1                442,33             5,60%
+         2                430,84             7,91%
+         3                445,37             5,17%
+      --------    ----------------------     -----
+      média                439,51            6,23%
+
+    Entre a melhor e a pior dessas execuções há 14,53 unidades de diferença,
+    sem que nada tenha mudado na entrada ou na configuração. Em (a), rodar
+    dezessete vezes mais tempo rendeu 4,21 unidades.
+
+    Ou seja: a não determinação entre execuções pesa mais que o tempo de
+    processamento.
+
+Conclusão: aumentar o tempo de execução é ineficiente nesta instância. Repetir
+a execução e selecionar a melhor rende mais, em menos tempo total.
+
+
+5. ALTERAÇÕES NO SISTEMA
+===============================================================================
+- Bound e gap passaram a ser registrados e exibidos por objetivo, nos
+  relatórios e na interface.
+- O gap relativo passou a ser medido sobre o bound, e não sobre o valor da
+  etapa. Todos os percentuais deste documento seguem essa definição.
+- Bound, gap, valor da etapa e número de soluções encontradas passaram a ser
+  exibidos durante a execução, junto à barra de progresso. É o que permite
+  decidir quando pular um objetivo: um gap que parou de fechar enquanto o
+  número de soluções também parou de subir indica busca estagnada.
+- Passou a ser possível executar sem limite de tempo. Cada objetivo roda até
+  demonstrar otimalidade, e só pular ou abortar encerra uma etapa antes disso.
+- Tempos padrão rebalanceados, de 28/7/28/7 para 50/10/50/10 segundos. Os
+  objetivos de balanceamento fecham em menos de um segundo e devolviam tempo
+  que a última etapa não tinha a quem repassar: 240 s orçados consumiam apenas
+  165 s. Agora o orçamento é integralmente utilizado.
+- Nomenclatura padronizada, adotando o vocabulário corrente da área
+  ("stage value", "absolute gap", "relative gap").
+- Corrigido defeito que fazia execuções longas perderem o próprio registro de
+  acompanhamento antes de terminar.
+
+
+6. DECISÃO PENDENTE: EXECUÇÕES REPETIDAS
+===============================================================================
+A seção 4 mostra que repetir a execução rende mais que prolongá-la. Hoje, no
+entanto, o sistema executa uma vez por solicitação: para aproveitar isso, o
+usuário teria que repetir manualmente e comparar os resultados por conta
+própria.
+
+A alteração seria permitir que o usuário informe quantas repetições deseja. O
+sistema executaria essa quantidade em sequência, devolveria a melhor solução
+encontrada e informaria a média e a dispersão dos valores obtidos. Como os
+objetivos são lexicográficos, "melhor" significa maior valor no objetivo 1, com
+os demais servindo de desempate.
+
+O custo é que o tempo total se multiplica pelo número de repetições, e que a
+interface e o controle de execução precisam ser adaptados.
