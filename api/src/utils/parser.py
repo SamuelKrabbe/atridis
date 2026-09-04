@@ -17,6 +17,7 @@ class Parser:
         self.default_max_time_obj3 = defaults.max_time_obj3
         self.default_max_time_obj4 = defaults.max_time_obj4
         self.default_solver_debug_mode = defaults.solver_debug_mode
+        self.default_no_time_limit = defaults.no_time_limit
         self.default_max_TO = defaults.max_TO
         self.default_max_DELTA = defaults.max_DELTA
         self.default_max_DR = defaults.max_DR
@@ -60,6 +61,13 @@ class Parser:
             default=self.default_max_time_obj4,
             help=f"Max time for objective 4 in seconds "
                  f"(default: {self.default_max_time_obj4})"
+        )
+        parser.add_argument(
+            "-nt", "--no-time-limit",
+            action="store_true",
+            default=self.default_no_time_limit,
+            help=f"Run every objective to optimality, ignoring the -t flags "
+                 f"(default: {self.default_no_time_limit})"
         )
         parser.add_argument(
             "-d", "--debug-mode",

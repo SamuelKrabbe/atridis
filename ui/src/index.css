@@ -147,9 +147,31 @@ body {
     to { opacity: 1; transform: scale(1); }
 }
 
+/* Nothing to fill towards, so the squares fade in turn instead. */
+.solve-square-wave {
+    animation: solve-square-wave 1.6s ease-in-out infinite;
+}
+
+@keyframes solve-square-wave {
+    0%, 100% { opacity: 0.22; }
+    50% { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .solve-square {
         animation: none;
+    }
+
+    /* Every square is filled here, so without the wave a running bar reads as
+       a finished one. The hatch says "running" instead. */
+    .solve-square-wave {
+        animation: none;
+        opacity: 0.6;
+        background-image: repeating-linear-gradient(
+            45deg,
+            transparent 0 3px,
+            rgba(255, 255, 255, 0.35) 3px 6px
+        );
     }
 }
 

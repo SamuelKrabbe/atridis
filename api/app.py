@@ -169,7 +169,9 @@ def evaluate_solution_thread(
     evaluator: SolutionEvaluator = SolutionEvaluator(data, logger)
     metrics: dict[str, Any] = evaluator.evaluate_solution(solution_df)
     assert evaluator.last_eval_model is not None
-    reporter: SolutionReporter = SolutionReporter(evaluator.last_eval_model)
+    reporter: SolutionReporter = SolutionReporter(
+        evaluator.last_eval_model, staged=False
+    )
     return metrics, reporter
 
 def compare_solutions_thread(
@@ -283,8 +285,12 @@ async def solve(
     relax_obj1: float = DEFAULTS.relax_obj1,
     relax_obj2: float = DEFAULTS.relax_obj2,
     relax_obj3: int = DEFAULTS.relax_obj3,
+    no_time_limit: bool = DEFAULTS.no_time_limit,
 ) -> dict[str, Any]:
     """Queues a solve and returns immediately.
+
+    A job with no time limit can outlive the hour-long record TTL, which the
+    running solve renews on every heartbeat.
 
     Returns:
         The job id and a PENDING status, with HTTP 202. Poll
@@ -299,12 +305,13 @@ async def solve(
         relax_obj1=relax_obj1,
         relax_obj2=relax_obj2,
         relax_obj3=relax_obj3,
+        no_time_limit=no_time_limit,
     )
 
     job_id = str(uuid.uuid4())
     log.info(
         f"/solve request received -> Queued job {job_id} "
-        f"(budgets={[stage.budget for stage in settings.stages]}s, "
+        f"(budgets={'none' if settings.no_time_limit else [s.budget for s in settings.stages]}, "
         f"solver_debug_mode={settings.debug})"
     )
 

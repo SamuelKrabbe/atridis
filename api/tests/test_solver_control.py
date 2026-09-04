@@ -10,7 +10,7 @@ import pytest
 
 from src.config import build_solve_settings
 from src.model import SolutionReporter, TCCModel
-from src.model.control import SolveControl, StagePlan
+from src.model.control import SolveControl, StagePlan, StageValues
 from src.utils.exceptions import ModelStateError, SolverTimeLimitError
 from src.utils.logger import ExecutionLogger
 from tests.builders import discipline, klass, make_data, preference, professor
@@ -53,6 +53,9 @@ class RecordingControl:
         self.total_budget: float = 0.0
         self.plan: list[StagePlan] = []
         self.ended_at: list[float] = []
+        self.values: list[tuple[str, StageValues]] = []
+        # solution_found reports no key, so the running stage supplies it
+        self.running_key: str = ""
 
     def run_started(self, total_budget: float, stages: list[StagePlan]) -> None:
         self.total_budget = total_budget
@@ -61,13 +64,18 @@ class RecordingControl:
 
     def stage_started(self, index: int, key: str) -> None:
         self.events.append(("stage_started", key))
+        self.running_key = key
 
     def stage_finished(self, key: str, status: str, elapsed: float) -> None:
         self.events.append(("stage_finished", key))
         self.ended_at.append(elapsed)
 
-    def solution_found(self, count: int) -> None:
+    def solution_found(self, count: int, values: StageValues) -> None:
         self.events.append(("solution_found", count))
+        self.values.append((self.running_key, values))
+
+    def stage_values(self, key: str, values: StageValues) -> None:
+        self.values.append((key, values))
 
     def heartbeat(self, elapsed: float) -> None:
         self.events.append(("heartbeat", elapsed))
@@ -76,11 +84,14 @@ class RecordingControl:
         return None
 
 
-def solve(model: TCCModel, control: SolveControl | None = None) -> None:
+def solve(
+    model: TCCModel, control: SolveControl | None = None, *, no_time_limit: bool = False
+) -> None:
     settings = build_solve_settings(
         max_time_obj1=8.0, max_time_obj2=2.0, max_time_obj3=8.0, max_time_obj4=2.0,
         solver_debug_mode=False,
         relax_obj1=1.0, relax_obj2=1.0, relax_obj3=0,
+        no_time_limit=no_time_limit,
     )
     model.solve(settings, control=control)
 
@@ -192,6 +203,27 @@ def test_a_skip_leaves_that_objective_and_runs_the_next_one() -> None:
     assert set(model.stage_statuses) == {"1", "2", "3", "4"}
     assert model.stage_statuses["2"] == "SKIPPED"
     assert model.stage_statuses["3"] in ("OPTIMAL", "FEASIBLE")
+
+
+def test_a_run_without_a_time_limit_spends_no_budget_and_announces_none() -> None:
+    model = build_model()
+    control = RecordingControl()
+    solve(model, control, no_time_limit=True)
+
+    assert model.solved_successfully
+    # 0 is what tells the bar it has nothing to fill towards
+    assert control.total_budget == 0.0
+    for key in ("1", "2", "3", "4"):
+        assert model.metrics[f"max_time_obj_{key}"] == TCCModel.NO_LIMIT_LABEL
+        assert model.stage_statuses[key] == "OPTIMAL"
+
+
+def test_an_abort_still_ends_a_run_without_a_time_limit() -> None:
+    model = build_model()
+    solve(model, ScriptedControl("ABORT", from_stage=2), no_time_limit=True)
+
+    assert model.final_status == "ABORTED"
+    assert model.stage_statuses["3"] == "SKIPPED"
 
 
 def test_a_skip_before_anything_is_solved_is_a_timeout() -> None:

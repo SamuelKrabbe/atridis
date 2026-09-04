@@ -1,4 +1,4 @@
-"""CP-SAT formulation of the class assignment problem (R1-R10)."""
+"""CP-SAT formulation of the class assignment problem (R1-R9)."""
 import math
 import threading
 import time
@@ -24,7 +24,7 @@ from ortools.sat.python.cp_model import (
 from src.config import SolveSettings
 from src.data import Data
 from src.data.constants import Constants
-from src.model.control import NullControl, SolveControl, StagePlan
+from src.model.control import NullControl, SolveControl, StagePlan, StageValues
 from src.utils.exceptions import (
     DataValidationError,
     ModelInfeasibleError,
@@ -33,6 +33,66 @@ from src.utils.exceptions import (
 )
 from src.utils.logger import ExecutionLogger
 from src.utils.problems import Code, ErrorTarget, Problem, Sheet
+
+
+def format_objective(key: str, value: float) -> float | int:
+    """Rounds an objective value for reporting.
+
+    Args:
+        key: Objective number, "1" to "4".
+        value: The value already divided by its scale.
+
+    Returns:
+        An int for objectives 3 and 4, which count disciplines; the value
+        rounded to 2 decimals otherwise.
+    """
+    return int(value) if key in ("3", "4") else round(value, 2)
+
+
+def relative_gap(abs_gap: float | None, bound: float | None) -> float | None:
+    """Reads the absolute gap as a share of the bound.
+
+    The bound, not the stage value: the gap measures how much of what the bound
+    still allows went undemonstrated.
+
+    Args:
+        abs_gap: Distance from the bound, in the objective's own units, or None
+            where no bound has been proved.
+        bound: The bound that was proved, in the same units.
+
+    Returns:
+        The gap as a percentage, or None where no bound was proved.
+    """
+    if abs_gap is None or bound is None:
+        return None
+    if bound == 0.0:
+        # No denominator: any distance left over a zero bound is total
+        return 0.0 if abs_gap == 0.0 else 100.0
+    return round(abs(abs_gap) / abs(bound) * 100, 2)
+
+
+def measure_stage(key: str, scale: int, raw_value: float, raw_bound: float) -> StageValues:
+    """Scales one objective's value and bound, and measures the gap between.
+
+    Args:
+        key: Objective number, "1" to "4".
+        scale: Divisor undoing SCALE for reporting.
+        raw_value: The objective's value in the model's integer units.
+        raw_bound: The bound in the same units. Infinite until one is proved.
+
+    Returns:
+        The four numbers the objective's row shows, gaps left None where no
+        bound has been proved.
+    """
+    proven: bool = math.isfinite(raw_bound)
+    bound: float | None = round(raw_bound / scale, 2) if proven else None
+    abs_gap: float | None = round(abs(raw_value - raw_bound) / scale, 2) if proven else None
+    return StageValues(
+        stage_value=format_objective(key, raw_value / scale),
+        bound=bound,
+        abs_gap=abs_gap,
+        rel_gap=relative_gap(abs_gap, bound),
+    )
 
 
 @dataclass(frozen=True)
@@ -62,16 +122,29 @@ class Stage:
 
 
 class _IncumbentCounter(CpSolverSolutionCallback):
-    """Counts a stage's solutions, reporting each one to the control."""
+    """Counts a stage's solutions, reporting each one to the control.
 
-    def __init__(self, control: SolveControl) -> None:
+    Also reports the value and bound reached. CP-SAT exposes a bound mid-search
+    only from inside a solution callback, so this is the one place the running
+    ladder can read them.
+    """
+
+    def __init__(self, control: SolveControl, key: str, scale: int) -> None:
         super().__init__()
         self.count: int = 0
         self._control: SolveControl = control
+        self._key: str = key
+        self._scale: int = scale
 
     def on_solution_callback(self) -> None:
+        # CP-SAT waits on this, so count and numbers go out in one report
         self.count += 1
-        self._control.solution_found(self.count)
+        self._control.solution_found(
+            self.count,
+            measure_stage(
+                self._key, self._scale, self.objective_value, self.best_objective_bound
+            ),
+        )
 
 
 class TCCModel:
@@ -109,6 +182,8 @@ class TCCModel:
     # The formulation fixes the four objectives, so a SolveSettings that
     # describes any other number cannot be run
     STAGE_COUNT: int = 4
+    # A blank time-budget cell would read as a missing measurement
+    NO_LIMIT_LABEL: str = "No limit"
 
     def __init__(self, data: Data, logger: ExecutionLogger) -> None:
         self.data: Data = data
@@ -141,7 +216,7 @@ class TCCModel:
         self.N_max: IntVar = cast(IntVar, None)
 
     def build(self) -> None:
-        """Declares the variables and posts constraints R1-R10.
+        """Declares the variables and posts constraints R1-R9.
 
         Must run before solve().
         """
@@ -149,7 +224,7 @@ class TCCModel:
         self._build_constraints()
 
     def _run_stage(
-        self, control: SolveControl
+        self, control: SolveControl, stage: Stage
     ) -> tuple[CpSolverStatus | None, int, str | None]:
         """Solves the current objective while watching for a command.
 
@@ -166,6 +241,8 @@ class TCCModel:
 
         Args:
             control: Where progress goes and commands come from.
+            stage: The objective being solved, whose key and scale the live
+                value and bound are reported under.
 
         Returns:
             The CP-SAT status, how many solutions the stage found, and the
@@ -176,7 +253,7 @@ class TCCModel:
         if pending is not None:
             return None, 0, pending
 
-        counter: _IncumbentCounter = _IncumbentCounter(control)
+        counter: _IncumbentCounter = _IncumbentCounter(control, stage.key, stage.scale)
         outcome: dict[str, CpSolverStatus] = {}
         failure: list[BaseException] = []
 
@@ -288,11 +365,13 @@ class TCCModel:
             command: The command that cut it short, if any. A stopped search
                 reports UNKNOWN, which is not the timeout it would otherwise
                 be read as.
-            stage_time: Seconds the stage was given, for the timeout message.
+            stage_time: Seconds the stage was given, for the timeout message,
+                or infinity on a run with no time limit.
 
         Raises:
-            ModelStateError: The run was aborted, or the status is one nothing
-                else accounts for.
+            ModelStateError: The run was aborted, the search stopped with no
+                solution on a run that had no time limit, or the status is one
+                nothing else accounts for.
             SolverTimeLimitError: The stage was skipped, or ran out of time.
             ModelInfeasibleError: The stage proved the model infeasible.
                 Carries the bounds behind the conflict as problems.
@@ -318,6 +397,12 @@ class TCCModel:
             raise ModelInfeasibleError(msg, problems=violations)
 
         if status == UNKNOWN:
+            # The 408 tells the user to raise a budget that is not in force
+            if math.isinf(stage_time):
+                msg = f"Stage {stage.key} failed: Solver stopped before finding a solution."
+                self.logger.log(msg, level="ERROR")
+                raise ModelStateError(msg)
+
             msg = f"Stage {stage.key} failed: Solver timed out after {stage_time:.2f}s."
             self.logger.log(msg, level="ERROR")
             raise SolverTimeLimitError(msg)
@@ -336,7 +421,9 @@ class TCCModel:
 
         Args:
             settings: Budget and relaxation factor per stage, plus the debug
-                flag. Must carry exactly STAGE_COUNT stages.
+                and no-time-limit flags. Must carry exactly STAGE_COUNT stages.
+                With no time limit the budgets are ignored and every stage runs
+                until it proves optimality.
             control: Progress sink and command source. Defaults to a control
                 that discards everything, which is what the CLI uses.
 
@@ -375,7 +462,10 @@ class TCCModel:
         }
 
         self.logger.header("Initializing Optimization Solver")
-        self.logger.log(f"Total solver time set to: {total_max_time:.2f}s")
+        self.logger.log(
+            "Total solver time: no limit" if settings.no_time_limit
+            else f"Total solver time set to: {total_max_time:.2f}s"
+        )
         solver.parameters.log_search_progress = settings.debug
 
         stages: list[Stage] = self._build_stages(settings)
@@ -392,16 +482,23 @@ class TCCModel:
             else:
                 model.minimize(expression)
 
-            time_left: float = total_max_time - (time.perf_counter() - self.start_time)
-            stage_time: float = self._stage_time_budget(
-                [later.budget for later in stages[stage_index:]], time_left
-            )
+            stage_time: float
+            if settings.no_time_limit:
+                stage_time = math.inf
+            else:
+                time_left: float = total_max_time - (time.perf_counter() - self.start_time)
+                stage_time = self._stage_time_budget(
+                    [later.budget for later in stages[stage_index:]], time_left
+                )
             solver.parameters.max_time_in_seconds = stage_time
 
-            self.metrics[f"max_time_obj_{stage.key}"] = round(stage_time, 2)
+            self.metrics[f"max_time_obj_{stage.key}"] = (
+                self.NO_LIMIT_LABEL if settings.no_time_limit else round(stage_time, 2)
+            )
             self.logger.log(
                 f"Solving stage {stage.key}/{len(stages)}: {stage.label} "
-                f"({stage_time:.2f}s allocated)"
+                + ("(no time limit)" if settings.no_time_limit
+                   else f"({stage_time:.2f}s allocated)")
             )
 
             control.stage_started(stage_index, stage.key)
@@ -410,7 +507,7 @@ class TCCModel:
             status: CpSolverStatus | None
             command: str | None
             # The solution count reaches the control through the callback
-            status, _solutions, command = self._run_stage(control)
+            status, _solutions, command = self._run_stage(control, stage)
 
             if status is None:
                 if stage_index == 0:
@@ -460,21 +557,18 @@ class TCCModel:
             stage_value: int = solver.value(expression)
             result: float = stage_value / stage.scale
 
-            self.metrics[f"stage_result_obj_{stage.key}"] = self._format_objective(
-                stage.key, result
+            # The bound can tighten after the last solution the callback saw
+            values: StageValues = measure_stage(
+                stage.key, stage.scale, stage_value, solver.best_objective_bound
             )
+            control.stage_values(stage.key, values)
 
-            bound: float = solver.best_objective_bound
-            proven: bool = math.isfinite(bound)
-            abs_gap: float | None = (
-                round(abs(stage_value - bound) / stage.scale, 2) if proven else None
-            )
-            self.metrics[f"bound_obj_{stage.key}"] = (
-                round(bound / stage.scale, 2) if proven else None
-            )
-            self.metrics[f"abs_gap_obj_{stage.key}"] = abs_gap
-            self.metrics[f"gap_obj_{stage.key}"] = self._relative_gap(abs_gap, result)
+            self.metrics[f"stage_result_obj_{stage.key}"] = values.stage_value
+            self.metrics[f"bound_obj_{stage.key}"] = values.bound
+            self.metrics[f"abs_gap_obj_{stage.key}"] = values.abs_gap
+            self.metrics[f"gap_obj_{stage.key}"] = values.rel_gap
 
+            abs_gap: float | None = values.abs_gap
             self.logger.log(
                 f"Stage {stage.key} optimized successfully. Value recorded: {result:.2f} "
                 f"({'no bound proven' if abs_gap is None else f'{abs_gap:.2f} from the bound'})"
@@ -502,7 +596,7 @@ class TCCModel:
         # the stage records
         for stage in stages:
             final_value: float = solver.value(stage.expr()) / stage.scale
-            self.metrics[f"result_obj_{stage.key}"] = self._format_objective(
+            self.metrics[f"result_obj_{stage.key}"] = format_objective(
                 stage.key, final_value
             )
 
@@ -536,41 +630,6 @@ class TCCModel:
         self.logger.log(f"Solver total time    : {self.solver_total_time:.2f}s")
         self.logger.log(f"Total execution time : {total_duration:.2f}s")
 
-    @staticmethod
-    def _format_objective(key: str, value: float) -> float | int:
-        """Rounds an objective value for reporting.
-
-        Args:
-            key: Objective number, "1" to "4".
-            value: The value already divided by its scale.
-
-        Returns:
-            An int for objectives 3 and 4, which count disciplines; the value
-            rounded to 2 decimals otherwise.
-        """
-        return int(value) if key in ("3", "4") else round(value, 2)
-
-    @staticmethod
-    def _relative_gap(abs_gap: float | None, stage_value: float) -> float | None:
-        """Reads the absolute gap as a share of the value the stage reached.
-
-        The stage value, not the final one: this is the MIP relative gap.
-
-        Args:
-            abs_gap: Distance from the bound, in the objective's own units, or
-                None where the stage proved no bound.
-            stage_value: The value that stage reached.
-
-        Returns:
-            The gap as a percentage, or None where no bound was proven.
-        """
-        if abs_gap is None:
-            return None
-        if stage_value == 0.0:
-            # A zero objective has no denominator, and any gap over it is total
-            return 0.0 if abs_gap == 0.0 else 100.0
-        return round(abs(abs_gap) / abs(stage_value) * 100, 2)
-
     def _add_current_solution_as_hint(self) -> None:
         """Warm-starts the next stage with the current assignment.
 
@@ -588,7 +647,7 @@ class TCCModel:
         an unsat core over those literals.
 
         Returns:
-            One problem per bound in the core (R3, R4, R5, R9 or R10), each
+            One problem per bound in the core (R3, R4, R5, R8 or R9), each
             targeting a professor's row. Empty when the conflict cannot be
             reproduced here or the 10s diagnostic budget ran out.
         """
@@ -673,10 +732,10 @@ class TCCModel:
                     if data.s_c[class_id] == semester
                     and data.d_c[class_id] in PDS_ids and (class_id, prof_id) in x
                 )
-                r9_lit: IntVar = diag_model.new_bool_var(f"r9[{prof_id},{semester}]")
-                diag_model.add(pds_expr <= data.PDS_max_def).only_enforce_if(r9_lit)
+                r8_lit: IntVar = diag_model.new_bool_var(f"r8[{prof_id},{semester}]")
+                diag_model.add(pds_expr <= data.PDS_max_def).only_enforce_if(r8_lit)
                 register(
-                    r9_lit, Code.R9,
+                    r8_lit, Code.R8,
                     f"Professor '{prof_name}', semester {semester}: cannot stay within the "
                     f"{'/'.join(Constants.PDS_DISC_ALIASES)} cap ({data.PDS_max_def}).",
                     prof_id
@@ -689,10 +748,10 @@ class TCCModel:
                     x[class_id, prof_id] for class_id in data.classes.index
                     if data.d_c[class_id] == disc_id and (class_id, prof_id) in x
                 )
-                r10_lit: IntVar = diag_model.new_bool_var(f"r10[{prof_id},{disc_id}]")
-                diag_model.add(disc_expr <= data.DR_max_p[prof_id]).only_enforce_if(r10_lit)
+                r9_lit: IntVar = diag_model.new_bool_var(f"r9[{prof_id},{disc_id}]")
+                diag_model.add(disc_expr <= data.DR_max_p[prof_id]).only_enforce_if(r9_lit)
                 register(
-                    r10_lit, Code.R10,
+                    r9_lit, Code.R9,
                     f"Professor '{prof_name}': cannot stay within the repeated-class cap for "
                     f"'{data.id_to_disc[disc_id]}' ({data.DR_max_p[prof_id]}).",
                     prof_id
@@ -771,8 +830,17 @@ class TCCModel:
                         f"x_cp[{class_id}, {prof_id}]"
                     )
 
+            # y_pd = 1 exactly when p teaches at least one class of d
             for disc_id in data.discs.index:
                 self.y_pd[prof_id, disc_id] = model.new_bool_var(f"y_pd[{prof_id}, {disc_id}]")
+                disc_classes: list[IntVar] = [
+                    self.x_cp[class_id, prof_id] for class_id in data.classes.index
+                    if data.d_c[class_id] == disc_id and (class_id, prof_id) in self.x_cp
+                ]
+                if disc_classes:
+                    model.add_max_equality(self.y_pd[prof_id, disc_id], disc_classes)
+                else:
+                    model.add(self.y_pd[prof_id, disc_id] == 0)
 
             for semester in data.semesters:
                 class_ids: list[int] = classes_by_semester[semester]
@@ -886,7 +954,7 @@ class TCCModel:
         ]
 
         # (15)/(16) The extremes objectives 2 and 4 act on. Equalities rather
-        # than the inequalities of R7/R8, so both stay pinned in the stages that
+        # than the inequalities of R6/R7, so both stay pinned in the stages that
         # optimize neither
         self.W_min = model.new_int_var(0, W_p_upper_bound_scaled, "W_min")
         model.add_min_equality(self.W_min, [self.W_p[prof_id] for prof_id in self.valid_profs])
@@ -895,7 +963,7 @@ class TCCModel:
         model.add_max_equality(self.N_max, [self.N_p[prof_id] for prof_id in self.frag_profs])
 
     def _build_constraints(self) -> None:
-        """Posts hard rules R1-R10 on the variables from _build_variables().
+        """Posts hard rules R1-R9 on the variables from _build_variables().
 
         The same R-tags label the equivalent checks in SolutionChecker. R2 is
         absent on purpose: it holds by construction of x_cp.
@@ -923,26 +991,15 @@ class TCCModel:
             if data.A_ps[prof_id, 1] and data.A_ps[prof_id, 2]:
                 model.add(self.DELTA_p[prof_id] <= data.DELTA_max_p[prof_id])
 
-            # (R6) y_pd = 1 if p teaches at least one class of d. Feeds N_p
-            for disc_id in data.discs.index:
-                disc_classes = [
-                    self.x_cp[c_id, prof_id] for c_id in data.classes.index
-                    if data.d_c[c_id] == disc_id and (c_id, prof_id) in self.x_cp
-                ]
-                if disc_classes:
-                    model.add_max_equality(self.y_pd[prof_id, disc_id], disc_classes)
-                else:
-                    model.add(self.y_pd[prof_id, disc_id] == 0)
-
             if prof_id in self.valid_profs:
-                # (R7) Floor on satisfaction, raised by objective 2
+                # (R6) Floor on satisfaction, raised by objective 2
                 model.add(self.W_p[prof_id] >= self.W_min)
 
             if prof_id in self.frag_profs:
-                # (R8) Ceiling on fragmentation, lowered by objective 4
+                # (R7) Ceiling on fragmentation, lowered by objective 4
                 model.add(self.N_p[prof_id] <= self.N_max)
 
-            # (R9) Cap on PDS classes per professor per semester
+            # (R8) Cap on PDS classes per professor per semester
             for semester in data.semesters:
                 PDS_classes = [
                     self.x_cp[c_id, prof_id] for c_id in data.classes.index
@@ -951,8 +1008,8 @@ class TCCModel:
                 ]
                 model.add(LinearExpr.sum(PDS_classes) <= data.PDS_max_def)
 
-            # (R10) Cap on classes of the same discipline per year. PDS
-            # disciplines are excluded: R9 already caps them, per semester
+            # (R9) Cap on classes of the same discipline per year. PDS
+            # disciplines are excluded: R8 already caps them, per semester
             for disc_id in data.discs.index:
                 if disc_id in PDS_ids:
                     continue

@@ -37,6 +37,21 @@ export interface SolveStageProgress {
    * Where its band ends on the bar; set once and never revised.
    */
   ended_at: number | null;
+  /** Solutions this objective has found. */
+  solutions: number;
+  /**
+   * The best value this objective has reached. Null until it finds a solution.
+   *
+   * CP-SAT exposes a bound only from inside a solution callback, so this and
+   * the three below stand still between two improved solutions.
+   */
+  stage_value: number | null;
+  /** The best bound proved for it, null until one is. */
+  bound: number | null;
+  /** Distance between the two, in the objective's own units. */
+  abs_gap: number | null;
+  /** That distance as a share of the bound, in percent. */
+  rel_gap: number | null;
 }
 
 /** Where a running solve has got to. Null until the first objective starts. */

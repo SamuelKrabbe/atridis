@@ -1,4 +1,4 @@
-"""Unit tests for SolutionChecker, which recomputes R1-R10 on an assignment.
+"""Unit tests for SolutionChecker, which recomputes R1-R9 on an assignment.
 
 A rule it misses means the comparison tables benchmark an illegal solution.
 Each test breaks one rule and asserts on that rule's code.
@@ -128,8 +128,8 @@ def test_semester_imbalance_above_the_limit_is_R5() -> None:
     assert Code.R5 in codes(data, [(1, "DA", 1, "A"), (2, "DB", 1, "B")])
 
 
-def test_too_many_PDS_classes_in_one_semester_is_R9() -> None:
-    """R9 caps PDS classes per semester, across both halves of the course."""
+def test_too_many_PDS_classes_in_one_semester_is_R8() -> None:
+    """R8 caps PDS classes per semester, across both halves of the course."""
     data: Data = make_data(
         profs=[professor("A"), professor("B")],
         discs=[discipline("PDS1"), discipline("PDS2")],
@@ -140,19 +140,19 @@ def test_too_many_PDS_classes_in_one_semester_is_R9() -> None:
         max_PDS=2,
     )
 
-    assert Code.R9 in codes(
+    assert Code.R8 in codes(
         data, [(1, "PDS1", 1, "A"), (1, "PDS1", 2, "A"), (1, "PDS2", 1, "A")]
     )
 
 
-def test_repeating_a_discipline_beyond_the_cap_is_R10() -> None:
+def test_repeating_a_discipline_beyond_the_cap_is_R9() -> None:
     data: Data = two_classes_data(max_DR=1)
 
-    assert Code.R10 in codes(data, [(1, "DA", 1, "A"), (1, "DA", 2, "A")])
+    assert Code.R9 in codes(data, [(1, "DA", 1, "A"), (1, "DA", 2, "A")])
 
 
-def test_PDS_disciplines_are_exempt_from_R10() -> None:
-    """R9 already caps them per semester; counting them again per year would
+def test_PDS_disciplines_are_exempt_from_R9() -> None:
+    """R8 already caps them per semester; counting them again per year would
     charge twice.
     """
     data: Data = make_data(
@@ -163,4 +163,4 @@ def test_PDS_disciplines_are_exempt_from_R10() -> None:
         max_PDS=2,
     )
 
-    assert Code.R10 not in codes(data, [(1, "PDS1", 1, "A"), (1, "PDS1", 2, "A")])
+    assert Code.R9 not in codes(data, [(1, "PDS1", 1, "A"), (1, "PDS1", 2, "A")])

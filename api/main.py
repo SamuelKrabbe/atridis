@@ -35,13 +35,17 @@ def main() -> None:
         relax_obj1=args.relax_obj1,
         relax_obj2=args.relax_obj2,
         relax_obj3=args.relax_obj3,
+        no_time_limit=args.no_time_limit,
     )
 
     logger: ExecutionLogger = ExecutionLogger()
     logger.start()
     logger.header("TCC Model CLI")
     logger.log(f"Data Directory     : {DATA_DIR}")
-    logger.log(f"Solver Max Time    : {settings.total_budget:.2f}s")
+    logger.log(
+        "Solver Max Time    : no limit" if settings.no_time_limit
+        else f"Solver Max Time    : {settings.total_budget:.2f}s"
+    )
     logger.log(f"Solver Debug Mode  : {settings.debug}")
 
     try:

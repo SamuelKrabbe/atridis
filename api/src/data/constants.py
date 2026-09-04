@@ -50,8 +50,8 @@ class Constants:
     WEIGHT_MIN_PREF: int = 2
     WEIGHT_ZERO: int = 0
 
-    # Disciplines that are one course split across the two semesters: R9 caps
-    # them per semester, R10 skips them, and N_p counts them as one discipline
+    # Disciplines that are one course split across the two semesters: R8 caps
+    # them per semester, R9 skips them, and N_p counts them as one discipline
     PDS_DISC_ALIASES: tuple[str, ...] = ("PDS1", "PDS2")
 
     # --- Raw input column layout (0-indexed position in the source CSV) ---

@@ -28,15 +28,19 @@ class SolveSettings:
     Attributes:
         stages: One entry per lexicographic stage, in run order.
         debug: Enables CP-SAT's own search log.
+        no_time_limit: Lets every stage run until it proves optimality. The
+            per-stage budgets are ignored, and skip and abort become the only
+            way to end a stage early.
     """
 
     stages: tuple[StageSettings, ...]
     debug: bool = False
+    no_time_limit: bool = False
 
     @property
     def total_budget(self) -> float:
-        """Seconds the whole run may spend."""
-        return sum(stage.budget for stage in self.stages)
+        """Seconds the whole run may spend, or 0 when it may spend any."""
+        return 0.0 if self.no_time_limit else sum(stage.budget for stage in self.stages)
 
 
 @dataclass(frozen=True)
@@ -53,6 +57,7 @@ class SolverDefaults:
     max_time_obj3: float = 50.0
     max_time_obj4: float = 10.0
     solver_debug_mode: bool = False
+    no_time_limit: bool = False
     relax_obj1: float = 0.99
     # Objective 2 maximizes W_min: a fraction like objective 1's, not a
     # >1 multiplier
@@ -71,6 +76,7 @@ def build_solve_settings(
     relax_obj1: float,
     relax_obj2: float,
     relax_obj3: int,
+    no_time_limit: bool = DEFAULTS.no_time_limit,
 ) -> SolveSettings:
     """Bundles the flat per-objective values into one SolveSettings.
 
@@ -88,6 +94,8 @@ def build_solve_settings(
             still reach.
         relax_obj2: The same for objective 2.
         relax_obj3: Absolute slack on objective 3, in disciplines.
+        no_time_limit: Runs every stage to optimality, ignoring the budgets
+            above.
 
     Returns:
         The four stages in run order, objective 4 carrying no relaxation.
@@ -100,4 +108,5 @@ def build_solve_settings(
             StageSettings(budget=max_time_obj4),
         ),
         debug=solver_debug_mode,
+        no_time_limit=no_time_limit,
     )

@@ -4,6 +4,7 @@ import {
 import { SkipForward, Square } from 'lucide-react';
 import { useEffect, useState, type JSX } from 'react';
 import { Tooltip } from '@/components/ui/tooltip';
+import { LiveObjectiveLadder } from '@/components/results/ObjectiveLadder';
 import { objectiveAt, objectiveColor } from '@/utils/progressBar';
 import type { SolveProgress } from '@/types/solver';
 
@@ -15,6 +16,11 @@ const MIN_SQUARES = 8;
 
 /** How often the drawn time advances between polls. */
 const TICK_MS = 100;
+
+/** A run with no time limit reports no budget: nothing to fill towards. */
+function isUnlimited(progress: SolveProgress): boolean {
+  return progress.total_budget <= 0;
+}
 
 /**
  * The elapsed seconds to draw, advanced between polls by this browser's clock.
@@ -28,7 +34,7 @@ function useDrawnElapsed(progress: SolveProgress | null): number {
   useEffect(() => {
     if (!progress) return;
     const base = progress.elapsed;
-    const cap = progress.total_budget;
+    const cap = isUnlimited(progress) ? Infinity : progress.total_budget;
     const from = performance.now();
     const id = setInterval(
       () => setDrawn(Math.min(cap, base + (performance.now() - from) / 1000)),
@@ -68,6 +74,7 @@ function useSquareCount(): [(node: HTMLDivElement | null) => void, number] {
 function Bar({ progress, elapsed }: { progress: SolveProgress; elapsed: number }): JSX.Element {
   const [ref, count] = useSquareCount();
   const endings: (number | null)[] = progress.stages.map(stage => stage.ended_at);
+  const unlimited: boolean = isUnlimited(progress);
   const perSquare: number = progress.total_budget / count;
 
   return (
@@ -76,17 +83,20 @@ function Bar({ progress, elapsed }: { progress: SolveProgress; elapsed: number }
         // Midpoint, so a square is never half-filled nor split between two
         // objectives
         const at = (index + 0.5) * perSquare;
-        const filled = at <= elapsed;
+        // With no budget every square is filled: the wave says the solver is
+        // alive, never how far along it is
+        const filled = unlimited || at <= elapsed;
+        const objective = unlimited ? progress.stage_index : objectiveAt(endings, at);
 
         return (
           <Box
             key={index}
-            className="solve-square"
-            style={{ animationDelay: `${index * 15}ms` }}
+            className={unlimited ? 'solve-square-wave' : 'solve-square'}
+            style={{ animationDelay: `${index * (unlimited ? 70 : 15)}ms` }}
             flex="1 1 0"
             h="14px"
             borderRadius="2px"
-            bg={filled ? objectiveColor(objectiveAt(endings, at)) : 'bg.muted'}
+            bg={filled ? objectiveColor(objective) : 'bg.muted'}
           />
         );
       })}
@@ -132,6 +142,10 @@ export function SolveProgressBar({
         </Text>
       ) : (
         <>
+          <Box maxH="46vh" overflowY="auto" mb={3}>
+            <LiveObjectiveLadder progress={progress} />
+          </Box>
+
           <HStack gap={2} mb={2} flexWrap="wrap">
             <Box
               w="10px"
@@ -146,7 +160,9 @@ export function SolveProgressBar({
             </Text>
             <Spacer />
             <Text fontSize="sm" fontFamily="mono" color="fg.muted">
-              {Math.round(elapsed)}s / {Math.round(progress.total_budget)}s
+              {isUnlimited(progress)
+                ? `${Math.round(elapsed)}s · no time limit`
+                : `${Math.round(elapsed)}s / ${Math.round(progress.total_budget)}s`}
             </Text>
           </HStack>
 

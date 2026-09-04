@@ -6,7 +6,7 @@ a command is consumed, neither of which needs a server.
 import json
 from typing import Any
 
-from src.model.control import StagePlan
+from src.model.control import StagePlan, StageValues
 from src.solve_progress import (
     RedisSolveControl,
     clear_progress,
@@ -105,12 +105,57 @@ def test_solutions_and_heartbeats_are_published() -> None:
     control.run_started(40.0, PLAN)
     control.stage_started(0, "1")
 
-    control.solution_found(3)
+    control.solution_found(
+        3, StageValues(stage_value=410.0, bound=470.0, abs_gap=60.0, rel_gap=12.77)
+    )
     control.heartbeat(12.5)
 
     record = published(client)
     assert record["solutions"] == 3
     assert record["elapsed"] == 12.5
+    # The row keeps its own count once the run moves past it; the top-level one
+    # always belongs to the objective now running, which is what enables Skip
+    assert record["stages"][0]["solutions"] == 3
+    assert record["stages"][1]["solutions"] == 0
+    assert record["stages"][0]["stage_value"] == 410.0
+    assert record["stages"][0]["rel_gap"] == 12.77
+
+
+def test_an_objectives_value_and_gap_reach_its_own_row() -> None:
+    """What the running ladder reads to show an objective's gap."""
+    client = StubRedis()
+    control = RedisSolveControl("job-1", client, ttl_seconds=3600)
+    control.run_started(40.0, PLAN)
+    control.stage_started(0, "1")
+
+    control.stage_values(
+        "1", StageValues(stage_value=439.45, bound=470.91, abs_gap=31.46, rel_gap=6.68)
+    )
+
+    stages = published(client)["stages"]
+    assert stages[0]["stage_value"] == 439.45
+    assert stages[0]["bound"] == 470.91
+    assert stages[0]["abs_gap"] == 31.46
+    assert stages[0]["rel_gap"] == 6.68
+    # The objective that has not run yet has nothing to show
+    assert stages[1]["stage_value"] is None
+    assert stages[1]["bound"] is None
+
+
+def test_an_objective_without_a_proven_bound_reports_its_value_alone() -> None:
+    client = StubRedis()
+    control = RedisSolveControl("job-1", client, ttl_seconds=3600)
+    control.run_started(40.0, PLAN)
+    control.stage_started(0, "1")
+
+    control.stage_values(
+        "1", StageValues(stage_value=380.0, bound=None, abs_gap=None, rel_gap=None)
+    )
+
+    stage = published(client)["stages"][0]
+    assert stage["stage_value"] == 380.0
+    assert stage["bound"] is None
+    assert stage["rel_gap"] is None
 
 
 def test_heartbeats_inside_the_same_second_are_not_republished() -> None:

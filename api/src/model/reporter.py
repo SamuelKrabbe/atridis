@@ -15,10 +15,16 @@ class SolutionReporter:
 
     The assignment itself, plus the timing, global, per-professor and per-class
     reports. Every method here requires a model that solved successfully.
+
+    Args:
+        model: The solved model to report on.
+        staged: False for an evaluation, which fixes every variable and solves
+            once, so it has no stage statuses, relaxation factors or gaps.
     """
 
-    def __init__(self, model: TCCModel) -> None:
+    def __init__(self, model: TCCModel, *, staged: bool = True) -> None:
         self.model: TCCModel = model
+        self.staged: bool = staged
 
     def solution(self) -> dict[str, Any]:
         """Returns the assignment as {"content": csv}.
@@ -104,12 +110,22 @@ class SolutionReporter:
         return pd.DataFrame(report_data)
 
     def get_global_result_metrics_df(self) -> pd.DataFrame:
-        """Returns objective values, stage statuses and relaxation factors."""
+        """Returns objective values, stage statuses and relaxation factors.
+
+        An unstaged run reports the four objective values alone.
+        """
         metrics = self.model.metrics
         labels: dict[str, str] = {
             "1": "Global satisfaction", "2": "Satisfaction balance",
             "3": "Global fragmentation", "4": "Fragmentation balance"
         }
+
+        if not self.staged:
+            return pd.DataFrame({
+                "Metric": [f"Final value obj {key} ({label})"
+                           for key, label in labels.items()],
+                "Value": [metrics.get(f"result_obj_{key}") for key in labels],
+            })
 
         names: list[str] = [
             "Relaxation Factor obj 1 [%]", "Relaxation Factor obj 2 [%]",
@@ -139,7 +155,7 @@ class SolutionReporter:
             values.append(metrics.get(f"abs_gap_obj_{key}"))
 
         for key, label in labels.items():
-            names.append(f"Relative gap obj {key} ({label}) [% of stage value]")
+            names.append(f"Relative gap obj {key} ({label}) [% of bound]")
             values.append(metrics.get(f"gap_obj_{key}"))
 
         for key, label in labels.items():

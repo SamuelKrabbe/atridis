@@ -35,15 +35,14 @@ def parse_solution_row(data: Data, row: pd.Series) -> tuple[int, int]:
     return class_id, prof_id
 
 class SolutionChecker:
-    """Checks a finished assignment against R1-R10 without CP-SAT.
+    """Checks a finished assignment against R1-R9 without CP-SAT.
 
     The assignment is fixed, so each rule is recomputed arithmetically. That is
     what lets the report list every violation at once, with its value, instead
     of one "INFEASIBLE".
 
-    R6-R8 are absent on purpose: R6 only defines y_pd, and R7/R8 tie W_p and
-    N_p to W_min and N_max, which exist only while the objectives are being
-    optimized.
+    R6 and R7 are absent on purpose: they tie W_p and N_p to W_min and N_max,
+    which exist only while the objectives are being optimized.
     """
 
     def __init__(self, data: Data) -> None:
@@ -187,7 +186,7 @@ class SolutionChecker:
                 if pds_count > data.PDS_max_def:
                     pds_names = "/".join(Constants.PDS_DISC_ALIASES)
                     problems.append(Problem(
-                        code=Code.R9,
+                        code=Code.R8,
                         problem=f"Professor '{prof_name}', semester {semester}: {pds_count} "
                                 f"{pds_names} classes, above the limit of "
                                 f"{data.PDS_max_def}.",
@@ -204,7 +203,7 @@ class SolutionChecker:
             for disc_id, count in disc_counts.items():
                 if count > data.DR_max_p[prof_id]:
                     problems.append(Problem(
-                        code=Code.R10,
+                        code=Code.R9,
                         problem=f"Professor '{prof_name}': {count} classes of "
                                 f"'{data.id_to_disc[disc_id]}', above the limit of "
                                 f"{data.DR_max_p[prof_id]}.",

@@ -6,7 +6,7 @@ import {
 } from 'react';
 import {
   Box, VStack, HStack, Heading, Text, Button,
-  Separator, NumberInput, Icon,
+  Separator, NumberInput, Icon, Checkbox,
 } from '@chakra-ui/react';
 import { Play } from 'lucide-react';
 import { useData } from '@/hooks/useData';
@@ -72,6 +72,7 @@ type NumberFieldProps = {
   min?: number;
   max?: number;
   step?: number;
+  disabled?: boolean;
   formatHint?: (value: number) => string;
 };
 
@@ -81,6 +82,7 @@ function NumberField({
   min,
   max,
   step = 1,
+  disabled = false,
   formatHint,
 }: NumberFieldProps): JSX.Element {
   return (
@@ -91,6 +93,7 @@ function NumberField({
         min={min}
         max={max}
         step={step}
+        disabled={disabled}
         width="100%"
       >
         <NumberInput.Input />
@@ -145,11 +148,15 @@ type StageRowProps = {
   sense: 'maximize' | 'minimize';
   time: number;
   onTimeChange: (value: number) => void;
+  /** Greys out the time field: the run ignores every budget. */
+  timeDisabled: boolean;
   /** Null for the last stage: nothing runs after it, so nothing is relaxed. */
   relaxation: NumberFieldProps | null;
 };
 
-function StageRow({ label, sense, time, onTimeChange, relaxation }: StageRowProps): JSX.Element {
+function StageRow({
+  label, sense, time, onTimeChange, timeDisabled, relaxation,
+}: StageRowProps): JSX.Element {
   return (
     <HStack justify="space-between" align="center" py={3} gap={4}>
       <VStack align="start" gap={0}>
@@ -165,7 +172,13 @@ function StageRow({ label, sense, time, onTimeChange, relaxation }: StageRowProp
               <Text fontSize="sm" color="fg.subtle">—</Text>
             </HStack>
           )}
-        <NumberField value={time} onChange={onTimeChange} min={1} step={1} />
+        <NumberField
+          value={time}
+          onChange={onTimeChange}
+          min={1}
+          step={1}
+          disabled={timeDisabled}
+        />
       </HStack>
     </HStack>
   );
@@ -236,6 +249,11 @@ export function SolverSetupPage({
   const [obj3Relaxation, setObj3Relaxation] = usePersistentState<number>(
     'solver_obj3_relaxation',
     0
+  );
+
+  const [noTimeLimit, setNoTimeLimit] = usePersistentState<boolean>(
+    'solver_no_time_limit',
+    false
   );
 
   useEffect(() => {
@@ -338,12 +356,16 @@ export function SolverSetupPage({
     setProgress(null);
 
     try {
-      const submitted = await submitSolve(dataset, [
-        { time: obj1MaxTime, relaxation: obj1Relaxation },
-        { time: obj2MaxTime, relaxation: obj2Relaxation },
-        { time: obj3MaxTime, relaxation: obj3Relaxation },
-        { time: obj4MaxTime, relaxation: 0 },
-      ]);
+      const submitted = await submitSolve(
+        dataset,
+        [
+          { time: obj1MaxTime, relaxation: obj1Relaxation },
+          { time: obj2MaxTime, relaxation: obj2Relaxation },
+          { time: obj3MaxTime, relaxation: obj3Relaxation },
+          { time: obj4MaxTime, relaxation: 0 },
+        ],
+        noTimeLimit,
+      );
       // Loading stays on: the poll below owns it until the job ends
       setActiveJobId(submitted.job_id);
     } catch (e: unknown) {
@@ -399,8 +421,21 @@ export function SolverSetupPage({
         />
       </Panel>
 
-      <HStack justify="space-between" align="baseline" mb={2}>
-        <ClassLabel mb={0}>Objective Stages</ClassLabel>
+      <HStack justify="space-between" align="baseline" mb={2} gap={4} flexWrap="wrap">
+        <HStack gap={5} align="baseline">
+          <ClassLabel mb={0}>Objective Stages</ClassLabel>
+          <Checkbox.Root
+            size="sm"
+            checked={noTimeLimit}
+            onCheckedChange={(details) => setNoTimeLimit(details.checked === true)}
+          >
+            <Checkbox.HiddenInput />
+            <Checkbox.Control />
+            <Checkbox.Label fontSize="xs" color="fg.muted" fontWeight="500">
+              No time limit
+            </Checkbox.Label>
+          </Checkbox.Root>
+        </HStack>
         {/* pr matches Panel's px, which is what puts a caption over its field */}
         <HStack gap={4} pr={4}>
           <ColumnLabel>Relaxation Factor</ColumnLabel>
@@ -413,6 +448,7 @@ export function SolverSetupPage({
           sense="maximize"
           time={obj1MaxTime}
           onTimeChange={setObj1MaxTime}
+          timeDisabled={noTimeLimit}
           relaxation={{
             value: obj1Relaxation,
             onChange: setObj1Relaxation,
@@ -428,6 +464,7 @@ export function SolverSetupPage({
           sense="maximize"
           time={obj2MaxTime}
           onTimeChange={setObj2MaxTime}
+          timeDisabled={noTimeLimit}
           relaxation={{
             value: obj2Relaxation,
             onChange: setObj2Relaxation,
@@ -443,6 +480,7 @@ export function SolverSetupPage({
           sense="minimize"
           time={obj3MaxTime}
           onTimeChange={setObj3MaxTime}
+          timeDisabled={noTimeLimit}
           relaxation={{
             value: obj3Relaxation,
             onChange: setObj3Relaxation,
@@ -456,6 +494,7 @@ export function SolverSetupPage({
           sense="minimize"
           time={obj4MaxTime}
           onTimeChange={setObj4MaxTime}
+          timeDisabled={noTimeLimit}
           relaxation={null}
         />
       </Panel>

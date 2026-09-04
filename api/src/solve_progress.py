@@ -7,7 +7,7 @@ same value and one of them would lose.
 import json
 from typing import Any
 
-from src.model.control import StagePlan
+from src.model.control import StagePlan, StageValues
 
 
 def job_key(job_id: str) -> str:
@@ -72,8 +72,13 @@ class RedisSolveControl:
 
     def run_started(self, total_budget: float, stages: list[StagePlan]) -> None:
         self._record["total_budget"] = total_budget
+        # Value, bound and gaps stay null until the objective's first solution
         self._record["stages"] = [
-            {"key": stage.key, "label": stage.label, "status": "PENDING", "ended_at": None}
+            {
+                "key": stage.key, "label": stage.label, "status": "PENDING",
+                "ended_at": None, "solutions": 0, "stage_value": None,
+                "bound": None, "abs_gap": None, "rel_gap": None,
+            }
             for stage in stages
         ]
         self._publish()
@@ -95,9 +100,29 @@ class RedisSolveControl:
                 stage["ended_at"] = round(elapsed, 2)
         self._publish()
 
-    def solution_found(self, count: int) -> None:
+    def solution_found(self, count: int, values: StageValues) -> None:
+        key: str = self._record["stage_key"]
+        # Twice on purpose: the top-level count is the running objective's and
+        # is what enables Skip; the row keeps its own once the run moves on
         self._record["solutions"] = count
+        for stage in self._record["stages"]:
+            if stage["key"] == key:
+                stage["solutions"] = count
+        self._apply_values(key, values)
         self._publish()
+
+    def stage_values(self, key: str, values: StageValues) -> None:
+        self._apply_values(key, values)
+        self._publish()
+
+    def _apply_values(self, key: str, values: StageValues) -> None:
+        """Writes one objective's value, bound and gaps onto its own row."""
+        for stage in self._record["stages"]:
+            if stage["key"] == key:
+                stage["stage_value"] = values.stage_value
+                stage["bound"] = values.bound
+                stage["abs_gap"] = values.abs_gap
+                stage["rel_gap"] = values.rel_gap
 
     def heartbeat(self, elapsed: float) -> None:
         self._record["elapsed"] = round(elapsed, 2)

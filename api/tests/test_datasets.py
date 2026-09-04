@@ -6,7 +6,7 @@ prefix encodes the expectation:
     DataValidationError or other TCCModelError (V1-V5 structural/logical
     validation).
   - "infeasible_*": passes V1-V5 on purpose -- the violation (a hard
-    R3/R4/R5/R9/R10 bound) is only provable by CP-SAT itself, so solve() must
+    R3/R4/R5/R8/R9 bound) is only provable by CP-SAT itself, so solve() must
     run before it raises.
   - anything else: must load, build, and (implicitly) be usable without error.
 """

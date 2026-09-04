@@ -15,14 +15,16 @@ The problem consists of assigning classes to professors while respecting institu
 | R3 | Each professor meets their own minimum annual teaching load |
 | R4 | Overload above that minimum stays within the professor's cap |
 | R5 | Imbalance between the two semesters stays within the professor's cap |
-| R6 | Links "professor `p` teaches at least one class of discipline `d`", which feeds fragmentation |
-| R7 | Floor on satisfaction, raised by stage 2 of the solve |
-| R8 | Ceiling on fragmentation, lowered by stage 4 of the solve |
-| R9 | Cap on PDS1/PDS2 classes per professor per semester |
-| R10 | Cap on repeated classes of the same discipline per professor per year — PDS disciplines exempt, R9 already caps them |
+| R6 | Floor on satisfaction, raised by stage 2 of the solve |
+| R7 | Ceiling on fragmentation, lowered by stage 4 of the solve |
+| R8 | Cap on PDS1/PDS2 classes per professor per semester |
+| R9 | Cap on repeated classes of the same discipline per professor per year — PDS disciplines exempt, R8 already caps them |
 
-R1–R5, R9 and R10 are hard bounds fixed by the input. R6 is a definition; R7 and R8 move
-during the solve.
+R1–R5, R8 and R9 are hard bounds fixed by the input. R6 and R7 move during the solve.
+
+`y_pd` — "professor `p` teaches at least one class of discipline `d`", which feeds
+fragmentation — is a variable definition, not a rule. It is declared and constrained
+together in `_build_variables`.
 
 ## Requirements
 
@@ -215,7 +217,7 @@ the mistake is not.
 
 **4. Solver infeasibility** — CP-SAT
 
-Everything V1–V5 cannot see: hard bounds (R3, R4, R5, R9, R10) that are each individually
+Everything V1–V5 cannot see: hard bounds (R3, R4, R5, R8, R9) that are each individually
 satisfiable but contradict each other in combination. Only the solver can prove this.
 
 V1–V5 are not required for correctness — CP-SAT would reject the same input. They exist for
@@ -226,18 +228,18 @@ solver's alternative is a bare `INFEASIBLE`.
 
 Different direction entirely. Layers 1–4 validate *input* on the way to producing a solution.
 `SolutionChecker` takes a solution produced somewhere else — typically the coordination's own
-spreadsheet, uploaded for comparison — and recomputes R1–R10 against it arithmetically.
+spreadsheet, uploaded for comparison — and recomputes R1–R9 against it arithmetically.
 
-This means R1–R10 have **two independent implementations**: CP-SAT constraints in `TCCModel`,
+This means R1–R9 have **two independent implementations**: CP-SAT constraints in `TCCModel`,
 and plain Python in `SolutionChecker`. They must agree. The checker also catches things the
 model structurally cannot produce and therefore never needs to check — an unassigned class
 (R1), an ineligible pair (R2), a violated preassignment, a duplicated row, an unknown alias.
 Because the assignment is already fixed, it lists every violation at once with the offending
 value, instead of the single `INFEASIBLE` a solver returns.
 
-R6, R7 and R8 are absent from the checker on purpose: R6 is a linking definition, and R7/R8
-are bounds the lexicographic stages raise and lower during the solve. None of the three has a
-fixed threshold in the input to check a finished solution against.
+R6 and R7 are absent from the checker on purpose: they are bounds the lexicographic stages
+raise and lower during the solve, so neither has a fixed threshold in the input to check a
+finished solution against.
 
 **Not validation:** `SolutionEvaluator` scores an external solution on the same four
 objectives the solver optimizes, by fixing every `x_cp` to the given assignment and solving
@@ -298,7 +300,7 @@ Professors and Disciplines lists, which need not match the eligibility CSV's own
 | A2 | a class appears twice in an uploaded solution |
 | A3 | fewer than two solutions were uploaded for a comparison |
 | PRE | an uploaded solution contradicts a preassignment |
-| R1–R5, R9, R10 | the hard bounds above, checked by `SolutionChecker` or named by the solver's infeasibility core |
+| R1–R5, R8, R9 | the hard bounds above, checked by `SolutionChecker` or named by the solver's infeasibility core |
 | GEN | a failure with no rule behind it, for a caller that reports prose of its own |
 
 ### Locating an error
@@ -379,11 +381,13 @@ case, with no code change**:
   controls. Stopping a stage mid-search is the only way to make "skip" deterministic.
 * `tests/test_solve_progress.py` — what `RedisSolveControl` publishes and how it consumes a
   command, against a dict-backed stub. Neither needs a Redis server.
+* `tests/test_stage_reporting.py` — the bound and the two gaps a stage records. The relative
+  gap divides by the bound, so a zero or negative one needs its own answer.
 * `tests/builders.py` — the row and `Data` factories the unit tests import. Deliberately *not*
   named `conftest.py`: it defines no pytest fixtures, and the tests import from it explicitly.
 
 The overlap between `test_datasets.py` and `test_solution_checker.py` is intentional.
-R3/R4/R5/R9/R10 are reached from both sides, which cross-validates the model's constraints
+R3/R4/R5/R8/R9 are reached from both sides, which cross-validates the model's constraints
 against the checker's independent implementation of the same rules.
 
 **The README guard** — `tests/test_readme_index.py` fails when the list above and
@@ -448,9 +452,9 @@ do not already say.
 **Both** — inline comments record only what the code cannot say: a decision, a trap, a
 measured constant. Never narrate the line below. A comment that merely repeats the identifier
 is worse than no comment. Some comments are load-bearing and stay whatever their length: the
-thesis notation markers in `model.py` and `data.py` — `(11)`/`(12)`, `R1`–`R10`, `V1`–`V5` —
+thesis notation markers in `model.py` and `data.py` — `(11)`/`(12)`, `R1`–`R9`, `V1`–`V5` —
 are the map between the monograph and the code; so are the `+2` CSV line convention on both
-sides, why `R2` is enforced structurally, why `R6`–`R8` are absent from the checker, the
+sides, why `R2` is enforced structurally, why `R6`/`R7` are absent from the checker, the
 `W_cp` rule order, and the CP-SAT `SCALE` factor. Where one of those is an aligned table, it
 is re-aligned to fit 80 rather than wrapped across lines. §3.8.2 also asks for licence
 boilerplate in every file; this repo carries none and wants none.

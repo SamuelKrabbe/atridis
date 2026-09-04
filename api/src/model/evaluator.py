@@ -32,7 +32,7 @@ class SolutionEvaluator:
         self.last_eval_model: TCCModel | None = None
 
     def evaluate_solution(self, solution: pd.DataFrame) -> dict[str, Any]:
-        """Checks the solution against R1-R10, fixes every x_cp, then solves.
+        """Checks the solution against R1-R9, fixes every x_cp, then solves.
 
         Solving a fully fixed model is just constraint propagation, so the
         objective values come from the same expressions the solver optimizes
@@ -186,7 +186,7 @@ class SolutionEvaluator:
                     "Fragmentation Balance (Obj 4)": metrics.get("result_obj_4"),
                 })
 
-                reporter = SolutionReporter(eval_model)
+                reporter = SolutionReporter(eval_model, staged=False)
                 df_profs: pd.DataFrame = reporter.get_profs_results_df()
                 
                 # Also what the distribution charts bin, so they must survive

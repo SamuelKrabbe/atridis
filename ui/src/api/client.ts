@@ -99,12 +99,17 @@ function boundsParams(dataset: SolverDataset): URLSearchParams {
 /**
  * Queues a solve, answering with the job id to poll rather than a result: the
  * run outlives the request. Throws an ApiError if the sheets are rejected.
+ *
+ * `noTimeLimit` runs each objective to optimality; the budgets are still sent
+ * but ignored.
  */
 export async function submitSolve(
   dataset: SolverDataset,
   stages: StageParams[],
+  noTimeLimit: boolean = false,
 ): Promise<SolveSubmitResponse> {
   const params: URLSearchParams = boundsParams(dataset);
+  params.set('no_time_limit', String(noTimeLimit));
   stages.forEach((stage, index) => {
     params.set(`max_time_obj${index + 1}`, String(stage.time));
     // The last stage has nothing after it to relax against
