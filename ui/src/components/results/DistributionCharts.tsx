@@ -37,8 +37,8 @@ export function DistributionCharts({
   sources,
   storageKey,
 }: DistributionChartsProps): JSX.Element | null {
-  const [excludeTemporary, setExcludeTemporary] = usePersistentState<boolean>(
-    `${storageKey}_exclude_temp`,
+  const [excludeProfTypes, setExcludeProfTypes] = usePersistentState<boolean>(
+    `${storageKey}_exclude_prof_types`,
     true
   );
 
@@ -51,7 +51,7 @@ export function DistributionCharts({
             source.rows,
             source.columnFor(metric.id),
             ALIAS_COLUMN,
-            excludeTemporary
+            excludeProfTypes
           ),
         }));
         const bins = buildBins(series, metric.cap);
@@ -61,7 +61,7 @@ export function DistributionCharts({
           lastEdge: lastEdge(bins, metric.continuous),
         };
       }),
-    [sources, excludeTemporary]
+    [sources, excludeProfTypes]
   );
 
   if (!sources.length) return null;
@@ -94,8 +94,8 @@ export function DistributionCharts({
 
         <Checkbox.Root
           size="sm"
-          checked={excludeTemporary}
-          onCheckedChange={(details) => setExcludeTemporary(details.checked === true)}
+          checked={excludeProfTypes}
+          onCheckedChange={(details) => setExcludeProfTypes(details.checked === true)}
         >
           <Checkbox.HiddenInput />
           <Checkbox.Control />

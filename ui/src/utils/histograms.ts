@@ -82,11 +82,11 @@ export const METRIC_COLUMNS: Record<string, { single: string; compared: string }
 // Same markers, matched the same way (anywhere in the alias), as
 // TCCModel.EXCLUDED_PROF_TYPES: a chart that filtered differently would
 // disagree with the fairness objectives it is drawn from.
-export const TEMPORARY_MARKERS = ['SUBST', 'VOLUNT', 'EXTERNO'] as const;
+export const EXCLUDED_PROF_TYPES = ['SUBST', 'VOLUNT', 'EXTERNO'] as const;
 
-export function isTemporaryProfessor(alias: string): boolean {
+export function isExcludedProfessor(alias: string): boolean {
   const upper = alias.trim().toUpperCase();
-  return TEMPORARY_MARKERS.some(marker => upper.includes(marker));
+  return EXCLUDED_PROF_TYPES.some(marker => upper.includes(marker));
 }
 
 function toNumber(raw: unknown): number | null {
@@ -143,11 +143,11 @@ export function collectValues(
   rows: ProfessorRow[],
   column: string,
   aliasColumn: string,
-  excludeTemporary: boolean,
+  excludeProfTypes: boolean,
 ): number[] {
   const values: number[] = [];
   for (const row of rows) {
-    if (excludeTemporary && isTemporaryProfessor(String(row[aliasColumn] ?? ''))) continue;
+    if (excludeProfTypes && isExcludedProfessor(String(row[aliasColumn] ?? ''))) continue;
     const value = toNumber(row[column]);
     if (value !== null) values.push(value);
   }
