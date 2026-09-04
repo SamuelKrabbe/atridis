@@ -1,0 +1,82 @@
+"""Tests for the per-professor table's blanks.
+
+N_p and W_p are not computed for every professor: a professor active in no
+semester takes no class, and one whose classes are all preassigned has no
+average weight to divide. The table has to say so rather than print a zero.
+"""
+import pandas as pd
+
+from src.config import build_solve_settings
+from src.model import SolutionReporter, TCCModel
+from src.utils.logger import ExecutionLogger
+from tests.builders import discipline, klass, make_data, preference, professor
+
+N_COLUMN = "Different disciplines (N_p)"
+W_COLUMN = "Weight (W_p)"
+
+
+def report() -> pd.DataFrame:
+    """A solved instance holding one professor of each reported kind."""
+    profs = [
+        professor("A", min_load=(4, 4)),
+        professor("B", min_load=(4, 4)),
+        # Fully preassigned: no minimum load, so W_p is never built
+        professor("PRE", min_load=(0, 0)),
+        professor("IDLE", active=(0, 0), min_load=(0, 0)),
+    ]
+    discs = [discipline(alias, hours=4) for alias in ("DA", "DB", "DC")]
+    classes = [
+        klass(disc, semester=semester, number=1)
+        for disc in ("DA", "DB")
+        for semester in (1, 2)
+    ] + [klass("DC", semester=1, number=1, preassigned="PRE")]
+    prefs = [
+        preference(prof, disc, semester=semester, value=5)
+        for prof, disc in (("A", "DA"), ("B", "DB"))
+        for semester in (1, 2)
+    ]
+    data = make_data(
+        profs=profs,
+        discs=discs,
+        classes=classes,
+        prefs=prefs,
+        eligibility={alias: ["DA", "DB"] for alias in ("A", "B")},
+    )
+    model = TCCModel(data, ExecutionLogger())
+    model.build()
+    model.solve(build_solve_settings(
+        max_time_obj1=8.0, max_time_obj2=2.0, max_time_obj3=8.0, max_time_obj4=2.0,
+        solver_debug_mode=False,
+        relax_obj1=1.0, relax_obj2=1.0, relax_obj3=0,
+        no_time_limit=False,
+    ))
+    return SolutionReporter(model).get_profs_results_df().set_index("Professor")
+
+
+def test_a_professor_active_in_neither_semester_reports_neither_value() -> None:
+    row = report().loc["IDLE"]
+
+    assert pd.isna(row[N_COLUMN])
+    assert pd.isna(row[W_COLUMN])
+
+
+def test_a_fully_preassigned_professor_reports_disciplines_but_no_weight() -> None:
+    row = report().loc["PRE"]
+
+    assert row[N_COLUMN] == 1
+    assert pd.isna(row[W_COLUMN])
+
+
+def test_an_ordinary_professor_reports_both() -> None:
+    row = report().loc["A"]
+
+    assert row[N_COLUMN] > 0
+    assert row[W_COLUMN] > 0
+
+
+def test_the_discipline_count_stays_whole_beside_a_blank() -> None:
+    """A blank would turn the column to float, printing "1.0 disciplines"."""
+    csv: str = report().reset_index().to_csv(index=False)
+
+    assert ",1," in csv
+    assert ",1.0," not in csv

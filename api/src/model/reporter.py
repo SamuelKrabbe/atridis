@@ -165,7 +165,11 @@ class SolutionReporter:
         return pd.DataFrame({"Metric": names, "Value": values})
 
     def get_profs_results_df(self) -> pd.DataFrame:
-        """Returns one row per professor: bounds beside what they were given."""
+        """Returns one row per professor: bounds beside what they were given.
+
+        N_p and W_p are blank for a professor the model built neither variable
+        for.
+        """
         data: Data = self.model.data
         solver: CpSolver = self.model.solver
         results: list[dict[str, Any]] = []
@@ -182,10 +186,11 @@ class SolutionReporter:
             assigned_total_ATL: int = solver.value(m.ATL_p[prof_id]) if prof_id in m.ATL_p else 0
             DELTA_p: int = solver.value(m.DELTA_p[prof_id]) if prof_id in m.DELTA_p else 0
             TO_p: int = solver.value(m.TO_p[prof_id]) if prof_id in m.TO_p else 0
-            N_p: int = solver.value(m.N_p[prof_id]) if prof_id in m.N_p else 0
-            # W_p only exists for professors kept in the satisfaction objectives
-            W_p: float = (
-                solver.value(m.W_p[prof_id]) / m.SCALE if prof_id in m.valid_profs else 0.0
+            # A professor active in no semester has no N_p, and one with no
+            # minimum load has no W_p. A zero would read as a result
+            N_p: int | None = solver.value(m.N_p[prof_id]) if prof_id in m.N_p else None
+            W_p: float | None = (
+                solver.value(m.W_p[prof_id]) / m.SCALE if prof_id in m.W_p else None
             )
 
             results.append({
@@ -201,10 +206,13 @@ class SolutionReporter:
                 "Teaching Overload (TO_p)": TO_p,
                 "Assigned Average Teaching Load": round(assigned_total_ATL / 2.0, 2),
                 "Imbalance (∆_p)": DELTA_p,
-                "Different disciplines (N_p)": N_p, 
+                "Different disciplines (N_p)": N_p,
                 "Weight (W_p)": W_p
             })
-        return pd.DataFrame(results)
+        df: pd.DataFrame = pd.DataFrame(results)
+        # A blank turns the column to float, and "8.0 disciplines" is wrong
+        df["Different disciplines (N_p)"] = df["Different disciplines (N_p)"].astype("Int64")
+        return df
 
     def get_distribution_results_df(self) -> pd.DataFrame:
         """Returns one row per class, naming who got it and at what weight."""

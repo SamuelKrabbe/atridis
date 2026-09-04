@@ -169,11 +169,12 @@ class TCCModel:
         metrics: Times, statuses and objective values, keyed for the reporter.
         x_cp, y_pd, STL_ps, ATL_p, TO_p, DELTA_p, N_p, y_p_PDS, W_p: Decision
             variables of equations (3)-(16), keyed by id. Empty until build().
-        valid_profs: Professors the satisfaction objectives range over.
-        frag_profs: Professors the fragmentation objectives range over.
+        P_sat: Professors the satisfaction objectives range over.
+        P_frag: Professors the fragmentation objectives range over.
     """
 
-    # No minimum load obligation, so the fairness objectives ignore them
+    # Not permanent staff, so the fairness objectives leave them out. Only
+    # substitutes need it: a volunteer or external has no minimum load anyway
     EXCLUDED_PROF_TYPES: list[str] = ["SUBST", "VOLUNT", "EXTERNO"]
     # CP-SAT is integer-only; W_p is a ratio, scaled to keep 2 decimals
     SCALE: int = 100
@@ -210,8 +211,8 @@ class TCCModel:
         self.N_p: dict[Any, IntVar] = {}
         self.y_p_PDS: dict[Any, IntVar] = {}
         self.W_p: dict[Any, IntVar] = {}
-        self.valid_profs: list[Any] = []
-        self.frag_profs: list[Any] = []
+        self.P_sat: list[Any] = []
+        self.P_frag: list[Any] = []
         self.W_min: IntVar = cast(IntVar, None)
         self.N_max: IntVar = cast(IntVar, None)
 
@@ -301,7 +302,7 @@ class TCCModel:
                 key="1", label="Global satisfaction", sense="max", scale=self.SCALE,
                 budget=settings.stages[0].budget,
                 expr=lambda: LinearExpr.sum(
-                    [self.W_p[prof_id] for prof_id in self.valid_profs]
+                    [self.W_p[prof_id] for prof_id in self.P_sat]
                 ),
                 bound=lambda expr, val: model.add(expr >= int(val * relax_obj1)),
             ),
@@ -315,7 +316,7 @@ class TCCModel:
                 key="3", label="Global fragmentation", sense="min", scale=1,
                 budget=settings.stages[2].budget,
                 expr=lambda: LinearExpr.sum(
-                    [self.N_p[prof_id] for prof_id in self.frag_profs]
+                    [self.N_p[prof_id] for prof_id in self.P_frag]
                 ),
                 bound=lambda expr, val: model.add(expr <= val + relax_obj3),
             ),
@@ -789,14 +790,14 @@ class TCCModel:
         # extra ones
         N_p_upper_bound: int = len(data.discs) - max(0, len(PDS_ids) - 1)
 
-        self.valid_profs = [
+        self.P_sat = [
             prof_id for prof_id in data.profs.index
             if data.ATL_min_p[prof_id] > 0
             and not any(excl in data.id_to_prof[prof_id] for excl in self.EXCLUDED_PROF_TYPES)
         ]
         # Objectives 1 and 2 range over this list, so an empty one optimizes
         # nothing
-        if not self.valid_profs:
+        if not self.P_sat:
             raise DataValidationError([Problem(
                 code=Code.S9,
                 problem=(
@@ -829,18 +830,6 @@ class TCCModel:
                     self.x_cp[class_id, prof_id] = model.new_bool_var(
                         f"x_cp[{class_id}, {prof_id}]"
                     )
-
-            # y_pd = 1 exactly when p teaches at least one class of d
-            for disc_id in data.discs.index:
-                self.y_pd[prof_id, disc_id] = model.new_bool_var(f"y_pd[{prof_id}, {disc_id}]")
-                disc_classes: list[IntVar] = [
-                    self.x_cp[class_id, prof_id] for class_id in data.classes.index
-                    if data.d_c[class_id] == disc_id and (class_id, prof_id) in self.x_cp
-                ]
-                if disc_classes:
-                    model.add_max_equality(self.y_pd[prof_id, disc_id], disc_classes)
-                else:
-                    model.add(self.y_pd[prof_id, disc_id] == 0)
 
             for semester in data.semesters:
                 class_ids: list[int] = classes_by_semester[semester]
@@ -875,28 +864,45 @@ class TCCModel:
                 self.DELTA_p[prof_id], self.STL_ps[prof_id, 1] - self.STL_ps[prof_id, 2]
             )
 
-            # (13)/(14) Distinct disciplines assigned to p. All PDS disciplines
-            # share one indicator, so together they add at most 1
-            self.y_p_PDS[prof_id] = model.new_bool_var(f"y_p_PDS[{prof_id}]")
-            if PDS_ids:
-                model.add_max_equality(
-                    self.y_p_PDS[prof_id],
-                    [self.y_pd[prof_id, disc_id] for disc_id in PDS_ids]
-                )
-            else:
-                model.add(self.y_p_PDS[prof_id] == 0)
-
-            self.N_p[prof_id] = model.new_int_var(0, N_p_upper_bound, f"N_p[{prof_id}]")
-            model.add(
-                self.N_p[prof_id]
-                == LinearExpr.sum(
-                    [
-                        self.y_pd[prof_id, disc_id] for disc_id in data.discs.index
-                        if disc_id not in PDS_ids
+            # (13)/(14) Distinct disciplines assigned to p. A professor active
+            # in no semester takes no class, so there is nothing to count
+            if any(data.A_ps[prof_id, semester] for semester in data.semesters):
+                # y_pd = 1 exactly when p teaches at least one class of d
+                for disc_id in data.discs.index:
+                    self.y_pd[prof_id, disc_id] = model.new_bool_var(
+                        f"y_pd[{prof_id}, {disc_id}]"
+                    )
+                    disc_classes: list[IntVar] = [
+                        self.x_cp[class_id, prof_id] for class_id in data.classes.index
+                        if data.d_c[class_id] == disc_id and (class_id, prof_id) in self.x_cp
                     ]
-                    + [self.y_p_PDS[prof_id]]
+                    if disc_classes:
+                        model.add_max_equality(self.y_pd[prof_id, disc_id], disc_classes)
+                    else:
+                        model.add(self.y_pd[prof_id, disc_id] == 0)
+
+                # All PDS disciplines share one indicator, so together they add
+                # at most 1
+                self.y_p_PDS[prof_id] = model.new_bool_var(f"y_p_PDS[{prof_id}]")
+                if PDS_ids:
+                    model.add_max_equality(
+                        self.y_p_PDS[prof_id],
+                        [self.y_pd[prof_id, disc_id] for disc_id in PDS_ids]
+                    )
+                else:
+                    model.add(self.y_p_PDS[prof_id] == 0)
+
+                self.N_p[prof_id] = model.new_int_var(0, N_p_upper_bound, f"N_p[{prof_id}]")
+                model.add(
+                    self.N_p[prof_id]
+                    == LinearExpr.sum(
+                        [
+                            self.y_pd[prof_id, disc_id] for disc_id in data.discs.index
+                            if disc_id not in PDS_ids
+                        ]
+                        + [self.y_p_PDS[prof_id]]
+                    )
                 )
-            )
 
             # (11)/(12) W_p = sum(W_cp * x_cp) / sum(x_cp), scaled to survive
             # integer division. ATL_min_p = 0 means every class is preassigned,
@@ -948,19 +954,36 @@ class TCCModel:
 
         # A non-default DR_max_p widened the cap on purpose, so that professor
         # is an intended outlier: out of objectives 3 and 4, still in 1 and 2
-        self.frag_profs = [
-            prof_id for prof_id in self.valid_profs
+        self.P_frag = [
+            prof_id for prof_id in self.P_sat
             if data.DR_max_p[prof_id] == data.DR_max_def
         ]
+        # N_max is the maximum of this list, and CP-SAT reads a maximum over an
+        # empty one as infeasible, failing objective 1 for a reason lying in 3
+        if not self.P_frag:
+            raise DataValidationError([Problem(
+                code=Code.S9,
+                problem=(
+                    "No professor takes part in the fragmentation objectives: every professor "
+                    "the satisfaction objectives cover was granted a maximum annual discipline "
+                    f"repetition of their own, different from the default of "
+                    f"{data.DR_max_def}, which leaves them out as intended outliers."
+                ),
+                fix=(
+                    "Clear the annual repetition cell of at least one ordinary professor, so "
+                    f"they take the default of {data.DR_max_def}."
+                ),
+                targets=(ErrorTarget(sheet=Sheet.PROFESSORS),),
+            )])
 
         # (15)/(16) The extremes objectives 2 and 4 act on. Equalities rather
         # than the inequalities of R6/R7, so both stay pinned in the stages that
         # optimize neither
         self.W_min = model.new_int_var(0, W_p_upper_bound_scaled, "W_min")
-        model.add_min_equality(self.W_min, [self.W_p[prof_id] for prof_id in self.valid_profs])
+        model.add_min_equality(self.W_min, [self.W_p[prof_id] for prof_id in self.P_sat])
 
         self.N_max = model.new_int_var(0, N_p_upper_bound, "N_max")
-        model.add_max_equality(self.N_max, [self.N_p[prof_id] for prof_id in self.frag_profs])
+        model.add_max_equality(self.N_max, [self.N_p[prof_id] for prof_id in self.P_frag])
 
     def _build_constraints(self) -> None:
         """Posts hard rules R1-R9 on the variables from _build_variables().
@@ -991,11 +1014,11 @@ class TCCModel:
             if data.A_ps[prof_id, 1] and data.A_ps[prof_id, 2]:
                 model.add(self.DELTA_p[prof_id] <= data.DELTA_max_p[prof_id])
 
-            if prof_id in self.valid_profs:
+            if prof_id in self.P_sat:
                 # (R6) Floor on satisfaction, raised by objective 2
                 model.add(self.W_p[prof_id] >= self.W_min)
 
-            if prof_id in self.frag_profs:
+            if prof_id in self.P_frag:
                 # (R7) Ceiling on fragmentation, lowered by objective 4
                 model.add(self.N_p[prof_id] <= self.N_max)
 

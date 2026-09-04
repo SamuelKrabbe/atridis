@@ -98,10 +98,10 @@ class SolutionEvaluator:
         solver = eval_model.solver
 
         obj1_val: float = (
-            sum(solver.value(eval_model.W_p[p]) for p in eval_model.valid_profs) / eval_model.SCALE
+            sum(solver.value(eval_model.W_p[p]) for p in eval_model.P_sat) / eval_model.SCALE
         )
         obj2_val: float = solver.value(eval_model.W_min) / eval_model.SCALE
-        obj3_val: int = sum(solver.value(eval_model.N_p[p]) for p in eval_model.frag_profs)
+        obj3_val: int = sum(solver.value(eval_model.N_p[p]) for p in eval_model.P_frag)
         obj4_val: int = solver.value(eval_model.N_max)
 
         metrics: dict[str, Any] = {

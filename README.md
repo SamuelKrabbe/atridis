@@ -297,7 +297,7 @@ Professors and Disciplines lists, which need not match the eligibility CSV's own
 | S6 | a reference points at something undefined |
 | S7 | eligibility cell outside `{blank, 0, 1}` |
 | S8 | an uploaded sheet is empty, is not UTF-8, or is not valid CSV — the same failure in a solution file is `A1`, which has no tab to point at |
-| S9 | no professor takes part in the objectives — every one has a zero minimum load or is an excluded type |
+| S9 | no professor takes part in an objective — for 1 and 2, every one has a zero minimum load or is an excluded type; for 3 and 4, every one left has a non-default repetition cap |
 | V1–V5 | the logical checks above |
 
 `AUDIT` family — findings about a finished solution, where no single edit would fix them:
@@ -391,6 +391,8 @@ case, with no code change**:
   command, against a dict-backed stub. Neither needs a Redis server.
 * `tests/test_stage_reporting.py` — the bound and the two gaps a stage records. The relative
   gap divides by the bound, so a zero or negative one needs its own answer.
+* `tests/test_professor_report.py` — the blanks in the per-professor table. `N_p` and `W_p`
+  are not computed for every professor, and a zero there would read as a result.
 * `tests/builders.py` — the row and `Data` factories the unit tests import. Deliberately *not*
   named `conftest.py`: it defines no pytest fixtures, and the tests import from it explicitly.
 
