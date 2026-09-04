@@ -1,5 +1,8 @@
-import { Box, Text, Table } from '@chakra-ui/react';
-import type { ReactNode } from 'react';
+import {
+  Badge, Box, HStack, Icon, IconButton, Input, InputGroup, Table, Text,
+} from '@chakra-ui/react';
+import { Search, X } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 export interface ResultColumn {
   /** Column name as returned by the API. */
@@ -69,7 +72,16 @@ interface ReportTableProps {
 }
 
 export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: ReportTableProps) {
-  const maxRows = rows.length;
+  const [search, setSearch] = useState<string>('');
+
+  // Matched against the raw values: a cell rendered as a badge has no text
+  const display = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return rows;
+    return rows.filter(row =>
+      columns.some(c => String(row[c.key] ?? '').toLowerCase().includes(query))
+    );
+  }, [rows, columns, search]);
 
   if (!rows.length) {
     return (
@@ -79,13 +91,42 @@ export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: 
     );
   }
 
-  const display = rows.slice(0, maxRows);
   const hasGroups = columns.some(c => Boolean(c.group));
   const headerGroups = buildHeaderGroups(columns);
   const boundaries = groupBoundaryKeys(columns);
 
   return (
     <Box>
+      <HStack justify="space-between" mb={2.5} gap={3} flexWrap="wrap">
+        <Badge colorPalette="blue" variant="subtle" size="sm" fontFamily="mono">
+          {display.length} / {rows.length} Rows
+        </Badge>
+
+        <InputGroup
+          maxW="260px"
+          startElement={<Icon as={Search} boxSize={3.5} color="fg.muted" />}
+          endElement={search ? (
+            <IconButton
+              size="2xs"
+              variant="ghost"
+              aria-label="Clear search"
+              onClick={() => setSearch('')}
+            >
+              <Icon as={X} boxSize={3.5} />
+            </IconButton>
+          ) : undefined}
+        >
+          <Input
+            size="sm"
+            placeholder="Search rows…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Escape' && search) setSearch(''); }}
+            bg="bg.panel"
+          />
+        </InputGroup>
+      </HStack>
+
       <Box maxH={maxHeight} overflow="auto" border="1px solid" borderColor="border" borderRadius="md">
         {/* No striping, like the input tables: its tone sits too close to the
             status badge fills and costs them their contrast. */}
@@ -169,9 +210,10 @@ export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: 
           </Table.Body>
         </Table.Root>
       </Box>
-      {rows.length > maxRows && (
+
+      {search && display.length === 0 && (
         <Text fontSize="xs" color="fg.muted" mt={2}>
-          Showing {maxRows} of {rows.length} rows — download for the complete dataset.
+          No row matches &ldquo;{search}&rdquo;.
         </Text>
       )}
     </Box>
