@@ -155,17 +155,25 @@ each one pins a CPU for its whole budget.
 | `GET /solve/status/{job_id}` | The job record: status, live progress, and the result once it is `COMPLETED` |
 | `POST /solve/{job_id}/skip` | Ends the stage now running, keeping its best solution |
 | `POST /solve/{job_id}/abort` | Ends the whole run, keeping whatever solution it has |
+| `POST /solve/{job_id}/watch` | Renews the lease that keeps the run alive |
 | `POST /evaluate` | Scores one uploaded solution. Answers in-request |
 | `POST /compare` | Benchmarks two or more uploaded solutions. Answers in-request |
 
-Redis holds three keys per job, each on a one-hour TTL: the record (`job:{id}`), the live
-progress (`job:{id}:progress`) and the pending command (`job:{id}:control`). Progress is a
-key of its own on purpose — the solve thread and the code that writes `COMPLETED` would
-otherwise read-modify-write the same value and one of the two would lose.
+Redis holds four keys per job: the record (`job:{id}`), the live progress
+(`job:{id}:progress`) and the pending command (`job:{id}:control`), each on a one-hour TTL,
+plus the watch lease (`job:{id}:watch`) on two minutes. Progress is a key of its own on
+purpose — the solve thread and the code that writes `COMPLETED` would otherwise
+read-modify-write the same value and one of the two would lose.
 
 The frontend polls the status endpoint once a second and draws a band per stage. `progress`
 is `null` until the run starts publishing, which is also how a queued job is told from a
 running one.
+
+A run only continues while a client keeps its lease renewed. Polling the status endpoint
+renews it; so does `POST /solve/{job_id}/watch`, which the frontend calls every 30s so that
+opening another page does not end the run. Once the lease lapses the solve aborts itself and
+gives up its semaphore slot: a run with no time limit would otherwise keep it until it proved
+optimality, and two abandoned ones would take the API's last slot for good.
 
 Skip and abort are cooperative. `TCCModel` runs each stage in a worker thread and polls the
 control key while it waits, so a command lands mid-search instead of at the next stage

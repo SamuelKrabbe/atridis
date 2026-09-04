@@ -27,7 +27,9 @@ from src.solve_progress import (
     control_key,
     job_key,
     read_progress,
+    renew_watch,
     request_command,
+    watch_key,
 )
 from src.utils.exceptions import (
     DataValidationError,
@@ -263,6 +265,7 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
         # would have the status endpoint merge a stale one into a finished job
         clear_progress(redis_client, job_id)
         redis_client.delete(control_key(job_id))
+        redis_client.delete(watch_key(job_id))
 
 
 @app.get("/")
@@ -290,7 +293,8 @@ async def solve(
     """Queues a solve and returns immediately.
 
     A job with no time limit can outlive the hour-long record TTL, which the
-    running solve renews on every heartbeat.
+    running solve renews on every heartbeat. It runs only while a client keeps
+    polling: the lease seeded here has to be renewed or the job aborts itself.
 
     Returns:
         The job id and a PENDING status, with HTTP 202. Poll
@@ -320,6 +324,7 @@ async def solve(
         JOB_TTL_SECONDS,
         json.dumps({"status": "PENDING", "data": None, "error": None, "problems": []}),
     )
+    renew_watch(redis_client, job_id)
 
     background_tasks.add_task(run_solver_job, job_id, data, settings)
 
@@ -333,6 +338,9 @@ async def get_solve_status(job_id: str) -> dict[str, Any]:
     `progress` is null until the solve starts publishing, which is also how the
     UI tells a queued job from a running one.
 
+    Polling is also what keeps a running solve alive: stop, and it aborts
+    rather than hold a solver slot for a client that is gone.
+
     Raises:
         HTTPException: 404, the job is unknown or its hour-long TTL expired.
     """
@@ -340,6 +348,7 @@ async def get_solve_status(job_id: str) -> dict[str, Any]:
     if not raw_job:
         raise HTTPException(status_code=404, detail="Job ID not found or expired.")
 
+    renew_watch(redis_client, job_id)
     record: dict[str, Any] = json.loads(raw_job)
     record["progress"] = read_progress(redis_client, job_id)
     return record
@@ -371,6 +380,7 @@ def queue_command(job_id: str, command: str) -> dict[str, str]:
         )
 
     request_command(redis_client, job_id, command, JOB_TTL_SECONDS)
+    renew_watch(redis_client, job_id)
     log.info(f"Job {job_id}: {command} requested.")
     return {"job_id": job_id, "status": "ACCEPTED"}
 
@@ -385,6 +395,23 @@ async def skip_objective(job_id: str) -> dict[str, str]:
 async def abort_run(job_id: str) -> dict[str, str]:
     """Stops the run, keeping whatever solution it has found."""
     return queue_command(job_id, "ABORT")
+
+
+@app.post("/solve/{job_id}/watch", status_code=202)
+async def watch_run(job_id: str) -> dict[str, str]:
+    """Renews the lease that keeps a running solve from aborting itself.
+
+    Polling for the result renews it too; this is for a client that has the UI
+    open on another page and so has stopped polling.
+
+    Raises:
+        HTTPException: 404, the job is unknown or its hour-long TTL expired.
+    """
+    if not redis_client.exists(job_key(job_id)):
+        raise HTTPException(status_code=404, detail="Job ID not found or expired.")
+
+    renew_watch(redis_client, job_id)
+    return {"job_id": job_id, "status": "WATCHED"}
 
 
 @app.post("/evaluate")

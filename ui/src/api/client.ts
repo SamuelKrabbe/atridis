@@ -156,6 +156,20 @@ export async function commandSolve(jobId: string, command: 'skip' | 'abort'): Pr
 }
 
 /**
+ * Tells the API someone is still waiting on this solve, so it keeps running.
+ *
+ * Never throws: a lease that fails to renew costs the run nothing until the
+ * next attempt, and there is no page waiting on this call to report to.
+ */
+export async function watchSolve(jobId: string): Promise<void> {
+  try {
+    await fetch(`${SOLVE}/${jobId}/watch`, { method: 'POST' });
+  } catch {
+    return;
+  }
+}
+
+/**
  * Scores one uploaded solution against the sheets. Throws an ApiError if either
  * the sheets or the solution file are rejected.
  */

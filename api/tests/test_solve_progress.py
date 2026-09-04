@@ -14,7 +14,9 @@ from src.solve_progress import (
     job_key,
     progress_key,
     read_progress,
+    renew_watch,
     request_command,
+    watch_key,
 )
 
 PLAN: list[StagePlan] = [
@@ -42,6 +44,9 @@ class StubRedis:
 
     def delete(self, key: str) -> None:
         self.store.pop(key, None)
+
+    def exists(self, key: str) -> int:
+        return int(key in self.store)
 
     def expire(self, key: str, ttl: int) -> int:
         """Renews a TTL, ignoring a key already gone, as Redis does."""
@@ -196,6 +201,7 @@ def test_a_publish_does_not_resurrect_a_job_record_that_expired() -> None:
 def test_a_skip_is_consumed_once_and_an_abort_sticks() -> None:
     client = StubRedis()
     control = RedisSolveControl("job-1", client, ttl_seconds=3600)
+    renew_watch(client, "job-1")
 
     request_command(client, "job-1", "SKIP", ttl_seconds=3600)
     assert control.command() == "SKIP"
@@ -207,6 +213,28 @@ def test_a_skip_is_consumed_once_and_an_abort_sticks() -> None:
     assert control.command() == "ABORT"
     assert control_key("job-1") not in client.store
     assert control.command() == "ABORT"
+
+
+def test_a_run_nobody_waits_on_any_more_aborts_itself() -> None:
+    """Otherwise an unlimited run keeps its solver slot with nobody watching."""
+    client = StubRedis()
+    control = RedisSolveControl("job-1", client, ttl_seconds=3600)
+    renew_watch(client, "job-1")
+
+    assert control.command() is None
+
+    # What the lease expiring looks like, once polling stops
+    client.delete(watch_key("job-1"))
+    assert control.command() == "ABORT"
+
+
+def test_a_renewed_lease_leaves_a_run_alone() -> None:
+    client = StubRedis()
+    control = RedisSolveControl("job-1", client, ttl_seconds=3600)
+
+    for _ in range(3):
+        renew_watch(client, "job-1")
+        assert control.command() is None
 
 
 def test_progress_is_readable_and_clearable() -> None:

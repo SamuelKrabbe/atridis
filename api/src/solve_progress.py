@@ -25,6 +25,22 @@ def control_key(job_id: str) -> str:
     return f"job:{job_id}:control"
 
 
+def watch_key(job_id: str) -> str:
+    """Returns the key a waiting client renews to keep its solve running."""
+    return f"job:{job_id}:watch"
+
+
+# Long enough to outlast a reload and the throttled polling of a backgrounded
+# tab, short enough that an abandoned run frees its solver slot in a minute or
+# two rather than never
+WATCH_TTL_SECONDS: int = 120
+
+
+def renew_watch(client: Any, job_id: str) -> None:
+    """Renews the lease saying someone is still waiting on this job."""
+    client.setex(watch_key(job_id), WATCH_TTL_SECONDS, "1")
+
+
 def read_progress(client: Any, job_id: str) -> dict[str, Any] | None:
     """Returns the published progress, or None if the solve has not started.
 
@@ -136,6 +152,10 @@ class RedisSolveControl:
             return "ABORT"
         # A skip applies to one stage, so it is taken off the key as it is read
         pending: str | None = self._client.getdel(control_key(self._job_id))
+        # An unlimited run left by a closed tab would hold its solver slot until
+        # it proved optimality, and two of those take the API's last one
+        if pending is None and not self._client.exists(watch_key(self._job_id)):
+            pending = "ABORT"
         if pending == "ABORT":
             self._aborted = True
         return pending

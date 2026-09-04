@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import '@/index.css';
 import { DataProvider } from '@/DataContext';
+import { watchSolve } from '@/api/client';
 import { BulkImportModal } from '@/components/BulkImportModal';
 import { ThemeMenu } from '@/components/ui/color-mode';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -35,9 +36,37 @@ type TabId = typeof INPUT_TABS[number]['id'] | typeof ENGINE_TABS[number]['id'];
 
 const HEALTH_POLL_MS = 10_000;
 
+// Well inside the API's two-minute lease, so one lost renewal does not end a
+// run
+const SOLVE_LEASE_MS = 30_000;
+
 interface JumpRequest {
   tab: DataTabId;
   location: ErrorLocation;
+}
+
+/**
+ * Keeps a running solve alive while its page is not the one on screen.
+ *
+ * The API aborts a run nobody is waiting on, and the Solver Setup page stops
+ * polling the moment another tab is opened.
+ */
+function useSolveLease(): void {
+  useEffect(() => {
+    const renew = (): void => {
+      // Written by usePersistentState, so it is JSON and a live id is a string
+      let jobId: unknown;
+      try {
+        jobId = JSON.parse(sessionStorage.getItem('solver_job_id') ?? 'null');
+      } catch {
+        return;
+      }
+      if (typeof jobId === 'string') void watchSolve(jobId);
+    };
+
+    const timer = window.setInterval(renew, SOLVE_LEASE_MS);
+    return () => window.clearInterval(timer);
+  }, []);
 }
 
 function Inner(): JSX.Element {
@@ -47,6 +76,8 @@ function Inner(): JSX.Element {
   const [jump, setJump] = useState<JumpRequest | null>(null);
   const [requested, setRequested] = useState<JumpRequest | null>(null);
   const [jumping, startJump] = useTransition();
+
+  useSolveLease();
 
   const requestJump = (location: ErrorLocation): void => {
     const next: JumpRequest = { tab: location.tab, location };
