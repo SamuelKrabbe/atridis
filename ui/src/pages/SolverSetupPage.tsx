@@ -28,19 +28,6 @@ import type {
   SolveJobStatusResponse
 } from '@/types/solver';
 
-// A reload means "start over": drop any job still running on the server. A tab switch
-// remounts this page too, and must not
-if (typeof window !== 'undefined') {
-  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
-  if (nav?.type === 'reload') {
-    Object.keys(sessionStorage).forEach((key: string) => {
-      if (key.startsWith('solver_')) {
-        sessionStorage.removeItem(key);
-      }
-    });
-  }
-}
-
 function ClassLabel({ children, mb = 2 }: { children: ReactNode; mb?: number }): JSX.Element {
   return (
     <Text
