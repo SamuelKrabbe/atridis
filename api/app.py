@@ -238,7 +238,9 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
         redis_client.setex(key, JOB_TTL_SECONDS, json.dumps(payload))
         log.info(f"Job {job_id} finished successfully.")
 
-    except (SolverTimeLimitError, ModelInfeasibleError, ModelStateError) as exc:
+    # The base class: a job has no status code to map onto, so every domain
+    # failure reports through the record, DataValidationError included
+    except TCCModelError as exc:
         log.warning(f"Job {job_id} failed with business error: {exc}")
         payload = {
             "status": "FAILED",

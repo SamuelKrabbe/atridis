@@ -389,6 +389,9 @@ case, with no code change**:
   controls. Stopping a stage mid-search is the only way to make "skip" deterministic.
 * `tests/test_solve_progress.py` — what `RedisSolveControl` publishes and how it consumes a
   command, against a dict-backed stub. Neither needs a Redis server.
+* `tests/test_solve_job_failures.py` — a background job answers through its record, not
+  through a status code, so a domain failure has to arrive as FAILED carrying its problems
+  rather than as an internal error with nothing to act on.
 * `tests/test_stage_reporting.py` — the bound and the two gaps a stage records. The relative
   gap divides by the bound, so a zero or negative one needs its own answer.
 * `tests/test_professor_report.py` — the blanks in the per-professor table. `N_p` and `W_p`
