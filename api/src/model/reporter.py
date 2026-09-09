@@ -186,8 +186,8 @@ class SolutionReporter:
             assigned_total_ATL: int = solver.value(m.ATL_p[prof_id]) if prof_id in m.ATL_p else 0
             DELTA_p: int = solver.value(m.DELTA_p[prof_id]) if prof_id in m.DELTA_p else 0
             TO_p: int = solver.value(m.TO_p[prof_id]) if prof_id in m.TO_p else 0
-            # A professor active in no semester has no N_p, and one with no
-            # minimum load has no W_p. A zero would read as a result
+            # A professor active in no semester has no N_p, and one who may end
+            # up with no class at all has no W_p. A zero would read as a result
             N_p: int | None = solver.value(m.N_p[prof_id]) if prof_id in m.N_p else None
             W_p: float | None = (
                 solver.value(m.W_p[prof_id]) / m.SCALE if prof_id in m.W_p else None

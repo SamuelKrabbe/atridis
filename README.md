@@ -297,7 +297,7 @@ Professors and Disciplines lists, which need not match the eligibility CSV's own
 | S6 | a reference points at something undefined |
 | S7 | eligibility cell outside `{blank, 0, 1}` |
 | S8 | an uploaded sheet is empty, is not UTF-8, or is not valid CSV — the same failure in a solution file is `A1`, which has no tab to point at |
-| S9 | no professor takes part in an objective — for 1 and 2, every one has a zero minimum load or is an excluded type; for 3 and 4, every one left has a non-default repetition cap |
+| S9 | no professor takes part in an objective — for 1 and 2, every one is guaranteed no class (no minimum load, no preassignment) or is an excluded type; for 3 and 4, every one left has a non-default repetition cap |
 | V1–V5 | the logical checks above |
 
 `AUDIT` family — findings about a finished solution, where no single edit would fix them:
@@ -376,8 +376,7 @@ case, with no code change**:
   duplicate discipline alias also duplicates an eligibility column, and the Disciplines row is
   the one the user can actually fix.
 * `tests/test_objective_guards.py` — the guard on the professors the objectives range over:
-  with no ordinary professor carrying a positive minimum load, stages 1 and 2 would optimize
-  nothing.
+  with no ordinary professor guaranteed a class, stages 1 and 2 would optimize nothing.
 * `tests/test_error_reporting.py` — how a failure is stated and where it points: which codes
   carry a fix, how targets render into a location clause, and that a structural failure lands
   in the right place — an empty cell at its own row, a wrong column count at the sheet and no

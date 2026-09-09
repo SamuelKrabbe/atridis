@@ -790,9 +790,15 @@ class TCCModel:
         # extra ones
         N_p_upper_bound: int = len(data.discs) - max(0, len(PDS_ids) - 1)
 
+        # W_p divides by the class count, so it needs a professor sure to take
+        # a class: a minimum load forces one by R3, a preassignment by R1
+        P_car: frozenset[int] = frozenset(
+            prof_id for prof_id in data.profs.index if data.ATL_min_p[prof_id] > 0
+        ) | frozenset(data.preassigned.values())
+
         self.P_sat = [
             prof_id for prof_id in data.profs.index
-            if data.ATL_min_p[prof_id] > 0
+            if prof_id in P_car
             and not any(excl in data.id_to_prof[prof_id] for excl in self.EXCLUDED_PROF_TYPES)
         ]
         # Objectives 1 and 2 range over this list, so an empty one optimizes
@@ -801,10 +807,10 @@ class TCCModel:
             raise DataValidationError([Problem(
                 code=Code.S9,
                 problem=(
-                    "No professor takes part in the objectives: each one either has a minimum "
-                    f"annual teaching load of zero, which marks them as fully preassigned, or "
-                    f"is one of the types left out of the fairness objectives "
-                    f"({', '.join(self.EXCLUDED_PROF_TYPES)})."
+                    "No professor takes part in the objectives: each one either is guaranteed "
+                    "no class at all, having neither a minimum annual teaching load nor a "
+                    "preassigned class, or is one of the types left out of the fairness "
+                    f"objectives ({', '.join(self.EXCLUDED_PROF_TYPES)})."
                 ),
                 fix="Set a minimum semester load for at least one ordinary professor.",
                 targets=(ErrorTarget(sheet=Sheet.PROFESSORS),),
@@ -904,10 +910,9 @@ class TCCModel:
                     )
                 )
 
-            # (11)/(12) W_p = sum(W_cp * x_cp) / sum(x_cp), scaled to survive
-            # integer division. ATL_min_p = 0 means every class is preassigned,
-            # so there is no W_p to compute
-            if data.ATL_min_p[prof_id] > 0:
+            # W_p = sum(W_cp * x_cp) / sum(x_cp), scaled to survive integer
+            # division. Outside P_car the denominator can be 0
+            if prof_id in P_car:
                 # R3/R4 cap p's load at ATL_min + TO_max, and the shortest class
                 # they may teach fills the least of it, so nothing fits more
                 eligible_classes: list[int] = [
@@ -917,9 +922,9 @@ class TCCModel:
                 eligible_H: list[int] = [
                     data.H_d[data.d_c[class_id]] for class_id in eligible_classes
                 ]
-                # V4 forces an eligible class whenever ATL_min_p > 0. The floor
-                # hits 0 only where R3 and R4 conflict, and an empty domain
-                # would hide that
+                # P_car always has an eligible class: V4 where ATL_min_p > 0,
+                # V3 for a preassignment. The floor hits 0 only where R3 and R4
+                # conflict, and an empty domain would hide that
                 max_classes: int = max(1, min(
                     len(eligible_H),
                     (data.ATL_min_p[prof_id] + data.TO_max_p[prof_id]) // min(eligible_H),
@@ -929,8 +934,7 @@ class TCCModel:
                     0, Constants.WEIGHT_MAX * max_classes * self.SCALE, f"W_p_num[{prof_id}]"
                 )
                 # add_division_equality rejects a domain containing 0, hence
-                # the lower bound of 1. Safe: R3 forces at least one class here
-                # (ATL_p >= ATL_min_p > 0)
+                # the lower bound of 1. Safe: P_car already has a class forced
                 denominator: IntVar = model.new_int_var(
                     1, max_classes, f"W_p_den[{prof_id}]"
                 )

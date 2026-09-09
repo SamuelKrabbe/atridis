@@ -1,8 +1,9 @@
 """Tests for the per-professor table's blanks.
 
 N_p and W_p are not computed for every professor: a professor active in no
-semester takes no class, and one whose classes are all preassigned has no
-average weight to divide. The table has to say so rather than print a zero.
+semester takes no class, and one who is guaranteed none — no minimum load and
+no preassignment — has no average weight to divide. The table has to say so
+rather than print a zero.
 """
 import pandas as pd
 
@@ -20,8 +21,10 @@ def report() -> pd.DataFrame:
     profs = [
         professor("A", min_load=(4, 4)),
         professor("B", min_load=(4, 4)),
-        # Fully preassigned: no minimum load, so W_p is never built
+        # No minimum load, but a preassignment forces the class W_p averages
         professor("PRE", min_load=(0, 0)),
+        # No minimum load and no preassignment: W_p would divide by zero
+        professor("FREE", min_load=(0, 0)),
         professor("IDLE", active=(0, 0), min_load=(0, 0)),
     ]
     discs = [discipline(alias, hours=4) for alias in ("DA", "DB", "DC")]
@@ -60,10 +63,18 @@ def test_a_professor_active_in_neither_semester_reports_neither_value() -> None:
     assert pd.isna(row[W_COLUMN])
 
 
-def test_a_fully_preassigned_professor_reports_disciplines_but_no_weight() -> None:
+def test_a_professor_held_by_a_preassignment_alone_reports_both() -> None:
+    """The preassigned class is forced, so the average divides by one."""
     row = report().loc["PRE"]
 
     assert row[N_COLUMN] == 1
+    assert row[W_COLUMN] == 10
+
+
+def test_a_professor_guaranteed_no_class_reports_disciplines_but_no_weight() -> None:
+    row = report().loc["FREE"]
+
+    assert row[N_COLUMN] == 0
     assert pd.isna(row[W_COLUMN])
 
 
