@@ -37,7 +37,7 @@ class Code(StrEnum):
 
     S1-S9  the input sheets         A1-A3  an unreadable or unscorable solution
     V1-V5  the derived parameters   PRE    a solution breaking a preassignment
-    R*     a hard bound R1-R9      GEN    a failure with no rule behind it
+    R*     a hard bound R1-R7      GEN    a failure with no rule behind it
     """
     S1 = "S1"
     S2 = "S2"
@@ -62,8 +62,8 @@ class Code(StrEnum):
     R3 = "R3"
     R4 = "R4"
     R5 = "R5"
-    R8 = "R8"
-    R9 = "R9"
+    R6 = "R6"
+    R7 = "R7"
     PRE = "PRE"
 
     @property
@@ -72,7 +72,7 @@ class Code(StrEnum):
 
 _AUDIT_CODES: frozenset[Code] = frozenset(
     {Code.A1, Code.A2, Code.A3, Code.GEN, Code.PRE, Code.R1, Code.R2, Code.R3, Code.R4,
-     Code.R5, Code.R8, Code.R9}
+     Code.R5, Code.R6, Code.R7}
 )
 
 @dataclass(frozen=True)

@@ -32,7 +32,7 @@ class SolutionEvaluator:
         self.last_eval_model: TCCModel | None = None
 
     def evaluate_solution(self, solution: pd.DataFrame) -> dict[str, Any]:
-        """Checks the solution against R1-R9, fixes every x_cp, then solves.
+        """Checks the solution against R1-R7, fixes every x_cp, then solves.
 
         Solving a fully fixed model is just constraint propagation, so the
         objective values come from the same expressions the solver optimizes

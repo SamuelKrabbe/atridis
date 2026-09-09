@@ -1,4 +1,4 @@
-"""CP-SAT formulation of the class assignment problem (R1-R9)."""
+"""CP-SAT formulation of the class assignment problem (R1-R7)."""
 import math
 import threading
 import time
@@ -168,7 +168,7 @@ class TCCModel:
         stage_statuses: CP-SAT status per objective, keyed "1".."4".
         metrics: Times, statuses and objective values, keyed for the reporter.
         x_cp, y_pd, STL_ps, ATL_p, TO_p, DELTA_p, N_p, y_p_PDS, W_p: Decision
-            variables of equations (3)-(16), keyed by id. Empty until build().
+            variables, keyed by id. Empty until build().
         P_sat: Professors the satisfaction objectives range over.
         P_frag: Professors the fragmentation objectives range over.
     """
@@ -217,7 +217,7 @@ class TCCModel:
         self.N_max: IntVar = cast(IntVar, None)
 
     def build(self) -> None:
-        """Declares the variables and posts constraints R1-R9.
+        """Declares the variables and posts constraints R1-R7.
 
         Must run before solve().
         """
@@ -298,7 +298,7 @@ class TCCModel:
         relax_obj3: int = int(settings.stages[2].relaxation)
 
         return [
-            Stage(  # (29) max sum(W_p)
+            Stage(  # max sum(W_p)
                 key="1", label="Global satisfaction", sense="max", scale=self.SCALE,
                 budget=settings.stages[0].budget,
                 expr=lambda: LinearExpr.sum(
@@ -306,13 +306,13 @@ class TCCModel:
                 ),
                 bound=lambda expr, val: model.add(expr >= int(val * relax_obj1)),
             ),
-            Stage(  # (30) max W_min
+            Stage(  # max W_min
                 key="2", label="Satisfaction balance", sense="max", scale=self.SCALE,
                 budget=settings.stages[1].budget,
                 expr=lambda: self.W_min,
                 bound=lambda expr, val: model.add(expr >= int(val * relax_obj2)),
             ),
-            Stage(  # (31) min sum(N_p)
+            Stage(  # min sum(N_p)
                 key="3", label="Global fragmentation", sense="min", scale=1,
                 budget=settings.stages[2].budget,
                 expr=lambda: LinearExpr.sum(
@@ -320,7 +320,7 @@ class TCCModel:
                 ),
                 bound=lambda expr, val: model.add(expr <= val + relax_obj3),
             ),
-            Stage(  # (32) min N_max
+            Stage(  # min N_max
                 key="4", label="Fragmentation balance", sense="min", scale=1,
                 budget=settings.stages[3].budget,
                 expr=lambda: self.N_max,
@@ -648,7 +648,7 @@ class TCCModel:
         an unsat core over those literals.
 
         Returns:
-            One problem per bound in the core (R3, R4, R5, R8 or R9), each
+            One problem per bound in the core (R3, R4, R5, R6 or R7), each
             targeting a professor's row. Empty when the conflict cannot be
             reproduced here or the 10s diagnostic budget ran out.
         """
@@ -733,10 +733,10 @@ class TCCModel:
                     if data.s_c[class_id] == semester
                     and data.d_c[class_id] in PDS_ids and (class_id, prof_id) in x
                 )
-                r8_lit: IntVar = diag_model.new_bool_var(f"r8[{prof_id},{semester}]")
-                diag_model.add(pds_expr <= data.PDS_max_def).only_enforce_if(r8_lit)
+                r6_lit: IntVar = diag_model.new_bool_var(f"r6[{prof_id},{semester}]")
+                diag_model.add(pds_expr <= data.PDS_max_def).only_enforce_if(r6_lit)
                 register(
-                    r8_lit, Code.R8,
+                    r6_lit, Code.R6,
                     f"Professor '{prof_name}', semester {semester}: cannot stay within the "
                     f"{'/'.join(Constants.PDS_DISC_ALIASES)} cap ({data.PDS_max_def}).",
                     prof_id
@@ -749,10 +749,10 @@ class TCCModel:
                     x[class_id, prof_id] for class_id in data.classes.index
                     if data.d_c[class_id] == disc_id and (class_id, prof_id) in x
                 )
-                r9_lit: IntVar = diag_model.new_bool_var(f"r9[{prof_id},{disc_id}]")
-                diag_model.add(disc_expr <= data.DR_max_p[prof_id]).only_enforce_if(r9_lit)
+                r7_lit: IntVar = diag_model.new_bool_var(f"r7[{prof_id},{disc_id}]")
+                diag_model.add(disc_expr <= data.DR_max_p[prof_id]).only_enforce_if(r7_lit)
                 register(
-                    r9_lit, Code.R9,
+                    r7_lit, Code.R7,
                     f"Professor '{prof_name}': cannot stay within the repeated-class cap for "
                     f"'{data.id_to_disc[disc_id]}' ({data.DR_max_p[prof_id]}).",
                     prof_id
@@ -772,7 +772,7 @@ class TCCModel:
         return [findings[lit_index] for lit_index in sorted(core) if lit_index in findings]
 
     def _build_variables(self) -> None:
-        """Declares x_cp, y_pd and the derived variables of equations (3)-(16).
+        """Declares x_cp, y_pd and the variables derived from them.
 
         R2 is enforced structurally: x_cp exists only where W_cp > 0, so
         ineligible, inactive or blocked pairs are absent from the model rather
@@ -859,7 +859,7 @@ class TCCModel:
                 == LinearExpr.sum([self.STL_ps[prof_id, s] for s in data.semesters])
             )
 
-            # (7)/(8) The [0, TO_max_p] domain already encodes R3 and R4; the
+            # The [0, TO_max_p] domain already encodes R3 and R4; the
             # explicit constraints in _build_constraints() restate them for
             # readability
             self.TO_p[prof_id] = model.new_int_var(0, data.TO_max_p[prof_id], f"TO_p[{prof_id}]")
@@ -870,7 +870,7 @@ class TCCModel:
                 self.DELTA_p[prof_id], self.STL_ps[prof_id, 1] - self.STL_ps[prof_id, 2]
             )
 
-            # (13)/(14) Distinct disciplines assigned to p. A professor active
+            # Distinct disciplines assigned to p. A professor active
             # in no semester takes no class, so there is nothing to count
             if any(data.A_ps[prof_id, semester] for semester in data.semesters):
                 # y_pd = 1 exactly when p teaches at least one class of d
@@ -980,9 +980,9 @@ class TCCModel:
                 targets=(ErrorTarget(sheet=Sheet.PROFESSORS),),
             )])
 
-        # (15)/(16) The extremes objectives 2 and 4 act on. Equalities rather
-        # than the inequalities of R6/R7, so both stay pinned in the stages that
-        # optimize neither
+        # The extremes objectives 2 and 4 act on. Equalities, not one-sided
+        # bounds: a bound leaves the variable slack in the three stages that do
+        # not optimize it, and the reports read it directly
         self.W_min = model.new_int_var(0, W_p_upper_bound_scaled, "W_min")
         model.add_min_equality(self.W_min, [self.W_p[prof_id] for prof_id in self.P_sat])
 
@@ -990,7 +990,7 @@ class TCCModel:
         model.add_max_equality(self.N_max, [self.N_p[prof_id] for prof_id in self.P_frag])
 
     def _build_constraints(self) -> None:
-        """Posts hard rules R1-R9 on the variables from _build_variables().
+        """Posts hard rules R1-R7 on the variables from _build_variables().
 
         The same R-tags label the equivalent checks in SolutionChecker. R2 is
         absent on purpose: it holds by construction of x_cp.
@@ -1018,15 +1018,7 @@ class TCCModel:
             if data.A_ps[prof_id, 1] and data.A_ps[prof_id, 2]:
                 model.add(self.DELTA_p[prof_id] <= data.DELTA_max_p[prof_id])
 
-            if prof_id in self.P_sat:
-                # (R6) Floor on satisfaction, raised by objective 2
-                model.add(self.W_p[prof_id] >= self.W_min)
-
-            if prof_id in self.P_frag:
-                # (R7) Ceiling on fragmentation, lowered by objective 4
-                model.add(self.N_p[prof_id] <= self.N_max)
-
-            # (R8) Cap on PDS classes per professor per semester
+            # (R6) Cap on PDS classes per professor per semester
             for semester in data.semesters:
                 PDS_classes = [
                     self.x_cp[c_id, prof_id] for c_id in data.classes.index
@@ -1035,8 +1027,8 @@ class TCCModel:
                 ]
                 model.add(LinearExpr.sum(PDS_classes) <= data.PDS_max_def)
 
-            # (R9) Cap on classes of the same discipline per year. PDS
-            # disciplines are excluded: R8 already caps them, per semester
+            # (R7) Cap on classes of the same discipline per year. PDS
+            # disciplines are excluded: R6 already caps them, per semester
             for disc_id in data.discs.index:
                 if disc_id in PDS_ids:
                     continue
