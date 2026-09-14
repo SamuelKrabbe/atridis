@@ -7,6 +7,7 @@ import {
 } from '@/components/DataTable';
 import { MonoCell, DotCell, ChipCell } from '@/components/cells';
 import type { Class } from '@/types';
+import { CLASS_COLUMNS } from '@/utils/sheetColumns';
 
 const COLUMNS: Column<Class>[] = [
   { key: 'Semestre', label: 'Semester', width: '90px' },
@@ -72,7 +73,9 @@ export function ClassesPage({ goto }: DataPageProps) {
     >
       <ImportBar<Class>
         onImport={rows => setClasses(rows)}
+        columns={CLASS_COLUMNS}
         label="classes.csv"
+        activeCount={classes.length}
       />
       <DataTable<Class>
         data={classes}

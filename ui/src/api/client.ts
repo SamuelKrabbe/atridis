@@ -1,6 +1,9 @@
 import { toCSV } from '@/utils/csv';
 import { buildEligibilityCSV } from '@/utils/eligibility';
 import { failureText, readApiError, type ApiFailure } from '@/utils/apiError';
+import {
+  CLASS_COLUMNS, DISCIPLINE_COLUMNS, PREFERENCE_COLUMNS, PROFESSOR_COLUMNS,
+} from '@/utils/sheetColumns';
 import type { Class, Discipline, EligibilityMatrix, Preference, Professor } from '@/types';
 import type {
   ApiProblem,
@@ -15,7 +18,8 @@ const EVALUATE = '/api/evaluate';
 const COMPARE = '/api/compare';
 
 /**
- * The five base sheets and the constraint bounds, which every endpoint is sent.
+ * The five base sheets, the constraint bounds and the excluded professor
+ * categories, which every endpoint is sent.
  * `useData()` satisfies this as-is.
  */
 export interface SolverDataset {
@@ -28,17 +32,19 @@ export interface SolverDataset {
   maxImbalance: number;
   maxDisciplineRepetition: number;
   maxPdsRepetition: number;
+  /** Category codes the objectives leave out; an empty list leaves every professor in. */
+  excludedCategories: string[];
 }
 
-/** One lexicographic stage's controls, in the order the solver runs them. */
+/** One lexicographic stage's controls, in the order the solver runs them */
 export interface StageParams {
-  /** Seconds budgeted for this stage. */
+  /** Seconds budgeted for this stage */
   time: number;
-  /** How far later stages may move its result. Ignored on the last stage. */
+  /** How far later stages may move its result. Ignored on the last stage */
   relaxation: number;
 }
 
-/** A non-OK API response, carrying whatever the API said was wrong. */
+/** A non-OK API response, carrying whatever the API said was wrong */
 export class ApiError extends Error {
   readonly failure: ApiFailure;
 
@@ -51,7 +57,7 @@ export class ApiError extends Error {
 
 /**
  * The problems behind a thrown value, or null when it is not a failure the
- * sheets explain — a network drop, or an API error with nowhere to jump to.
+ * sheets explain — a network drop, or an API error with nowhere to jump to
  */
 export function validationProblems(error: unknown): ApiProblem[] | null {
   return error instanceof ApiError && error.failure.kind === 'validation'
@@ -67,17 +73,17 @@ function toBlob(csv: string): Blob {
   return new Blob([csv], { type: 'text/csv' });
 }
 
-/** The five sheets, re-serialized from the tables the user has been editing. */
+/** The five sheets, re-serialized from the tables the user has been editing */
 function datasetFormData(dataset: SolverDataset): FormData {
   const { professors, disciplines, classes, preferences, eligibility } = dataset;
   const profKeys: string[] = professors.map(p => p.Abreviação).filter(Boolean);
   const discKeys: string[] = disciplines.map(d => d.Abreviação).filter(Boolean);
 
   const form = new FormData();
-  form.append('professors', toBlob(toCSV<Professor>(professors)), 'professors.csv');
-  form.append('disciplines', toBlob(toCSV<Discipline>(disciplines)), 'disciplines.csv');
-  form.append('classes', toBlob(toCSV<Class>(classes)), 'classes.csv');
-  form.append('preferences', toBlob(toCSV<Preference>(preferences)), 'preferences.csv');
+  form.append('professors', toBlob(toCSV<Professor>(professors, PROFESSOR_COLUMNS)), 'professors.csv');
+  form.append('disciplines', toBlob(toCSV<Discipline>(disciplines, DISCIPLINE_COLUMNS)), 'disciplines.csv');
+  form.append('classes', toBlob(toCSV<Class>(classes, CLASS_COLUMNS)), 'classes.csv');
+  form.append('preferences', toBlob(toCSV<Preference>(preferences, PREFERENCE_COLUMNS)), 'preferences.csv');
   form.append(
     'eligibility',
     toBlob(buildEligibilityCSV(eligibility, profKeys, discKeys)),
@@ -86,13 +92,15 @@ function datasetFormData(dataset: SolverDataset): FormData {
   return form;
 }
 
-/** The constraint bounds, under the names build_data reads them by. */
+/** The bounds and excluded categories, under the names build_data reads them by */
 function boundsParams(dataset: SolverDataset): URLSearchParams {
   return new URLSearchParams({
     default_max_TO: String(dataset.maxTeachingOverload),
     default_max_DELTA: String(dataset.maxImbalance),
     default_max_DR: String(dataset.maxDisciplineRepetition),
     default_max_PDS: String(dataset.maxPdsRepetition),
+    // Comma-separated, so an empty string can say "none"
+    excluded_categories: dataset.excludedCategories.join(','),
   });
 }
 

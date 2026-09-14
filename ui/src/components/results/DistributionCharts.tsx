@@ -3,43 +3,55 @@ import {
   Box, HStack, Text, Icon, Checkbox, SimpleGrid,
 } from '@chakra-ui/react';
 import { BarChart3 } from 'lucide-react';
+import { useData } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { HistogramChart } from '@/components/results/HistogramChart';
 import {
   METRICS, buildBins, collectValues, lastEdge, toChartRows,
   type ProfessorRow, type Series,
 } from '@/utils/histograms';
+import { categoryLabel, excludedAliases } from '@/utils/professorCategories';
 
-/** Column of the professor rows holding the alias the exclusion filter reads. */
+/** Column of the professor rows holding the alias the exclusion filter reads */
 const ALIAS_COLUMN = 'Professor';
 
 export interface ChartSource {
   /** Legend entry. A single source is unlabelled, so any name will do. */
   name: string;
   rows: ProfessorRow[];
-  /** Column this source keeps a metric under, by `MetricSpec.id`. */
+  /** Column this source keeps a metric under, by `MetricSpec.id` */
   columnFor: (metricId: string) => string;
 }
 
 interface DistributionChartsProps {
   sources: ChartSource[];
-  /** Keeps each page's exclusion choice separate. */
+  /** Keeps each page's exclusion choice separate */
   storageKey: string;
 }
 
 /**
- * The four professor distributions, side by side.
+ * The four professor distributions, side by side
  *
  * Above the tables because it answers what they only support: whether a
- * solution spreads load evenly, or buys a good total off a few professors.
+ * solution spreads load evenly, or buys a good total off a few professors
  */
 export function DistributionCharts({
   sources,
   storageKey,
 }: DistributionChartsProps): JSX.Element | null {
-  const [excludeProfTypes, setExcludeProfTypes] = usePersistentState<boolean>(
-    `${storageKey}_exclude_prof_types`,
+  const [excludeCategories, setExcludeCategories] = usePersistentState<boolean>(
+    `${storageKey}_exclude_categories`,
     true
+  );
+  const { professors, excludedCategories } = useData();
+
+  // The report rows carry no category, so it comes from the loaded sheets: edit
+  // them after a run and the chart can disagree with the objectives it shows
+  const skipped = useMemo(
+    () => excludeCategories
+      ? excludedAliases(professors, excludedCategories)
+      : new Set<string>(),
+    [excludeCategories, professors, excludedCategories]
   );
 
   const charts = useMemo(
@@ -51,7 +63,7 @@ export function DistributionCharts({
             source.rows,
             source.columnFor(metric.id),
             ALIAS_COLUMN,
-            excludeProfTypes
+            skipped
           ),
         }));
         const bins = buildBins(series, metric.cap);
@@ -61,7 +73,7 @@ export function DistributionCharts({
           lastEdge: lastEdge(bins, metric.continuous),
         };
       }),
-    [sources, excludeProfTypes]
+    [sources, skipped]
   );
 
   if (!sources.length) return null;
@@ -92,17 +104,20 @@ export function DistributionCharts({
           </Text>
         </HStack>
 
-        <Checkbox.Root
-          size="sm"
-          checked={excludeProfTypes}
-          onCheckedChange={(details) => setExcludeProfTypes(details.checked === true)}
-        >
-          <Checkbox.HiddenInput />
-          <Checkbox.Control />
-          <Checkbox.Label fontSize="xs" color="fg.muted" fontWeight="500">
-            Exclude substitute, voluntary and external professors
-          </Checkbox.Label>
-        </Checkbox.Root>
+        {excludedCategories.length > 0 && (
+          <Checkbox.Root
+            size="sm"
+            checked={excludeCategories}
+            onCheckedChange={(details) => setExcludeCategories(details.checked === true)}
+          >
+            <Checkbox.HiddenInput />
+            <Checkbox.Control />
+            <Checkbox.Label fontSize="xs" color="fg.muted" fontWeight="500">
+              Exclude categories left out of the objectives
+              ({excludedCategories.map(categoryLabel).join(', ')})
+            </Checkbox.Label>
+          </Checkbox.Root>
+        )}
       </HStack>
 
       <SimpleGrid columns={{ base: 1, xl: 2 }} gap={4} p={4}>

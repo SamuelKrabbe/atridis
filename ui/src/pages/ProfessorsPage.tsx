@@ -6,10 +6,13 @@ import {
 } from '@/components/DataTable';
 import { MonoCell, DotCell } from '@/components/cells';
 import type { Professor } from '@/types';
+import { PROFESSOR_COLUMNS } from '@/utils/sheetColumns';
+import { categoryLabel, normalizeCategory } from '@/utils/professorCategories';
 
 const COLUMNS: Column<Professor>[] = [
   { key: 'Nome', label: 'Name', primary: true, width: '200px' },
   { key: 'Abreviação', label: 'Alias', width: '120px' },
+  { key: 'Categoria', label: 'Category', width: '120px' },
   { key: 'Ativo semestre 1', group: 'Active', label: 'S1', width: '70px' },
   { key: 'Ativo semestre 2', group: 'Active', label: 'S2', width: '70px' },
   { key: 'CH mínima semestre 1', group: 'Min Teaching Load (STL_min)', label: 'S1', width: '110px' },
@@ -22,6 +25,7 @@ const COLUMNS: Column<Professor>[] = [
 const FORM_FIELDS: FormField[] = [
   { key: 'Nome', label: 'Name', placeholder: 'João Silva' },
   { key: 'Abreviação', label: 'Alias', placeholder: 'JOAO' },
+  { key: 'Categoria', label: 'Category (Q, S, V, E)', placeholder: 'Q' },
   { key: 'Ativo semestre 1', label: 'Active S1', type: 'select', options: [0, 1] },
   { key: 'Ativo semestre 2', label: 'Active S2', type: 'select', options: [0, 1] },
   { key: 'CH mínima semestre 1', label: 'Min Teaching Load S1 (STL 1)', type: 'number' },
@@ -32,7 +36,7 @@ const FORM_FIELDS: FormField[] = [
 ];
 
 const DEFAULT_ROW: Partial<Professor> = {
-  'Nome': '', 'Abreviação': '',
+  'Nome': '', 'Abreviação': '', 'Categoria': 'Q',
   'Ativo semestre 1': 1, 'Ativo semestre 2': 1,
   'CH mínima semestre 1': 8, 'CH mínima semestre 2': 8,
   'CH excedente ano máxima': 4, 'Desbalanceamento máximo': 4, 'Repetição ano máxima': 2,
@@ -41,6 +45,7 @@ const DEFAULT_ROW: Partial<Professor> = {
 function renderCell(key: string, value: unknown): React.ReactNode {
   if (value === null || value === undefined) return '—';
   if (key === 'Abreviação') return <MonoCell>{String(value)}</MonoCell>;
+  if (key === 'Categoria') return categoryLabel(normalizeCategory(value));
   if (key === 'Ativo semestre 1' || key === 'Ativo semestre 2') {
     return value === 1
       ? <DotCell color="green.solid" label="Yes" />
@@ -59,7 +64,9 @@ export function ProfessorsPage({ goto }: DataPageProps) {
     >
       <ImportBar<Professor>
         onImport={rows => setProfessors(rows)}
+        columns={PROFESSOR_COLUMNS}
         label="professors.csv"
+        activeCount={professors.length}
       />
       <DataTable<Professor>
         data={professors}

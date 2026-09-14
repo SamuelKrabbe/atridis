@@ -6,10 +6,13 @@ import {
   UploadCloud, CheckCircle2, AlertCircle, Layers
 } from 'lucide-react';
 import { useData } from '@/hooks/useData';
-import { readFileAsText, parseCSV } from '@/utils/csv';
+import { readFileAsText, parseCSV, parseSheetCSV } from '@/utils/csv';
 import { toaster } from '@/components/ui/toaster-instance';
 import type { Professor, Discipline, Class, Preference } from '@/types';
 import { buildEligibilityFromCSV } from '@/utils/eligibility';
+import {
+  CLASS_COLUMNS, DISCIPLINE_COLUMNS, PREFERENCE_COLUMNS, PROFESSOR_COLUMNS,
+} from '@/utils/sheetColumns';
 
 type ImportStatus = {
   professors: boolean;
@@ -50,26 +53,28 @@ export function BulkImportModal(): JSX.Element {
     setLoading(true);
     const newStatus = { ...status };
     let importCount = 0;
+    let currentFile = '';
 
     try {
       for (const file of Array.from(files)) {
+        currentFile = file.name;
         const text = await readFileAsText(file);
         const name = file.name.toLowerCase();
 
         if (name.includes('prof')) {
-          setProfessors(parseCSV<Professor>(text));
+          setProfessors(parseSheetCSV<Professor>(text, PROFESSOR_COLUMNS));
           newStatus.professors = true;
           importCount++;
         } else if (name.includes('disc')) {
-          setDisciplines(parseCSV<Discipline>(text));
+          setDisciplines(parseSheetCSV<Discipline>(text, DISCIPLINE_COLUMNS));
           newStatus.disciplines = true;
           importCount++;
         } else if (name.includes('class') || name.includes('turm')) {
-          setClasses(parseCSV<Class>(text));
+          setClasses(parseSheetCSV<Class>(text, CLASS_COLUMNS));
           newStatus.classes = true;
           importCount++;
         } else if (name.includes('pref')) {
-          setPreferences(parseCSV<Preference>(text));
+          setPreferences(parseSheetCSV<Preference>(text, PREFERENCE_COLUMNS));
           newStatus.preferences = true;
           importCount++;
         } else if (name.includes('eligib') || name.includes('elegib')) {
@@ -97,10 +102,12 @@ export function BulkImportModal(): JSX.Element {
           closable: true,
         });
       }
-    } catch {
+    } catch (error: unknown) {
       toaster.create({
         title: "Batch Import System Error",
-        description: "Failed to read one or more CSV files. Check format.",
+        description: `${currentFile}: ${
+          error instanceof Error ? error.message : 'the file could not be read.'
+        } Files after it were not imported.`,
         type: "error",
         duration: 5000,
         closable: true,

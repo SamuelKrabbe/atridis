@@ -1,12 +1,13 @@
 import {
   useState,
   useEffect,
+  useMemo,
   type ReactNode,
   type JSX,
 } from 'react';
 import {
   Box, VStack, HStack, Heading, Text, Button,
-  Separator, NumberInput, Icon, Checkbox,
+  Separator, NumberInput, Icon, Checkbox, Select, Portal, createListCollection,
 } from '@chakra-ui/react';
 import { Play } from 'lucide-react';
 import { useData } from '@/hooks/useData';
@@ -19,6 +20,7 @@ import { SolveProgressBar } from '@/components/SolveProgress';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { toaster } from '@/components/ui/toaster-instance';
 import { asProblems, describeException } from '@/utils/apiError';
+import { categoryLabel, categoryOptions } from '@/utils/professorCategories';
 import { ProblemBanner } from '@/components/ProblemBanner';
 import type { PendingJump } from '@/components/ProblemList';
 import type { ErrorLocation } from '@/utils/errorLocation';
@@ -129,9 +131,58 @@ function ColumnLabel({ children }: { children: ReactNode }): JSX.Element {
   );
 }
 
+type CategorySelectProps = {
+  /** Category codes to offer, in menu order */
+  options: string[];
+  /** Codes currently excluded */
+  value: string[];
+  onChange: (value: string[]) => void;
+};
+
+function CategorySelect({ options, value, onChange }: CategorySelectProps): JSX.Element {
+  const collection = useMemo(
+    () => createListCollection({
+      items: options.map(code => ({ value: code, label: categoryLabel(code) })),
+    }),
+    [options]
+  );
+
+  return (
+    <Select.Root
+      multiple
+      collection={collection}
+      value={value}
+      onValueChange={(details) => onChange(details.value)}
+      width="320px"
+    >
+      <Select.HiddenSelect />
+      <Select.Control>
+        <Select.Trigger>
+          <Select.ValueText placeholder="None: every professor counts" />
+        </Select.Trigger>
+        <Select.IndicatorGroup>
+          <Select.Indicator />
+        </Select.IndicatorGroup>
+      </Select.Control>
+      <Portal>
+        <Select.Positioner>
+          <Select.Content>
+            {collection.items.map(item => (
+              <Select.Item item={item} key={item.value}>
+                {item.label}
+                <Select.ItemIndicator />
+              </Select.Item>
+            ))}
+          </Select.Content>
+        </Select.Positioner>
+      </Portal>
+    </Select.Root>
+  );
+}
+
 type StageRowProps = {
   label: string;
-  /** Direction the stage optimizes in, worded as the results tables word it. */
+  /** Direction the stage optimizes in, worded as the results tables word it */
   sense: 'maximize' | 'minimize';
   time: number;
   onTimeChange: (value: number) => void;
@@ -186,7 +237,14 @@ export function SolverSetupPage({
     maxImbalance, setMaxImbalance,
     maxDisciplineRepetition, setMaxDisciplineRepetition,
     maxPdsRepetition, setMaxPdsRepetition,
+    professors,
+    excludedCategories, setExcludedCategories,
   } = dataset;
+
+  const categories: string[] = useMemo(
+    () => categoryOptions(professors, excludedCategories),
+    [professors, excludedCategories]
+  );
 
   const {
     result, error, problems, anchor, scrollToAnchor, reset, succeed, fail, failWith,
@@ -367,11 +425,28 @@ export function SolverSetupPage({
         Solver Setup
       </Heading>
       <Text fontSize="sm" color="fg.muted" mb={6}>
-        Configure constraint bounds, and the relaxation factor and time limit of each
-        objective stage.
+        Configure which professor categories the objectives leave out, the constraint bounds,
+        and the relaxation factor and time limit of each objective stage.
       </Text>
 
       <Separator mb={6} />
+
+      <ClassLabel>Professor Categories</ClassLabel>
+      <Panel>
+        <HStack justify="space-between" align="center" py={3} gap={4}>
+          <VStack align="start" gap={0}>
+            <Text fontSize="sm" fontWeight="500">Excluded Categories</Text>
+            <Text fontSize="xs" color="fg.muted">
+              Left out of the satisfaction and fragmentation objectives
+            </Text>
+          </VStack>
+          <CategorySelect
+            options={categories}
+            value={excludedCategories}
+            onChange={setExcludedCategories}
+          />
+        </HStack>
+      </Panel>
 
       <ClassLabel>Constraint Bounds</ClassLabel>
       <Panel>

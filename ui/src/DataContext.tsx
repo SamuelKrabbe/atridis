@@ -3,6 +3,7 @@ import { useCallback, useRef, type ReactNode } from 'react';
 import { DataContext } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { toaster } from '@/components/ui/toaster-instance';
+import { DEFAULT_EXCLUDED_CATEGORIES } from '@/utils/professorCategories';
 
 export interface DataContextValue {
   professors: Professor[];
@@ -24,6 +25,8 @@ export interface DataContextValue {
   setMaxDisciplineRepetition: React.Dispatch<React.SetStateAction<number>>;
   maxPdsRepetition: number;
   setMaxPdsRepetition: React.Dispatch<React.SetStateAction<number>>;
+  excludedCategories: string[];
+  setExcludedCategories: React.Dispatch<React.SetStateAction<string[]>>;
 }
 
 const defaultProfessors: Professor[] = [];
@@ -79,6 +82,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     2
   );
   const [maxPdsRepetition, setMaxPdsRepetition] = usePersistentState<number>('data_max_pds', 2);
+  const [excludedCategories, setExcludedCategories] = usePersistentState<string[]>(
+    'data_excluded_categories',
+    DEFAULT_EXCLUDED_CATEGORIES
+  );
 
   return (
     <DataContext.Provider value={{
@@ -91,6 +98,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       maxImbalance, setMaxImbalance,
       maxDisciplineRepetition, setMaxDisciplineRepetition,
       maxPdsRepetition, setMaxPdsRepetition,
+      excludedCategories, setExcludedCategories,
     }}>
       {children}
     </DataContext.Provider>

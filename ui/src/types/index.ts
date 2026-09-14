@@ -1,6 +1,8 @@
 export type Professor = {
   "Nome": string;
   "Abreviação": string;
+  /** Q, S, V or E so far, but open-ended: any code the sheet uses is valid. */
+  "Categoria": string;
   "Ativo semestre 1": number;
   "Ativo semestre 2": number;
   "CH mínima semestre 1": number;

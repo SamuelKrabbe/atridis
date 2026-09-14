@@ -1,25 +1,25 @@
-/** Binning for the four professor-distribution charts. */
+/** Binning for the four professor-distribution charts */
 
-/** A professor's row of a `professors_results` report, values already parsed. */
+/** A professor's row of a `professors_results` report, values already parsed */
 export type ProfessorRow = Record<string, unknown>;
 
 export interface Bin {
   /** Left edge. The bar spans from here to `end`, and the tick sits under it. */
   start: number;
-  /** Right edge, or null on a bin holding one exact value rather than a range. */
+  /** Right edge, or null on a bin holding one exact value rather than a range */
   end: number | null;
-  /** Professors falling in this bin, per series name. */
+  /** Professors falling in this bin, per series name */
   counts: Record<string, number>;
 }
 
 export interface MetricSpec {
   id: string;
   title: string;
-  /** Axis caption, the metric's own symbol included. */
+  /** Axis caption, the metric's own symbol included */
   axisLabel: string;
   /**
    * The metric's maximum. It is a value in its own right, not the start of a
-   * range, so it gets a bin of its own. Null to follow the data.
+   * range, so it gets a bin of its own. Null to follow the data
    */
   cap: number | null;
   /**
@@ -32,7 +32,7 @@ export interface MetricSpec {
 }
 
 // Weight stops at 10 because W_cp does (Constants.WEIGHT_MAX). The rest follow
-// the data: a fixed cap would clip a real professor off the chart.
+// the data: a fixed cap would clip a real professor off the chart
 export const METRICS: MetricSpec[] = [
   {
     id: 'weight',
@@ -69,7 +69,7 @@ export const METRICS: MetricSpec[] = [
 ];
 
 // `single` is the professors_results column; `compared` is what /compare puts
-// before "[solution name]" (evaluator.py).
+// before "[solution name]" (evaluator.py)
 export const METRIC_COLUMNS: Record<string, { single: string; compared: string }> = {
   weight: { single: 'Weight (W_p)', compared: 'Weight' },
   disciplines: { single: 'Different disciplines (N_p)', compared: 'Disciplines' },
@@ -77,25 +77,13 @@ export const METRIC_COLUMNS: Record<string, { single: string; compared: string }
   overload: { single: 'Teaching Overload (TO_p)', compared: 'Overload' },
 };
 
-// A naming convention of the professors sheet, not a field of it, so an alias
-// breaking it counts as permanent. Hence a checkbox rather than a silent filter.
-// Same markers, matched the same way (anywhere in the alias), as
-// TCCModel.EXCLUDED_PROF_TYPES: a chart that filtered differently would
-// disagree with the fairness objectives it is drawn from.
-export const EXCLUDED_PROF_TYPES = ['SUBST', 'VOLUNT', 'EXTERNO'] as const;
-
-export function isExcludedProfessor(alias: string): boolean {
-  const upper = alias.trim().toUpperCase();
-  return EXCLUDED_PROF_TYPES.some(marker => upper.includes(marker));
-}
-
 function toNumber(raw: unknown): number | null {
   if (raw === null || raw === undefined || raw === '') return null;
   const parsed = typeof raw === 'number' ? raw : Number(String(raw).trim());
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-/** One named distribution to draw: a solution and the values it produced. */
+/** One named distribution to draw: a solution and the values it produced */
 export interface Series {
   name: string;
   values: number[];
@@ -138,16 +126,16 @@ export function buildBins(series: Series[], cap: number | null): Bin[] {
   return bins;
 }
 
-/** Pulls one metric's values out of professor rows. */
+/** Pulls one metric's values out of professor rows, skipping the excluded aliases. */
 export function collectValues(
   rows: ProfessorRow[],
   column: string,
   aliasColumn: string,
-  excludeProfTypes: boolean,
+  excludedAliases: ReadonlySet<string>,
 ): number[] {
   const values: number[] = [];
   for (const row of rows) {
-    if (excludeProfTypes && isExcludedProfessor(String(row[aliasColumn] ?? ''))) continue;
+    if (excludedAliases.has(String(row[aliasColumn] ?? ''))) continue;
     const value = toNumber(row[column]);
     if (value !== null) values.push(value);
   }
@@ -155,7 +143,7 @@ export function collectValues(
 }
 
 // Positional, not the solution's name: Recharts reads a dotted dataKey as a
-// nested path, and "run 1.2 final.csv" keeps its dots. It would chart as empty.
+// nested path, and "run 1.2 final.csv" keeps its dots. It would chart as empty
 export function seriesKey(index: number): string {
   return `s${index}`;
 }
@@ -175,7 +163,7 @@ export function shortenSeriesName(name: string, maxChars: number): string {
 }
 
 /**
- * What the tooltip calls a bin: an interval when the metric is continuous.
+ * What the tooltip calls a bin: an interval when the metric is continuous
  *
  * The interval stops short of its own right edge, which belongs to the next
  * bin. Reported values carry two decimals, so 0.99 is the largest one in
@@ -197,7 +185,7 @@ export function lastEdge(bins: Bin[], continuous: boolean): string | null {
   return String(last.end);
 }
 
-/** Rows Recharts reads: one per bin, one key per series. */
+/** Rows Recharts reads: one per bin, one key per series */
 export function toChartRows(
   bins: Bin[],
   seriesNames: string[],

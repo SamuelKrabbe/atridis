@@ -6,6 +6,7 @@ import {
 } from '@/components/DataTable';
 import { MonoCell } from '@/components/cells';
 import type { Discipline } from '@/types';
+import { DISCIPLINE_COLUMNS } from '@/utils/sheetColumns';
 
 const COLUMNS: Column<Discipline>[] = [
   { key: 'Nome', label: 'Name', primary: true, width: '340px' },
@@ -37,7 +38,9 @@ export function DisciplinesPage({ goto }: DataPageProps) {
     <PageShell title="Disciplines" description="Name and contact hours.">
       <ImportBar<Discipline>
         onImport={rows => setDisciplines(rows)}
+        columns={DISCIPLINE_COLUMNS}
         label="disciplines.csv"
+        activeCount={disciplines.length}
       />
       <DataTable<Discipline>
         data={disciplines}

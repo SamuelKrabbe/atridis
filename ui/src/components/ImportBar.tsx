@@ -1,10 +1,13 @@
 import { useRef, type ChangeEvent, type JSX, type ReactNode } from 'react';
 import { HStack, Text, Button, Box, Icon, Badge } from '@chakra-ui/react';
 import { Upload, FileSpreadsheet } from 'lucide-react';
-import { readFileAsText, parseCSV } from '@/utils/csv';
+import { readFileAsText, parseSheetCSV } from '@/utils/csv';
+import { toaster } from '@/components/ui/toaster-instance';
 
 interface ImportBarProps<T> {
   onImport: (rows: T[]) => void;
+  /** The sheet's column keys in CSV order, which cells are read into by position */
+  columns: readonly string[];
   label?: string;
   extra?: ReactNode;
   activeCount?: number;
@@ -12,6 +15,7 @@ interface ImportBarProps<T> {
 
 export function ImportBar<T>({
   onImport,
+  columns,
   label = 'Import CSV',
   extra,
   activeCount = 0,
@@ -21,10 +25,21 @@ export function ImportBar<T>({
   const handleChange = async (e: ChangeEvent<HTMLInputElement>): Promise<void> => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await readFileAsText(file);
-    const rows = parseCSV<T>(text);
-    if (rows.length) onImport(rows);
-    e.target.value = '';
+    try {
+      const text = await readFileAsText(file);
+      const rows = parseSheetCSV<T>(text, columns);
+      if (rows.length) onImport(rows);
+    } catch (error: unknown) {
+      toaster.create({
+        title: `Could not import ${file.name}`,
+        description: error instanceof Error ? error.message : 'The file could not be read.',
+        type: 'error',
+        duration: 8000,
+        closable: true,
+      });
+    } finally {
+      e.target.value = '';
+    }
   };
 
   return (

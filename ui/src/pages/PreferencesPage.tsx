@@ -7,6 +7,7 @@ import {
 } from '@/components/DataTable';
 import { MonoCell } from '@/components/cells';
 import type { Preference } from '@/types';
+import { PREFERENCE_COLUMNS } from '@/utils/sheetColumns';
 
 const COLUMNS: Column<Preference>[] = [
   { key: 'Professor', label: 'Professor', primary: true, width: '220px' },
@@ -63,7 +64,9 @@ export function PreferencesPage({ goto }: DataPageProps) {
     >
       <ImportBar<Preference>
         onImport={rows => setPreferences(rows)}
+        columns={PREFERENCE_COLUMNS}
         label="preferences.csv"
+        activeCount={preferences.length}
       />
       <DataTable<Preference>
         data={preferences}
