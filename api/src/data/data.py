@@ -1,4 +1,4 @@
-"""Derivation of the model's indexes and parameters from the input sheets."""
+"""Derivation of the model's indexes and parameters from the input sheets"""
 from collections import defaultdict
 from typing import Any, cast
 
@@ -18,16 +18,18 @@ class Data:
 
     The public attributes are the model parameters, each named after the thesis
     and documented at its assignment in _build_params(): A_ps, STL_min_ps,
-    ATL_min_p, TO_max_p, DELTA_max_p, DR_max_p, H_d, s_c, d_c, E_pd and W_cp.
+    ATL_min_p, TO_max_p, DELTA_max_p, DR_max_p, P_exc, H_d, s_c, d_c, E_pd and
+    W_cp.
 
     Attributes:
-        discs, profs, classes, prefs, eligibility: The validated input frames.
+        discs, profs, classes, prefs, eligibility: The validated input frames
         semesters: Semester numbers the instance covers.
         id_to_prof, prof_to_id, id_to_disc, disc_to_id, id_to_class,
-            class_to_id: The alias <-> id maps.
-        preassigned: class id -> professor id, for classes fixed in advance.
-        prof_pref: (professor id, class id) -> stated preference.
-        PDS_disc_ids: Ids of the PDS disciplines, empty when there are none.
+            class_to_id: The alias <-> id maps
+        preassigned: class id -> professor id, for classes fixed in advance
+        prof_pref: (professor id, class id) -> stated preference
+        PDS_disc_ids: Ids of the PDS disciplines, empty when there are none
+        excluded_categories: The categories behind P_exc, normalized
 
     Raises:
         DataValidationError: The derived parameters fail V1-V5.
@@ -188,6 +190,14 @@ class Data:
             .to_dict()
         )  
 
+        # P^exc – professors whose category the run leaves out of the objectives
+        self.excluded_categories: frozenset[str] = loader.excluded_categories
+        self.P_exc: frozenset[int] = frozenset(
+            int(cast(Any, prof_id))
+            for prof_id, category in loader.profs[Constants.PROF_CATEGORY].items()
+            if category in loader.excluded_categories
+        )
+
         # H_d – weekly contact hours of discipline d
         self.H_d: dict[int, int] = loader.discs[Constants.DISC_H].astype(int).to_dict()
 
@@ -282,7 +292,7 @@ class Data:
         """Converts a frame row index to the CSV line the user sees.
 
         Args:
-            row_index: Position of the row in its frame, counted from 0.
+            row_index: Position of the row in its frame, counted from 0
 
         Returns:
             The CSV line number. The header holds line 1, hence +2.

@@ -1,5 +1,7 @@
-"""Command-line front end for the CLI solve in main.py."""
+"""Command-line front end for the CLI solve in main.py"""
 import argparse
+from collections.abc import Sequence
+from pathlib import Path
 
 from src.config import SolverDefaults
 
@@ -7,11 +9,12 @@ from src.config import SolverDefaults
 class Parser:
     """Builds the CLI argument parser over a set of defaults.
 
-    Every flag falls back to the matching SolverDefaults field, so the CLI and
-    the API run the solver with the same values unless told otherwise.
+    Every flag but -i falls back to the matching SolverDefaults field, so the
+    CLI and the API run the solver with the same values unless told otherwise.
     """
 
-    def __init__(self, defaults: SolverDefaults):
+    def __init__(self, defaults: SolverDefaults, input_dir: Path):
+        self.default_input_dir = input_dir
         self.default_max_time_obj1 = defaults.max_time_obj1
         self.default_max_time_obj2 = defaults.max_time_obj2
         self.default_max_time_obj3 = defaults.max_time_obj3
@@ -25,15 +28,38 @@ class Parser:
         self.relax_obj1 = defaults.relax_obj1
         self.relax_obj2 = defaults.relax_obj2
         self.relax_obj3 = defaults.relax_obj3
+        self.default_excluded_categories = defaults.excluded_categories
 
-    def parse_args(self) -> argparse.Namespace:
-        """Parses sys.argv.
+    def parse_args(self, argv: Sequence[str] | None = None) -> argparse.Namespace:
+        """Parses the command line.
+
+        Args:
+            argv: Arguments to parse, without the program name. None reads
+                sys.argv.
 
         Returns:
             The parsed arguments. Attribute names follow argparse's own
             conversion of the long flags, so `--max-TO` arrives as `max_TO`.
+
+        Raises:
+            SystemExit: The input directory does not exist, reported as a
+                usage error.
         """
         parser = argparse.ArgumentParser(description="TCC Model CLI")
+        parser.add_argument(
+            "-i", "--input-dir",
+            type=Path,
+            default=self.default_input_dir,
+            help=f"Directory holding the input CSVs (default: {self.default_input_dir})"
+        )
+        parser.add_argument(
+            "-e", "--exclude-categories",
+            nargs="*",
+            default=list(self.default_excluded_categories),
+            metavar="CATEGORY",
+            help=f"Professor categories left out of the objectives; the bare flag "
+                 f"excludes none (default: {' '.join(self.default_excluded_categories)})"
+        )
         parser.add_argument(
             "-t1", "--max-time-obj1",
             type=float,
@@ -117,4 +143,9 @@ class Parser:
             default=self.relax_obj3,
             help=f"Relaxation factor for objective 3 (default: {self.relax_obj3})"
         )
-        return parser.parse_args()
+        args: argparse.Namespace = parser.parse_args(argv)
+        # Checked here so a typo in the path reads as a usage error, not as a
+        # missing professors sheet
+        if not args.input_dir.is_dir():
+            parser.error(f"input directory not found: {args.input_dir}")
+        return args

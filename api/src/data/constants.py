@@ -1,9 +1,9 @@
-"""Canonical column labels, weights and layouts of the input sheets."""
+"""Canonical column labels, weights and layouts of the input sheets"""
 from collections.abc import Sequence
 
 
 class Constants:
-    """Canonical column labels, weights and sheet layouts.
+    """Canonical column labels, weights and sheet layouts
 
     The labels are never matched against the raw CSV header text:
     DataLoader._rename_columns_by_position() renames by position, so a typo or
@@ -21,6 +21,7 @@ class Constants:
 
     PROF_NAME: str = "Nome"
     PROF_ALIAS: str = "Abreviação"
+    PROF_CATEGORY: str = "Categoria"
     PROF_ACTIVE: str = "Ativo semestre"
     PROF_MIN_TL: str = "CH mínima semestre"
     PROF_MAX_TO: str = "CH excedente ano máxima"
@@ -78,10 +79,11 @@ class Constants:
     # fixed tuple
     @staticmethod
     def prof_column_labels(semesters: Sequence[int]) -> list[str]:
-        """Expected Professors layout, in CSV order, for the given semesters."""
+        """Expected Professors layout, in CSV order, for the given semesters"""
         return [
             Constants.PROF_NAME,
             Constants.PROF_ALIAS,
+            Constants.PROF_CATEGORY,
             *(f"{Constants.PROF_ACTIVE} {sem}" for sem in semesters),
             *(f"{Constants.PROF_MIN_TL} {sem}" for sem in semesters),
             Constants.PROF_MAX_TO,

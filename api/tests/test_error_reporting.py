@@ -1,4 +1,4 @@
-"""Tests for how a failure is stated and where it points.
+"""Tests for how a failure is stated and where it points
 
 Every failure is a Problem: a rule code, prose, a fix, and the targets the UI
 turns into jump buttons. Two things can go wrong and stay silent. A problem
@@ -9,6 +9,7 @@ where the mistake is not -- neither of which an assertion on the prose catches.
 import pandas as pd
 import pytest
 
+from src.config import DEFAULTS
 from src.data.loader import DataLoader
 from src.utils.exceptions import DataValidationError
 from src.utils.problems import Code, ErrorTarget, Problem, Sheet
@@ -74,9 +75,10 @@ def test_a_non_binary_eligibility_cell_points_at_the_cell() -> None:
             default_max_DELTA=8,
             default_max_DR=2,
             default_max_PDS=2,
+            excluded_categories=DEFAULTS.excluded_categories,
             profs=pd.DataFrame(
                 [professor("A"), professor("B")],
-                columns=pd.Index(range(5 + 2 * len(SEMESTERS))),
+                columns=pd.Index(range(6 + 2 * len(SEMESTERS))),
             ),
             discs=pd.DataFrame(
                 [discipline("DA"), discipline("DB")], columns=pd.Index(range(3))

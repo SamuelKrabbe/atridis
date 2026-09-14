@@ -1,4 +1,4 @@
-"""CP-SAT formulation of the class assignment problem (R1-R7)."""
+"""CP-SAT formulation of the class assignment problem (R1-R7)"""
 import math
 import threading
 import time
@@ -39,12 +39,12 @@ def format_objective(key: str, value: float) -> float | int:
     """Rounds an objective value for reporting.
 
     Args:
-        key: Objective number, "1" to "4".
-        value: The value already divided by its scale.
+        key: Objective number, "1" to "4"
+        value: The value already divided by its scale
 
     Returns:
         An int for objectives 3 and 4, which count disciplines; the value
-        rounded to 2 decimals otherwise.
+        rounded to 2 decimals otherwise
     """
     return int(value) if key in ("3", "4") else round(value, 2)
 
@@ -57,11 +57,11 @@ def relative_gap(abs_gap: float | None, bound: float | None) -> float | None:
 
     Args:
         abs_gap: Distance from the bound, in the objective's own units, or None
-            where no bound has been proved.
-        bound: The bound that was proved, in the same units.
+            where no bound has been proved
+        bound: The bound that was proved, in the same units
 
     Returns:
-        The gap as a percentage, or None where no bound was proved.
+        The gap as a percentage, or None where no bound was proved
     """
     if abs_gap is None or bound is None:
         return None
@@ -75,14 +75,14 @@ def measure_stage(key: str, scale: int, raw_value: float, raw_bound: float) -> S
     """Scales one objective's value and bound, and measures the gap between.
 
     Args:
-        key: Objective number, "1" to "4".
-        scale: Divisor undoing SCALE for reporting.
-        raw_value: The objective's value in the model's integer units.
-        raw_bound: The bound in the same units. Infinite until one is proved.
+        key: Objective number, "1" to "4"
+        scale: Divisor undoing SCALE for reporting
+        raw_value: The objective's value in the model's integer units
+        raw_bound: The bound in the same units. Infinite until one is proved
 
     Returns:
         The four numbers the objective's row shows, gaps left None where no
-        bound has been proved.
+        bound has been proved
     """
     proven: bool = math.isfinite(raw_bound)
     bound: float | None = round(raw_bound / scale, 2) if proven else None
@@ -97,17 +97,17 @@ def measure_stage(key: str, scale: int, raw_value: float, raw_bound: float) -> S
 
 @dataclass(frozen=True)
 class Stage:
-    """One lexicographic objective, as the solve runs it.
+    """One lexicographic objective, as the solve runs it
 
     Attributes:
-        key: Objective number, "1" to "4".
-        label: Human name, e.g. "Global satisfaction".
+        key: Objective number, "1" to "4"
+        label: Human name, e.g. "Global satisfaction"
         scale: Divisor undoing SCALE for reporting. 1 where the objective
-            already counts whole disciplines.
-        sense: "max" or "min".
+            already counts whole disciplines
+        sense: "max" or "min"
         expr: Builds the objective's expression over the model's variables.
-            Called again after the run to re-read the final value.
-        budget: Seconds configured for this stage.
+            Called again after the run to re-read the final value
+        budget: Seconds configured for this stage
         bound: Posts this stage's result as a constraint on the stages after
             it, already relaxed. None on the last stage: nothing follows it.
     """
@@ -148,7 +148,7 @@ class _IncumbentCounter(CpSolverSolutionCallback):
 
 
 class TCCModel:
-    """CP-SAT formulation of the class assignment problem.
+    """CP-SAT formulation of the class assignment problem
 
     Solves the 4 objectives lexicographically:
 
@@ -162,20 +162,17 @@ class TCCModel:
     undo a higher-priority one.
 
     Attributes:
-        data: The validated instance the model is built over.
-        solved_successfully: False until every stage has finished.
-        final_status: OPTIMAL only when all four stages proved optimality.
-        stage_statuses: CP-SAT status per objective, keyed "1".."4".
-        metrics: Times, statuses and objective values, keyed for the reporter.
+        data: The validated instance the model is built over
+        solved_successfully: False until every stage has finished
+        final_status: OPTIMAL only when all four stages proved optimality
+        stage_statuses: CP-SAT status per objective, keyed "1".."4"
+        metrics: Times, statuses and objective values, keyed for the reporter
         x_cp, y_pd, STL_ps, ATL_p, TO_p, DELTA_p, N_p, y_p_PDS, W_p: Decision
-            variables, keyed by id. Empty until build().
-        P_sat: Professors the satisfaction objectives range over.
-        P_frag: Professors the fragmentation objectives range over.
+            variables, keyed by id. Empty until build()
+        P_sat: Professors the satisfaction objectives range over
+        P_frag: Professors the fragmentation objectives range over
     """
 
-    # Not permanent staff, so the fairness objectives leave them out. Only
-    # substitutes need it: a volunteer or external has no minimum load anyway
-    EXCLUDED_PROF_TYPES: list[str] = ["SUBST", "VOLUNT", "EXTERNO"]
     # CP-SAT is integer-only; W_p is a ratio, scaled to keep 2 decimals
     SCALE: int = 100
     # Short enough that a click lands as one, cheap enough to keep up all run
@@ -241,9 +238,9 @@ class TCCModel:
         a click landing there would otherwise be dropped.
 
         Args:
-            control: Where progress goes and commands come from.
+            control: Where progress goes and commands come from
             stage: The objective being solved, whose key and scale the live
-                value and bound are reported under.
+                value and bound are reported under
 
         Returns:
             The CP-SAT status, how many solutions the stage found, and the
@@ -286,10 +283,10 @@ class TCCModel:
         """Pairs the four objectives with one run's budgets and relaxations.
 
         Args:
-            settings: Per-stage controls, in run order.
+            settings: Per-stage controls, in run order
 
         Returns:
-            The stages in lexicographic order.
+            The stages in lexicographic order
         """
         model: CpModel = self.model
         relax_obj1: float = settings.stages[0].relaxation
@@ -337,8 +334,8 @@ class TCCModel:
 
         Args:
             remaining_budgets: Configured budgets of the stage about to run and
-                of the ones after it, that stage first.
-            time_left: Seconds left in the whole run.
+                of the ones after it, that stage first
+            time_left: Seconds left in the whole run
 
         Returns:
             Seconds for the stage about to run, never below 1: CP-SAT returns
@@ -361,13 +358,13 @@ class TCCModel:
         """Raises for a stage that ended with no solution to hand on.
 
         Args:
-            stage: The stage that ended.
-            status: Its CP-SAT status, known to be neither OPTIMAL nor FEASIBLE.
+            stage: The stage that ended
+            status: Its CP-SAT status, known to be neither OPTIMAL nor FEASIBLE
             command: The command that cut it short, if any. A stopped search
                 reports UNKNOWN, which is not the timeout it would otherwise
                 be read as.
             stage_time: Seconds the stage was given, for the timeout message,
-                or infinity on a run with no time limit.
+                or infinity on a run with no time limit
 
         Raises:
             ModelStateError: The run was aborted, the search stopped with no
@@ -650,7 +647,7 @@ class TCCModel:
         Returns:
             One problem per bound in the core (R3, R4, R5, R6 or R7), each
             targeting a professor's row. Empty when the conflict cannot be
-            reproduced here or the 10s diagnostic budget ran out.
+            reproduced here or the 10s diagnostic budget ran out
         """
         data: Data = self.data
         diag_model = CpModel()
@@ -798,19 +795,19 @@ class TCCModel:
 
         self.P_sat = [
             prof_id for prof_id in data.profs.index
-            if prof_id in P_car
-            and not any(excl in data.id_to_prof[prof_id] for excl in self.EXCLUDED_PROF_TYPES)
+            if prof_id in P_car and prof_id not in data.P_exc
         ]
         # Objectives 1 and 2 range over this list, so an empty one optimizes
         # nothing
         if not self.P_sat:
+            excluded: str = ", ".join(sorted(data.excluded_categories)) or "none"
             raise DataValidationError([Problem(
                 code=Code.S9,
                 problem=(
                     "No professor takes part in the objectives: each one either is guaranteed "
                     "no class at all, having neither a minimum annual teaching load nor a "
-                    "preassigned class, or is one of the types left out of the fairness "
-                    f"objectives ({', '.join(self.EXCLUDED_PROF_TYPES)})."
+                    "preassigned class, or belongs to a category left out of the objectives "
+                    f"(excluded: {excluded})."
                 ),
                 fix="Set a minimum semester load for at least one ordinary professor.",
                 targets=(ErrorTarget(sheet=Sheet.PROFESSORS),),

@@ -1,4 +1,4 @@
-"""CLI entry point: solve the instance in data/raw and write the results."""
+"""CLI entry point: solve an instance read from CSVs and write the results"""
 from argparse import Namespace
 from pathlib import Path
 
@@ -14,16 +14,17 @@ from src.utils.logger import ExecutionLogger
 from src.utils.parser import Parser
 
 BASE_DIR: Path = Path(__file__).resolve().parent
-DATA_DIR: Path = BASE_DIR / "data" / "raw"
+DATA_DIR: Path = BASE_DIR / "data" / "default"
 SOLUTIONS_DIR: Path = BASE_DIR / "data" / "solutions"
 
 def main() -> None:
-    """Solves the instance in data/raw and writes the results.
+    """Solves the instance in the input directory and writes the results.
 
-    The assignment goes to data/solutions. When data/raw also holds a
+    The input directory is data/default unless -i names another. The
+    assignment goes to data/solutions. When the input directory also holds a
     viable_solution CSV, the new solution is benchmarked against it.
     """
-    parser: Parser = Parser(DEFAULTS)
+    parser: Parser = Parser(DEFAULTS, DATA_DIR)
     args: Namespace = parser.parse_args()
 
     settings: SolveSettings = build_solve_settings(
@@ -41,7 +42,10 @@ def main() -> None:
     logger: ExecutionLogger = ExecutionLogger()
     logger.start()
     logger.header("TCC Model CLI")
-    logger.log(f"Data Directory     : {DATA_DIR}")
+    logger.log(f"Data Directory     : {args.input_dir}")
+    logger.log(
+        f"Excluded Categories: {', '.join(args.exclude_categories) or 'none'}"
+    )
     logger.log(
         "Solver Max Time    : no limit" if settings.no_time_limit
         else f"Solver Max Time    : {settings.total_budget:.2f}s"
@@ -50,11 +54,12 @@ def main() -> None:
 
     try:
         loader = DataLoader.from_csvs(
-            data_dir=DATA_DIR,
-            default_max_TO=DEFAULTS.max_TO,
-            default_max_DELTA=DEFAULTS.max_DELTA,
-            default_max_DR=DEFAULTS.max_DR,
-            default_max_PDS=DEFAULTS.max_PDS
+            data_dir=args.input_dir,
+            default_max_TO=args.max_TO,
+            default_max_DELTA=args.max_DELTA,
+            default_max_DR=args.max_DR,
+            default_max_PDS=args.max_PDS,
+            excluded_categories=args.exclude_categories,
         )
         viable_solution: pd.DataFrame | None = loader.viable_solution
 

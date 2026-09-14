@@ -1,4 +1,4 @@
-"""FastAPI dependencies that turn uploaded CSVs into a validated Data."""
+"""FastAPI dependencies that turn uploaded CSVs into a validated Data"""
 import asyncio
 from io import BytesIO
 
@@ -24,20 +24,20 @@ def read_uploaded_csv(raw: bytes, label: str, index_col: int | None = None) -> p
     """Parses one uploaded CSV.
 
     Args:
-        raw: Bytes of the upload.
+        raw: Bytes of the upload
         label: Sheet id the upload belongs to, which becomes the error target,
             or the filename of an uploaded solution, which has no tab to jump
-            to and is named in the message instead.
+            to and is named in the message instead
         index_col: Column to use as the frame index, for the eligibility
-            matrix. None for the schema-driven sheets.
+            matrix. None for the schema-driven sheets
 
     Returns:
-        The parsed frame.
+        The parsed frame
 
     Raises:
         DataValidationError: The upload is empty, not UTF-8, or unparseable.
             Raised rather than propagated so the caller gets a 422 naming the
-            file, not a 500.
+            file, not a 500
     """
     sheet: Sheet | None = _sheet_or_none(label)
     if sheet is not None:
@@ -90,11 +90,27 @@ def read_uploaded_csv(raw: bytes, label: str, index_col: int | None = None) -> p
         )]) from exc
 
 
+def split_categories(text: str) -> list[str]:
+    """Splits a comma-separated category list, dropping blank entries.
+
+    Args:
+        text: The query parameter as sent, e.g. "S,V,E". An empty string names
+            no category at all.
+
+    Returns:
+        The categories, trimmed but otherwise as sent
+    """
+    return [category.strip() for category in text.split(",") if category.strip()]
+
+
 async def build_data(
     default_max_TO: float = DEFAULTS.max_TO,
     default_max_DELTA: float = DEFAULTS.max_DELTA,
     default_max_DR: int = DEFAULTS.max_DR,
     default_max_PDS: int = DEFAULTS.max_PDS,
+    # Comma-separated because "exclude nothing" has to be expressible: a list
+    # parameter sent with no values falls back to its default
+    excluded_categories: str = ",".join(DEFAULTS.excluded_categories),
     professors: UploadFile = File(...),
     disciplines: UploadFile = File(...),
     classes: UploadFile = File(...),
@@ -103,10 +119,11 @@ async def build_data(
 ) -> Data:
     """Reads the five base CSV uploads into a validated Data.
 
-    Shared by /solve, /evaluate and /compare.
+    Shared by /solve, /evaluate and /compare, so all three leave the same
+    professor categories out of the objectives.
 
     Returns:
-        The instance every endpoint works from.
+        The instance every endpoint works from
 
     Raises:
         DataValidationError: Any sheet failed structural, referential or
@@ -136,6 +153,7 @@ async def build_data(
         default_max_DELTA=default_max_DELTA,
         default_max_DR=default_max_DR,
         default_max_PDS=default_max_PDS,
+        excluded_categories=split_categories(excluded_categories),
         profs=read_uploaded_csv(profs_bytes, "professors"),
         discs=read_uploaded_csv(discs_bytes, "disciplines"),
         classes=read_uploaded_csv(classes_bytes, "classes"),

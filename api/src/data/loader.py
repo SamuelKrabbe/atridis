@@ -1,6 +1,7 @@
-"""Reading of the five input sheets, and the entry point to validation."""
+"""Reading of the five input sheets, and the entry point to validation"""
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 import pandas as pd
 
@@ -8,12 +9,22 @@ from src.data.constants import Constants
 from src.data.validator import DataValidator
 
 
+def normalize_category(value: Any) -> str:
+    """Returns a professor category as it is compared: trimmed, upper case.
+
+    Both the sheet's cells and the run's excluded set go through it, so "s " in
+    the sheet and "S" in the settings name the same category.
+    """
+    return str(value).strip().upper()
+
+
 class IDataLoader(Protocol):
-    """The attributes Data reads off a loader."""
+    """The attributes Data reads off a loader"""
     default_max_TO: float
     default_max_DELTA: float
     default_max_DR: int
     default_max_PDS: int
+    excluded_categories: frozenset[str]
 
     profs: pd.DataFrame
     discs: pd.DataFrame
@@ -30,8 +41,10 @@ class DataLoader:
 
     Attributes:
         discs, profs, classes, prefs, eligibility: The input frames, renamed to
-            the canonical labels and with blanks filled.
-        semesters: Semester numbers the instance covers.
+            the canonical labels and with blanks filled
+        semesters: Semester numbers the instance covers
+        excluded_categories: Professor categories the objectives leave out,
+            normalized like the sheet's own category cells
     """
 
     def __init__(
@@ -40,6 +53,7 @@ class DataLoader:
         default_max_DELTA: float,
         default_max_DR: int,
         default_max_PDS: int,
+        excluded_categories: Iterable[str],
         profs: pd.DataFrame,
         discs: pd.DataFrame,
         classes: pd.DataFrame,
@@ -52,6 +66,9 @@ class DataLoader:
         self.default_max_DELTA: float = default_max_DELTA
         self.default_max_DR: int = default_max_DR
         self.default_max_PDS: int = default_max_PDS
+        self.excluded_categories: frozenset[str] = frozenset(
+            normalize_category(category) for category in excluded_categories
+        )
 
         self.profs: pd.DataFrame = profs
         self.discs: pd.DataFrame = discs
@@ -81,6 +98,7 @@ class DataLoader:
         default_max_DELTA: float,
         default_max_DR: int,
         default_max_PDS: int,
+        excluded_categories: Iterable[str],
     ) -> "DataLoader":
         """Builds a loader from a directory of CSVs, matched by filename.
 
@@ -89,15 +107,17 @@ class DataLoader:
         optionally, "viable_solution".
 
         Args:
-            data_dir: Directory holding the sheets.
+            data_dir: Directory holding the sheets
             default_max_TO: Annual overload cap for a professor whose own cell
-                is blank.
-            default_max_DELTA: Semester imbalance cap, on the same terms.
-            default_max_DR: Repetitions of one discipline per year, likewise.
-            default_max_PDS: PDS classes allowed per professor per semester.
+                is blank
+            default_max_DELTA: Semester imbalance cap, on the same terms
+            default_max_DR: Repetitions of one discipline per year, likewise
+            default_max_PDS: PDS classes allowed per professor per semester
+            excluded_categories: Professor categories the objectives leave
+                out
 
         Returns:
-            A loader over the parsed frames, already validated.
+            A loader over the parsed frames, already validated
 
         Raises:
             FileNotFoundError: One of the five required sheets is missing.
@@ -111,7 +131,7 @@ class DataLoader:
                     return path
             if required:
                 raise FileNotFoundError(
-                    f"Could not find a CSV file"
+                    f"Could not find a CSV file "
                     f"containing '{keyword}' in {data_dir}"
                 )
             return ""
@@ -129,6 +149,7 @@ class DataLoader:
             default_max_DELTA=default_max_DELTA,
             default_max_DR=default_max_DR,
             default_max_PDS=default_max_PDS,
+            excluded_categories=excluded_categories,
             profs=pd.read_csv(prof_path),
             discs=pd.read_csv(disc_path),
             classes=pd.read_csv(class_path),
@@ -165,14 +186,18 @@ class DataLoader:
         default_max_DELTA: float,
         default_max_DR: int
     ) -> None:
-        """Fills blank cells.
+        """Fills blank cells and normalizes the professor categories.
 
         The per-professor caps fall back to the run-wide defaults, so an empty
         cell there means "use the default", not zero. Everywhere else a blank
-        becomes zero.
+        becomes zero. A category is never blank here: validate() requires it.
         """
         for attr in ["discs", "classes", "prefs"]:
             setattr(self, attr, getattr(self, attr).fillna(0))
+
+        self.profs[Constants.PROF_CATEGORY] = (
+            self.profs[Constants.PROF_CATEGORY].map(normalize_category)
+        )
 
         self.profs[Constants.PROF_MAX_TO] = (
             self.profs[Constants.PROF_MAX_TO]

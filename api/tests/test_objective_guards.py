@@ -1,4 +1,4 @@
-"""Tests for the guards on the professors the objectives range over.
+"""Tests for the guards on the professors the objectives range over
 
 Objectives 1 and 2 act on `P_sat`, objectives 3 and 4 on `P_frag`. If either
 list comes out empty the model asks CP-SAT for the extreme of an empty set, so
@@ -33,12 +33,12 @@ def test_no_professor_with_a_positive_minimum_load_is_reported() -> None:
     assert problem.targets[0].sheet is Sheet.PROFESSORS
 
 
-def test_a_positive_load_held_only_by_an_excluded_type_is_reported_too() -> None:
+def test_a_positive_load_held_only_by_an_excluded_category_is_reported_too() -> None:
     """Substitutes are out of the fairness objectives, so a load of theirs
     leaves the objectives just as empty as no load at all.
     """
     with pytest.raises(DataValidationError) as excinfo:
-        build_model([professor("SUBST1", min_load=(4, 0))])
+        build_model([professor("A", category="S", min_load=(4, 0))])
 
     assert excinfo.value.problems[0].code is Code.S9
 

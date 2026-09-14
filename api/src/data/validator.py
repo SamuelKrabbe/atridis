@@ -1,4 +1,4 @@
-"""Structural and referential checks on the raw sheets (S1-S7)."""
+"""Structural and referential checks on the raw sheets (S1-S7)"""
 import re
 from collections import defaultdict
 from typing import TYPE_CHECKING, Any, cast
@@ -14,14 +14,14 @@ if TYPE_CHECKING:
     from src.data.loader import IDataLoader
 
 class DataValidator:
-    """Structural and referential checks on the raw sheets.
+    """Structural and referential checks on the raw sheets
 
     Run by DataLoader before any value is used. Problems are collected rather
     than raised one by one, so a single run reports them all. V1-V5, which need
     derived parameters, live in Data instead.
 
     Attributes:
-        problems: Everything found so far, in the order it was found.
+        problems: Everything found so far, in the order it was found
     """
 
     def __init__(self, loader: "IDataLoader") -> None:
@@ -37,7 +37,7 @@ class DataValidator:
 
         Raises:
             DataValidationError: A sheet has the wrong number of columns.
-                Raised immediately, since every later check reads by position.
+                Raised immediately, since every later check reads by position
         """
         expected: list[tuple[Sheet, pd.DataFrame, list[str]]] = [
             (Sheet.DISCIPLINES, self.loader.discs, list(Constants.DISC_COLUMN_LABELS)),
@@ -169,7 +169,7 @@ class DataValidator:
             (
                 Sheet.PROFESSORS,
                 self.loader.profs,
-                [Constants.PROF_NAME, Constants.PROF_ALIAS],
+                [Constants.PROF_NAME, Constants.PROF_ALIAS, Constants.PROF_CATEGORY],
                 [Constants.PROF_MAX_DR]
                 + [f"{Constants.PROF_ACTIVE} {sem}" for sem in self.loader.semesters]
                 + [f"{Constants.PROF_MIN_TL} {sem}" for sem in self.loader.semesters],
@@ -257,12 +257,12 @@ class DataValidator:
         """Reports (S5) rows that repeat a key.
 
         Args:
-            df: The frame to scan.
-            subset: Columns making up the key.
-            entity_name: Word for a row in the message, e.g. "professor".
-            sheet: Sheet the error targets point at.
+            df: The frame to scan
+            subset: Columns making up the key
+            entity_name: Word for a row in the message, e.g. "professor"
+            sheet: Sheet the error targets point at
             row_key_column: Column holding the alias the UI addresses the row
-                by. None where a line number is enough.
+                by. None where a line number is enough
         """
         dup_mask: pd.Series = df.duplicated(subset=subset, keep=False)
         if not dup_mask.any():
@@ -332,11 +332,11 @@ class DataValidator:
         """Reads a cell as an int.
 
         Args:
-            val: Raw cell value, of any type pandas produced.
+            val: Raw cell value, of any type pandas produced
 
         Returns:
             The integer, or None when the cell does not hold one — a case
-            _validate_data_schema has already reported.
+            _validate_data_schema has already reported
         """
         if pd.isna(val):
             return None

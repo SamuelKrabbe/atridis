@@ -1,4 +1,4 @@
-"""Builders for the small in-memory instances the unit tests run on.
+"""Builders for the small in-memory instances the unit tests run on
 
 Column names are irrelevant (DataLoader renames by position), but the count and
 order must match Constants. Defaults are set so V1-V5 pass without the caller
@@ -9,6 +9,7 @@ from typing import Any
 
 import pandas as pd
 
+from src.config import DEFAULTS
 from src.data import Data
 from src.data.loader import DataLoader
 
@@ -18,19 +19,20 @@ SEMESTERS: list[int] = [1, 2]
 def professor(
     alias: str,
     *,
+    category: str = "Q",
     active: tuple[int, int] = (1, 1),
     min_load: tuple[int, int] = (0, 0),
     max_TO: Any = 100,
     max_DELTA: Any = 8,
     max_DR: Any = 2,
 ) -> list[Any]:
-    """One Professors row, in CSV order.
+    """One Professors row, in CSV order
 
-    Nome, Abreviação, Ativo <s>*, CH mínima <s>*, CH excedente,
-    Desbalanceamento, Repetição.
+    Nome, Abreviação, Categoria, Ativo <s>*, CH mínima <s>*, CH excedente,
+    Desbalanceamento, Repetição
     """
     return [
-        f"Professor {alias}", alias,
+        f"Professor {alias}", alias, category,
         active[0], active[1],
         min_load[0], min_load[1],
         max_TO, max_DELTA, max_DR,
@@ -38,21 +40,21 @@ def professor(
 
 
 def discipline(alias: str, *, hours: int = 4) -> list[Any]:
-    """Nome, Abreviação, CH."""
+    """Nome, Abreviação, CH"""
     return [f"Discipline {alias}", alias, hours]
 
 
 def klass(
     disc: str, *, semester: int = 1, number: int = 1, preassigned: str = ""
 ) -> list[Any]:
-    """Semestre, Disciplina, Turma, Turno, Cursos, Professor pré-atribuído."""
+    """Semestre, Disciplina, Turma, Turno, Cursos, Professor pré-atribuído"""
     return [semester, disc, number, "M", "COURSE", preassigned]
 
 
 def preference(
     prof: str, disc: str, *, semester: int = 1, number: int = 1, value: int = 5
 ) -> list[Any]:
-    """Professor, Semestre, Disciplina, Turma, Preferência."""
+    """Professor, Semestre, Disciplina, Turma, Preferência"""
     return [prof, semester, disc, number, value]
 
 
@@ -67,6 +69,7 @@ def make_data(
     max_DELTA: float = 8,
     max_DR: int = 2,
     max_PDS: int = 2,
+    excluded_categories: Iterable[str] = DEFAULTS.excluded_categories,
 ) -> Data:
     """Builds a Data over frames assembled in memory.
 
@@ -98,7 +101,8 @@ def make_data(
         default_max_DELTA=max_DELTA,
         default_max_DR=max_DR,
         default_max_PDS=max_PDS,
-        profs=frame(profs, 5 + 2 * len(SEMESTERS)),
+        excluded_categories=excluded_categories,
+        profs=frame(profs, 6 + 2 * len(SEMESTERS)),
         discs=frame(discs, 3),
         classes=frame(classes, 6),
         prefs=frame(prefs, 5),

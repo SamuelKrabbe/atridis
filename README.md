@@ -297,7 +297,7 @@ Professors and Disciplines lists, which need not match the eligibility CSV's own
 | S6 | a reference points at something undefined |
 | S7 | eligibility cell outside `{blank, 0, 1}` |
 | S8 | an uploaded sheet is empty, is not UTF-8, or is not valid CSV — the same failure in a solution file is `A1`, which has no tab to point at |
-| S9 | no professor takes part in an objective — for 1 and 2, every one is guaranteed no class (no minimum load, no preassignment) or is an excluded type; for 3 and 4, every one left has a non-default repetition cap |
+| S9 | no professor takes part in an objective — for 1 and 2, every one is guaranteed no class (no minimum load, no preassignment) or belongs to an excluded category; for 3 and 4, every one left has a non-default repetition cap |
 | V1–V5 | the logical checks above |
 
 `AUDIT` family — findings about a finished solution, where no single edit would fix them:
@@ -377,6 +377,12 @@ case, with no code change**:
   the one the user can actually fix.
 * `tests/test_objective_guards.py` — the guard on the professors the objectives range over:
   with no ordinary professor guaranteed a class, stages 1 and 2 would optimize nothing.
+* `tests/test_professor_categories.py` — the Professors sheet's category column and the
+  run's excluded categories (substitutes, volunteers and externals by default). The category
+  alone decides, never the alias; it is compared trimmed and case-insensitively, and an empty
+  set leaves every professor in.
+* `tests/test_cli_parser.py` — the `-i` and `-e` flags of `main.py`. A missing input directory
+  has to stop as a usage error rather than surface as a missing professors sheet.
 * `tests/test_error_reporting.py` — how a failure is stated and where it points: which codes
   carry a fix, how targets render into a location clause, and that a structural failure lands
   in the right place — an empty cell at its own row, a wrong column count at the sheet and no
@@ -414,7 +420,9 @@ Running the two services directly, without containers:
 cd api
 pip install -r requirements-dev.txt     # pulls in requirements.txt
 uvicorn app:app --reload --port 8000    # API
-python main.py                          # one-off CLI solve
+python main.py                          # one-off CLI solve of data/default
+python main.py -i data/tests/invalid_V1 # ...of another directory of CSVs
+python main.py -e S V                   # exclude only these categories; bare -e excludes none
 
 cd ui
 npm install

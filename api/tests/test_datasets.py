@@ -1,4 +1,4 @@
-"""End-to-end tests over the complete datasets in data/tests/.
+"""End-to-end tests over the complete datasets in data/tests/
 
 Each directory under data/tests/ is a full input dataset. The directory name
 prefix encodes the expectation:
@@ -34,6 +34,7 @@ def _load_and_build(test_dir: Path, logger: ExecutionLogger) -> TCCModel:
         default_max_DELTA=DEFAULTS.max_DELTA,
         default_max_DR=DEFAULTS.max_DR,
         default_max_PDS=DEFAULTS.max_PDS,
+        excluded_categories=DEFAULTS.excluded_categories,
     )
     data = Data(loader)
     model = TCCModel(data, logger)

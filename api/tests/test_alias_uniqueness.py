@@ -1,4 +1,4 @@
-"""Regression tests for the order of DataValidator's alias checks.
+"""Regression tests for the order of DataValidator's alias checks
 
 The UI does not upload the eligibility CSV the user imported, it regenerates it
 with one column per Disciplines row. Two rows sharing an alias therefore
@@ -9,6 +9,7 @@ Disciplines row responsible for it.
 import pandas as pd
 import pytest
 
+from src.config import DEFAULTS
 from src.data.loader import DataLoader
 from src.utils.exceptions import DataValidationError
 from src.utils.problems import Code, Problem, Sheet
@@ -58,7 +59,7 @@ def test_duplicate_alias_without_a_duplicate_column_reports_everything() -> None
     of the report must survive.
     """
     profs: pd.DataFrame = pd.DataFrame(
-        [professor("A")], columns=pd.Index(range(5 + 2 * len(SEMESTERS)))
+        [professor("A")], columns=pd.Index(range(6 + 2 * len(SEMESTERS)))
     )
     discs: pd.DataFrame = pd.DataFrame(
         [discipline("DA"), discipline("DA")], columns=pd.Index(range(3))
@@ -75,6 +76,7 @@ def test_duplicate_alias_without_a_duplicate_column_reports_everything() -> None
             default_max_DELTA=8,
             default_max_DR=2,
             default_max_PDS=2,
+            excluded_categories=DEFAULTS.excluded_categories,
             profs=profs,
             discs=discs,
             classes=classes,
