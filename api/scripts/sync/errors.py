@@ -52,7 +52,7 @@ def describe_error(exc: BaseException, what: str) -> str:
     """
     if isinstance(exc, HttpError):
         status: int = exc.status_code
-        reason: str = exc.reason or "no reason given"
+        reason: str = (exc.reason or "no reason given").rstrip(".") + "."
         if status == 403 and _api_disabled(exc):
             return (
                 f"Google refused to read {what}: {reason} Enable that API in the service "
