@@ -1,30 +1,30 @@
-"""Read-only Sheets client: worksheet names and cell values."""
+"""Read-only Sheets client: worksheet names and cell values"""
 from google.oauth2.service_account import Credentials
 from googleapiclient.discovery import build
 
-from scripts.config import GOOGLE_CREDENTIALS
 from scripts.sync.models import GoogleSpreadsheet
 
-SCOPES = ("https://www.googleapis.com/auth/spreadsheets.readonly",)
+
+def sheet_range(sheet_name: str) -> str:
+    """Returns the A1 range covering a whole worksheet.
+
+    Unquoted, a name that reads as a cell such as "A1", or one holding "!" or an
+    apostrophe, would be parsed as a range rather than as the worksheet.
+    """
+    return "'" + sheet_name.replace("'", "''") + "'"
+
 
 class GoogleSheetsClient:
-    """Reads worksheets out of one spreadsheet at a time.
+    """Reads worksheets out of one spreadsheet at a time."""
 
-    Authenticates with the service-account key at GOOGLE_CREDENTIALS and asks
-    for spreadsheets.readonly, so the sync cannot alter anything in Drive.
-    """
-
-    def __init__(self) -> None:
-        credentials = Credentials.from_service_account_file(
-            GOOGLE_CREDENTIALS,
-            scopes=SCOPES,
-        )
+    def __init__(self, credentials: Credentials) -> None:
         self.service = build("sheets", "v4", credentials=credentials)
 
     def list_sheet_names(self, spreadsheet: GoogleSpreadsheet) -> list[str]:
+        """Returns the worksheet titles, in tab order."""
         result = (
             self.service.spreadsheets()
-            .get(spreadsheetId=spreadsheet.id)
+            .get(spreadsheetId=spreadsheet.id, fields="sheets.properties.title")
             .execute()
         )
         sheets = result.get("sheets", [])
@@ -41,9 +41,8 @@ class GoogleSheetsClient:
         result = (
             self.service.spreadsheets()
             .values()
-            .get(spreadsheetId=spreadsheet.id, range=sheet_name)
+            .get(spreadsheetId=spreadsheet.id, range=sheet_range(sheet_name))
             .execute()
         )
         values = result.get("values", [])
         return [[str(cell) for cell in row] for row in values]
-

@@ -1,26 +1,17 @@
-"""Read-only Drive client: the folders and spreadsheets under one root."""
+"""Read-only Drive client: the folders and spreadsheets under one root"""
 from typing import Any
 
 from google.oauth2.service_account import Credentials
 from googleapiclient.discovery import build
 
-from scripts.config import GOOGLE_CREDENTIALS, GOOGLE_DRIVE_ROOT_FOLDER_ID
+from scripts.config import GOOGLE_DRIVE_ROOT_FOLDER_ID
 from scripts.sync.models import GoogleFolder, GoogleSpreadsheet
 
-SCOPES = ("https://www.googleapis.com/auth/drive.readonly",)
 
 class GoogleDriveClient:
-    """Lists what sits under GOOGLE_DRIVE_ROOT_FOLDER_ID.
+    """Lists what sits under GOOGLE_DRIVE_ROOT_FOLDER_ID."""
 
-    Authenticates with the service-account key at GOOGLE_CREDENTIALS and asks
-    for drive.readonly, so the sync cannot alter anything in Drive.
-    """
-
-    def __init__(self) -> None:
-        credentials = Credentials.from_service_account_file(
-            str(GOOGLE_CREDENTIALS),
-            scopes=SCOPES,
-        )
+    def __init__(self, credentials: Credentials) -> None:
         self.service = build("drive", "v3", credentials=credentials)
 
     def _list_files(
@@ -32,7 +23,8 @@ class GoogleDriveClient:
         """Returns every untrashed child of one folder, of one MIME type.
 
         Drive answers one page at a time, so the pages are walked to the end
-        before returning.
+        before returning. The all-drives flags are what make a folder on a
+        shared drive list its children instead of coming back empty.
         """
         query = (
             f"'{parent_id}' in parents "
@@ -50,6 +42,8 @@ class GoogleDriveClient:
                     fields="nextPageToken, files(id, name)",
                     orderBy="name",
                     pageToken=page_token,
+                    supportsAllDrives=True,
+                    includeItemsFromAllDrives=True,
                 )
                 .execute()
             )
@@ -63,33 +57,17 @@ class GoogleDriveClient:
         return files
 
     def list_folders(self) -> list[GoogleFolder]:
+        """Returns the folders directly under the root, by name."""
         files = self._list_files(
             parent_id=GOOGLE_DRIVE_ROOT_FOLDER_ID,
             mime_type="application/vnd.google-apps.folder",
         )
+        return [GoogleFolder(id=file["id"], name=file["name"]) for file in files]
 
-        return [
-            GoogleFolder(
-                id=file["id"],
-                name=file["name"],
-            )
-            for file in files
-        ]
-
-    def list_spreadsheets(
-        self,
-        folder: GoogleFolder,
-    ) -> list[GoogleSpreadsheet]:
+    def list_spreadsheets(self, folder: GoogleFolder) -> list[GoogleSpreadsheet]:
+        """Returns the spreadsheets directly inside one folder, by name."""
         files = self._list_files(
             parent_id=folder.id,
             mime_type="application/vnd.google-apps.spreadsheet",
         )
-
-        return [
-            GoogleSpreadsheet(
-                id=file["id"],
-                name=file["name"],
-            )
-            for file in files
-        ]
-
+        return [GoogleSpreadsheet(id=file["id"], name=file["name"]) for file in files]

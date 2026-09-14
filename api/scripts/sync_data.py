@@ -1,25 +1,58 @@
-"""Interactive export of the Drive spreadsheets into api/data.
+"""Interactive export of the Drive spreadsheets into api/data
 
 Run as `python -m scripts.sync_data` from api/. It lists the allowed Drive
 folders, takes a folder or a single spreadsheet, and writes every worksheet in
 it as a CSV. Drive is only ever read; nothing is written back.
 """
 import csv
+import glob
 import re
 import sys
 import time
+from collections import Counter
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TypeVar
 
-from scripts.config import ALLOWED_FOLDERS, DATA_OUTPUT
+from scripts.config import ALLOWED_FOLDERS, DATA_OUTPUT, INSTANCE_FOLDER
+from scripts.sync.auth import SyncSetupError, load_credentials
 from scripts.sync.drive import GoogleDriveClient
+from scripts.sync.errors import describe_error, is_transient, short_reason
 from scripts.sync.models import GoogleFolder, GoogleSpreadsheet
 from scripts.sync.sheets import GoogleSheetsClient
 
 _INVALID_CHARS = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 
 T = TypeVar("T")
+Named = TypeVar("Named", GoogleFolder, GoogleSpreadsheet)
+
+ROOT_LABEL = "the Drive root folder"
+
+
+@dataclass
+class SyncReport:
+    """What one export wrote, and the problems it printed along the way
+
+    Attributes:
+        written: CSVs written
+        failures: Things that could not be exported
+        warnings: Things skipped or exported with a caveat
+    """
+
+    written: list[Path] = field(default_factory=list)
+    failures: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+    def fail(self, message: str) -> None:
+        """Records and prints a failure."""
+        self.failures.append(message)
+        print(f"     [ERROR] {message}")
+
+    def warn(self, message: str) -> None:
+        """Records and prints a warning."""
+        self.warnings.append(message)
+        print(f"     [WARN] {message}")
 
 
 def safe_name(name: str) -> str:
@@ -31,40 +64,42 @@ def safe_name(name: str) -> str:
 def with_retry(
     func: Callable[[], T],
     *,
-    retries: int = 3,
-    delay: float = 2.0,
-    label: str = "operation",
+    label: str,
+    attempts: int = 4,
+    base_delay: float = 1.0,
 ) -> T:
-    """Calls func, retrying on any exception.
+    """Calls func, retrying only the failures a retry can clear.
 
-    Everything it wraps is a Google API request, which can fail transiently;
-    the wait grows with each attempt.
+    Throttling, server errors and network drops are retried after a doubling
+    wait. A denied or missing resource is raised at once: asking again cannot
+    change the answer, and would only delay the message saying so.
 
     Args:
-        func: The call to make, already bound to its arguments.
-        retries: Attempts in total, not extra attempts after the first.
-        delay: Seconds to wait after the first failure, multiplied by the
-            attempt number for the later ones.
-        label: Name of the operation, shown in the retry warning.
+        func: The call to make, already bound to its arguments
+        label: What is being read, named in the retry notice
+        attempts: Calls in total, not extra calls after the first
+        base_delay: Seconds before the first retry, doubled for each one after
 
     Returns:
-        Whatever func returned.
+        Whatever func returned
 
     Raises:
-        Exception: Whatever func raised on the last attempt.
+        Exception: Whatever func raised, once the failure proved permanent or
+            the attempts ran out
     """
-    last_exc: Exception | None = None
-    for attempt in range(1, retries + 1):
+    for attempt in range(1, attempts):
         try:
             return func()
         except Exception as exc:
-            last_exc = exc
-            if attempt == retries:
+            if not is_transient(exc):
                 raise
-            print(f"     [WARN] {label} failed ({exc}); retrying ({attempt}/{retries})...")
-            time.sleep(delay * attempt)
-    assert last_exc is not None  # unreachable, satisfies type checker
-    raise last_exc
+            wait: float = base_delay * 2 ** (attempt - 1)
+            print(
+                f"     [WARN] Reading {label} failed ({short_reason(exc)}); "
+                f"retrying in {wait:g}s ({attempt}/{attempts - 1})"
+            )
+            time.sleep(wait)
+    return func()
 
 
 def write_csv_atomic(file_path: Path, values: list[list[str]]) -> None:
@@ -74,112 +109,200 @@ def write_csv_atomic(file_path: Path, values: list[list[str]]) -> None:
     run leaves either the old file or the new one, never half a sheet for the
     loader to read. Short rows are padded to the widest one, since a worksheet
     row stops at its last filled cell.
+
+    Raises:
+        OSError: A failed write, which leaves no temporary file behind
     """
     tmp_path = file_path.with_suffix(file_path.suffix + ".tmp")
     num_cols: int = max((len(row) for row in values), default=0)
 
-    with open(tmp_path, mode="w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
-        for row in values:
-            writer.writerow(row + [""] * (num_cols - len(row)))
+    try:
+        with open(tmp_path, mode="w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            for row in values:
+                writer.writerow(row + [""] * (num_cols - len(row)))
+        tmp_path.replace(file_path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
-    tmp_path.replace(file_path)  # atomic on same filesystem
+
+def unique_by_name(items: list[Named], where: str, report: SyncReport) -> list[Named]:
+    """Drops the items sharing a name, which would overwrite each other's CSVs.
+
+    Args:
+        items: Folders or spreadsheets as Drive listed them
+        where: Where they were listed, as the failure message names it
+        report: Receives one failure per duplicated name
+
+    Returns:
+        The items whose name no other item has
+    """
+    counts: Counter[str] = Counter(item.name for item in items)
+    for name, count in counts.items():
+        if count > 1:
+            report.fail(
+                f"{where} holds {count} items named '{name}', which would write to the "
+                "same files, so none of them was exported. Rename or remove the extras."
+            )
+    return [item for item in items if counts[item.name] == 1]
 
 
 def sync_spreadsheet(
     sheets: GoogleSheetsClient,
     folder: GoogleFolder,
     spreadsheet: GoogleSpreadsheet,
+    report: SyncReport,
 ) -> None:
     """Writes every worksheet of one spreadsheet as a CSV under data/.
 
-    A worksheet of the "raw" folder lands flat in data/raw as
-    "<spreadsheet> - <sheet>.csv", which is the shape DataLoader.from_csvs
-    globs and matches by keyword. Any other folder gets one directory per
+    A worksheet of INSTANCE_FOLDER lands flat in data/<folder> as
+    "<spreadsheet> - <sheet>.csv", which is the shape DataLoader.from_csvs globs
+    and matches by keyword. Any other folder gets one directory per
     spreadsheet, the layout the fixtures in data/tests use.
 
-    Failures are printed and skipped rather than raised: one unreadable sheet
-    must not abandon the rest of the export.
+    A failing worksheet is reported rather than raised, so the rest of the
+    spreadsheet still exports.
     """
-    print(f"  -> Synchronizing spreadsheet: '{spreadsheet.name}'...")
+    what: str = f"spreadsheet '{spreadsheet.name}'"
+    print(f"  -> Synchronizing {what}...")
 
     try:
         sheet_names: list[str] = with_retry(
-            lambda: sheets.list_sheet_names(spreadsheet),
-            label="list_sheet_names",
+            lambda: sheets.list_sheet_names(spreadsheet), label=what
         )
     except Exception as exc:
-        print(f"     [ERROR] Failed to list sheets for '{spreadsheet.name}': {exc}")
+        report.fail(describe_error(exc, what))
         return
 
-    safe_spreadsheet_name: str = safe_name(spreadsheet.name)
+    target_dir: Path
+    prefix: str
+    if folder.name == INSTANCE_FOLDER:
+        target_dir = DATA_OUTPUT / folder.name
+        prefix = f"{safe_name(spreadsheet.name)} - "
+    else:
+        target_dir = DATA_OUTPUT / folder.name / safe_name(spreadsheet.name)
+        prefix = ""
+
+    claimed: dict[Path, str] = {}
 
     for sheet_name in sheet_names:
+        sheet_what: str = f"worksheet '{sheet_name}' of {what}"
+        file_path: Path = target_dir / f"{prefix}{safe_name(sheet_name)}.csv"
+
+        if file_path in claimed:
+            report.fail(
+                f"Worksheets '{claimed[file_path]}' and '{sheet_name}' of {what} both "
+                f"save as '{file_path.name}', so only the first was exported. Rename one."
+            )
+            continue
+        claimed[file_path] = sheet_name
+
         try:
             values: list[list[str]] = with_retry(
                 lambda: sheets.get_sheet_values(spreadsheet, sheet_name),
-                label="get_sheet_values",
+                label=sheet_what,
             )
         except Exception as exc:
-            print(f"     [ERROR] Failed to read sheet '{sheet_name}': {exc}")
+            report.fail(describe_error(exc, sheet_what))
             continue
 
         if not values:
-            print(f"     [WARN] Sheet '{sheet_name}' is empty; skipping.")
+            report.warn(
+                f"The {sheet_what} is empty, so it was not exported. Any previous "
+                f"'{file_path.name}' was kept and may be out of date."
+            )
             continue
-
-        safe_sheet_name: str = safe_name(sheet_name)
-        target_dir: Path
-        file_path: Path
-
-        if folder.name == "raw":
-            target_dir = DATA_OUTPUT / folder.name
-            file_path = target_dir / f"{safe_spreadsheet_name} - {safe_sheet_name}.csv"
-        else:
-            target_dir = DATA_OUTPUT / folder.name / safe_spreadsheet_name
-            file_path = target_dir / f"{safe_sheet_name}.csv"
-
-        target_dir.mkdir(parents=True, exist_ok=True)
 
         try:
+            target_dir.mkdir(parents=True, exist_ok=True)
             write_csv_atomic(file_path, values)
         except OSError as exc:
-            print(f"     [ERROR] Failed to write '{file_path}': {exc}")
+            report.fail(f"Could not write {file_path}: {exc.strerror or exc}")
             continue
 
-        rel_path: Path = file_path.relative_to(DATA_OUTPUT.parent)
-        print(f"     [OK] Saved: {rel_path}")
+        report.written.append(file_path)
+        print(f"     [OK] Saved: {file_path.relative_to(DATA_OUTPUT.parent)}")
+
+    # Left in place, not deleted: DataLoader matches sheets by keyword, so an
+    # old copy can still be read, but it may also be a file placed by hand
+    if target_dir.is_dir():
+        leftovers: list[str] = sorted(
+            path.name
+            for path in target_dir.glob(f"{glob.escape(prefix)}*.csv")
+            if path not in claimed
+        )
+        if leftovers:
+            report.warn(
+                f"{target_dir.relative_to(DATA_OUTPUT.parent)} holds CSVs no worksheet of "
+                f"{what} wrote: {', '.join(leftovers)}. Delete them if their worksheet was "
+                "renamed or removed, or the loader may still read them."
+            )
 
 
-def sync_folder(
-    drive: GoogleDriveClient,
-    sheets: GoogleSheetsClient,
-    folder: GoogleFolder,
-) -> None:
-    """Writes every spreadsheet of one Drive folder, skipping what fails."""
-    print(f"\nAccessing target folder: '{folder.name}'...")
+def list_spreadsheets(
+    drive: GoogleDriveClient, folder: GoogleFolder, report: SyncReport
+) -> list[GoogleSpreadsheet]:
+    """Returns the spreadsheets of a folder that can be exported.
 
+    What keeps the others out, a failed listing or a duplicated name, goes to
+    the report.
+    """
+    what: str = f"folder '{folder.name}'"
     try:
-        spreadsheets: list[GoogleSpreadsheet] = with_retry(
-            lambda: drive.list_spreadsheets(folder),
-            label="list_spreadsheets",
+        listed: list[GoogleSpreadsheet] = with_retry(
+            lambda: drive.list_spreadsheets(folder), label=what
         )
     except Exception as exc:
-        print(f"[ERROR] Failed to list spreadsheets in '{folder.name}': {exc}")
-        return
+        report.fail(describe_error(exc, what))
+        return []
+    if not listed:
+        report.warn(f"The {what} holds no spreadsheets.")
+    return unique_by_name(listed, f"The {what}", report)
 
-    if not spreadsheets:
-        print("[WARN] No spreadsheets found in this directory.")
-        return
 
-    for spreadsheet in spreadsheets:
-        sync_spreadsheet(sheets, folder, spreadsheet)
+def find_folders(drive: GoogleDriveClient, report: SyncReport) -> list[GoogleFolder]:
+    """Returns the allowed folders the Drive root holds.
+
+    Raises:
+        Exception: The root folder itself could not be listed
+    """
+    present: list[GoogleFolder] = unique_by_name(
+        with_retry(drive.list_folders, label=ROOT_LABEL), "The Drive root folder", report
+    )
+    by_name: dict[str, GoogleFolder] = {folder.name: folder for folder in present}
+
+    for name in ALLOWED_FOLDERS:
+        if name not in by_name:
+            report.warn(
+                f"The Drive root folder has no folder named '{name}' (it has: "
+                f"{', '.join(sorted(by_name)) or 'none'}). Rename it on Drive, or update "
+                "ALLOWED_FOLDERS in scripts/config.py."
+            )
+    return [by_name[name] for name in ALLOWED_FOLDERS if name in by_name]
 
 
 def print_header(title: str) -> None:
     print("\n" + "=" * 60)
     print(f" {title}")
     print("=" * 60)
+
+
+def print_summary(report: SyncReport) -> None:
+    """Repeats every problem at the end, where a long export log leaves off."""
+    print_header("SUMMARY")
+    print(f" {len(report.written)} CSV(s) written")
+    for warning in report.warnings:
+        print(f" [WARN] {warning}")
+    for failure in report.failures:
+        print(f" [ERROR] {failure}")
+    if report.failures:
+        print(
+            f" [FAILED] {len(report.failures)} problem(s); the CSVs they concern were "
+            "left as they were."
+        )
+    else:
+        print(" [SUCCESS] Export completed.")
 
 
 def prompt_selection(
@@ -190,12 +313,12 @@ def prompt_selection(
     """Asks for one of the items, repeating until the answer is valid.
 
     Args:
-        items: Labels to list, numbered from 1.
-        entity_name: What is being chosen, shown in the header and the prompt.
-        allow_all: Offers option 0, standing for every item.
+        items: Labels to list, numbered from 1
+        entity_name: What is being chosen, shown in the header and the prompt
+        allow_all: Offers option 0, standing for every item
 
     Returns:
-        The 1-based index chosen, 0 for "all", or None if the user quit.
+        The 1-based index chosen, 0 for "all", or None if the user quit
     """
     while True:
         print_header(f"SELECT {entity_name.upper()}")
@@ -224,85 +347,76 @@ def prompt_selection(
         print("\n[ERROR] Invalid selection. Please choose a valid option.")
 
 
-def handle_spreadsheet_menu(
-    drive: GoogleDriveClient,
-    sheets: GoogleSheetsClient,
-    folder: GoogleFolder,
-) -> None:
-    """Asks which spreadsheet of a folder to sync, then syncs it."""
-    try:
-        spreadsheets: list[GoogleSpreadsheet] = with_retry(
-            lambda: drive.list_spreadsheets(folder),
-            label="list_spreadsheets",
-        )
-    except Exception as exc:
-        print(f"[ERROR] Failed to list spreadsheets in '{folder.name}': {exc}")
-        return
-
-    if not spreadsheets:
-        print(f"\n[WARN] No spreadsheets found in folder '{folder.name}'.")
-        return
-
-    names: list[str] = [s.name for s in spreadsheets]
-    choice: int | None = prompt_selection(names, f"spreadsheet in '{folder.name}'")
-
-    if choice is None:
-        return
-    if choice == 0:
-        for spreadsheet in spreadsheets:
-            sync_spreadsheet(sheets, folder, spreadsheet)
-    else:
-        selected_spreadsheet: GoogleSpreadsheet = spreadsheets[choice - 1]
-        sync_spreadsheet(sheets, folder, selected_spreadsheet)
-
-
-def main() -> None:
+def run_menu(drive: GoogleDriveClient, sheets: GoogleSheetsClient) -> int:
     """Runs the folder menu until the user leaves it.
 
-    Ctrl-C and end of input exit with status 0: interrupting an export is a
-    normal way to end the session, not a failure.
+    Returns:
+        0 once the user quits, 1 when no allowed folder can be listed
+    """
+    while True:
+        report = SyncReport()
+        try:
+            folders: list[GoogleFolder] = find_folders(drive, report)
+        except Exception as exc:
+            report.fail(
+                f"{describe_error(exc, ROOT_LABEL)} Check GOOGLE_DRIVE_ROOT_FOLDER_ID in "
+                "scripts/config.py."
+            )
+            folders = []
+        if not folders:
+            report.fail(f"None of the allowed folders ({', '.join(ALLOWED_FOLDERS)}) can be "
+                        "exported.")
+            print_summary(report)
+            return 1
+
+        folder_choice: int | None = prompt_selection([f.name for f in folders], "folder")
+        if folder_choice is None:
+            print("\nExiting synchronization tool. Goodbye.")
+            return 0
+
+        if folder_choice == 0:
+            for folder in folders:
+                print(f"\nAccessing folder '{folder.name}'...")
+                for spreadsheet in list_spreadsheets(drive, folder, report):
+                    sync_spreadsheet(sheets, folder, spreadsheet, report)
+        else:
+            folder = folders[folder_choice - 1]
+            spreadsheets: list[GoogleSpreadsheet] = list_spreadsheets(drive, folder, report)
+            if spreadsheets:
+                choice: int | None = prompt_selection(
+                    [s.name for s in spreadsheets], f"spreadsheet in '{folder.name}'"
+                )
+                if choice is None:
+                    continue
+                chosen = spreadsheets if choice == 0 else [spreadsheets[choice - 1]]
+                for spreadsheet in chosen:
+                    sync_spreadsheet(sheets, folder, spreadsheet, report)
+        print_summary(report)
+
+
+def main() -> int:
+    """Connects to Google, then runs the folder menu.
+
+    Returns:
+        The exit status: 1 when the sync cannot start or reach any folder, and
+        0 otherwise, Ctrl-C included, since interrupting an export is a normal
+        way to end the session
     """
     try:
-        print("Initializing connection to Google Drive and Sheets APIs...")
-        drive: GoogleDriveClient = GoogleDriveClient()
-        sheets: GoogleSheetsClient = GoogleSheetsClient()
-
-        while True:
-            try:
-                all_folders: list[GoogleFolder] = with_retry(
-                    drive.list_folders, label="list_folders"
-                )
-            except Exception as exc:
-                print(f"[ERROR] Failed to list folders: {exc}")
-                break
-
-            folders: list[GoogleFolder] = [f for f in all_folders if f.name in ALLOWED_FOLDERS]
-
-            if not folders:
-                print(f"[ERROR] No allowed folders ({ALLOWED_FOLDERS}) found in Drive.")
-                break
-
-            folder_names: list[str] = [f.name for f in folders]
-            choice: int | None = prompt_selection(folder_names, "folder")
-
-            if choice is None:
-                print("\nExiting synchronization tool. Goodbye.")
-                break
-            if choice == 0:
-                print("\nStarting full export across all allowed folders...")
-                for folder in folders:
-                    sync_folder(drive, sheets, folder)
-                print("\n[SUCCESS] Full export completed successfully.")
-                continue
-
-            selected_folder: GoogleFolder = folders[choice - 1]
-            handle_spreadsheet_menu(drive, sheets, selected_folder)
-
+        print("Connecting to Google Drive and Sheets...")
+        credentials = load_credentials()
+        print(
+            f"Authenticated as {credentials.service_account_email}; Drive folders must be "
+            "shared with this account."
+        )
+        return run_menu(GoogleDriveClient(credentials), GoogleSheetsClient(credentials))
+    except SyncSetupError as exc:
+        print(f"[ERROR] {exc}")
+        return 1
     except (KeyboardInterrupt, EOFError):
-        print("\n\n[INFO] Operation interrupted by user. Exiting.")
-        sys.exit(0)
+        print("\n\n[INFO] Interrupted. CSVs already written stay; none is left half-written.")
+        return 0
 
 
 if __name__ == "__main__":
-    main()
-
+    sys.exit(main())

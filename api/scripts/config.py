@@ -1,4 +1,4 @@
-"""Paths, Drive ids and folder names the sync tooling runs on."""
+"""Paths, Drive ids and folder names the sync tooling runs on"""
 from pathlib import Path
 
 # api/, since this file sits in api/scripts/
@@ -12,9 +12,13 @@ GOOGLE_CREDENTIALS = PROJECT_ROOT / "scripts" / "sync" / "credentials.json"
 
 DATA_OUTPUT = PROJECT_ROOT / "data"
 
+# Its worksheets land flat in data/<name>, the one layout DataLoader.from_csvs
+# reads; every other folder gets a directory per spreadsheet
+INSTANCE_FOLDER = "default"
+
 # Subfolders of the Drive root the sync will read, and the data/ directories
 # they are written to
 ALLOWED_FOLDERS = (
-    "raw",
+    INSTANCE_FOLDER,
     "tests",
 )
