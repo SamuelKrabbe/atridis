@@ -25,6 +25,7 @@ import { ReportTable, type ResultColumn } from '@/components/results/ReportTable
 import { DistributionChartsPanel } from '@/components/results/DistributionChartsPanel';
 import type { ChartSource } from '@/components/results/DistributionCharts';
 import { METRIC_COLUMNS } from '@/utils/histograms';
+import { HIDDEN_COLUMNS } from '@/components/results/columnLayouts';
 import { ProblemBanner } from '@/components/ProblemBanner';
 import type { PendingJump } from '@/components/ProblemList';
 import type { ErrorLocation } from '@/utils/errorLocation';
@@ -256,7 +257,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     const keys = result?.professors_comparison[0]
       ? Object.keys(result.professors_comparison[0])
       : [];
-    return keys.map(key => {
+    return keys.filter(key => !HIDDEN_COLUMNS.has(key)).map(key => {
       const { metric, solution } = splitProfessorColumn(key);
       return solution === null
         ? { key, label: metric }

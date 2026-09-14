@@ -4,7 +4,6 @@ import type { ResultColumn } from '@/components/results/ReportTable';
 // output (api/src/model/reporter.py).
 const PROFESSORS_RESULTS: ResultColumn[] = [
   { key: 'Professor', label: 'Professor' },
-  { key: 'Category', label: 'Category' },
   { key: 'Min Semester 1 Teaching Load', group: 'Min Teaching Load (STL_min)', label: 'S1' },
   { key: 'Min Semester 2 Teaching Load', group: 'Min Teaching Load (STL_min)', label: 'S2' },
   { key: 'Average Teaching Load', group: 'Min Teaching Load (STL_min)', label: 'Avg' },
@@ -19,6 +18,9 @@ const PROFESSORS_RESULTS: ResultColumn[] = [
   { key: 'Weight (W_p)', group: 'Weight', label: '(W)' },
 ];
 
+/** Columns the charts read but a reader has no use for, so no table shows them */
+export const HIDDEN_COLUMNS: ReadonlySet<string> = new Set(['Category']);
+
 const LAYOUTS: Record<string, ResultColumn[]> = {
   professors_results: PROFESSORS_RESULTS,
 };
@@ -28,6 +30,7 @@ const LAYOUTS: Record<string, ResultColumn[]> = {
  * payload lacks is dropped, so an API rename degrades to the flat table.
  */
 export function resolveColumns(reportKey: string, keys: string[]): ResultColumn[] {
+  keys = keys.filter(key => !HIDDEN_COLUMNS.has(key));
   const layout = LAYOUTS[reportKey];
   if (!layout) return keys.map(key => ({ key, label: key }));
 
