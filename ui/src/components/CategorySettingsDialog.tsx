@@ -105,7 +105,7 @@ export function CategorySettingsDialog(): JSX.Element {
                 Professor Categories
               </Dialog.Title>
               <Text fontSize="sm" color="fg.muted">
-                Codes match the Professors sheet's Categoria column, ignoring case and
+                Codes match the Professors sheet's Category column, ignoring case and
                 padding. Kept in this browser. Saving a change to the defaults also
                 applies it to Solver Setup.
               </Text>

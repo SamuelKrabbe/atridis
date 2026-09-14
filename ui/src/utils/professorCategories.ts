@@ -3,7 +3,7 @@ import type { Professor } from '@/types';
 
 /** One professor category, as the settings dialog defines it */
 export interface CategoryDefinition {
-  /** What the Professors sheet's Categoria column holds, normalized */
+  /** What the Professors sheet's Category column holds, normalized */
   code: string;
   /** Shown wherever the code would be; blank falls back to the code */
   name: string;
