@@ -291,7 +291,7 @@ class TCCModel:
         model: CpModel = self.model
         relax_obj1: float = settings.stages[0].relaxation
         relax_obj2: float = settings.stages[1].relaxation
-        # Objective 3 counts disciplines, so its slack has to land on an integer
+        # Objective 3 counts disciplines, so its slack must land on an integer.
         relax_obj3: int = int(settings.stages[2].relaxation)
 
         return [

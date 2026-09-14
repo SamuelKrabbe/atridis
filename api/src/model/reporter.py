@@ -194,7 +194,8 @@ class SolutionReporter:
             )
 
             results.append({
-                "Professor": prof_alias, 
+                "Professor": prof_alias,
+                "Category": data.profs.at[prof_id, Constants.PROF_CATEGORY],
                 "Max Imbalance": data.DELTA_max_p[prof_id],
                 "Min Semester 1 Teaching Load": data.STL_min_ps[prof_id, 1],
                 "Min Semester 2 Teaching Load": data.STL_min_ps[prof_id, 2],

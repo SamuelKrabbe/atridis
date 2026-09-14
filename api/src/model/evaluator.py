@@ -189,15 +189,16 @@ class SolutionEvaluator:
                 reporter = SolutionReporter(eval_model, staged=False)
                 df_profs: pd.DataFrame = reporter.get_profs_results_df()
                 
-                # Also what the distribution charts bin, so they must survive
+                # Also what the distribution charts bin and filter by, so they
+                # must survive.
                 df_profs_subset: pd.DataFrame | pd.Series = df_profs[[
-                    "Professor", "Weight (W_p)", "Imbalance (∆_p)",
+                    "Professor", "Category", "Weight (W_p)", "Imbalance (∆_p)",
                     "Different disciplines (N_p)", "Assigned Average Teaching Load",
                     "Teaching Overload (TO_p)"
                 ]].copy()
 
                 df_profs_subset.columns = [
-                    "Professor", f"Weight [{name}]", f"Imbalance [{name}]",
+                    "Professor", "Category", f"Weight [{name}]", f"Imbalance [{name}]",
                     f"Disciplines [{name}]", f"Avg Load [{name}]",
                     f"Overload [{name}]"
                 ]
@@ -216,7 +217,8 @@ class SolutionEvaluator:
 
         if prof_dfs:
             indexed_dfs: list[pd.DataFrame] = [
-                (df.to_frame() if isinstance(df, pd.Series) else df).set_index("Professor")
+                (df.to_frame() if isinstance(df, pd.Series) else df)
+                .set_index(["Professor", "Category"])
                 for df in prof_dfs
             ]
             df_profs_comp = pd.concat(indexed_dfs, axis=1, join="outer").reset_index()

@@ -8,9 +8,11 @@ from collections.abc import Iterable, Sequence
 from typing import Any
 
 import pytest
+from pandas._libs.parsers import STR_NA_VALUES
 
 from src.api_deps import split_categories
 from src.config import DEFAULTS
+from src.data.constants import Constants
 from src.model import TCCModel
 from src.utils.exceptions import DataValidationError
 from src.utils.logger import ExecutionLogger
@@ -104,6 +106,40 @@ def test_a_blank_category_is_reported_at_its_row() -> None:
     problem: Problem = next(p for p in excinfo.value.problems if p.code is Code.S3)
 
     assert problem.targets == (ErrorTarget(sheet=Sheet.PROFESSORS, line=3),)
+    assert problem.fix is not None and "NA" in problem.fix
+
+
+def category_problems(category: str) -> list[Problem]:
+    """The S4 problems a second professor holding this category raises"""
+    with pytest.raises(DataValidationError) as excinfo:
+        make_data(
+            profs=[professor("A"), professor("B", category=category)],
+            discs=[discipline("DA")],
+            classes=[klass("DA")],
+            eligibility={"A": ["DA"], "B": ["DA"]},
+        )
+    return [p for p in excinfo.value.problems if p.code is Code.S4]
+
+
+@pytest.mark.parametrize("category", ["NA", "Na", "null", " None ", "n/a", "#N/A"])
+def test_a_category_spelled_like_an_empty_cell_is_reported(category: str) -> None:
+    """pandas reads these as a blank cell, some of them only in one case."""
+    (problem,) = category_problems(category)
+
+    assert problem.targets == (ErrorTarget(sheet=Sheet.PROFESSORS, line=3),)
+
+
+def test_a_category_holding_a_comma_is_reported() -> None:
+    """The excluded categories reach the API as one comma-separated value."""
+    (problem,) = category_problems("S,V")
+
+    assert "comma" in problem.problem
+
+
+def test_the_reserved_spellings_are_the_ones_pandas_reads_as_empty() -> None:
+    assert Constants.RESERVED_CATEGORY_CODES == {
+        spelling.upper() for spelling in STR_NA_VALUES if spelling
+    }
 
 
 @pytest.mark.parametrize(

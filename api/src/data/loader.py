@@ -1,21 +1,12 @@
 """Reading of the five input sheets, and the entry point to validation"""
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Protocol
 
 import pandas as pd
 
-from src.data.constants import Constants
+from src.data.constants import Constants, normalize_category
 from src.data.validator import DataValidator
-
-
-def normalize_category(value: Any) -> str:
-    """Returns a professor category as it is compared: trimmed, upper case.
-
-    Both the sheet's cells and the run's excluded set go through it, so "s " in
-    the sheet and "S" in the settings name the same category.
-    """
-    return str(value).strip().upper()
 
 
 class IDataLoader(Protocol):

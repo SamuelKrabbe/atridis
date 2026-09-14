@@ -292,7 +292,7 @@ Professors and Disciplines lists, which need not match the eligibility CSV's own
 | S1 | wrong column count or order |
 | S2 | duplicate eligibility column header |
 | S3 | required cell empty |
-| S4 | value is not the required type |
+| S4 | value is not the required type, or a professor category spelled like an empty cell (`NA`, `NULL`, `None`…) or holding a comma |
 | S5 | two rows share an identity |
 | S6 | a reference points at something undefined |
 | S7 | eligibility cell outside `{blank, 0, 1}` |
@@ -380,7 +380,8 @@ case, with no code change**:
 * `tests/test_professor_categories.py` — the Professors sheet's category column and the
   run's excluded categories (substitutes, volunteers and externals by default). The category
   alone decides, never the alias; it is compared trimmed and case-insensitively, and an empty
-  set leaves every professor in.
+  set leaves every professor in. A code pandas reads as an empty cell, or one holding a comma,
+  is refused.
 * `tests/test_cli_parser.py` — the `-i` and `-e` flags of `main.py`. A missing input directory
   has to stop as a usage error rather than surface as a missing professors sheet.
 * `tests/test_error_reporting.py` — how a failure is stated and where it points: which codes
@@ -399,8 +400,9 @@ case, with no code change**:
   rather than as an internal error with nothing to act on.
 * `tests/test_stage_reporting.py` — the bound and the two gaps a stage records. The relative
   gap divides by the bound, so a zero or negative one needs its own answer.
-* `tests/test_professor_report.py` — the blanks in the per-professor table. `N_p` and `W_p`
-  are not computed for every professor, and a zero there would read as a result.
+* `tests/test_professor_report.py` — the per-professor table: its blanks, since `N_p` and `W_p`
+  are not computed for every professor and a zero there would read as a result, and the category
+  each row carries, which the distribution charts filter by.
 * `tests/builders.py` — the row and `Data` factories the unit tests import. Deliberately *not*
   named `conftest.py`: it defines no pytest fixtures, and the tests import from it explicitly.
 

@@ -1,4 +1,4 @@
-"""Tests for the per-professor table's blanks
+"""Tests for the per-professor table's blanks and categories
 
 N_p and W_p are not computed for every professor: a professor active in no
 semester takes no class, and one who is guaranteed none — no minimum load and
@@ -8,7 +8,7 @@ rather than print a zero.
 import pandas as pd
 
 from src.config import build_solve_settings
-from src.model import SolutionReporter, TCCModel
+from src.model import SolutionEvaluator, SolutionReporter, TCCModel
 from src.utils.logger import ExecutionLogger
 from tests.builders import discipline, klass, make_data, preference, professor
 
@@ -16,15 +16,15 @@ N_COLUMN = "Different disciplines (N_p)"
 W_COLUMN = "Weight (W_p)"
 
 
-def report() -> pd.DataFrame:
+def solved_model() -> TCCModel:
     """A solved instance holding one professor of each reported kind"""
     profs = [
         professor("A", min_load=(4, 4)),
         professor("B", min_load=(4, 4)),
         # No minimum load, but a preassignment forces the class W_p averages.
         professor("PRE", min_load=(0, 0)),
-        # No minimum load and no preassignment: W_p would divide by zero
-        professor("FREE", min_load=(0, 0)),
+        # No minimum load and no preassignment: W_p would divide by zero.
+        professor("FREE", category=" v", min_load=(0, 0)),
         professor("IDLE", active=(0, 0), min_load=(0, 0)),
     ]
     discs = [discipline(alias, hours=4) for alias in ("DA", "DB", "DC")]
@@ -53,7 +53,32 @@ def report() -> pd.DataFrame:
         relax_obj1=1.0, relax_obj2=1.0, relax_obj3=0,
         no_time_limit=False,
     ))
-    return SolutionReporter(model).get_profs_results_df().set_index("Professor")
+    return model
+
+
+def report() -> pd.DataFrame:
+    """The per-professor table of solved_model(), indexed by alias"""
+    return SolutionReporter(solved_model()).get_profs_results_df().set_index("Professor")
+
+
+def test_each_row_names_the_professors_category_as_compared() -> None:
+    """The charts read it to leave out the categories the run excluded."""
+    table = report()
+
+    assert table.loc["A", "Category"] == "Q"
+    assert table.loc["FREE", "Category"] == "V"
+
+
+def test_the_comparison_names_each_professors_category_once() -> None:
+    model = solved_model()
+    solution = SolutionReporter(model).get_assignments_df()
+
+    table = SolutionEvaluator(model.data, ExecutionLogger()).compare_solutions(
+        {"first": solution, "second": solution}
+    )["professors_comparison"]
+
+    assert list(table.columns[:2]) == ["Professor", "Category"]
+    assert table.set_index("Professor").loc["FREE", "Category"] == "V"
 
 
 def test_a_professor_active_in_neither_semester_reports_neither_value() -> None:

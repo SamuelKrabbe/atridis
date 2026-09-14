@@ -232,6 +232,7 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
                 "log": logger.lines(),
                 "solution": reporter.solution(),
                 "reports": reporter.reports(),
+                "excluded_categories": sorted(data.excluded_categories),
             },
             "error": None,
         }
@@ -447,6 +448,7 @@ async def evaluate(
         "metrics": metrics,
         "log": logger.lines(),
         "reports": reporter.reports(),
+        "excluded_categories": sorted(data.excluded_categories),
     }
 
 @app.post("/compare")
@@ -499,6 +501,7 @@ async def compare(
     return {
         "status": "COMPARED",
         "log": logger.lines(),
+        "excluded_categories": sorted(data.excluded_categories),
         "global_comparison": comparison_dfs["global_comparison"].to_dict(
             orient="records"
         ),

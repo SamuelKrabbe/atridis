@@ -6,12 +6,24 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 import pandas as pd
 
-from src.data.constants import Constants
+from src.data.constants import Constants, normalize_category
 from src.utils.exceptions import DataValidationError
 from src.utils.problems import Code, ErrorTarget, Problem, Sheet
 
 if TYPE_CHECKING:
     from src.data.loader import IDataLoader
+
+
+CATEGORY_BLANK_FIX: str = (
+    "Fill in the professor's category code. NA, N/A, NULL, None and the other "
+    "spellings pandas reads as empty count as blank, so none of them can be a code."
+)
+
+
+def is_blank(val: Any) -> bool:
+    """Returns whether a cell counts as empty, however pandas left it."""
+    return bool(pd.isna(val)) or str(val).strip() in ("", "nan", "NAN", "NaN")
+
 
 class DataValidator:
     """Structural and referential checks on the raw sheets
@@ -93,6 +105,7 @@ class DataValidator:
             raise DataValidationError(self.problems)
 
         self._validate_data_schema()
+        self._validate_categories()
         self._validate_table_row_uniqueness()
         self._validate_referential_integrity()
         self._validate_eligibility_matrix()
@@ -129,13 +142,6 @@ class DataValidator:
 
     def _validate_data_schema(self) -> None:
         """Reports (S3) empty required cells and (S4) non-numeric ones."""
-        def is_empty(val: Any) -> bool:
-            if pd.isna(val):
-                return True
-            if str(val).strip() in ("", "nan", "NAN", "NaN"):
-                return True
-            return False
-
         def is_valid_int(val: Any) -> bool:
             if pd.isna(val):
                 return False
@@ -219,12 +225,16 @@ class DataValidator:
                     # +2: header on line 1, pandas indexed from 0
                     target: ErrorTarget = ErrorTarget(sheet=sheet, line=idx + 2)
 
-                    if is_empty(val):
+                    if is_blank(val):
                         if is_req:
                             self.problems.append(Problem(
                                 code=Code.S3,
                                 problem=f"Column '{col}' has no value.",
-                                fix="Fill the cell, or delete the row.",
+                                fix=(
+                                    CATEGORY_BLANK_FIX
+                                    if col == Constants.PROF_CATEGORY
+                                    else "Fill the cell, or delete the row."
+                                ),
                                 targets=(target,),
                             ))
                         continue
@@ -245,6 +255,40 @@ class DataValidator:
                             fix="Replace it with a number.",
                             targets=(target,),
                         ))
+
+    def _validate_categories(self) -> None:
+        """Reports (S4) a category code the API cannot carry intact.
+
+        One spelled like pandas' empty cell would read as blank, and the
+        excluded categories travel as a single comma-separated parameter. A
+        blank one was already reported as S3.
+        """
+        idx: int
+        val: Any
+        for idx, val in enumerate(self.loader.profs[Constants.PROF_CATEGORY]):
+            if is_blank(val):
+                continue
+
+            code: str = normalize_category(val)
+            target: ErrorTarget = ErrorTarget(sheet=Sheet.PROFESSORS, line=idx + 2)
+
+            if code in Constants.RESERVED_CATEGORY_CODES:
+                self.problems.append(Problem(
+                    code=Code.S4,
+                    problem=f"Category '{val}' is spelled like an empty cell.",
+                    fix=(
+                        "Pick another code. NA, N/A, NULL, None and the other spellings "
+                        "pandas reads as empty cannot name a category."
+                    ),
+                    targets=(target,),
+                ))
+            elif "," in code:
+                self.problems.append(Problem(
+                    code=Code.S4,
+                    problem=f"Category '{val}' contains a comma.",
+                    fix="Pick a code without commas.",
+                    targets=(target,),
+                ))
 
     def _validate_unique_rows(
             self,

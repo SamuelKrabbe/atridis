@@ -1,5 +1,15 @@
 """Canonical column labels, weights and layouts of the input sheets"""
 from collections.abc import Sequence
+from typing import Any
+
+
+def normalize_category(value: Any) -> str:
+    """Returns a professor category as it is compared: trimmed, upper case.
+
+    Both the sheet's cells and the run's excluded set go through it, so "s " in
+    the sheet and "S" in the settings name the same category.
+    """
+    return str(value).strip().upper()
 
 
 class Constants:
@@ -22,6 +32,13 @@ class Constants:
     PROF_NAME: str = "Nome"
     PROF_ALIAS: str = "Abreviação"
     PROF_CATEGORY: str = "Categoria"
+    # pandas.read_csv's default NA spellings, upper-cased as categories are
+    # compared. A code spelled like one arrives as a blank cell, or as a code
+    # another pandas reader would take for one.
+    RESERVED_CATEGORY_CODES: frozenset[str] = frozenset({
+        "#N/A", "#N/A N/A", "#NA", "-1.#IND", "-1.#QNAN", "-NAN", "1.#IND",
+        "1.#QNAN", "<NA>", "N/A", "NA", "NAN", "NONE", "NULL",
+    })
     PROF_ACTIVE: str = "Ativo semestre"
     PROF_MIN_TL: str = "CH mínima semestre"
     PROF_MAX_TO: str = "CH excedente ano máxima"
@@ -55,11 +72,9 @@ class Constants:
     # them per semester, R7 skips them, and N_p counts them as one discipline.
     PDS_DISC_ALIASES: tuple[str, ...] = ("PDS1", "PDS2")
 
-    # --- Raw input column layout (0-indexed position in the source CSV) ---
-    #
-    # Drives both the rename in DataLoader and the column-count message in
-    # DataValidator, so the layout reported to the user cannot drift from the
-    # one assumed.
+    # Raw input columns, in source CSV order. They drive both the rename in
+    # DataLoader and the column-count message in DataValidator, so the layout
+    # reported to the user cannot drift from the one assumed.
 
     DISC_COLUMN_LABELS: tuple[str, ...] = (DISC_NAME, DISC_ALIAS, DISC_H)
 
