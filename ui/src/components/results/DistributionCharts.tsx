@@ -10,10 +10,13 @@ import {
   METRICS, buildBins, collectValues, lastEdge, toChartRows,
   type ProfessorRow, type Series,
 } from '@/utils/histograms';
-import { categoryLabel, excludedAliases } from '@/utils/professorCategories';
+import { categoryLabel, normalizeCategory } from '@/utils/professorCategories';
 
 /** Column of the professor rows holding the alias the exclusion filter reads */
 const ALIAS_COLUMN = 'Professor';
+
+/** Column of the professor rows holding the category the run compared */
+const CATEGORY_COLUMN = 'Category';
 
 export interface ChartSource {
   /** Legend entry. A single source is unlabelled, so any name will do. */
@@ -25,6 +28,12 @@ export interface ChartSource {
 
 interface DistributionChartsProps {
   sources: ChartSource[];
+  /**
+   * The categories the run left out of the objectives, as the API reported
+   * them. Null for a result stored before the API reported them, which leaves
+   * nothing to filter by.
+   */
+  excludedCategories: string[] | null;
   /** Keeps each page's exclusion choice separate */
   storageKey: string;
 }
@@ -37,22 +46,35 @@ interface DistributionChartsProps {
  */
 export function DistributionCharts({
   sources,
+  excludedCategories,
   storageKey,
 }: DistributionChartsProps): JSX.Element | null {
   const [excludeCategories, setExcludeCategories] = usePersistentState<boolean>(
     `${storageKey}_exclude_categories`,
     true
   );
-  const { professors, excludedCategories } = useData();
+  const { categories } = useData();
 
-  // The report rows carry no category, so it comes from the loaded sheets: edit
-  // them after a run and the chart can disagree with the objectives it shows
-  const skipped = useMemo(
-    () => excludeCategories
-      ? excludedAliases(professors, excludedCategories)
-      : new Set<string>(),
-    [excludeCategories, professors, excludedCategories]
+  const excluded: string[] = useMemo(
+    () => (excludedCategories ?? []).map(normalizeCategory),
+    [excludedCategories]
   );
+
+  // Both the categories and each professor's category come with the result,
+  // never from the sheets, so editing either after a run cannot move the chart
+  // away from the objectives it shows.
+  const skipped = useMemo(() => {
+    const aliases = new Set<string>();
+    if (!excludeCategories) return aliases;
+    for (const source of sources) {
+      for (const row of source.rows) {
+        if (excluded.includes(normalizeCategory(row[CATEGORY_COLUMN]))) {
+          aliases.add(String(row[ALIAS_COLUMN] ?? ''));
+        }
+      }
+    }
+    return aliases;
+  }, [excludeCategories, excluded, sources]);
 
   const charts = useMemo(
     () =>
@@ -104,7 +126,7 @@ export function DistributionCharts({
           </Text>
         </HStack>
 
-        {excludedCategories.length > 0 && (
+        {excluded.length > 0 && (
           <Checkbox.Root
             size="sm"
             checked={excludeCategories}
@@ -113,8 +135,8 @@ export function DistributionCharts({
             <Checkbox.HiddenInput />
             <Checkbox.Control />
             <Checkbox.Label fontSize="xs" color="fg.muted" fontWeight="500">
-              Exclude categories left out of the objectives
-              ({excludedCategories.map(categoryLabel).join(', ')})
+              Exclude categories this run left out of the objectives
+              ({excluded.map(code => categoryLabel(categories, code)).join(', ')})
             </Checkbox.Label>
           </Checkbox.Root>
         )}

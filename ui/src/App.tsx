@@ -8,6 +8,7 @@ import '@/index.css';
 import { DataProvider } from '@/DataContext';
 import { watchSolve } from '@/api/client';
 import { BulkImportModal } from '@/components/BulkImportModal';
+import { CategorySettingsDialog } from '@/components/CategorySettingsDialog';
 import { ThemeMenu } from '@/components/ui/color-mode';
 import { Tooltip } from '@/components/ui/tooltip';
 import type { GotoRequest } from '@/components/DataTable';
@@ -176,6 +177,8 @@ function Inner(): JSX.Element {
         </HStack>
 
         <HStack gap={4}>
+          <CategorySettingsDialog />
+
           <ThemeMenu />
 
           <BulkImportModal />

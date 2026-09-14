@@ -1,46 +1,139 @@
+import Papa from 'papaparse';
 import type { Professor } from '@/types';
 
-/** Display names of the categories the Professors sheet is known to use, in menu order */
-export const CATEGORY_NAMES: Record<string, string> = {
-  Q: 'Quadro',
-  S: 'Substitute',
-  V: 'Volunteer',
-  E: 'External',
-};
+/** One professor category, as the settings dialog defines it */
+export interface CategoryDefinition {
+  /** What the Professors sheet's Categoria column holds, normalized */
+  code: string;
+  /** Shown wherever the code would be; blank falls back to the code */
+  name: string;
+  /** Pre-checked among Solver Setup's excluded categories */
+  excludedByDefault: boolean;
+}
 
-/** Mirrors the API's SolverDefaults.excluded_categories. */
-export const DEFAULT_EXCLUDED_CATEGORIES: string[] = ['S', 'V', 'E'];
+/** The categories a browser starts with before anything is saved */
+export const DEFAULT_CATEGORIES: CategoryDefinition[] = [
+  { code: 'Q', name: 'Quadro', excludedByDefault: false },
+  { code: 'S', name: 'Substitute', excludedByDefault: true },
+  { code: 'V', name: 'Volunteer', excludedByDefault: true },
+  { code: 'E', name: 'External', excludedByDefault: true },
+];
+
+/** Mirrors the API's Constants.RESERVED_CATEGORY_CODES. */
+export const RESERVED_CATEGORY_CODES: ReadonlySet<string> = new Set([
+  '#N/A', '#N/A N/A', '#NA', '-1.#IND', '-1.#QNAN', '-NAN', '1.#IND',
+  '1.#QNAN', '<NA>', 'N/A', 'NA', 'NAN', 'NONE', 'NULL',
+]);
+
+/** Column order of the file the settings dialog exports and imports */
+export const CATEGORY_CSV_COLUMNS = ['Code', 'Name', 'Excluded by default'] as const;
 
 /** A category as the API compares it: trimmed, upper case */
 export function normalizeCategory(value: unknown): string {
   return String(value ?? '').trim().toUpperCase();
 }
 
-/** The category's display name, or its code when no name is known for it yet */
-export function categoryLabel(code: string): string {
-  return Object.hasOwn(CATEGORY_NAMES, code) ? CATEGORY_NAMES[code] : code;
+/** The codes a fresh Solver Setup leaves out of the objectives */
+export function defaultExcludedCategories(definitions: CategoryDefinition[]): string[] {
+  return definitions.filter(d => d.excludedByDefault).map(d => d.code);
+}
+
+/** The category's name, or its code when no definition names it */
+export function categoryLabel(definitions: CategoryDefinition[], code: string): string {
+  const name = definitions.find(d => d.code === code)?.name.trim();
+  return name ? name : code;
 }
 
 /**
- * Every category worth offering: the known ones, then any other the sheet uses
- * or that is already selected. A selected code missing from the options would
- * stay excluded with no way to see or clear it.
+ * Every category worth offering: the defined ones, then any other the sheet
+ * uses or that is already selected. A selected code missing from the options
+ * would stay excluded with no way to see or clear it.
  */
-export function categoryOptions(professors: Professor[], selected: string[]): string[] {
-  const known = Object.keys(CATEGORY_NAMES);
+export function categoryOptions(
+  definitions: CategoryDefinition[],
+  professors: Professor[],
+  selected: string[],
+): string[] {
+  const defined = definitions.map(d => d.code);
   const others = new Set<string>(
     [...professors.map(p => normalizeCategory(p.Categoria)), ...selected.map(normalizeCategory)]
-      .filter(code => code !== '' && !known.includes(code))
+      .filter(code => code !== '' && !defined.includes(code))
   );
-  return [...known, ...[...others].sort()];
+  return [...defined, ...[...others].sort()];
 }
 
-/** Aliases of the professors whose category is among `excluded` */
-export function excludedAliases(professors: Professor[], excluded: string[]): Set<string> {
-  const codes = new Set(excluded.map(normalizeCategory));
-  return new Set(
-    professors
-      .filter(p => codes.has(normalizeCategory(p.Categoria)))
-      .map(p => String(p.Abreviação))
-  );
+/**
+ * Why the definition at `index` cannot be saved as it is, or null when it can.
+ * The API refuses the same codes in the Professors sheet.
+ */
+export function categoryCodeError(
+  definitions: CategoryDefinition[],
+  index: number,
+): string | null {
+  const code = normalizeCategory(definitions[index].code);
+  if (code === '') return 'Enter a code.';
+  if (RESERVED_CATEGORY_CODES.has(code)) {
+    return `${code} is how pandas spells an empty cell, so it cannot be a code.`;
+  }
+  // The excluded categories reach the API as one comma-separated parameter.
+  if (code.includes(',')) return 'A code cannot contain a comma.';
+  if (definitions.some((d, i) => i < index && normalizeCategory(d.code) === code)) {
+    return `${code} is already defined above.`;
+  }
+  return null;
+}
+
+/** The definitions as `parseCategoriesCSV` reads them back, flags as 1 or 0 */
+export function categoriesToCSV(definitions: CategoryDefinition[]): string {
+  return Papa.unparse({
+    fields: [...CATEGORY_CSV_COLUMNS],
+    data: definitions.map(d => [d.code, d.name, d.excludedByDefault ? 1 : 0]),
+  });
+}
+
+function parseFlag(raw: string | undefined): boolean | null {
+  const value = (raw ?? '').trim().toLowerCase();
+  if (['1', 'true', 'yes'].includes(value)) return true;
+  if (['0', 'false', 'no', ''].includes(value)) return false;
+  return null;
+}
+
+/**
+ * Reads a file in the shape `categoriesToCSV` writes, by column position like
+ * the sheets. The header line is counted, never read.
+ *
+ * Throws an Error naming the line of the first row it cannot use, so a file is
+ * taken whole or not at all.
+ */
+export function parseCategoriesCSV(text: string): CategoryDefinition[] {
+  // No dynamicTyping: a code such as "01" has to stay the text it is.
+  const { data } = Papa.parse<string[]>(text.trim(), { header: false });
+  const [header, ...rows] = data;
+  if (!header || header.every(cell => cell.trim() === '')) {
+    throw new Error('The file is empty.');
+  }
+  if (header.length !== CATEGORY_CSV_COLUMNS.length) {
+    throw new Error(
+      `The file has ${header.length} column(s), expected ${CATEGORY_CSV_COLUMNS.length}, `
+        + `in this order: ${CATEGORY_CSV_COLUMNS.join(', ')}.`
+    );
+  }
+
+  const definitions: CategoryDefinition[] = [];
+  rows.forEach((cells, i) => {
+    if (cells.every(cell => cell.trim() === '')) return;
+    const line = i + 2;
+    const excludedByDefault = parseFlag(cells[2]);
+    if (excludedByDefault === null) {
+      throw new Error(`Line ${line}: "Excluded by default" must be 1 or 0, not "${cells[2]}".`);
+    }
+    definitions.push({
+      code: normalizeCategory(cells[0]),
+      name: (cells[1] ?? '').trim(),
+      excludedByDefault,
+    });
+    const error = categoryCodeError(definitions, definitions.length - 1);
+    if (error) throw new Error(`Line ${line}: ${error}`);
+  });
+  return definitions;
 }

@@ -140,11 +140,12 @@ type CategorySelectProps = {
 };
 
 function CategorySelect({ options, value, onChange }: CategorySelectProps): JSX.Element {
+  const { categories: definitions } = useData();
   const collection = useMemo(
     () => createListCollection({
-      items: options.map(code => ({ value: code, label: categoryLabel(code) })),
+      items: options.map(code => ({ value: code, label: categoryLabel(definitions, code) })),
     }),
-    [options]
+    [options, definitions]
   );
 
   return (
@@ -238,12 +239,12 @@ export function SolverSetupPage({
     maxDisciplineRepetition, setMaxDisciplineRepetition,
     maxPdsRepetition, setMaxPdsRepetition,
     professors,
-    excludedCategories, setExcludedCategories,
+    excludedCategories, setExcludedCategories, categories,
   } = dataset;
 
-  const categories: string[] = useMemo(
-    () => categoryOptions(professors, excludedCategories),
-    [professors, excludedCategories]
+  const categoryCodes: string[] = useMemo(
+    () => categoryOptions(categories, professors, excludedCategories),
+    [categories, professors, excludedCategories]
   );
 
   const {
@@ -441,7 +442,7 @@ export function SolverSetupPage({
             </Text>
           </VStack>
           <CategorySelect
-            options={categories}
+            options={categoryCodes}
             value={excludedCategories}
             onChange={setExcludedCategories}
           />

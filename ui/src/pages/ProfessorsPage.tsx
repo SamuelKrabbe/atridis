@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { useData } from '@/hooks/useData';
 import { PageShell } from '@/components/PageShell';
 import { ImportBar } from '@/components/ImportBar';
@@ -7,7 +8,9 @@ import {
 import { MonoCell, DotCell } from '@/components/cells';
 import type { Professor } from '@/types';
 import { PROFESSOR_COLUMNS } from '@/utils/sheetColumns';
-import { categoryLabel, normalizeCategory } from '@/utils/professorCategories';
+import {
+  categoryLabel, normalizeCategory, type CategoryDefinition,
+} from '@/utils/professorCategories';
 
 const COLUMNS: Column<Professor>[] = [
   { key: 'Nome', label: 'Name', primary: true, width: '200px' },
@@ -25,7 +28,7 @@ const COLUMNS: Column<Professor>[] = [
 const FORM_FIELDS: FormField[] = [
   { key: 'Nome', label: 'Name', placeholder: 'João Silva' },
   { key: 'Abreviação', label: 'Alias', placeholder: 'JOAO' },
-  { key: 'Categoria', label: 'Category (Q, S, V, E)', placeholder: 'Q' },
+  { key: 'Categoria', label: 'Category Code', placeholder: 'Q' },
   { key: 'Ativo semestre 1', label: 'Active S1', type: 'select', options: [0, 1] },
   { key: 'Ativo semestre 2', label: 'Active S2', type: 'select', options: [0, 1] },
   { key: 'CH mínima semestre 1', label: 'Min Teaching Load S1 (STL 1)', type: 'number' },
@@ -42,10 +45,14 @@ const DEFAULT_ROW: Partial<Professor> = {
   'CH excedente ano máxima': 4, 'Desbalanceamento máximo': 4, 'Repetição ano máxima': 2,
 };
 
-function renderCell(key: string, value: unknown): React.ReactNode {
+function renderCell(
+  key: string,
+  value: unknown,
+  categories: CategoryDefinition[],
+): React.ReactNode {
   if (value === null || value === undefined) return '—';
   if (key === 'Abreviação') return <MonoCell>{String(value)}</MonoCell>;
-  if (key === 'Categoria') return categoryLabel(normalizeCategory(value));
+  if (key === 'Categoria') return categoryLabel(categories, normalizeCategory(value));
   if (key === 'Ativo semestre 1' || key === 'Ativo semestre 2') {
     return value === 1
       ? <DotCell color="green.solid" label="Yes" />
@@ -55,7 +62,11 @@ function renderCell(key: string, value: unknown): React.ReactNode {
 }
 
 export function ProfessorsPage({ goto }: DataPageProps) {
-  const { professors, setProfessors } = useData();
+  const { professors, setProfessors, categories } = useData();
+  const renderProfessorCell = useCallback(
+    (key: string, value: unknown) => renderCell(key, value, categories),
+    [categories]
+  );
 
   return (
     <PageShell 
@@ -72,7 +83,7 @@ export function ProfessorsPage({ goto }: DataPageProps) {
         data={professors}
         goto={goto}
         columns={COLUMNS}
-        renderCell={renderCell}
+        renderCell={renderProfessorCell}
         formFields={FORM_FIELDS}
         defaultNewRow={DEFAULT_ROW}
         onDelete={i => setProfessors(p => p.filter((_, idx) => idx !== i))}

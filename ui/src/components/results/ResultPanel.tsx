@@ -136,7 +136,9 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
             />
           )}
 
-          {isSuccess && <DistributionChartsPanel sources={chartSources} storageKey="solve_charts" />}
+          {isSuccess && <DistributionChartsPanel sources={chartSources}
+            excludedCategories={result.excluded_categories ?? null}
+            storageKey="solve_charts" />}
 
           {isSuccess ? (
             <Tabs.Root defaultValue="solution" variant="enclosed" size="sm">

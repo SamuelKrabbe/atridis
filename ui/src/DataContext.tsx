@@ -3,7 +3,9 @@ import { useCallback, useRef, type ReactNode } from 'react';
 import { DataContext } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { toaster } from '@/components/ui/toaster-instance';
-import { DEFAULT_EXCLUDED_CATEGORIES } from '@/utils/professorCategories';
+import {
+  DEFAULT_CATEGORIES, defaultExcludedCategories, type CategoryDefinition,
+} from '@/utils/professorCategories';
 
 export interface DataContextValue {
   professors: Professor[];
@@ -27,6 +29,9 @@ export interface DataContextValue {
   setMaxPdsRepetition: React.Dispatch<React.SetStateAction<number>>;
   excludedCategories: string[];
   setExcludedCategories: React.Dispatch<React.SetStateAction<string[]>>;
+  /** Names and default exclusions of the category codes, from the settings dialog */
+  categories: CategoryDefinition[];
+  setCategories: React.Dispatch<React.SetStateAction<CategoryDefinition[]>>;
 }
 
 const defaultProfessors: Professor[] = [];
@@ -82,9 +87,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
     2
   );
   const [maxPdsRepetition, setMaxPdsRepetition] = usePersistentState<number>('data_max_pds', 2);
+  // localStorage: the definitions outlive the tab, unlike the data they describe.
+  const [categories, setCategories] = usePersistentState<CategoryDefinition[]>(
+    'settings_professor_categories',
+    DEFAULT_CATEGORIES,
+    undefined,
+    'local'
+  );
   const [excludedCategories, setExcludedCategories] = usePersistentState<string[]>(
     'data_excluded_categories',
-    DEFAULT_EXCLUDED_CATEGORIES
+    defaultExcludedCategories(categories)
   );
 
   return (
@@ -99,6 +111,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       maxDisciplineRepetition, setMaxDisciplineRepetition,
       maxPdsRepetition, setMaxPdsRepetition,
       excludedCategories, setExcludedCategories,
+      categories, setCategories,
     }}>
       {children}
     </DataContext.Provider>

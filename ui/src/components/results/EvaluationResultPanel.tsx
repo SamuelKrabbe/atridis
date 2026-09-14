@@ -125,7 +125,9 @@ export function EvaluationResultPanel({
             </VStack>
           </Box>
 
-          <DistributionChartsPanel sources={chartSources} storageKey="eval_charts" />
+          <DistributionChartsPanel sources={chartSources}
+            excludedCategories={result.excluded_categories ?? null}
+            storageKey="eval_charts" />
 
           {availableReports.length > 0 ? (
             <Tabs.Root defaultValue="global_results" variant="enclosed" size="sm">

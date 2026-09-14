@@ -16,6 +16,8 @@ export type SolverResponse = {
     professors_results: Content;
     distribution_results: Content;
   };
+  /** The categories the run left out of the objectives. Absent from a result stored before the API sent them. */
+  excluded_categories?: string[];
 };
 
 export type SolveSubmitResponse = {
@@ -113,6 +115,8 @@ export type ComparisonResponse = {
   log: string[];
   global_comparison: GlobalComparisonRecord[];
   professors_comparison: Record<string, RowPrimitiveValue>[];
+  /** The categories the run left out of the objectives. Absent from a result stored before the API sent them. */
+  excluded_categories?: string[];
 };
 
 export interface EvaluationResponse {
@@ -125,6 +129,8 @@ export interface EvaluationResponse {
     professors_results: Content;
     distribution_results: Content;
   };
+  /** The categories the run left out of the objectives. Absent from a result stored before the API sent them. */
+  excluded_categories?: string[];
 }
 
 export interface PydanticValidationError {

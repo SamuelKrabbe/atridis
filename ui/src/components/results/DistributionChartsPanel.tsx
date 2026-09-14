@@ -11,11 +11,14 @@ const DistributionCharts = lazy(() =>
 
 interface DistributionChartsPanelProps {
   sources: ChartSource[];
+  /** The run's excluded categories; null for a result stored before they were sent */
+  excludedCategories: string[] | null;
   storageKey: string;
 }
 
 export function DistributionChartsPanel({
   sources,
+  excludedCategories,
   storageKey,
 }: DistributionChartsPanelProps): JSX.Element | null {
   if (!sources.length) return null;
@@ -28,7 +31,11 @@ export function DistributionChartsPanel({
         </Box>
       }
     >
-      <DistributionCharts sources={sources} storageKey={storageKey} />
+      <DistributionCharts
+        sources={sources}
+        excludedCategories={excludedCategories}
+        storageKey={storageKey}
+      />
     </Suspense>
   );
 }

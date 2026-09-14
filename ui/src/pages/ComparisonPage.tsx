@@ -439,7 +439,9 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
             </Box>
           </Box>
 
-          <DistributionChartsPanel sources={chartSources} storageKey="comp_charts" />
+          <DistributionChartsPanel sources={chartSources}
+            excludedCategories={result.excluded_categories ?? null}
+            storageKey="comp_charts" />
 
           {result.professors_comparison && result.professors_comparison.length > 0 && (
             <>

@@ -1,5 +1,12 @@
 import { useState, useEffect, type Dispatch, type SetStateAction } from 'react';
 
+/** Where a value lives: with the tab, or with the browser */
+export type StorageArea = 'session' | 'local';
+
+function storageFor(area: StorageArea): Storage {
+  return area === 'local' ? localStorage : sessionStorage;
+}
+
 export function usePersistentState<T>(
   key: string,
   initialValue: T,
@@ -7,15 +14,16 @@ export function usePersistentState<T>(
    * Called when a write fails — in practice, a full storage quota. Must be referentially
    * stable: it re-triggers the write.
    */
-  onWriteError?: (error: unknown) => void
+  onWriteError?: (error: unknown) => void,
+  area: StorageArea = 'session',
 ): [T, Dispatch<SetStateAction<T>>] {
   const [state, setState] = useState<T>(() => {
     if (typeof window === 'undefined') return initialValue;
     try {
-      const item = sessionStorage.getItem(key);
+      const item = storageFor(area).getItem(key);
       return item ? JSON.parse(item) : initialValue;
     } catch (error) {
-      console.error(`Error reading sessionStorage key "${key}":`, error);
+      console.error(`Error reading ${area}Storage key "${key}":`, error);
       return initialValue;
     }
   });
@@ -24,15 +32,15 @@ export function usePersistentState<T>(
     if (typeof window === 'undefined') return;
     try {
       if (state === null || state === undefined) {
-        sessionStorage.removeItem(key);
+        storageFor(area).removeItem(key);
       } else {
-        sessionStorage.setItem(key, JSON.stringify(state));
+        storageFor(area).setItem(key, JSON.stringify(state));
       }
     } catch (error) {
-      console.error(`Error setting sessionStorage key "${key}":`, error);
+      console.error(`Error setting ${area}Storage key "${key}":`, error);
       onWriteError?.(error);
     }
-  }, [key, state, onWriteError]);
+  }, [key, state, onWriteError, area]);
 
   return [state, setState];
 }

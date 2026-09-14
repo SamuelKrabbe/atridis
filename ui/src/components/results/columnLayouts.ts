@@ -4,6 +4,7 @@ import type { ResultColumn } from '@/components/results/ReportTable';
 // output (api/src/model/reporter.py).
 const PROFESSORS_RESULTS: ResultColumn[] = [
   { key: 'Professor', label: 'Professor' },
+  { key: 'Category', label: 'Category' },
   { key: 'Min Semester 1 Teaching Load', group: 'Min Teaching Load (STL_min)', label: 'S1' },
   { key: 'Min Semester 2 Teaching Load', group: 'Min Teaching Load (STL_min)', label: 'S2' },
   { key: 'Average Teaching Load', group: 'Min Teaching Load (STL_min)', label: 'Avg' },
