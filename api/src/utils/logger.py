@@ -1,4 +1,4 @@
-"""Run log kept in memory, so a solve can hand its trace back over HTTP."""
+"""Run log kept in memory, so a solve can hand its trace back over HTTP"""
 import time
 from typing import Literal
 
@@ -24,7 +24,7 @@ class ExecutionLogger:
         """Records one line, stamped with the time since start().
 
         Args:
-            message: Text of the line.
+            message: Text of the line
             level: Severity tag shown in the line. Purely cosmetic; nothing
                 filters on it.
         """

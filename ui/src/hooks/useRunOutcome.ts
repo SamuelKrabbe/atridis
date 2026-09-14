@@ -4,7 +4,7 @@ import { validationProblems } from '@/api/client';
 import { describeException } from '@/utils/apiError';
 import type { ApiProblem } from '@/types/solver';
 
-/** Smooth unless the reader asked the system for less motion. */
+/** Smooth unless the reader asked the system for less motion */
 function scrollBehavior(): ScrollBehavior {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 }
@@ -12,7 +12,7 @@ function scrollBehavior(): ScrollBehavior {
 export interface RunOutcome<T> {
   result: T | null;
   error: string | null;
-  /** Problems the user can jump to. Null when no sheet is responsible. */
+  /** Problems the user can jump to. Null when no sheet is responsible */
   problems: ApiProblem[] | null;
   /** Goes on the empty div the page scrolls to once a run has something to show. */
   anchor: (node: HTMLDivElement | null) => void;
@@ -31,7 +31,7 @@ export interface RunOutcome<T> {
 }
 
 /**
- * The result, failure and scroll behaviour the three run pages share.
+ * The result, failure and scroll behaviour the three run pages share
  *
  * Everything is held in sessionStorage under `prefix` — one per page — because
  * App.tsx unmounts a page on every tab switch: without it, leaving the tab

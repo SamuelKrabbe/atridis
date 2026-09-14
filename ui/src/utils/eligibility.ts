@@ -2,7 +2,7 @@ import type { EligibilityMatrix } from '@/types';
 
 /**
 * The matrix in the shape the API reads: an empty first header cell, one column
-* per discipline, and a blank rather than a 0 where the pair is not eligible.
+* per discipline, and a blank rather than a 0 where the pair is not eligible
 */
 export function buildEligibilityCSV(matrix: EligibilityMatrix, profKeys: string[], discKeys: string[]): string {
   const header = ['', ...discKeys].join(',');

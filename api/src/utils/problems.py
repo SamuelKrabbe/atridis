@@ -1,4 +1,4 @@
-"""The one shape every user-facing problem takes.
+"""The one shape every user-facing problem takes
 
 Prose is derived from `targets`, so a message and the row it points at cannot
 drift apart.
@@ -24,16 +24,16 @@ SHEET_LABELS: dict[Sheet, str] = {
 }
 
 class Family(Enum):
-    """What a code is about.
+    """What a code is about
 
     INPUT: data the user can edit, so each names the edit. AUDIT: a finding
-    about a finished solution, where no single edit would fix it.
+    about a finished solution, where no single edit would fix it
     """
     INPUT = auto()
     AUDIT = auto()
 
 class Code(StrEnum):
-    """Rule ids, stable across releases and quoted in the README.
+    """Rule ids, stable across releases and quoted in the README
 
     S1-S9  the input sheets         A1-A3  an unreadable or unscorable solution
     V1-V5  the derived parameters   PRE    a solution breaking a preassignment
@@ -77,7 +77,7 @@ _AUDIT_CODES: frozenset[Code] = frozenset(
 
 @dataclass(frozen=True)
 class ErrorTarget:
-    """A row, a cell, or a whole sheet.
+    """A row, a cell, or a whole sheet
 
     Lines are as the user sees them, so the header is line 1.
 
@@ -86,11 +86,11 @@ class ErrorTarget:
     not share.
 
     Attributes:
-        sheet: Which input sheet the target is in.
-        line: CSV line, or None for a whole sheet.
-        column: CSV column, for a cell.
-        row_key: Professor alias, required for an eligibility row.
-        col_key: Discipline alias, for an eligibility column.
+        sheet: Which input sheet the target is in
+        line: CSV line, or None for a whole sheet
+        column: CSV column, for a cell
+        row_key: Professor alias, required for an eligibility row
+        col_key: Discipline alias, for an eligibility column
     """
     sheet: Sheet
     line: int | None = None
@@ -111,7 +111,7 @@ class ErrorTarget:
 
 @dataclass(frozen=True)
 class Problem:
-    """One thing wrong with the input or with an uploaded solution."""
+    """One thing wrong with the input or with an uploaded solution"""
     code: Code
     problem: str
     fix: str | None = None
@@ -131,7 +131,7 @@ class Problem:
 
     @property
     def message(self) -> str:
-        """The whole problem as one line, for the CLI and the clipboard."""
+        """The whole problem as one line, for the CLI and the clipboard"""
         parts: list[str] = [f"[{self.code.value:<3}]", self.problem, self.where, self.fix or ""]
         return " ".join(part for part in parts if part)
 
@@ -143,9 +143,9 @@ def _group_by_sheet(targets: tuple[ErrorTarget, ...]) -> dict[Sheet, list[ErrorT
     return grouped
 
 def _describe_lines(targets: list[ErrorTarget]) -> str:
-    """The line and column part of one sheet's clause.
+    """The line and column part of one sheet's clause
 
-    Empty when no target names a row.
+    Empty when no target names a row
     """
     by_line: dict[int, list[int]] = {}
     for target in targets:
@@ -177,7 +177,7 @@ def _describe(targets: tuple[ErrorTarget, ...]) -> str:
     """Renders targets as the location clause of a message.
 
     Args:
-        targets: Where the problem is, in no particular order.
+        targets: Where the problem is, in no particular order
 
     Returns:
         A sentence like "In 'Classes', lines 4 and 7." Empty when there are no

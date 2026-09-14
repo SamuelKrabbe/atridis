@@ -1,4 +1,4 @@
-"""Redis side of a running solve: what it publishes, what it is told to do.
+"""Redis side of a running solve: what it publishes, what it is told to do
 
 Progress has its own key rather than living in the job record: the solve thread
 and the finalizer that writes COMPLETED would otherwise read-modify-write the
@@ -45,11 +45,11 @@ def read_progress(client: Any, job_id: str) -> dict[str, Any] | None:
     """Returns the published progress, or None if the solve has not started.
 
     Args:
-        client: A redis-py client.
-        job_id: The job whose progress to read.
+        client: A redis-py client
+        job_id: The job whose progress to read
 
     Returns:
-        The progress record, or None when nothing has been published.
+        The progress record, or None when nothing has been published
     """
     raw: str | None = client.get(progress_key(job_id))
     return json.loads(raw) if raw else None

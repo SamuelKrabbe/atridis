@@ -39,7 +39,7 @@ const GLOBAL_METRICS = [
   "Fragmentation Balance (Obj 4)",
 ] as const satisfies readonly (keyof GlobalComparisonRecord)[];
 
-/** Printed under the metric name, as the objective ladder prints it. */
+/** Printed under the metric name, as the objective ladder prints it */
 const METRIC_SENSE: Partial<Record<keyof GlobalComparisonRecord, string>> = {
   "Global Satisfaction (Obj 1)": "maximize",
   "Satisfaction Balance (Obj 2)": "maximize",
@@ -81,7 +81,7 @@ function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
 }
 
 // /compare keys solutions by the filename minus its last extension (app.py),
-// so two files sharing one collapse there. Deduplicated by the same name here.
+// so two files sharing one collapse there. Deduplicated by the same name here
 function solutionLabel(file: File): string {
   return file.name.replace(/\.[^./\\]*$/, '');
 }

@@ -5,7 +5,7 @@ import type { ReadinessIssue } from '@/utils/dataReadiness';
 
 type DataReadinessNoticeProps = {
   issues: ReadinessIssue[];
-  /** What the run would be, e.g. "solve", "evaluation" — used in the banner title. */
+  /** What the run would be, e.g. "solve", "evaluation" — used in the banner title */
   action: string;
 };
 

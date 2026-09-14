@@ -1,4 +1,4 @@
-"""Tests for what a stage records about its own optimality.
+"""Tests for what a stage records about its own optimality
 
 A stage reports the bound it proved, how far its value stayed from it, and that
 distance as a share of the bound. FEASIBLE says optimality went undemonstrated;
@@ -55,7 +55,7 @@ def test_a_counting_objective_stays_a_whole_number() -> None:
 
 
 def test_an_unproved_bound_leaves_the_value_but_no_gap() -> None:
-    """What the running ladder shows before CP-SAT has proved anything."""
+    """What the running ladder shows before CP-SAT has proved anything"""
     values = measure_stage("1", scale=100, raw_value=43945, raw_bound=math.inf)
 
     assert values.stage_value == 439.45
@@ -65,7 +65,7 @@ def test_an_unproved_bound_leaves_the_value_but_no_gap() -> None:
 
 
 def build_model() -> TCCModel:
-    """A four-professor instance, proved optimal in well under a second."""
+    """A four-professor instance, proved optimal in well under a second"""
     profs = [professor(alias, min_load=(4, 4)) for alias in ("A", "B", "C", "D")]
     discs = [discipline(alias, hours=4) for alias in ("DA", "DB", "DC", "DD")]
     classes = [

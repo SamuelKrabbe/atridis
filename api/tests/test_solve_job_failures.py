@@ -1,4 +1,4 @@
-"""How a background solve reports a failure it cannot solve its way out of.
+"""How a background solve reports a failure it cannot solve its way out of
 
 A job answers through its Redis record, not through an HTTP status code, so
 every domain failure has to arrive as FAILED carrying its problems. A
@@ -46,7 +46,7 @@ def run(client: StubRedis, job_id: str, data: Data) -> dict[str, Any]:
 
 
 def unbuildable() -> Data:
-    """Every professor out of the fragmentation objectives, which fails S9."""
+    """Every professor out of the fragmentation objectives, which fails S9"""
     return make_data(
         profs=[professor("A", min_load=(4, 0), max_DR=5)],
         discs=[discipline("DA", hours=4)],

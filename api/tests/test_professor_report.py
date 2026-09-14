@@ -1,4 +1,4 @@
-"""Tests for the per-professor table's blanks.
+"""Tests for the per-professor table's blanks
 
 N_p and W_p are not computed for every professor: a professor active in no
 semester takes no class, and one who is guaranteed none — no minimum load and
@@ -17,7 +17,7 @@ W_COLUMN = "Weight (W_p)"
 
 
 def report() -> pd.DataFrame:
-    """A solved instance holding one professor of each reported kind."""
+    """A solved instance holding one professor of each reported kind"""
     profs = [
         professor("A", min_load=(4, 4)),
         professor("B", min_load=(4, 4)),

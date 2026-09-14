@@ -14,7 +14,7 @@ const SQUARE_PITCH = 18;
 /** Fewer than this and the bar stops reading as a scale. */
 const MIN_SQUARES = 8;
 
-/** How often the drawn time advances between polls. */
+/** How often the drawn time advances between polls */
 const TICK_MS = 100;
 
 /** A run with no time limit reports no budget: nothing to fill towards. */
@@ -23,7 +23,7 @@ function isUnlimited(progress: SolveProgress): boolean {
 }
 
 /**
- * The elapsed seconds to draw, advanced between polls by this browser's clock.
+ * The elapsed seconds to draw, advanced between polls by this browser's clock
  *
  * Only the delta since the last poll comes from it: the two clocks never agree,
  * so the server's elapsed stays the baseline.
@@ -50,7 +50,7 @@ function useDrawnElapsed(progress: SolveProgress | null): number {
 }
 
 /**
- * How many squares fit the bar at its measured width.
+ * How many squares fit the bar at its measured width
  *
  * Taking the count from the width is what keeps the squares square in a
  * full-width bar: a wide screen gets more of them, not wider ones.
@@ -105,7 +105,7 @@ function Bar({ progress, elapsed }: { progress: SolveProgress; elapsed: number }
 }
 
 interface SolveProgressBarProps {
-  /** Null while the job is queued, before a solver slot comes free. */
+  /** Null while the job is queued, before a solver slot comes free */
   progress: SolveProgress | null;
   onSkip: () => void;
   onAbort: () => void;

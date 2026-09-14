@@ -28,7 +28,7 @@ export interface Column<T> {
   align?: 'left' | 'right';
 }
 
-/** One icon button in a row's action cell. Hidden until the row is hovered or focused. */
+/** One icon button in a row's action cell. Hidden until the row is hovered or focused */
 function RowActionButton({
   label,
   icon,
@@ -66,7 +66,7 @@ function RowActionButton({
   );
 }
 
-/** A search hit, with its index in the unfiltered data. */
+/** A search hit, with its index in the unfiltered data */
 interface FilteredRow<T> {
   row: T;
   index: number;
@@ -90,11 +90,11 @@ function buildHeaderGroups<T>(columns: Column<T>[]): HeaderGroup[] {
 }
 
 const HEADER_ROW_HEIGHT = '34px';
-/** Height of an unwrapped body row, the starting guess before each row measures itself. */
+/** Height of an unwrapped body row, the starting guess before each row measures itself */
 const ROW_HEIGHT = 35.5;
 
 const LINE_COL_WIDTH = '56px';
-/** Wide enough for the confirm button that replaces the two icons while a delete is armed. */
+/** Wide enough for the confirm button that replaces the two icons while a delete is armed */
 const ACTION_COL_WIDTH = '92px';
 /** An armed delete disarms itself after this long. */
 const CONFIRM_MS = 5000;
@@ -199,7 +199,7 @@ interface DataTableProps<T extends Record<string, unknown>> {
   data: T[];
   onDelete: (index: number) => void;
   onAdd?: (row: T) => void;
-  /** Replaces the row at `index`. Needs `formFields` too, which supply the inputs. */
+  /** Replaces the row at `index`. Needs `formFields` too, which supply the inputs */
   onEdit?: (index: number, row: T) => void;
   columns: Column<T>[];
   renderCell?: (key: string, value: unknown, row: T) => ReactNode;

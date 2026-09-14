@@ -1,1 +1,1 @@
-"""Developer tooling that runs outside the API."""
+"""Developer tooling that runs outside the API"""

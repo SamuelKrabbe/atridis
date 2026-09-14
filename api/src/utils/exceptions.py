@@ -1,11 +1,11 @@
-"""Domain exceptions, each carrying the problems behind it."""
+"""Domain exceptions, each carrying the problems behind it"""
 from collections.abc import Sequence
 
 from src.utils.problems import Code, Problem
 
 
 class TCCModelError(Exception):
-    """Base exception for all TCC Model and Solver errors.
+    """Base exception for all TCC Model and Solver errors
 
     Prefixes messages with TAG.
     """
@@ -25,7 +25,7 @@ class TCCModelError(Exception):
         return [problem.message for problem in self.problems]
 
 class DataValidationError(TCCModelError):
-    """Raised when the input data fails validation.
+    """Raised when the input data fails validation
 
     Carries one Problem per failure.
     """
@@ -40,13 +40,13 @@ class DataValidationError(TCCModelError):
         super().__init__("; ".join(problem.message for problem in problems), problems)
 
 class ModelStateError(TCCModelError):
-    """Raised when building the model's variables and constraints goes wrong."""
+    """Raised when building the model's variables and constraints goes wrong"""
     TAG: str = "[MODEL ERROR]"
 
 class ModelInfeasibleError(TCCModelError):
-    """Raised when the model is proven infeasible."""
+    """Raised when the model is proven infeasible"""
     TAG: str = "[MODEL INFEASIBLE]"
 
 class SolverTimeLimitError(TCCModelError):
-    """Raised when the solver times out without a feasible solution."""
+    """Raised when the solver times out without a feasible solution"""
     TAG: str = "[SOLVER ERROR]"

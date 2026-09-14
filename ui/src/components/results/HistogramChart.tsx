@@ -16,7 +16,7 @@ interface TooltipPayloadEntry {
   name?: string | number;
   value?: string | number;
   color?: string;
-  /** The whole row, which carries the bin's spelled-out interval. */
+  /** The whole row, which carries the bin's spelled-out interval */
   payload?: { range?: string };
 }
 
@@ -68,7 +68,7 @@ function ChartTooltip({
 }
 
 /**
- * The `<svg>` holding the plot itself, which is simply the biggest one.
+ * The `<svg>` holding the plot itself, which is simply the biggest one
  *
  * Recharts can emit a `svg.recharts-surface` per decoration ahead of the plot,
  * so taking the first match risks exporting a few pixels of one.
@@ -94,16 +94,16 @@ interface EdgeTickProps {
   y?: number;
   payload?: { value?: string | number };
   index?: number;
-  /** Ticks on the axis, which is also the number of bins. */
+  /** Ticks on the axis, which is also the number of bins */
   visibleTicksCount?: number;
-  /** Axis width in pixels, the only route to a band's width. */
+  /** Axis width in pixels, the only route to a band's width */
   width?: number;
   fill: string;
   lastEdge: string | null;
 }
 
 /**
- * Tick labels at the bin edges rather than under the bars.
+ * Tick labels at the bin edges rather than under the bars
  *
  * A bar covers the values between two whole numbers, so a label centered under
  * it claims a precision the bin does not have. Recharts hands each tick its
@@ -141,9 +141,9 @@ interface HistogramChartProps {
   caption: string;
   axisLabel: string;
   rows: Record<string, string | number>[];
-  /** One bar group member per name, in the order the colors are assigned. */
+  /** One bar group member per name, in the order the colors are assigned */
   seriesNames: string[];
-  /** Right edge of the last bin, or null when there is none to draw. */
+  /** Right edge of the last bin, or null when there is none to draw */
   lastEdge: string | null;
   /** Ticks the axis at the bin edges and lets the bars fill their bin. */
   continuous: boolean;

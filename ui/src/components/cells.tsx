@@ -23,7 +23,7 @@ export function DotCell({ color, label }: { color: string; label: string }): JSX
   );
 }
 
-/** For the exceptions: a value that stands out from the column's usual emptiness. */
+/** For the exceptions: a value that stands out from the column's usual emptiness */
 export function ChipCell({
   children,
   palette = 'green',

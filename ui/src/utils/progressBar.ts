@@ -16,7 +16,7 @@ export function objectiveColor(index: number): string {
 }
 
 /**
- * Which objective was running at `seconds` into the run.
+ * Which objective was running at `seconds` into the run
  *
  * Objectives end in order, so the first one still unfinished at that point owns
  * it. Time between two of them falls to the later one, which is who the solver

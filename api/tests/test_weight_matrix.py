@@ -1,4 +1,4 @@
-"""Unit tests for W_cp, the weight matrix built in Data._build_params.
+"""Unit tests for W_cp, the weight matrix built in Data._build_params
 
 A wrong weight never fails loudly, it just produces a different "optimal"
 solution, so each rung of the ladder gets its own test.

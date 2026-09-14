@@ -1,4 +1,4 @@
-"""Writing of the CLI's output tables to data/solutions."""
+"""Writing of the CLI's output tables to data/solutions"""
 import time
 from pathlib import Path
 
@@ -24,7 +24,7 @@ class SolutionExporter:
         """Writes a DataFrame to a timestamped CSV under data/solutions.
 
         Returns:
-            The path written, which includes the timestamp.
+            The path written, which includes the timestamp
         """
         folder: Path = self._get_solutions_dir()
         date_string: str = time.strftime("%Y_%m_%d_%H%M%S")
@@ -38,7 +38,7 @@ class SolutionExporter:
         """Writes a DataFrame to a timestamped JSON file under data/solutions.
 
         Returns:
-            The path written, which includes the timestamp.
+            The path written, which includes the timestamp
         """
         folder: Path = self._get_solutions_dir()
         date_string: str = time.strftime("%Y_%m_%d_%H%M%S")
@@ -54,7 +54,7 @@ class SolutionExporter:
         """Writes SolutionEvaluator.compare_solutions' tables as CSVs.
 
         Returns:
-            "global_path" and "professors_path", the two files written.
+            "global_path" and "professors_path", the two files written
         """
         folder: Path = self._get_solutions_dir()
         date_string: str = time.strftime("%Y_%m_%d_%H%M%S")

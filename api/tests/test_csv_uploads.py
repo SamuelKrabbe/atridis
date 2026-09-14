@@ -1,4 +1,4 @@
-"""Tests for read_uploaded_csv, which every endpoint reads its uploads through.
+"""Tests for read_uploaded_csv, which every endpoint reads its uploads through
 
 A solution is uploaded by filename, not from one of the five tabs, so the label
 it arrives under is not a Sheet id. Building the error target from it

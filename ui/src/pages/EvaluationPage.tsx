@@ -113,7 +113,7 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
 
   // Picking the file is the whole gesture; there is no Evaluate button. One
   // picked before the data waits for it, but only while this page stays
-  // mounted — App.tsx unmounts it on a tab switch and the pick is lost.
+  // mounted — App.tsx unmounts it on a tab switch and the pick is lost
   useEffect(() => {
     if (!solutionFile || readiness.incomplete) return;
     const key = fileIdentity(solutionFile);

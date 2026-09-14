@@ -1,6 +1,6 @@
 import type { ApiTarget } from '@/types/solver';
 
-/** The input tabs an error can send the user to. */
+/** The input tabs an error can send the user to */
 export type DataTabId =
   | 'professors' | 'disciplines' | 'classes' | 'preferences' | 'eligibility';
 
@@ -12,7 +12,7 @@ export const DATA_TAB_LABELS: Record<DataTabId, string> = {
   eligibility: 'Eligibility',
 };
 
-/** A target the UI knows how to open. */
+/** A target the UI knows how to open */
 export interface ErrorLocation {
   tab: DataTabId;
   line: number | null;
@@ -25,7 +25,7 @@ function isDataTab(sheet: string): sheet is DataTabId {
   return sheet in DATA_TAB_LABELS;
 }
 
-/** Null for a target naming a sheet this build has no tab for. */
+/** Null for a target naming a sheet this build has no tab for */
 export function toLocation(target: ApiTarget): ErrorLocation | null {
   if (!target || typeof target.sheet !== 'string' || !isDataTab(target.sheet)) return null;
   return {
@@ -44,7 +44,7 @@ export function toLocations(targets: ApiTarget[] | undefined): ErrorLocation[] {
     .filter((location): location is ErrorLocation => location !== null);
 }
 
-/** `Classes L7`, `Eligibility L4 C7`, or `Open Professors` when no row is named. */
+/** `Classes L7`, `Eligibility L4 C7`, or `Open Professors` when no row is named */
 export function locationLabel(location: ErrorLocation): string {
   const sheet: string = DATA_TAB_LABELS[location.tab];
   if (location.line === null) return `Open ${sheet}`;

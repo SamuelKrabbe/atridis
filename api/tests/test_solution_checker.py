@@ -1,4 +1,4 @@
-"""Unit tests for SolutionChecker, which recomputes R1-R7 on an assignment.
+"""Unit tests for SolutionChecker, which recomputes R1-R7 on an assignment
 
 A rule it misses means the comparison tables benchmark an illegal solution.
 Each test breaks one rule and asserts on that rule's code.
@@ -15,9 +15,9 @@ from tests.builders import discipline, klass, make_data, professor
 
 
 def solution(rows: Iterable[Sequence[Any]]) -> pd.DataFrame:
-    """Semestre, Disciplina, Turma, Professor atribuído.
+    """Semestre, Disciplina, Turma, Professor atribuído
 
-    Read by position, as uploads are.
+    Read by position, as uploads are
     """
     return pd.DataFrame(list(rows), columns=pd.Index(range(4)))
 

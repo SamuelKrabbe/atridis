@@ -1,4 +1,4 @@
-"""Tests for the control a running solve reports to and takes orders from.
+"""Tests for the control a running solve reports to and takes orders from
 
 The model runs each objective in a worker thread so a command can stop it
 mid-search. These tests drive that loop with scripted controls instead of a
@@ -17,7 +17,7 @@ from tests.builders import discipline, klass, make_data, preference, professor
 
 
 def build_model() -> TCCModel:
-    """A four-professor instance, solved in well under a second."""
+    """A four-professor instance, solved in well under a second"""
     profs = [professor(alias, min_load=(4, 4)) for alias in ("A", "B", "C", "D")]
     discs = [discipline(alias, hours=4) for alias in ("DA", "DB", "DC", "DD")]
     classes = [
@@ -152,7 +152,7 @@ class ScriptedControl(RecordingControl):
     instead is deterministic and exercises the same branches.
 
     Args:
-        command: "SKIP" or "ABORT".
+        command: "SKIP" or "ABORT"
         from_stage: Index of the objective the command lands in front of. 0 is
             before anything has been solved, so nothing can be kept.
     """

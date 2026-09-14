@@ -1,7 +1,7 @@
 import type { Class, Discipline, EligibilityMatrix, Preference, Professor } from '@/types';
 
 export type ReadinessIssue = {
-  /** Sidebar tab where the user fixes this. */
+  /** Sidebar tab where the user fixes this */
   tab: string;
   message: string;
   /** Blocking issues fail server-side, so the run is stopped before it starts. */

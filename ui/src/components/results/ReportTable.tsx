@@ -5,12 +5,12 @@ import { Search, X } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 
 export interface ResultColumn {
-  /** Column name as returned by the API. */
+  /** Column name as returned by the API */
   key: string;
   label: string;
   /** Header shared with adjacent columns, so related metrics read as one block. */
   group?: string;
-  /** Set on a header the user wrote, such as a filename, to keep its own case. */
+  /** Set on a header the user wrote, such as a filename, to keep its own case */
   verbatim?: boolean;
 }
 
@@ -19,7 +19,7 @@ interface HeaderGroup {
   span: number;
   grouped: boolean;
   verbatim: boolean;
-  /** First column of a group that follows another one, so a rule opens it. */
+  /** First column of a group that follows another one, so a rule opens it */
   boundary: boolean;
 }
 
@@ -36,7 +36,7 @@ function buildHeaderGroups(columns: ResultColumn[]): HeaderGroup[] {
         label,
         span: 1,
         grouped: Boolean(c.group),
-        // A group label is always a solution's name; a plain one only when said so.
+        // A group label is always a solution's name; a plain one only when said so
         verbatim: Boolean(c.group) || Boolean(c.verbatim),
         boundary: Boolean(c.group) && grouped > 1,
       });
@@ -46,7 +46,7 @@ function buildHeaderGroups(columns: ResultColumn[]): HeaderGroup[] {
 }
 
 // Groups sit side by side with nothing but alignment telling them apart, so the
-// column opening each one carries a rule down the whole table.
+// column opening each one carries a rule down the whole table
 function groupBoundaryKeys(columns: ResultColumn[]): Set<string> {
   const keys = new Set<string>();
   let grouped = 0;

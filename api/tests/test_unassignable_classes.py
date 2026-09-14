@@ -1,4 +1,4 @@
-"""Tests for V3, the check that every class has a professor able to take it.
+"""Tests for V3, the check that every class has a professor able to take it
 
 A class preassigned to a professor who is inactive that semester is the same
 failure -- the whole W_cp column is zero -- so V3 must report it once, as the

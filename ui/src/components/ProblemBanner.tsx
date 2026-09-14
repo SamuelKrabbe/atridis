@@ -6,16 +6,16 @@ import type { ApiProblem } from '@/types/solver';
 import type { ErrorLocation } from '@/utils/errorLocation';
 
 interface ProblemBannerProps {
-  /** Headline for a run that failed with problems but no message of its own. */
+  /** Headline for a run that failed with problems but no message of its own */
   title: string;
-  /** The failure's own one-line summary, if it has one. Becomes the headline. */
+  /** The failure's own one-line summary, if it has one. Becomes the headline */
   error?: string | null;
   problems?: ApiProblem[] | null;
   onGoTo?: (location: ErrorLocation) => void;
   pendingJump?: PendingJump;
 }
 
-/** The single place a failure is reported: message as headline, problems as body. */
+/** The single place a failure is reported: message as headline, problems as body */
 export function ProblemBanner({
   title,
   error = null,

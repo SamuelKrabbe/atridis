@@ -1,4 +1,4 @@
-"""Tests for the Redis-backed control the API hands to a running solve.
+"""Tests for the Redis-backed control the API hands to a running solve
 
 A dict-backed stub stands in for Redis: the point is what gets written and how
 a command is consumed, neither of which needs a server.
@@ -26,7 +26,7 @@ PLAN: list[StagePlan] = [
 
 
 class StubRedis:
-    """The five calls this module makes, over a dict."""
+    """The five calls this module makes, over a dict"""
 
     def __init__(self) -> None:
         self.store: dict[str, str] = {}
@@ -127,7 +127,7 @@ def test_solutions_and_heartbeats_are_published() -> None:
 
 
 def test_an_objectives_value_and_gap_reach_its_own_row() -> None:
-    """What the running ladder reads to show an objective's gap."""
+    """What the running ladder reads to show an objective's gap"""
     client = StubRedis()
     control = RedisSolveControl("job-1", client, ttl_seconds=3600)
     control.run_started(40.0, PLAN)

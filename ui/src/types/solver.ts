@@ -25,7 +25,7 @@ export type SolveSubmitResponse = {
 
 export type SolveJobStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
 
-/** One lexicographic objective, as the running solver reports it. */
+/** One lexicographic objective, as the running solver reports it */
 export interface SolveStageProgress {
   key: string;
   label: string;
@@ -34,34 +34,34 @@ export interface SolveStageProgress {
   status: 'PENDING' | 'RUNNING' | 'OPTIMAL' | 'FEASIBLE' | 'SKIPPED';
   /**
    * Seconds into the run at which this objective ended, null while it has not.
-   * Where its band ends on the bar; set once and never revised.
+   * Where its band ends on the bar; set once and never revised
    */
   ended_at: number | null;
-  /** Solutions this objective has found. */
+  /** Solutions this objective has found */
   solutions: number;
   /**
-   * The best value this objective has reached. Null until it finds a solution.
+   * The best value this objective has reached. Null until it finds a solution
    *
    * CP-SAT exposes a bound only from inside a solution callback, so this and
    * the three below stand still between two improved solutions.
    */
   stage_value: number | null;
-  /** The best bound proved for it, null until one is. */
+  /** The best bound proved for it, null until one is */
   bound: number | null;
-  /** Distance between the two, in the objective's own units. */
+  /** Distance between the two, in the objective's own units */
   abs_gap: number | null;
-  /** That distance as a share of the bound, in percent. */
+  /** That distance as a share of the bound, in percent */
   rel_gap: number | null;
 }
 
-/** Where a running solve has got to. Null until the first objective starts. */
+/** Where a running solve has got to. Null until the first objective starts */
 export interface SolveProgress {
   stage_index: number;
   stage_key: string;
   stage_label: string;
   /** Solutions found in the current objective. Skip needs at least one. */
   solutions: number;
-  /** Seconds since the solve started, on the server's clock. */
+  /** Seconds since the solve started, on the server's clock */
   elapsed: number;
   total_budget: number;
   stages: SolveStageProgress[];
@@ -86,7 +86,7 @@ export interface ApiTarget {
   col_key: string | null;
 }
 
-/** One thing wrong with the input or with an uploaded solution. */
+/** One thing wrong with the input or with an uploaded solution */
 export interface ApiProblem {
   code: string;
   problem: string;
@@ -98,7 +98,7 @@ export interface ApiProblem {
 
 export type RowPrimitiveValue = string | number | boolean | null;
 
-/** One solution's line in the global comparison table. */
+/** One solution's line in the global comparison table */
 export type GlobalComparisonRecord = {
   "Solution Name": string;
   "Status": string;

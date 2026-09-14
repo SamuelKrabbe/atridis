@@ -1,4 +1,4 @@
-"""HTTP surface: upload the sheets, solve, evaluate or compare, read a job."""
+"""HTTP surface: upload the sheets, solve, evaluate or compare, read a job"""
 import asyncio
 import json
 import logging
@@ -195,9 +195,9 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
     request. Never raises: a failure is written to the job record instead.
 
     Args:
-        job_id: Redis key suffix the client polls with.
-        data: The validated instance to solve.
-        settings: Budget and relaxation factor per stage, plus the debug flag.
+        job_id: Redis key suffix the client polls with
+        data: The validated instance to solve
+        settings: Budget and relaxation factor per stage, plus the debug flag
     """
     key = job_key(job_id)
     redis_client.setex(
@@ -360,15 +360,15 @@ def queue_command(job_id: str, command: str) -> dict[str, str]:
     """Queues a command for a job, if that job can still take one.
 
     Args:
-        job_id: The job to command.
-        command: "SKIP" or "ABORT".
+        job_id: The job to command
+        command: "SKIP" or "ABORT"
 
     Returns:
-        The job id and ACCEPTED.
+        The job id and ACCEPTED
 
     Raises:
         HTTPException: 404 when the job is unknown or expired, 409 when it has
-            already finished.
+            already finished
     """
     raw_job = redis_client.get(job_key(job_id))
     if not raw_job:
@@ -424,7 +424,7 @@ async def evaluate(
     """Scores one uploaded solution against the base sheets.
 
     Returns:
-        The objective metrics, the run log and the four report tables.
+        The objective metrics, the run log and the four report tables
     """
     log.info("/evaluate request received.")
 
@@ -459,7 +459,7 @@ async def compare(
     Each file is named after itself, minus the extension.
 
     Returns:
-        The global and per-professor comparison tables, plus the run log.
+        The global and per-professor comparison tables, plus the run log
 
     Raises:
         HTTPException: 400, fewer than two files were uploaded, or more than

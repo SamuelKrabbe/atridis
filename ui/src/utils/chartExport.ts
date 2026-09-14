@@ -6,7 +6,7 @@
  * four-solution chart with no legend says nothing.
  */
 
-/** So the PNG survives being printed. */
+/** So the PNG survives being printed */
 const PNG_SCALE = 2;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -15,7 +15,7 @@ const TITLE_HEIGHT = 30;
 const LEGEND_HEIGHT = 22;
 const LEGEND_SWATCH = 9;
 const LEGEND_GAP = 16;
-/** Rough per-character width at the legend's font size, for laying entries out. */
+/** Rough per-character width at the legend's font size, for laying entries out */
 const LEGEND_CHAR_WIDTH = 6;
 
 export interface ChartLegendEntry {
@@ -28,7 +28,7 @@ export interface ChartCaption {
   // The page's own text colors do not travel with the SVG
   color: string;
   mutedColor: string;
-  /** Empty for a single-series chart, which needs no legend. */
+  /** Empty for a single-series chart, which needs no legend */
   legend: ChartLegendEntry[];
 }
 
@@ -51,7 +51,7 @@ function text(
   return node;
 }
 
-/** Swatch-and-label pairs, mirroring the on-screen legend. */
+/** Swatch-and-label pairs, mirroring the on-screen legend */
 function buildLegend(entries: ChartLegendEntry[], mutedColor: string, y: number): SVGGElement {
   const group = document.createElementNS(SVG_NS, 'g');
   let x = 8;

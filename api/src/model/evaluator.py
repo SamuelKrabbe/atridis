@@ -1,4 +1,4 @@
-"""Scoring of external solutions on the objectives the solver optimizes."""
+"""Scoring of external solutions on the objectives the solver optimizes"""
 import time
 from typing import Any
 
@@ -39,11 +39,11 @@ class SolutionEvaluator:
         rather than a parallel computation that could drift from the model.
 
         Args:
-            solution: The assignment to score, one class per row.
+            solution: The assignment to score, one class per row
 
         Returns:
             The metrics of the fixed-variable solve, shaped like the ones a
-            real solve reports.
+            real solve reports
 
         Raises:
             ModelInfeasibleError: The solution breaks a hard rule, or the fixed
@@ -140,7 +140,7 @@ class SolutionEvaluator:
 
         Args:
             solutions: Solution name -> assignment. Between two and
-                MAX_COMPARED_SOLUTIONS of them.
+                MAX_COMPARED_SOLUTIONS of them
 
         Returns:
             "global_comparison", one row per solution, and

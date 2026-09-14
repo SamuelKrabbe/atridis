@@ -1,4 +1,4 @@
-"""Output tables built from a solved model."""
+"""Output tables built from a solved model"""
 from typing import Any
 
 import pandas as pd
@@ -17,9 +17,9 @@ class SolutionReporter:
     reports. Every method here requires a model that solved successfully.
 
     Args:
-        model: The solved model to report on.
+        model: The solved model to report on
         staged: False for an evaluation, which fixes every variable and solves
-            once, so it has no stage statuses, relaxation factors or gaps.
+            once, so it has no stage statuses, relaxation factors or gaps
     """
 
     def __init__(self, model: TCCModel, *, staged: bool = True) -> None:

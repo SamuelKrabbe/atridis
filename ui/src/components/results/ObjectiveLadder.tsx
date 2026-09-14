@@ -15,23 +15,23 @@ const OBJECTIVES: { key: string; label: string; sense: Sense }[] = [
   { key: '4', label: 'Fragmentation balance', sense: 'min' },
 ];
 
-/** One objective's row, however the numbers were sourced. */
+/** One objective's row, however the numbers were sourced */
 interface Stage {
   key: string;
   label: string;
   sense: Sense;
   status: string | null;
-  /** Best bound proved for this objective, in its own units. */
+  /** Best bound proved for this objective, in its own units */
   bound: number | null;
-  /** Distance from that bound, in the same units. */
+  /** Distance from that bound, in the same units */
   absGap: number | null;
-  /** The same distance as a share of the bound. */
+  /** The same distance as a share of the bound */
   relGap: number | null;
-  /** The value reached while this objective was the one being optimized. */
+  /** The value reached while this objective was the one being optimized */
   stageValue: number | null;
-  /** Where it settled once every later objective had run. Null mid-run. */
+  /** Where it settled once every later objective had run. Null mid-run */
   final: number | null;
-  /** Solutions found, while the run is live. Null on a finished run. */
+  /** Solutions found, while the run is live. Null on a finished run */
   solutions: number | null;
 }
 
@@ -53,7 +53,7 @@ function pct(value: number | null): string {
   return `${Number(value.toFixed(digits))}%`;
 }
 
-/** The ladder of a finished run, read back from its Global Results table. */
+/** The ladder of a finished run, read back from its Global Results table */
 function stagesFromReport(
   globalResults: Content,
   statuses: Record<string, string>,
@@ -77,7 +77,7 @@ function stagesFromReport(
   }));
 }
 
-/** The ladder of a running solve, as the server last published it. */
+/** The ladder of a running solve, as the server last published it */
 function stagesFromProgress(progress: SolveProgress): Stage[] {
   return progress.stages.map((stage, index) => ({
     key: stage.key,
@@ -129,7 +129,7 @@ function StatusCell({ stage }: { stage: Stage }): JSX.Element {
   );
 }
 
-/** The gap, tooltipped so it is not read as a shortfall. */
+/** The gap, tooltipped so it is not read as a shortfall */
 function GapCell({ stage }: { stage: Stage }): JSX.Element {
   const { absGap, relGap, status } = stage;
 
@@ -190,7 +190,7 @@ function HeaderCell({
 
 interface LadderProps {
   stages: Stage[];
-  /** Short summary shown opposite the title, e.g. "3 of 4 proved optimal". */
+  /** Short summary shown opposite the title, e.g. "3 of 4 proved optimal" */
   summary: string;
 }
 
@@ -278,7 +278,7 @@ interface ObjectiveLadderProps {
   statuses: Record<string, string>;
 }
 
-/** Where a finished run's four objectives landed. */
+/** Where a finished run's four objectives landed */
 export function ObjectiveLadder({
   globalResults,
   statuses,

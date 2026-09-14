@@ -1,4 +1,4 @@
-"""Rule-by-rule audit of an assignment produced outside the solver."""
+"""Rule-by-rule audit of an assignment produced outside the solver"""
 import pandas as pd
 
 from src.data import Data
@@ -11,14 +11,14 @@ def parse_solution_row(data: Data, row: pd.Series) -> tuple[int, int]:
 
     Columns are taken by position (Constants.SOLUTION_*_IDX), never by header
     text. Shared by SolutionChecker and SolutionEvaluator so both reject the
-    same rows.
+    same rows
 
     Args:
-        data: The instance the aliases are resolved against.
-        row: One row of the uploaded solution.
+        data: The instance the aliases are resolved against
+        row: One row of the uploaded solution
 
     Returns:
-        The class and professor ids the row names.
+        The class and professor ids the row names
 
     Raises:
         IndexError: The row has fewer columns than the layout expects.
@@ -49,7 +49,7 @@ class SolutionChecker:
         """Audits an assignment.
 
         Args:
-            solution: The assignment to check, one class per row.
+            solution: The assignment to check, one class per row
 
         Returns:
             Every violation found, in rule order. Empty when the assignment is

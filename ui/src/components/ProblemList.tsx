@@ -10,7 +10,7 @@ import {
   type ErrorLocation,
 } from '@/utils/errorLocation';
 
-/** The location a jump is rendering, so the button that asked for it can wait. */
+/** The location a jump is rendering, so the button that asked for it can wait */
 export type PendingJump = ErrorLocation | null;
 
 interface ProblemListProps {
@@ -56,7 +56,7 @@ function JumpButtons({
   );
 }
 
-/** Rule code, what is wrong, how to fix it, and a button per place to jump to. */
+/** Rule code, what is wrong, how to fix it, and a button per place to jump to */
 export function ProblemList({
   problems,
   onGoTo,

@@ -91,7 +91,7 @@ export async function readApiError(res: Response): Promise<ApiFailure> {
   return { kind: 'error', message: statusMessage(res.status, res.statusText) };
 }
 
-/** The one-line summary of a failure, for a toast or a thrown Error. */
+/** The one-line summary of a failure, for a toast or a thrown Error */
 export function failureText(failure: ApiFailure): string {
   return failure.kind === 'validation'
     ? failure.problems.map(problem => problem.message).join('; ')
