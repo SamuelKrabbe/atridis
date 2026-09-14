@@ -37,7 +37,7 @@ type TabId = typeof INPUT_TABS[number]['id'] | typeof ENGINE_TABS[number]['id'];
 const HEALTH_POLL_MS = 10_000;
 
 // Well inside the API's two-minute lease, so one lost renewal does not end a
-// run
+// run.
 const SOLVE_LEASE_MS = 30_000;
 
 interface JumpRequest {
@@ -54,7 +54,7 @@ interface JumpRequest {
 function useSolveLease(): void {
   useEffect(() => {
     const renew = (): void => {
-      // Written by usePersistentState, so it is JSON and a live id is a string
+      // Written by usePersistentState, so it is JSON and a live id is a string.
       let jobId: unknown;
       try {
         jobId = JSON.parse(sessionStorage.getItem('solver_job_id') ?? 'null');
@@ -72,7 +72,7 @@ function useSolveLease(): void {
 function Inner(): JSX.Element {
   const [active, setActive] = useState<TabId>('solverSetup');
   const [healthStatus, setHealthStatus] = useState<'connecting' | 'on' | 'off'>('connecting');
-  // A fresh object every time, so re-clicking the same row jumps again
+  // A fresh object every time, so re-clicking the same row jumps again.
   const [jump, setJump] = useState<JumpRequest | null>(null);
   const [requested, setRequested] = useState<JumpRequest | null>(null);
   const [jumping, startJump] = useTransition();
@@ -81,7 +81,7 @@ function Inner(): JSX.Element {
 
   const requestJump = (location: ErrorLocation): void => {
     const next: JumpRequest = { tab: location.tab, location };
-    // Urgent: Preferences takes a visible moment to render, the button says busy first
+    // Urgent: Preferences takes a visible moment to render, the button says busy first.
     setRequested(next);
     startJump(() => {
       setJump(next);
@@ -89,7 +89,7 @@ function Inner(): JSX.Element {
     });
   };
 
-  // A new object every render would jump again
+  // A new object every render would jump again.
   const rowGoto: GotoRequest | null = useMemo(
     () => (jump && jump.location.line !== null ? { line: jump.location.line } : null),
     [jump]
@@ -262,7 +262,7 @@ function Inner(): JSX.Element {
             <Separator mb={3} />
             <Text fontSize="xs" color="fg.subtle" mb={0.5}>Developed by</Text>
             {/* The drawer is too narrow for one line, so break where the phrase
-                does and never inside a name */}
+                does and never inside a name. */}
             <Text fontSize="xs" color="fg.muted" lineHeight="1.6">
               <chakra.span whiteSpace="nowrap">Samuel Krabbe</chakra.span>
               {' and '}

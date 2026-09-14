@@ -85,7 +85,7 @@ def test_a_non_binary_eligibility_cell_points_at_the_cell() -> None:
             ),
             classes=pd.DataFrame([klass("DA")], columns=pd.Index(range(6))),
             prefs=pd.DataFrame([], columns=pd.Index(range(5))),
-            # make_data takes eligibility as ticks, so it cannot state a 5
+            # make_data takes eligibility as ticks, so it cannot state a 5.
             eligibility=pd.DataFrame(
                 [[1, 1], [1, 5]],
                 index=pd.Index(["A", "B"]),
@@ -97,7 +97,7 @@ def test_a_non_binary_eligibility_cell_points_at_the_cell() -> None:
     problem: Problem = next(p for p in excinfo.value.problems if p.code is Code.S7)
 
     # 'B' is the second row (CSV line 3) and 'DB' the second column, after the
-    # alias column
+    # alias column.
     assert problem.targets == (
         ErrorTarget(
             sheet=Sheet.ELIGIBILITY, line=3, column=3, row_key="B", col_key="DB"

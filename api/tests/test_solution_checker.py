@@ -51,7 +51,7 @@ def test_unassigned_class_is_R1() -> None:
     problems: list[Problem] = check(data, [(1, "DA", 1, "A")])
 
     assert [p.code for p in problems] == [Code.R1]
-    # The class that went unassigned is the row the user has to look at
+    # The class that went unassigned is the row the user has to look at.
     assert problems[0].targets[0].sheet is Sheet.CLASSES
     assert problems[0].targets[0].line == 3
 
@@ -68,7 +68,7 @@ def test_unknown_alias_is_reported_as_an_unrecognized_row() -> None:
     problems: list[Problem] = check(data, [(1, "DA", 1, "NOBODY"), (1, "DA", 2, "B")])
 
     assert problems[0].code is Code.A1
-    # Nothing in the sheets is wrong, so there is nowhere to send the user
+    # Nothing in the sheets is wrong, so there is nowhere to send the user.
     assert problems[0].targets == ()
 
 
@@ -84,7 +84,7 @@ def test_ineligible_pair_is_R2() -> None:
     r2: Problem = next(p for p in problems if p.code is Code.R2)
 
     # The missing tick is in the matrix, so R2 points at the class and at
-    # that cell
+    # that cell.
     assert [t.sheet for t in r2.targets] == [Sheet.CLASSES, Sheet.ELIGIBILITY]
     assert (r2.targets[1].row_key, r2.targets[1].col_key) == ("A", "DA")
 
@@ -107,7 +107,7 @@ def test_load_below_the_minimum_is_R3() -> None:
     r3: Problem = next(p for p in problems if p.code is Code.R3)
 
     assert r3.targets[0].sheet is Sheet.PROFESSORS
-    # An audit of someone else's solution names no edit to make
+    # An audit of someone else's solution names no edit to make.
     assert r3.fix is None
 
 

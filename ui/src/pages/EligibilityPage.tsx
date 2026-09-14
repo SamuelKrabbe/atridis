@@ -59,7 +59,7 @@ export function EligibilityPage({ goto = null }: { goto?: EligibilityGotoRequest
   const totalAssignments = profKeys.reduce((acc, p) => acc + Object.keys(eligibility[p] || {}).length, 0);
 
   // A transient mark written straight to the DOM, not state. A fresh request object is
-  // the trigger, not new aliases
+  // the trigger, not new aliases.
   useEffect(() => {
     if (!goto || (!goto.rowKey && !goto.colKey)) return;
 
@@ -73,7 +73,7 @@ export function EligibilityPage({ goto = null }: { goto?: EligibilityGotoRequest
       profKeys.forEach(prof => ids.push(cellId(prof, goto.colKey as string)));
     }
 
-    // The grid mounts with the tab switch, so its cells exist only after paint
+    // The grid mounts with the tab switch, so its cells exist only after paint.
     let flagged: HTMLElement[] = [];
     const frame: number = window.requestAnimationFrame(() => {
       flagged = ids

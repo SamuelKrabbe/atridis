@@ -6,7 +6,7 @@ from google.oauth2.service_account import Credentials
 
 from scripts.config import GOOGLE_CREDENTIALS
 
-# Read-only on both APIs, so the sync cannot alter anything in Drive
+# Read-only on both APIs, so the sync cannot alter anything in Drive.
 SCOPES: tuple[str, ...] = (
     "https://www.googleapis.com/auth/drive.readonly",
     "https://www.googleapis.com/auth/spreadsheets.readonly",

@@ -31,7 +31,7 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
   const isOptimal = result.status === 'OPTIMAL';
   const isFeasible = result.status === 'FEASIBLE';
   // An aborted run stopped early but carries a real solution, so it gets the
-  // reports and the charts like any other; only the objective order is partial
+  // reports and the charts like any other; only the objective order is partial.
   const isAborted = result.status === 'ABORTED';
   const isSuccess = isOptimal || isFeasible || isAborted;
 

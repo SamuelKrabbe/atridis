@@ -45,7 +45,7 @@ function useDrawnElapsed(progress: SolveProgress | null): number {
 
   if (!progress) return 0;
   // A fresh poll can report more than the last tick drew, and the bar must
-  // never step backwards
+  // never step backwards.
   return Math.max(drawn, progress.elapsed);
 }
 
@@ -81,10 +81,10 @@ function Bar({ progress, elapsed }: { progress: SolveProgress; elapsed: number }
     <HStack ref={ref} gap="4px" align="stretch" w="100%">
       {Array.from({ length: count }, (_, index) => {
         // Midpoint, so a square is never half-filled nor split between two
-        // objectives
+        // objectives.
         const at = (index + 0.5) * perSquare;
         // With no budget every square is filled: the wave says the solver is
-        // alive, never how far along it is
+        // alive, never how far along it is.
         const filled = unlimited || at <= elapsed;
         const objective = unlimited ? progress.stage_index : objectiveAt(endings, at);
 
@@ -122,7 +122,7 @@ export function SolveProgressBar({
 
   return (
     // Sticky: the form above is taller than the viewport, and a run outlives
-    // the scroll position it started at
+    // the scroll position it started at.
     <Box
       position="sticky"
       bottom={4}
@@ -180,7 +180,7 @@ export function SolveProgressBar({
               disabled={progress.solutions > 0}
             >
               {/* The Box takes the hover: a disabled button fires no pointer
-                  events, so the tooltip explaining the disable would never open */}
+                  events, so the tooltip explaining the disable would never open. */}
               <Box width={{ base: '100%', md: 'auto' }}>
                 <Button
                   size="sm"

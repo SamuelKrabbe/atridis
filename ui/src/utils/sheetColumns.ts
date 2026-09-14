@@ -1,7 +1,7 @@
 import type { Class, Discipline, Preference, Professor } from '@/types';
 
 // Read by position and written in this order, never matched by header, like
-// the API: a reworded header must not empty a column the API still accepts
+// the API: a reworded header must not empty a column the API still accepts.
 
 /** Professors columns, in CSV order */
 export const PROFESSOR_COLUMNS = [

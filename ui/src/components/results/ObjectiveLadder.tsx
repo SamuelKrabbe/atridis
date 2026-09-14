@@ -29,9 +29,9 @@ interface Stage {
   relGap: number | null;
   /** The value reached while this objective was the one being optimized */
   stageValue: number | null;
-  /** Where it settled once every later objective had run. Null mid-run */
+  /** Where it settled once every later objective had run. Null mid-run. */
   final: number | null;
-  /** Solutions found, while the run is live. Null on a finished run */
+  /** Solutions found, while the run is live. Null on a finished run. */
   solutions: number | null;
 }
 
@@ -88,7 +88,7 @@ function stagesFromProgress(progress: SolveProgress): Stage[] {
     absGap: stage.abs_gap,
     relGap: stage.rel_gap,
     stageValue: stage.stage_value,
-    // A later objective may still move it, so it is only known at the end
+    // A later objective may still move it, so it is only known at the end.
     final: null,
     solutions: stage.solutions,
   }));
@@ -292,7 +292,7 @@ export function ObjectiveLadder({
   return <Ladder stages={stages} summary={`${proved} of ${stages.length} proved optimal`} />;
 }
 
-/** The same ladder mid-run, so a stage can be skipped once its gap stalls. */
+/** The same ladder mid-run, so a stage can be skipped once its gap stalls */
 export function LiveObjectiveLadder({ progress }: { progress: SolveProgress }): JSX.Element {
   const stages = stagesFromProgress(progress);
   return (

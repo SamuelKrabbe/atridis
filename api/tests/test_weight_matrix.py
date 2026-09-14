@@ -64,7 +64,7 @@ def test_preassignment_outranks_another_professors_preference() -> None:
     [
         (10, 10),
         # Below WEIGHT_MIN_PREF it would rank under the nudge given to
-        # someone who never asked
+        # someone who never asked.
         (1, Constants.WEIGHT_MIN_PREF),
     ],
 )

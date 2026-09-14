@@ -3,7 +3,7 @@ export type Content = string | Record<string, unknown>[];
 export type SolverResponse = {
   status: string;
   // CP-SAT status per lexicographic objective, keyed "1".."4". `status` is derived from
-  // these: OPTIMAL only when every stage proved optimality
+  // these: OPTIMAL only when every stage proved optimality.
   objective_statuses?: Record<string, string>;
   solver_time: string;
   log: string[];
@@ -30,17 +30,17 @@ export interface SolveStageProgress {
   key: string;
   label: string;
   // Anything but PENDING/RUNNING means the objective is done with: the other
-  // CP-SAT statuses raise rather than reaching a progress record
+  // CP-SAT statuses raise rather than reaching a progress record.
   status: 'PENDING' | 'RUNNING' | 'OPTIMAL' | 'FEASIBLE' | 'SKIPPED';
   /**
    * Seconds into the run at which this objective ended, null while it has not.
-   * Where its band ends on the bar; set once and never revised
+   * Where its band ends on the bar; set once and never revised.
    */
   ended_at: number | null;
   /** Solutions this objective has found */
   solutions: number;
   /**
-   * The best value this objective has reached. Null until it finds a solution
+   * The best value this objective has reached. Null until it finds a solution.
    *
    * CP-SAT exposes a bound only from inside a solution callback, so this and
    * the three below stand still between two improved solutions.
@@ -54,7 +54,7 @@ export interface SolveStageProgress {
   rel_gap: number | null;
 }
 
-/** Where a running solve has got to. Null until the first objective starts */
+/** Where a running solve has got to. Null until the first objective starts. */
 export interface SolveProgress {
   stage_index: number;
   stage_key: string;
@@ -71,9 +71,9 @@ export type SolveJobStatusResponse = {
   status: SolveJobStatus;
   data?: SolverResponse | null;
   error?: string | null;
-  // The infeasibility core names professors, so a failed solve carries jump targets too
+  // The infeasibility core names professors, so a failed solve carries jump targets too.
   problems?: ApiProblem[] | null;
-  // Null while the job is queued: a slot has to come free before a stage can start
+  // Null while the job is queued: a slot has to come free before a stage can start.
   progress?: SolveProgress | null;
 };
 
@@ -135,7 +135,7 @@ export interface PydanticValidationError {
 
 export interface CustomDataValidationErrorDetail {
   message: string;
-  // Plain strings come from an older API build, which sent no targets
+  // Plain strings come from an older API build, which sent no targets.
   errors: (ApiProblem | string)[];
 }
 

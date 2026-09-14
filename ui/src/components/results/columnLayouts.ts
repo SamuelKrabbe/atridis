@@ -1,7 +1,7 @@
 import type { ResultColumn } from '@/components/results/ReportTable';
 
 // API column names are too long for a readable table. Keys must match SolutionReporter's
-// output (api/src/model/reporter.py)
+// output (api/src/model/reporter.py).
 const PROFESSORS_RESULTS: ResultColumn[] = [
   { key: 'Professor', label: 'Professor' },
   { key: 'Min Semester 1 Teaching Load', group: 'Min Teaching Load (STL_min)', label: 'S1' },

@@ -36,7 +36,7 @@ const defaultPreferences: Preference[] = [];
 const defaultEligibility: EligibilityMatrix = {};
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  // Warn once: the write retries on every change
+  // Warn once: the write retries on every change.
   const warnedOfFullStorage = useRef<boolean>(false);
 
   const warnStorageFull = useCallback((error: unknown): void => {
@@ -53,7 +53,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  // sessionStorage: imported CSVs survive a reload, die with the tab
+  // sessionStorage: imported CSVs survive a reload, die with the tab.
   const [professors, setProfessors] = usePersistentState<Professor[]>(
     'data_professors', defaultProfessors, warnStorageFull
   );
@@ -71,7 +71,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
 
   // Not `solver_`-prefixed: SolverSetupPage wipes that prefix on reload, and used to take
-  // these bounds with it
+  // these bounds with it.
   const [maxTeachingOverload, setMaxTeachingOverload] = usePersistentState<number>(
     'data_max_to',
     4

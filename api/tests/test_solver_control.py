@@ -54,7 +54,7 @@ class RecordingControl:
         self.plan: list[StagePlan] = []
         self.ended_at: list[float] = []
         self.values: list[tuple[str, StageValues]] = []
-        # solution_found reports no key, so the running stage supplies it
+        # solution_found reports no key, so the running stage supplies it.
         self.running_key: str = ""
 
     def run_started(self, total_budget: float, stages: list[StagePlan]) -> None:
@@ -126,7 +126,7 @@ def test_every_stage_reports_its_start_and_its_finish() -> None:
     assert started == ["1", "2", "3", "4"]
     assert finished == ["1", "2", "3", "4"]
     # The bar paints each objective's band up to where the last one ended, so
-    # these have to climb
+    # these have to climb.
     assert control.ended_at == sorted(control.ended_at)
 
 
@@ -138,7 +138,7 @@ def test_incumbents_are_reported_as_they_are_found() -> None:
     counts = [count for name, count in control.events if name == "solution_found"]
     assert counts, "the solver found no solution to report"
     # The count belongs to one objective, so it climbs by one and restarts at
-    # 1 for the next: it is what enables Skip, which applies to that objective
+    # 1 for the next: it is what enables Skip, which applies to that objective.
     assert counts[0] == 1
     for previous, current in zip(counts, counts[1:]):
         assert current in (1, previous + 1)
@@ -184,7 +184,7 @@ def test_an_abort_keeps_the_solution_so_far_and_skips_the_rest() -> None:
     assert model.stage_statuses["1"] in ("OPTIMAL", "FEASIBLE")
     assert model.stage_statuses["3"] == "SKIPPED"
     assert model.stage_statuses["4"] == "SKIPPED"
-    # The reporter refuses to build tables for a model that did not solve
+    # The reporter refuses to build tables for a model that did not solve.
     assert SolutionReporter(model).reports()["global_results"]
 
 
@@ -211,7 +211,7 @@ def test_a_run_without_a_time_limit_spends_no_budget_and_announces_none() -> Non
     solve(model, control, no_time_limit=True)
 
     assert model.solved_successfully
-    # 0 is what tells the bar it has nothing to fill towards
+    # 0 is what tells the bar it has nothing to fill towards.
     assert control.total_budget == 0.0
     for key in ("1", "2", "3", "4"):
         assert model.metrics[f"max_time_obj_{key}"] == TCCModel.NO_LIMIT_LABEL

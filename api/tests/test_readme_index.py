@@ -11,7 +11,7 @@ TESTS_DIR: Path = Path(__file__).resolve().parent
 README: Path = TESTS_DIR.parent.parent / "README.md"
 
 # The README always writes a module as the path "tests/<name>.py". Requiring the
-# extension keeps "api/data/tests/", the fixture directory, out of the matches
+# extension keeps "api/data/tests/", the fixture directory, out of the matches.
 NAMED_IN_README = re.compile(r"tests/(\w+\.py)")
 
 

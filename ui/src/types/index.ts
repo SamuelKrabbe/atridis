@@ -35,5 +35,5 @@ export type Preference = {
   "Preferência": number;
 }
 
-/** { profAbbr: { discAbbr: 1 } } — absence means 0 */
+/** { profAbbr: { discAbbr: 1 } } — absence means 0. */
 export type EligibilityMatrix = Record<string, Record<string, 1>>;

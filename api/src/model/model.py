@@ -66,7 +66,7 @@ def relative_gap(abs_gap: float | None, bound: float | None) -> float | None:
     if abs_gap is None or bound is None:
         return None
     if bound == 0.0:
-        # No denominator: any distance left over a zero bound is total
+        # No denominator: any distance left over a zero bound is total.
         return 0.0 if abs_gap == 0.0 else 100.0
     return round(abs(abs_gap) / abs(bound) * 100, 2)
 
@@ -78,7 +78,7 @@ def measure_stage(key: str, scale: int, raw_value: float, raw_bound: float) -> S
         key: Objective number, "1" to "4"
         scale: Divisor undoing SCALE for reporting
         raw_value: The objective's value in the model's integer units
-        raw_bound: The bound in the same units. Infinite until one is proved
+        raw_bound: The bound in the same units. Infinite until one is proved.
 
     Returns:
         The four numbers the objective's row shows, gaps left None where no
@@ -103,10 +103,10 @@ class Stage:
         key: Objective number, "1" to "4"
         label: Human name, e.g. "Global satisfaction"
         scale: Divisor undoing SCALE for reporting. 1 where the objective
-            already counts whole disciplines
+            already counts whole disciplines.
         sense: "max" or "min"
         expr: Builds the objective's expression over the model's variables.
-            Called again after the run to re-read the final value
+            Called again after the run to re-read the final value.
         budget: Seconds configured for this stage
         bound: Posts this stage's result as a constraint on the stages after
             it, already relaxed. None on the last stage: nothing follows it.
@@ -137,7 +137,7 @@ class _IncumbentCounter(CpSolverSolutionCallback):
         self._scale: int = scale
 
     def on_solution_callback(self) -> None:
-        # CP-SAT waits on this, so count and numbers go out in one report
+        # CP-SAT waits on this, so count and numbers go out in one report.
         self.count += 1
         self._control.solution_found(
             self.count,
@@ -168,19 +168,19 @@ class TCCModel:
         stage_statuses: CP-SAT status per objective, keyed "1".."4"
         metrics: Times, statuses and objective values, keyed for the reporter
         x_cp, y_pd, STL_ps, ATL_p, TO_p, DELTA_p, N_p, y_p_PDS, W_p: Decision
-            variables, keyed by id. Empty until build()
+            variables, keyed by id. Empty until build().
         P_sat: Professors the satisfaction objectives range over
         P_frag: Professors the fragmentation objectives range over
     """
 
-    # CP-SAT is integer-only; W_p is a ratio, scaled to keep 2 decimals
+    # CP-SAT is integer-only; W_p is a ratio, scaled to keep 2 decimals.
     SCALE: int = 100
     # Short enough that a click lands as one, cheap enough to keep up all run
     CONTROL_POLL_SECONDS: float = 0.25
     # The formulation fixes the four objectives, so a SolveSettings that
-    # describes any other number cannot be run
+    # describes any other number cannot be run.
     STAGE_COUNT: int = 4
-    # A blank time-budget cell would read as a missing measurement
+    # A blank time-budget cell would read as a missing measurement.
     NO_LIMIT_LABEL: str = "No limit"
 
     def __init__(self, data: Data, logger: ExecutionLogger) -> None:
@@ -194,7 +194,7 @@ class TCCModel:
         self.solved_successfully: bool = False
         self.final_status: str = "Model has not been solved yet."
         # Keyed "1".."4". A FEASIBLE stage means that objective was never
-        # proved optimal, and final_status has to keep reporting it
+        # proved optimal, and final_status has to keep reporting it.
         self.stage_statuses: dict[str, str] = {}
         self.metrics: dict[str, Any] = {}
 
@@ -388,14 +388,14 @@ class TCCModel:
             violations: list[Problem] = self._diagnose_infeasibility()
             msg = f"Stage {stage.key} failed: Model is INFEASIBLE."
             # The bounds ride along as problems; the log has no structure
-            # for them
+            # for them.
             self.logger.log(
                 msg + "".join(f"\n  - {v.message}" for v in violations), level="ERROR"
             )
             raise ModelInfeasibleError(msg, problems=violations)
 
         if status == UNKNOWN:
-            # The 408 tells the user to raise a budget that is not in force
+            # The 408 tells the user to raise a budget that is not in force.
             if math.isinf(stage_time):
                 msg = f"Stage {stage.key} failed: Solver stopped before finding a solution."
                 self.logger.log(msg, level="ERROR")
@@ -504,12 +504,12 @@ class TCCModel:
             stage_start_time: float = time.perf_counter()
             status: CpSolverStatus | None
             command: str | None
-            # The solution count reaches the control through the callback
+            # The solution count reaches the control through the callback.
             status, _solutions, command = self._run_stage(control, stage)
 
             if status is None:
                 if stage_index == 0:
-                    # Nothing is solved yet, so there is no solution to keep
+                    # Nothing is solved yet, so there is no solution to keep.
                     msg = (
                         f"Run {'aborted' if command == 'ABORT' else 'skipped'} before "
                         f"any solution was found."
@@ -555,7 +555,7 @@ class TCCModel:
             stage_value: int = solver.value(expression)
             result: float = stage_value / stage.scale
 
-            # The bound can tighten after the last solution the callback saw
+            # The bound can tighten after the last solution the callback saw.
             values: StageValues = measure_stage(
                 stage.key, stage.scale, stage_value, solver.best_objective_bound
             )
@@ -591,7 +591,7 @@ class TCCModel:
 
         # Later stages may move an objective anywhere its relaxation allows, so
         # the final values are re-read from the solution instead of taken from
-        # the stage records
+        # the stage records.
         for stage in stages:
             final_value: float = solver.value(stage.expr()) / stage.scale
             self.metrics[f"result_obj_{stage.key}"] = format_objective(
@@ -600,7 +600,7 @@ class TCCModel:
 
         # One FEASIBLE stage means part of the lexicographic order was decided
         # under a time limit, so the whole run is only FEASIBLE. An aborted run
-        # holds a real solution; it is the order that is incomplete
+        # holds a real solution; it is the order that is incomplete.
         self.final_status = (
             "ABORTED" if aborted
             else solver.status_name(OPTIMAL)
@@ -647,7 +647,7 @@ class TCCModel:
         Returns:
             One problem per bound in the core (R3, R4, R5, R6 or R7), each
             targeting a professor's row. Empty when the conflict cannot be
-            reproduced here or the 10s diagnostic budget ran out
+            reproduced here or the 10s diagnostic budget ran out.
         """
         data: Data = self.data
         diag_model = CpModel()
@@ -762,7 +762,7 @@ class TCCModel:
         if diag_solver.solve(diag_model) != INFEASIBLE:
             # Either the conflict is in something not reproduced here (a
             # relaxation constraint from an earlier stage, say), or 10s ran out.
-            # Blaming the wrong rule is worse
+            # Blaming the wrong rule is worse.
             return []
 
         core = diag_solver.sufficient_assumptions_for_infeasibility()
@@ -784,11 +784,11 @@ class TCCModel:
 
         PDS_ids: frozenset[int] = data.PDS_disc_ids
         # N_p counts all PDS disciplines as one, so the ceiling drops by the
-        # extra ones
+        # extra ones.
         N_p_upper_bound: int = len(data.discs) - max(0, len(PDS_ids) - 1)
 
         # W_p divides by the class count, so it needs a professor sure to take
-        # a class: a minimum load forces one by R3, a preassignment by R1
+        # a class: a minimum load forces one by R3, a preassignment by R1.
         P_car: frozenset[int] = frozenset(
             prof_id for prof_id in data.profs.index if data.ATL_min_p[prof_id] > 0
         ) | frozenset(data.preassigned.values())
@@ -798,7 +798,7 @@ class TCCModel:
             if prof_id in P_car and prof_id not in data.P_exc
         ]
         # Objectives 1 and 2 range over this list, so an empty one optimizes
-        # nothing
+        # nothing.
         if not self.P_sat:
             excluded: str = ", ".join(sorted(data.excluded_categories)) or "none"
             raise DataValidationError([Problem(
@@ -813,7 +813,7 @@ class TCCModel:
                 targets=(ErrorTarget(sheet=Sheet.PROFESSORS),),
             )])
 
-        # W_p is an average of W_cp, so it never exceeds a single weight
+        # W_p is an average of W_cp, so it never exceeds a single weight.
         W_p_upper_bound_scaled: int = Constants.WEIGHT_MAX * self.SCALE
         classes_by_semester: dict[int, list[int]] = defaultdict(list)
         for class_id, semester in data.s_c.items():
@@ -858,7 +858,7 @@ class TCCModel:
 
             # The [0, TO_max_p] domain already encodes R3 and R4; the
             # explicit constraints in _build_constraints() restate them for
-            # readability
+            # readability.
             self.TO_p[prof_id] = model.new_int_var(0, data.TO_max_p[prof_id], f"TO_p[{prof_id}]")
             model.add(self.TO_p[prof_id] == self.ATL_p[prof_id] - data.ATL_min_p[prof_id])
 
@@ -868,9 +868,9 @@ class TCCModel:
             )
 
             # Distinct disciplines assigned to p. A professor active
-            # in no semester takes no class, so there is nothing to count
+            # in no semester takes no class, so there is nothing to count.
             if any(data.A_ps[prof_id, semester] for semester in data.semesters):
-                # y_pd = 1 exactly when p teaches at least one class of d
+                # y_pd = 1 exactly when p teaches at least one class of d.
                 for disc_id in data.discs.index:
                     self.y_pd[prof_id, disc_id] = model.new_bool_var(
                         f"y_pd[{prof_id}, {disc_id}]"
@@ -885,7 +885,7 @@ class TCCModel:
                         model.add(self.y_pd[prof_id, disc_id] == 0)
 
                 # All PDS disciplines share one indicator, so together they add
-                # at most 1
+                # at most 1.
                 self.y_p_PDS[prof_id] = model.new_bool_var(f"y_p_PDS[{prof_id}]")
                 if PDS_ids:
                     model.add_max_equality(
@@ -908,10 +908,10 @@ class TCCModel:
                 )
 
             # W_p = sum(W_cp * x_cp) / sum(x_cp), scaled to survive integer
-            # division. Outside P_car the denominator can be 0
+            # division. Outside P_car the denominator can be 0.
             if prof_id in P_car:
                 # R3/R4 cap p's load at ATL_min + TO_max, and the shortest class
-                # they may teach fills the least of it, so nothing fits more
+                # they may teach fills the least of it, so nothing fits more.
                 eligible_classes: list[int] = [
                     class_id for class_id in data.classes.index
                     if (class_id, prof_id) in self.x_cp
@@ -921,7 +921,7 @@ class TCCModel:
                 ]
                 # P_car always has an eligible class: V4 where ATL_min_p > 0,
                 # V3 for a preassignment. The floor hits 0 only where R3 and R4
-                # conflict, and an empty domain would hide that
+                # conflict, and an empty domain would hide that.
                 max_classes: int = max(1, min(
                     len(eligible_H),
                     (data.ATL_min_p[prof_id] + data.TO_max_p[prof_id]) // min(eligible_H),
@@ -931,7 +931,7 @@ class TCCModel:
                     0, Constants.WEIGHT_MAX * max_classes * self.SCALE, f"W_p_num[{prof_id}]"
                 )
                 # add_division_equality rejects a domain containing 0, hence
-                # the lower bound of 1. Safe: P_car already has a class forced
+                # the lower bound of 1. Safe: P_car already has a class forced.
                 denominator: IntVar = model.new_int_var(
                     1, max_classes, f"W_p_den[{prof_id}]"
                 )
@@ -954,13 +954,13 @@ class TCCModel:
                 )
 
         # A non-default DR_max_p widened the cap on purpose, so that professor
-        # is an intended outlier: out of objectives 3 and 4, still in 1 and 2
+        # is an intended outlier: out of objectives 3 and 4, still in 1 and 2.
         self.P_frag = [
             prof_id for prof_id in self.P_sat
             if data.DR_max_p[prof_id] == data.DR_max_def
         ]
         # N_max is the maximum of this list, and CP-SAT reads a maximum over an
-        # empty one as infeasible, failing objective 1 for a reason lying in 3
+        # empty one as infeasible, failing objective 1 for a reason lying in 3.
         if not self.P_frag:
             raise DataValidationError([Problem(
                 code=Code.S9,
@@ -979,7 +979,7 @@ class TCCModel:
 
         # The extremes objectives 2 and 4 act on. Equalities, not one-sided
         # bounds: a bound leaves the variable slack in the three stages that do
-        # not optimize it, and the reports read it directly
+        # not optimize it, and the reports read it directly.
         self.W_min = model.new_int_var(0, W_p_upper_bound_scaled, "W_min")
         model.add_min_equality(self.W_min, [self.W_p[prof_id] for prof_id in self.P_sat])
 
@@ -997,7 +997,7 @@ class TCCModel:
 
         PDS_ids: frozenset[int] = data.PDS_disc_ids
 
-        # (R1) Every class goes to exactly one professor
+        # (R1) Every class goes to exactly one professor.
         for class_id in data.classes.index:
             model.add_exactly_one([
                 self.x_cp[class_id, prof_id]
@@ -1011,7 +1011,7 @@ class TCCModel:
             model.add(self.TO_p[prof_id] <= data.TO_max_p[prof_id])
 
             # (R5) Imbalance cap. Skipped for a one-semester professor, whose
-            # whole load sits on one side and makes DELTA_p trivially large
+            # whole load sits on one side and makes DELTA_p trivially large.
             if data.A_ps[prof_id, 1] and data.A_ps[prof_id, 2]:
                 model.add(self.DELTA_p[prof_id] <= data.DELTA_max_p[prof_id])
 
@@ -1025,7 +1025,7 @@ class TCCModel:
                 model.add(LinearExpr.sum(PDS_classes) <= data.PDS_max_def)
 
             # (R7) Cap on classes of the same discipline per year. PDS
-            # disciplines are excluded: R6 already caps them, per semester
+            # disciplines are excluded: R6 already caps them, per semester.
             for disc_id in data.discs.index:
                 if disc_id in PDS_ids:
                     continue

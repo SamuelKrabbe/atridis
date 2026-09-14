@@ -109,7 +109,7 @@ def main() -> None:
             logger.log(error, level="ERROR")
 
     # An infeasible model or a timed-out stage is a normal outcome of a CLI run,
-    # so it is reported rather than raised as a traceback
+    # so it is reported rather than raised as a traceback.
     except TCCModelError as e:
         logger.header("Solve Failed")
         logger.log(str(e), level="ERROR")

@@ -22,7 +22,7 @@ class SolutionEvaluator:
     comparable with a generated solution.
     """
 
-    # One table column and one bar per solution; past four, neither is readable
+    # One table column and one bar per solution; past four, neither is readable.
     MAX_COMPARED_SOLUTIONS: int = 4
 
     def __init__(self, data: Data, logger: ExecutionLogger) -> None:
@@ -115,7 +115,7 @@ class SolutionEvaluator:
 
         # No lexicographic stages: one fixed-variable solve yields all four
         # values, so every objective shares its status and its stage value is
-        # the final one
+        # the final one.
         for i in range(1, 5):
             metrics[f"max_time_obj_{i}"] = 0.0
             metrics[f"time_obj_{i}"] = 0.0
@@ -140,7 +140,7 @@ class SolutionEvaluator:
 
         Args:
             solutions: Solution name -> assignment. Between two and
-                MAX_COMPARED_SOLUTIONS of them
+                MAX_COMPARED_SOLUTIONS of them.
 
         Returns:
             "global_comparison", one row per solution, and

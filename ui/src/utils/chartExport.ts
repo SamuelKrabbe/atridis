@@ -25,7 +25,7 @@ export interface ChartLegendEntry {
 
 export interface ChartCaption {
   title: string;
-  // The page's own text colors do not travel with the SVG
+  // The page's own text colors do not travel with the SVG.
   color: string;
   mutedColor: string;
   /** Empty for a single-series chart, which needs no legend */
@@ -89,13 +89,13 @@ function serialize(
 
   const band = bandHeight(caption);
 
-  // The card supplies the title on screen, so the plot slides down to make room
+  // The card supplies the title on screen, so the plot slides down to make room.
   const body = document.createElementNS(SVG_NS, 'g');
   body.setAttribute('transform', `translate(0, ${band})`);
   while (clone.firstChild) body.appendChild(clone.firstChild);
 
   // The surface comes from the page, not the SVG; without it the PNG is
-  // transparent and vanishes against a dark viewer
+  // transparent and vanishes against a dark viewer.
   const rect = document.createElementNS(SVG_NS, 'rect');
   rect.setAttribute('width', '100%');
   rect.setAttribute('height', '100%');

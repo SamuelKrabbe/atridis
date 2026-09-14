@@ -170,7 +170,7 @@ class DataLoader:
         self.profs.columns = Constants.prof_column_labels(self.semesters)
 
         # The descriptive columns keep the source header: nothing reads them,
-        # and it is the only trace of the original spreadsheet left
+        # and it is the only trace of the original spreadsheet left.
         class_columns: list[str] = list(self.classes.columns)
         class_columns[0] = Constants.CLASS_SEM
         class_columns[1] = Constants.CLASS_DISC

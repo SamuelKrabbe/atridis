@@ -14,7 +14,7 @@ class StageSettings:
             Stages 1 and 2 maximize, so it is the fraction of the optimum the
             later stages must still reach; stage 3 minimizes, so it is absolute
             slack in disciplines. Ignored on the last stage, which has none
-            after it
+            after it.
     """
 
     budget: float
@@ -52,10 +52,10 @@ class SolverDefaults:
     max_PDS: int = 2
     # Professor categories the objectives leave out: substitutes, volunteers
     # and externals. Only substitutes need it, since the other two have no
-    # minimum load anyway
+    # minimum load anyway.
     excluded_categories: tuple[str, ...] = ("S", "V", "E")
     # Only the ratio matters: each stage takes a share of the time left, and
-    # the balance objectives, proved in under a second, donate theirs forward
+    # the balance objectives, proved in under a second, donate theirs forward.
     max_time_obj1: float = 50.0
     max_time_obj2: float = 10.0
     max_time_obj3: float = 50.0
@@ -64,7 +64,7 @@ class SolverDefaults:
     no_time_limit: bool = False
     relax_obj1: float = 0.99
     # Objective 2 maximizes W_min: a fraction like objective 1's, not a
-    # >1 multiplier
+    # >1 multiplier.
     relax_obj2: float = 0.95
     relax_obj3: int = 2
 

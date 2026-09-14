@@ -225,7 +225,7 @@ def sync_spreadsheet(
         print(f"     [OK] Saved: {file_path.relative_to(DATA_OUTPUT.parent)}")
 
     # Left in place, not deleted: DataLoader matches sheets by keyword, so an
-    # old copy can still be read, but it may also be a file placed by hand
+    # old copy can still be read, but it may also be a file placed by hand.
     if target_dir.is_dir():
         leftovers: list[str] = sorted(
             path.name
@@ -265,7 +265,7 @@ def find_folders(drive: GoogleDriveClient, report: SyncReport) -> list[GoogleFol
     """Returns the allowed folders the Drive root holds.
 
     Raises:
-        Exception: The root folder itself could not be listed
+        Exception: The root folder itself could not be listed.
     """
     present: list[GoogleFolder] = unique_by_name(
         with_retry(drive.list_folders, label=ROOT_LABEL), "The Drive root folder", report

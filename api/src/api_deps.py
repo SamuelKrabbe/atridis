@@ -29,7 +29,7 @@ def read_uploaded_csv(raw: bytes, label: str, index_col: int | None = None) -> p
             or the filename of an uploaded solution, which has no tab to jump
             to and is named in the message instead
         index_col: Column to use as the frame index, for the eligibility
-            matrix. None for the schema-driven sheets
+            matrix. None for the schema-driven sheets.
 
     Returns:
         The parsed frame
@@ -37,7 +37,7 @@ def read_uploaded_csv(raw: bytes, label: str, index_col: int | None = None) -> p
     Raises:
         DataValidationError: The upload is empty, not UTF-8, or unparseable.
             Raised rather than propagated so the caller gets a 422 naming the
-            file, not a 500
+            file, not a 500.
     """
     sheet: Sheet | None = _sheet_or_none(label)
     if sheet is not None:
@@ -46,7 +46,7 @@ def read_uploaded_csv(raw: bytes, label: str, index_col: int | None = None) -> p
         which: str = "The uploaded file"
     else:
         # A solution arrives as a file, not from a tab, so there is nowhere to
-        # send the user and the filename has to identify it in the prose
+        # send the user and the filename has to identify it in the prose.
         code = Code.A1
         targets = ()
         which = f"'{label}'"
@@ -64,7 +64,7 @@ def read_uploaded_csv(raw: bytes, label: str, index_col: int | None = None) -> p
     except UnicodeDecodeError as exc:
         # The UI re-serializes the five sheets before sending them, so only a
         # solution reaches here as the bytes the user's spreadsheet wrote, and
-        # a plain CSV export encodes accented names in the local codepage
+        # a plain CSV export encodes accented names in the local codepage.
         raise DataValidationError([Problem(
             code=code,
             problem=f"{which} is not UTF-8 text, so it cannot be read.",
@@ -74,7 +74,7 @@ def read_uploaded_csv(raw: bytes, label: str, index_col: int | None = None) -> p
     except pd.errors.EmptyDataError as exc:
         # Not a header-only file, which parses into zero rows: this is content
         # pandas finds no columns in at all, a lone byte-order mark being the
-        # one that reaches here in practice
+        # one that reaches here in practice.
         raise DataValidationError([Problem(
             code=code,
             problem=f"{which} has no readable columns.",
@@ -109,7 +109,7 @@ async def build_data(
     default_max_DR: int = DEFAULTS.max_DR,
     default_max_PDS: int = DEFAULTS.max_PDS,
     # Comma-separated because "exclude nothing" has to be expressible: a list
-    # parameter sent with no values falls back to its default
+    # parameter sent with no values falls back to its default.
     excluded_categories: str = ",".join(DEFAULTS.excluded_categories),
     professors: UploadFile = File(...),
     disciplines: UploadFile = File(...),

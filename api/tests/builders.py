@@ -93,7 +93,7 @@ def make_data(
 
     def frame(rows: Iterable[Sequence[Any]], width: int) -> pd.DataFrame:
         # Width is explicit because validate_structure() counts columns on
-        # empty sheets too
+        # empty sheets too.
         return pd.DataFrame(list(rows), columns=pd.Index(range(width)))
 
     loader = DataLoader(

@@ -81,7 +81,7 @@ export async function readApiError(res: Response): Promise<ApiFailure> {
   }
 
   if (typeof detail === 'string' && detail.trim()) {
-    // The API's catch-all string; the status-based message says more
+    // The API's catch-all string; the status-based message says more.
     if (detail === 'Internal server error.') {
       return { kind: 'error', message: statusMessage(res.status, res.statusText) };
     }

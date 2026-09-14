@@ -205,7 +205,7 @@ function StageRow({
         {relaxation
           ? <NumberField {...relaxation} />
           : (
-            // 40px is a number input's height, so the dash keeps their line
+            // 40px is a number input's height, so the dash keeps their line.
             <HStack width={FIELD_WIDTH} height="40px" justify="flex-end">
               <Text fontSize="sm" color="fg.subtle">—</Text>
             </HStack>
@@ -256,7 +256,7 @@ export function SolverSetupPage({
 
   // The objective a command was issued against, so a skip stops reading as
   // pending the moment the solver has moved on. An abort holds until the job
-  // ends, since nothing after it changes
+  // ends, since nothing after it changes.
   const [issued, setIssued] = useState<{ command: 'skip' | 'abort'; stageKey: string } | null>(
     null
   );
@@ -265,7 +265,7 @@ export function SolverSetupPage({
       ? issued.command
       : null;
 
-  // A job id left in storage means a solve is still running: come back up loading, not idle
+  // A job id left in storage means a solve is still running: come back up loading, not idle.
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       const stored = sessionStorage.getItem('solver_job_id');
@@ -277,7 +277,7 @@ export function SolverSetupPage({
   const [showLogs, setShowLogs] = usePersistentState<boolean>('solver_show_logs', false);
 
   // Budgets, not caps: a stage that ends early hands its leftover on, so only
-  // the ratio matters
+  // the ratio matters.
   const [obj1MaxTime, setObj1MaxTime] = usePersistentState<number>('solver_obj1_time', 50);
   const [obj2MaxTime, setObj2MaxTime] = usePersistentState<number>('solver_obj2_time', 10);
   const [obj3MaxTime, setObj3MaxTime] = usePersistentState<number>('solver_obj3_time', 50);
@@ -326,7 +326,7 @@ export function SolverSetupPage({
         } else if (data.status === 'FAILED') {
           // A failed job reports through its record, not through an HTTP error,
           // and carries both halves: the solver's own message, and the
-          // infeasibility core naming the clashing bounds on professors' rows
+          // infeasibility core naming the clashing bounds on professors' rows.
           failWith(
             data.error
               || 'The solver stopped without producing a solution and reported no reason.',
@@ -344,7 +344,7 @@ export function SolverSetupPage({
     void pollJobStatus();
 
     // One second, not three: the bar interpolates between polls, but an
-    // objective boundary landing mid-interval must not sit stale on screen
+    // objective boundary landing mid-interval must not sit stale on screen.
     const interval = setInterval(() => void pollJobStatus(), 1000);
 
     return () => {
@@ -356,7 +356,7 @@ export function SolverSetupPage({
   // The bar sits at the foot of a form taller than the viewport, so a run would
   // start off screen. Two traps: a sticky element counts as in view and never
   // scrolls itself, hence the anchor below it; and a queued bar is one line that
-  // grows by its own height, so the scroll waits for the first progress
+  // grows by its own height, so the scroll waits for the first progress.
   const barIsLive: boolean = loading && progress !== null;
 
   useEffect(() => {
@@ -411,7 +411,7 @@ export function SolverSetupPage({
         ],
         noTimeLimit,
       );
-      // Loading stays on: the poll below owns it until the job ends
+      // Loading stays on: the poll below owns it until the job ends.
       setActiveJobId(submitted.job_id);
     } catch (e: unknown) {
       fail(e);
@@ -498,7 +498,7 @@ export function SolverSetupPage({
             </Checkbox.Label>
           </Checkbox.Root>
         </HStack>
-        {/* pr matches Panel's px, which is what puts a caption over its field */}
+        {/* pr matches Panel's px, which is what puts a caption over its field. */}
         <HStack gap={4} pr={4}>
           <ColumnLabel>Relaxation Factor</ColumnLabel>
           <ColumnLabel>Time Limit [s]</ColumnLabel>

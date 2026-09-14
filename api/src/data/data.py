@@ -23,7 +23,7 @@ class Data:
 
     Attributes:
         discs, profs, classes, prefs, eligibility: The validated input frames
-        semesters: Semester numbers the instance covers.
+        semesters: Semester numbers the instance covers
         id_to_prof, prof_to_id, id_to_disc, disc_to_id, id_to_class,
             class_to_id: The alias <-> id maps
         preassigned: class id -> professor id, for classes fixed in advance
@@ -119,7 +119,7 @@ class Data:
         }
 
         # CSV coordinates for the error targets. The alias column and the
-        # header take line and column 1, so both axes start at 2
+        # header take line and column 1, so both axes start at 2.
         self._eligibility_rows: dict[str, int] = {
             str(alias): line
             for line, alias in enumerate(loader.eligibility.index, start=2)
@@ -251,7 +251,7 @@ class Data:
         #   4. p preferred a sibling class  -> 2 (already willing to teach it)
         #   5. otherwise                    -> E_pd (1 if eligible, else 0)
         # Weight 0 means "cannot be assigned": TCCModel never creates x_cp for
-        # such pairs, which is how R2 is enforced
+        # such pairs, which is how R2 is enforced.
         for prof_id in loader.profs.index:
             for class_id in loader.classes.index:
 
@@ -361,13 +361,13 @@ class Data:
             for class_id in loader.classes.index
         )
 
-        # Neither total is one row's fault, so both target the sheets to change
+        # Neither total is one row's fault, so both target the sheets to change.
         totals_targets: tuple[ErrorTarget, ...] = (
             ErrorTarget(sheet=Sheet.PROFESSORS), ErrorTarget(sheet=Sheet.CLASSES)
         )
 
         # (V1) total min ATL across all professors can't exceed total contact
-        # hours offered
+        # hours offered.
         if total_min_ATL > total_disc_h:
             problems.append(Problem(
                 code=Code.V1,
@@ -381,7 +381,7 @@ class Data:
             ))
 
         # (V2) total contact hours can't exceed total professor capacity
-        # (min ATL + max TO)
+        # (min ATL + max TO).
         total_max_TO: int = sum(self.TO_max_p.values())
         abs_max_TL = total_min_ATL + total_max_TO
         if total_disc_h > abs_max_TL:
@@ -402,7 +402,7 @@ class Data:
         # preassignment to a professor inactive that semester lands here too
         # (rule 1 zeroes them, rule 2 zeroes everyone else) and gets its own
         # message, since the generic one points at the eligibility matrix,
-        # where the mistake is not
+        # where the mistake is not.
         for class_id in loader.classes.index:
             if any(
                 self.W_cp.get((class_id, _prof_id), 0) > Constants.WEIGHT_ZERO
@@ -435,7 +435,7 @@ class Data:
                     ),
                 ))
             else:
-                # The missing tick is somewhere in the discipline's column
+                # The missing tick is somewhere in the discipline's column.
                 column_target: ErrorTarget | None = self.eligibility_column_target(disc_alias)
                 problems.append(Problem(
                     code=Code.V3,
@@ -459,7 +459,7 @@ class Data:
             prof_target: ErrorTarget = self.prof_target(prof_id)
 
             # (V4) each professor's eligible classes (W_cp > 0) must cover
-            # their own ATL_min
+            # their own ATL_min.
             total_possible_ATL = weighted_H(list(loader.classes.index), prof_id)
             min_ATL: int = self.ATL_min_p[prof_id]
             if min_ATL > total_possible_ATL:
@@ -475,7 +475,7 @@ class Data:
                 ))
 
             # (V5) per active semester, STL_min - DELTA_max can't exceed the
-            # hours available
+            # hours available.
             max_DELTA: int = self.DELTA_max_p[prof_id]
             for semester, class_ids in classes_by_semester.items():
                 if not self.A_ps.get((prof_id, semester), 0):

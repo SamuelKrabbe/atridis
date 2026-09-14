@@ -48,14 +48,14 @@ const METRIC_SENSE: Partial<Record<keyof GlobalComparisonRecord, string>> = {
 };
 
 // Spares the round trip; /compare enforces the same bound in
-// SolutionEvaluator.MAX_COMPARED_SOLUTIONS
+// SolutionEvaluator.MAX_COMPARED_SOLUTIONS.
 const MAX_SOLUTIONS = 4;
 
 // Prefixed so a file called "Metric.csv" cannot take over the column holding
 // the row labels
 const SOLUTION_KEY_PREFIX = 'solution:';
 
-// The uploaded Files do not survive a reload, so their results must not either
+// The uploaded Files do not survive a reload, so their results must not either.
 if (typeof window !== 'undefined') {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
   if (nav?.type === 'reload') {
@@ -81,12 +81,12 @@ function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
 }
 
 // /compare keys solutions by the filename minus its last extension (app.py),
-// so two files sharing one collapse there. Deduplicated by the same name here
+// so two files sharing one collapse there. Deduplicated by the same name here.
 function solutionLabel(file: File): string {
   return file.name.replace(/\.[^./\\]*$/, '');
 }
 
-// The API names professor-comparison columns "<Metric> [<solution name>]" (evaluator.py)
+// The API names professor-comparison columns "<Metric> [<solution name>]" (evaluator.py).
 function splitProfessorColumn(key: string): { metric: string; solution: string | null } {
   const openIdx = key.lastIndexOf('[');
   if (openIdx === -1 || !key.endsWith(']')) return { metric: key, solution: null };
@@ -201,7 +201,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     }
   };
 
-  // Only global_comparison lists every solution; professors_comparison omits the failures
+  // Only global_comparison lists every solution; professors_comparison omits the failures.
   const solutionNames: string[] = useMemo(
     () => result?.global_comparison.map(r => r["Solution Name"]) ?? [],
     [result]
@@ -231,7 +231,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     [solutionNames]
   );
 
-  // A failed solution has a row in global_comparison but no professor columns
+  // A failed solution has a row in global_comparison but no professor columns.
   const statusOf: Map<string, string> = useMemo(() => {
     const map = new Map<string, string>();
     result?.global_comparison.forEach(r => map.set(r["Solution Name"], r.Status));
@@ -239,7 +239,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
   }, [result]);
 
   // All share the one professors_comparison table, differing only in which
-  // "<Metric> [<solution>]" column each reads
+  // "<Metric> [<solution>]" column each reads.
   const chartSources: ChartSource[] = useMemo(() => {
     const rows = result?.professors_comparison ?? [];
     if (!rows.length) return [];

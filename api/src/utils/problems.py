@@ -27,7 +27,7 @@ class Family(Enum):
     """What a code is about
 
     INPUT: data the user can edit, so each names the edit. AUDIT: a finding
-    about a finished solution, where no single edit would fix it
+    about a finished solution, where no single edit would fix it.
     """
     INPUT = auto()
     AUDIT = auto()
@@ -188,7 +188,7 @@ def _describe(targets: tuple[ErrorTarget, ...]) -> str:
 
     grouped: dict[Sheet, list[ErrorTarget]] = _group_by_sheet(targets)
 
-    # Sheets as a whole read as a list, not as a series of locations
+    # Sheets as a whole read as a list, not as a series of locations.
     if all(target.line is None for target in targets):
         names: list[str] = [f"'{SHEET_LABELS[sheet]}'" for sheet in grouped]
         joined: str = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"

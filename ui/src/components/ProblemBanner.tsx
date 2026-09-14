@@ -8,7 +8,7 @@ import type { ErrorLocation } from '@/utils/errorLocation';
 interface ProblemBannerProps {
   /** Headline for a run that failed with problems but no message of its own */
   title: string;
-  /** The failure's own one-line summary, if it has one. Becomes the headline */
+  /** The failure's own one-line summary, if it has one. Becomes the headline. */
   error?: string | null;
   problems?: ApiProblem[] | null;
   onGoTo?: (location: ErrorLocation) => void;

@@ -36,7 +36,7 @@ function buildHeaderGroups(columns: ResultColumn[]): HeaderGroup[] {
         label,
         span: 1,
         grouped: Boolean(c.group),
-        // A group label is always a solution's name; a plain one only when said so
+        // A group label is always a solution's name; a plain one only when said so.
         verbatim: Boolean(c.group) || Boolean(c.verbatim),
         boundary: Boolean(c.group) && grouped > 1,
       });
@@ -46,7 +46,7 @@ function buildHeaderGroups(columns: ResultColumn[]): HeaderGroup[] {
 }
 
 // Groups sit side by side with nothing but alignment telling them apart, so the
-// column opening each one carries a rule down the whole table
+// column opening each one carries a rule down the whole table.
 function groupBoundaryKeys(columns: ResultColumn[]): Set<string> {
   const keys = new Set<string>();
   let grouped = 0;
@@ -74,7 +74,7 @@ interface ReportTableProps {
 export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: ReportTableProps) {
   const [search, setSearch] = useState<string>('');
 
-  // Matched against the raw values: a cell rendered as a badge has no text
+  // Matched against the raw values: a cell rendered as a badge has no text.
   const display = useMemo(() => {
     const query = search.trim().toLowerCase();
     if (!query) return rows;

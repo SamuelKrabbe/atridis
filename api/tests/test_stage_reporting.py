@@ -23,7 +23,7 @@ def test_a_closed_gap_is_zero_whatever_the_bound() -> None:
 
 
 def test_a_gap_over_a_zero_bound_is_total() -> None:
-    # The minimizing objectives run toward zero, so this is reachable
+    # The minimizing objectives run toward zero, so this is reachable.
     assert relative_gap(3.0, 0.0) == 100.0
 
 
@@ -105,7 +105,7 @@ def test_every_stage_records_its_bound_and_both_gaps() -> None:
         assert model.metrics[f"abs_gap_obj_{key}"] is not None
         assert model.metrics[f"gap_obj_{key}"] is not None
         # This instance is small enough that every stage proves optimality, and
-        # a proved stage has met its bound
+        # a proved stage has met its bound.
         assert model.stage_statuses[key] == "OPTIMAL"
         assert model.metrics[f"abs_gap_obj_{key}"] == 0
         assert model.metrics[f"gap_obj_{key}"] == 0

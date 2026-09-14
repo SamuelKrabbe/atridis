@@ -176,7 +176,7 @@ export function HistogramChart({
   const [savingFormat, setSavingFormat] = useState<'png' | 'svg' | null>(null);
 
   // The legend is one unwrapped row above the plot, so past two solutions the
-  // names have to give way or they run over the y axis
+  // names have to give way or they run over the y axis.
   const legendChars = seriesNames.length > 2 ? 18 : 32;
 
   const handleExport = async (format: 'png' | 'svg'): Promise<void> => {
@@ -264,7 +264,7 @@ export function HistogramChart({
       height={24}
       iconType="square"
       iconSize={9}
-      // Recharts lists its own entries in the reverse of the bar order
+      // Recharts lists its own entries in the reverse of the bar order.
       content={() => (
         <HStack gap={3} justify="flex-end" pr={1} wrap="nowrap" overflow="hidden">
           {seriesNames.map((seriesName, idx) => (
@@ -331,7 +331,7 @@ export function HistogramChart({
               margin={{ top: 8, right: 8, bottom: 22, left: 0 }}
               barGap={2}
               // An interval's bar fills its bin, so the ticks between them read
-              // as edges; a count's bar stays a column under its own tick
+              // as edges; a count's bar stays a column under its own tick.
               barCategoryGap={continuous ? 2 : '10%'}
             >
               {gridLines}

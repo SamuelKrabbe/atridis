@@ -140,7 +140,7 @@ class SolutionReporter:
             names.append(f"Status obj {key} ({label})")
             values.append(metrics.get(f"status_obj_{key}"))
 
-        # Its distance from the final value is what the relaxation bought
+        # Its distance from the final value is what the relaxation bought.
         for key, label in labels.items():
             names.append(f"Stage value obj {key} ({label})")
             values.append(metrics.get(f"stage_result_obj_{key}"))
@@ -149,7 +149,7 @@ class SolutionReporter:
             names.append(f"Bound obj {key} ({label})")
             values.append(metrics.get(f"bound_obj_{key}"))
 
-        # FEASIBLE says optimality went unproven, never by how much
+        # FEASIBLE says optimality went unproven, never by how much.
         for key, label in labels.items():
             names.append(f"Absolute gap obj {key} ({label})")
             values.append(metrics.get(f"abs_gap_obj_{key}"))
@@ -187,7 +187,7 @@ class SolutionReporter:
             DELTA_p: int = solver.value(m.DELTA_p[prof_id]) if prof_id in m.DELTA_p else 0
             TO_p: int = solver.value(m.TO_p[prof_id]) if prof_id in m.TO_p else 0
             # A professor active in no semester has no N_p, and one who may end
-            # up with no class at all has no W_p. A zero would read as a result
+            # up with no class at all has no W_p. A zero would read as a result.
             N_p: int | None = solver.value(m.N_p[prof_id]) if prof_id in m.N_p else None
             W_p: float | None = (
                 solver.value(m.W_p[prof_id]) / m.SCALE if prof_id in m.W_p else None
@@ -210,7 +210,7 @@ class SolutionReporter:
                 "Weight (W_p)": W_p
             })
         df: pd.DataFrame = pd.DataFrame(results)
-        # A blank turns the column to float, and "8.0 disciplines" is wrong
+        # A blank turns the column to float, and "8.0 disciplines" is wrong.
         df["Different disciplines (N_p)"] = df["Different disciplines (N_p)"].astype("Int64")
         return df
 

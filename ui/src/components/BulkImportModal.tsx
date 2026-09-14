@@ -92,7 +92,7 @@ export function BulkImportModal(): JSX.Element {
         closeTimer.current = window.setTimeout(() => setOpen(false), 900);
       }
 
-      // Files are routed by filename; nothing recognised means nothing loaded
+      // Files are routed by filename; nothing recognised means nothing loaded.
       if (importCount === 0) {
         toaster.create({
           title: "No Files Recognised",
@@ -130,7 +130,7 @@ export function BulkImportModal(): JSX.Element {
     <Dialog.Root
       open={open}
       onOpenChange={(e) => {
-        // A pending auto-close must not fire onto a dialog the user just reopened
+        // A pending auto-close must not fire onto a dialog the user just reopened.
         window.clearTimeout(closeTimer.current);
         setOpen(e.open);
       }}

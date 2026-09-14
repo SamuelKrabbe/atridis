@@ -100,7 +100,7 @@ def test_a_finished_stage_keeps_its_status_and_when_it_ended() -> None:
 
     stage = published(client)["stages"][0]
     assert stage["status"] == "OPTIMAL"
-    # Where this objective's band ends on the bar, so it is never revised
+    # Where this objective's band ends on the bar, so it is never revised.
     assert stage["ended_at"] == 12.35
 
 
@@ -119,7 +119,7 @@ def test_solutions_and_heartbeats_are_published() -> None:
     assert record["solutions"] == 3
     assert record["elapsed"] == 12.5
     # The row keeps its own count once the run moves past it; the top-level one
-    # always belongs to the objective now running, which is what enables Skip
+    # always belongs to the objective now running, which is what enables Skip.
     assert record["stages"][0]["solutions"] == 3
     assert record["stages"][1]["solutions"] == 0
     assert record["stages"][0]["stage_value"] == 410.0
@@ -142,7 +142,7 @@ def test_an_objectives_value_and_gap_reach_its_own_row() -> None:
     assert stages[0]["bound"] == 470.91
     assert stages[0]["abs_gap"] == 31.46
     assert stages[0]["rel_gap"] == 6.68
-    # The objective that has not run yet has nothing to show
+    # The objective that has not run yet has nothing to show.
     assert stages[1]["stage_value"] is None
     assert stages[1]["bound"] is None
 
@@ -208,7 +208,7 @@ def test_a_skip_is_consumed_once_and_an_abort_sticks() -> None:
     assert control.command() is None
 
     # An abort ends the run, so the control keeps answering it even though the
-    # key it came from is gone
+    # key it came from is gone.
     request_command(client, "job-1", "ABORT", ttl_seconds=3600)
     assert control.command() == "ABORT"
     assert control_key("job-1") not in client.store

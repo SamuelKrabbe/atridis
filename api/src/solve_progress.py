@@ -80,15 +80,15 @@ class RedisSolveControl:
             "stage_index": 0, "stage_key": "", "stage_label": "",
             "solutions": 0, "elapsed": 0.0, "total_budget": 0.0, "stages": [],
         }
-        # An abort applies to the run, so it is remembered once seen
+        # An abort applies to the run, so it is remembered once seen.
         self._aborted: bool = False
         # Elapsed at the last published heartbeat. The watchdog beats four
-        # times a second; the bar interpolates, so one write a second is enough
+        # times a second; the bar interpolates, so one write a second is enough.
         self._beat_published: float = -1.0
 
     def run_started(self, total_budget: float, stages: list[StagePlan]) -> None:
         self._record["total_budget"] = total_budget
-        # Value, bound and gaps stay null until the objective's first solution
+        # Value, bound and gaps stay null until the objective's first solution.
         self._record["stages"] = [
             {
                 "key": stage.key, "label": stage.label, "status": "PENDING",
@@ -119,7 +119,7 @@ class RedisSolveControl:
     def solution_found(self, count: int, values: StageValues) -> None:
         key: str = self._record["stage_key"]
         # Twice on purpose: the top-level count is the running objective's and
-        # is what enables Skip; the row keeps its own once the run moves on
+        # is what enables Skip; the row keeps its own once the run moves on.
         self._record["solutions"] = count
         for stage in self._record["stages"]:
             if stage["key"] == key:
@@ -150,10 +150,10 @@ class RedisSolveControl:
     def command(self) -> str | None:
         if self._aborted:
             return "ABORT"
-        # A skip applies to one stage, so it is taken off the key as it is read
+        # A skip applies to one stage, so it is taken off the key as it is read.
         pending: str | None = self._client.getdel(control_key(self._job_id))
         # An unlimited run left by a closed tab would hold its solver slot until
-        # it proved optimality, and two of those take the API's last one
+        # it proved optimality, and two of those take the API's last one.
         if pending is None and not self._client.exists(watch_key(self._job_id)):
             pending = "ABORT"
         if pending == "ABORT":
@@ -164,5 +164,5 @@ class RedisSolveControl:
         self._client.setex(
             progress_key(self._job_id), self._ttl, json.dumps(self._record)
         )
-        # Written once at submit, so a run past the TTL would outlive it
+        # Written once at submit, so a run past the TTL would outlive it.
         self._client.expire(job_key(self._job_id), self._ttl)

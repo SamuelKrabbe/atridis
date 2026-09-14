@@ -97,7 +97,7 @@ class SolveControl(Protocol):
 
 
 class NullControl:
-    """Discards everything and never commands. The default for solve()"""
+    """Discards everything and never commands. The default for solve()."""
 
     def run_started(self, total_budget: float, stages: list[StagePlan]) -> None:
         return None

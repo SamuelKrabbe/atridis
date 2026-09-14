@@ -52,7 +52,7 @@ REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379")
 
 redis_client = redis.from_url(REDIS_URL, decode_responses=True)
 
-# A solve pins a CPU for its whole time budget, so only two run at once
+# A solve pins a CPU for its whole time budget, so only two run at once.
 solver_semaphore = threading.Semaphore(2)
 
 # How long a finished job stays readable in Redis before expiring (1 hour)
@@ -92,7 +92,7 @@ app.add_middleware(
 
 # 422 for input the user must fix, 409 for a solver in a bad state, 408 for a
 # timeout. Anything else is logged and returned as a bare 500, so internals
-# never reach the client
+# never reach the client.
 def problem_payload(problem: Problem) -> dict[str, Any]:
     """Serializes one problem. `message` travels along, pre-assembled."""
     return {
@@ -147,7 +147,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
 
 # Solver entry points, run off the event loop: CP-SAT blocks, so it must not
-# hold it
+# hold it.
 
 def solve_model_thread(
     data: Data,
@@ -213,7 +213,7 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
 
     try:
         # The job reports RUNNING before it holds a slot, so a queued solve can
-        # be aborted without waiting for its turn just to stop
+        # be aborted without waiting for its turn just to stop.
         if control.command() == "ABORT":
             raise ModelStateError("Run aborted before it started.")
 
@@ -239,7 +239,7 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
         log.info(f"Job {job_id} finished successfully.")
 
     # The base class: a job has no status code to map onto, so every domain
-    # failure reports through the record, DataValidationError included
+    # failure reports through the record, DataValidationError included.
     except TCCModelError as exc:
         log.warning(f"Job {job_id} failed with business error: {exc}")
         payload = {
@@ -247,7 +247,7 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
             "data": None,
             "error": str(exc),
             # The infeasibility core names professors, so a failed solve
-            # carries jump targets
+            # carries jump targets.
             "problems": [problem_payload(problem) for problem in exc.problems],
         }
         redis_client.setex(key, JOB_TTL_SECONDS, json.dumps(payload))
@@ -264,7 +264,7 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
 
     finally:
         # However the job ended, the bar is over: leaving the record behind
-        # would have the status endpoint merge a stale one into a finished job
+        # would have the status endpoint merge a stale one into a finished job.
         clear_progress(redis_client, job_id)
         redis_client.delete(control_key(job_id))
         redis_client.delete(watch_key(job_id))
@@ -474,7 +474,7 @@ async def compare(
         )
 
     # Before the files are read, so too many uploads is reported as such rather
-    # than as whatever the sixth file happens to be wrong about
+    # than as whatever the sixth file happens to be wrong about.
     max_solutions: int = SolutionEvaluator.MAX_COMPARED_SOLUTIONS
     if len(solutions) > max_solutions:
         raise HTTPException(

@@ -55,7 +55,7 @@ def test_dataset(test_dir: Path) -> None:
 
     with pytest.raises(TCCModelError):
         model = _load_and_build(test_dir, logger)
-        # "infeasible_*" datasets are only provably wrong once CP-SAT runs
+        # "infeasible_*" datasets are only provably wrong once CP-SAT runs.
         if test_dir.name.startswith("infeasible"):
             model.solve(build_solve_settings(
                 max_time_obj1=6.0,

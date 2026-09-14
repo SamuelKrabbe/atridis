@@ -21,7 +21,7 @@ def report() -> pd.DataFrame:
     profs = [
         professor("A", min_load=(4, 4)),
         professor("B", min_load=(4, 4)),
-        # No minimum load, but a preassignment forces the class W_p averages
+        # No minimum load, but a preassignment forces the class W_p averages.
         professor("PRE", min_load=(0, 0)),
         # No minimum load and no preassignment: W_p would divide by zero
         professor("FREE", min_load=(0, 0)),

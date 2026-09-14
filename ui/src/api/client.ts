@@ -40,7 +40,7 @@ export interface SolverDataset {
 export interface StageParams {
   /** Seconds budgeted for this stage */
   time: number;
-  /** How far later stages may move its result. Ignored on the last stage */
+  /** How far later stages may move its result. Ignored on the last stage. */
   relaxation: number;
 }
 
@@ -99,7 +99,7 @@ function boundsParams(dataset: SolverDataset): URLSearchParams {
     default_max_DELTA: String(dataset.maxImbalance),
     default_max_DR: String(dataset.maxDisciplineRepetition),
     default_max_PDS: String(dataset.maxPdsRepetition),
-    // Comma-separated, so an empty string can say "none"
+    // Comma-separated, so an empty string can say "none".
     excluded_categories: dataset.excludedCategories.join(','),
   });
 }
@@ -120,7 +120,7 @@ export async function submitSolve(
   params.set('no_time_limit', String(noTimeLimit));
   stages.forEach((stage, index) => {
     params.set(`max_time_obj${index + 1}`, String(stage.time));
-    // The last stage has nothing after it to relax against
+    // The last stage has nothing after it to relax against.
     if (index < stages.length - 1) {
       params.set(`relax_obj${index + 1}`, String(stage.relaxation));
     }

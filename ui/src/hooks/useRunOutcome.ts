@@ -12,7 +12,7 @@ function scrollBehavior(): ScrollBehavior {
 export interface RunOutcome<T> {
   result: T | null;
   error: string | null;
-  /** Problems the user can jump to. Null when no sheet is responsible */
+  /** Problems the user can jump to. Null when no sheet is responsible. */
   problems: ApiProblem[] | null;
   /** Goes on the empty div the page scrolls to once a run has something to show. */
   anchor: (node: HTMLDivElement | null) => void;
@@ -46,7 +46,7 @@ export function useRunOutcome<T>(prefix: string): RunOutcome<T> {
   );
 
   // Remounting on every tab switch would otherwise re-scroll on a result the
-  // reader has already been shown
+  // reader has already been shown.
   const [scrolled, setScrolled] = usePersistentState<boolean>(`${prefix}_scrolled_res`, false);
   const [notifiedFail, setNotifiedFail] = usePersistentState<boolean>(
     `${prefix}_notified_fail`,
@@ -66,7 +66,7 @@ export function useRunOutcome<T>(prefix: string): RunOutcome<T> {
     }, delayMs);
   }, []);
 
-  // Scrolling a hidden tab does nothing, so defer it until the reader is back
+  // Scrolling a hidden tab does nothing, so defer it until the reader is back.
   const scrollToAnchor = useCallback((): void => {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
       pendingScrollRef.current = true;

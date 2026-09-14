@@ -3,11 +3,11 @@ import httplib2
 from google.auth.exceptions import RefreshError, TransportError
 from googleapiclient.errors import HttpError
 
-# Throttling and server-side failures: the same request can succeed later
+# Throttling and server-side failures: the same request can succeed later.
 TRANSIENT_STATUSES: frozenset[int] = frozenset({408, 429, 500, 502, 503, 504})
 
 # A dropped, refused or timed-out connection and a failed DNS lookup surface as
-# OSError subclasses, or as httplib2's own ServerNotFoundError
+# OSError subclasses, or as httplib2's own ServerNotFoundError.
 NETWORK_ERRORS: tuple[type[BaseException], ...] = (
     OSError,
     TransportError,
@@ -30,7 +30,7 @@ def short_reason(exc: BaseException) -> str:
 
 
 def _api_disabled(exc: HttpError) -> bool:
-    # Google words this as a 403 too, but sharing the file would not help
+    # Google words this as a 403 too, but sharing the file would not help.
     text: str = f"{exc.reason} {exc.error_details}".lower()
     return any(
         marker in text

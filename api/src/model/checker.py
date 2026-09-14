@@ -11,7 +11,7 @@ def parse_solution_row(data: Data, row: pd.Series) -> tuple[int, int]:
 
     Columns are taken by position (Constants.SOLUTION_*_IDX), never by header
     text. Shared by SolutionChecker and SolutionEvaluator so both reject the
-    same rows
+    same rows.
 
     Args:
         data: The instance the aliases are resolved against
@@ -28,7 +28,7 @@ def parse_solution_row(data: Data, row: pd.Series) -> tuple[int, int]:
     prof_id: int = data.prof_to_id[str(row.iloc[Constants.SOLUTION_PROF_ASSIGNED_IDX]).strip()]
     disc_id: int = data.disc_to_id[str(row.iloc[Constants.SOLUTION_DISC_IDX]).strip()]
     # via float(): pandas turns an int column with blanks into floats, so the
-    # same class number arrives as "1" or "1.0"
+    # same class number arrives as "1" or "1.0".
     class_num: int = int(float(str(row.iloc[Constants.SOLUTION_CLASS_NUM_IDX]).strip()))
     semester: int = int(float(str(row.iloc[Constants.SOLUTION_SEM_IDX]).strip()))
     class_id: int = data.class_to_id[(class_num, disc_id, semester)]
@@ -84,7 +84,7 @@ class SolutionChecker:
 
             assignment[class_id] = prof_id
 
-        # (R1) every class assigned exactly once; duplicates were caught above
+        # (R1) every class assigned exactly once; duplicates were caught above.
         for class_id in data.classes.index:
             if class_id not in assignment:
                 class_num, disc_id, semester = data.id_to_class[class_id]
@@ -95,7 +95,7 @@ class SolutionChecker:
                     targets=(data.class_target(class_id),),
                 ))
 
-        # (R2) the pair must carry a positive weight
+        # (R2) the pair must carry a positive weight.
         for class_id, prof_id in assignment.items():
             if data.W_cp.get((class_id, prof_id), 0) <= Constants.WEIGHT_ZERO:
                 class_num, disc_id, semester = data.id_to_class[class_id]
@@ -114,7 +114,7 @@ class SolutionChecker:
                 ))
 
         # Preassignments reach the model only through W_cp, so an outside
-        # solution has to be checked against the Classes sheet directly
+        # solution has to be checked against the Classes sheet directly.
         for class_id in data.classes.index:
             preassigned = data.classes.loc[class_id, Constants.CLASS_PREASSIGNED]
             if pd.isna(preassigned) or str(preassigned).strip() in ("0", "0.0", ""):

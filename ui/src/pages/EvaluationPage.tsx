@@ -17,7 +17,7 @@ import type { ErrorLocation } from '@/utils/errorLocation';
 import type { EvaluationResponse } from '@/types/solver';
 import { EvaluationResultPanel } from '@/components/results/EvaluationResultPanel';
 
-// The uploaded File does not survive a reload, so its results must not either
+// The uploaded File does not survive a reload, so its results must not either.
 if (typeof window !== 'undefined') {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
   if (nav?.type === 'reload') {
@@ -27,7 +27,7 @@ if (typeof window !== 'undefined') {
   }
 }
 
-// The picker re-delivers a file from an earlier pick, so identity cannot be by object
+// The picker re-delivers a file from an earlier pick, so identity cannot be by object.
 function fileIdentity(file: File): string {
   return `${file.name}:${file.size}:${file.lastModified}`;
 }
@@ -58,7 +58,7 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
   const readiness = useDatasetReadiness('eval_run_attempted');
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  // Identity of the file already sent, so the auto-run fires once per pick
+  // Identity of the file already sent, so the auto-run fires once per pick.
   const evaluatedKeyRef = useRef<string | null>(null);
   const runRef = useRef<(file: File) => void>(() => {});
 
@@ -70,7 +70,7 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
       reset();
 
       // Not from an effect: a toast raised during the commit phase makes React
-      // flush mid-render
+      // flush mid-render.
       if (readiness.incomplete) {
         toaster.create({
           title: "Input data missing",
@@ -113,7 +113,7 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
 
   // Picking the file is the whole gesture; there is no Evaluate button. One
   // picked before the data waits for it, but only while this page stays
-  // mounted — App.tsx unmounts it on a tab switch and the pick is lost
+  // mounted — App.tsx unmounts it on a tab switch and the pick is lost.
   useEffect(() => {
     if (!solutionFile || readiness.incomplete) return;
     const key = fileIdentity(solutionFile);

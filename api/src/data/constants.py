@@ -40,7 +40,7 @@ class Constants:
     PREF_VALUE: str = "Preferência"
 
     # Output header text only (SolutionReporter). Reading an externally
-    # supplied solution goes by the SOLUTION_*_IDX positions below
+    # supplied solution goes by the SOLUTION_*_IDX positions below.
     SOLUTION_SEM: str = "Semestre"
     SOLUTION_DISC: str = "Disciplina"
     SOLUTION_CLASS_NUM: str = "Turma"
@@ -52,7 +52,7 @@ class Constants:
     WEIGHT_ZERO: int = 0
 
     # Disciplines that are one course split across the two semesters: R6 caps
-    # them per semester, R7 skips them, and N_p counts them as one discipline
+    # them per semester, R7 skips them, and N_p counts them as one discipline.
     PDS_DISC_ALIASES: tuple[str, ...] = ("PDS1", "PDS2")
 
     # --- Raw input column layout (0-indexed position in the source CSV) ---
@@ -64,7 +64,7 @@ class Constants:
     DISC_COLUMN_LABELS: tuple[str, ...] = (DISC_NAME, DISC_ALIAS, DISC_H)
 
     # Unused by the solver, but they hold their slots so CLASS_PREASSIGNED
-    # stays at 5
+    # stays at 5.
     CLASS_DESCRIPTIVE_LABELS: tuple[str, ...] = ("Turno", "Cursos")
     CLASS_COLUMN_LABELS: tuple[str, ...] = (
         CLASS_SEM, CLASS_DISC, CLASS_NUM, *CLASS_DESCRIPTIVE_LABELS, CLASS_PREASSIGNED
@@ -76,7 +76,7 @@ class Constants:
     )
 
     # The active/min-load pair repeats per semester, so this layout is not a
-    # fixed tuple
+    # fixed tuple.
     @staticmethod
     def prof_column_labels(semesters: Sequence[int]) -> list[str]:
         """Expected Professors layout, in CSV order, for the given semesters"""
@@ -92,7 +92,7 @@ class Constants:
         ]
 
     # An uploaded solution is read by position (parse_solution_row), never by
-    # header
+    # header.
     SOLUTION_SEM_IDX: int = 0
     SOLUTION_DISC_IDX: int = 1
     SOLUTION_CLASS_NUM_IDX: int = 2

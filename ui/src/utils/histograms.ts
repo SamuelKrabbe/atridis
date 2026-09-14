@@ -19,7 +19,7 @@ export interface MetricSpec {
   axisLabel: string;
   /**
    * The metric's maximum. It is a value in its own right, not the start of a
-   * range, so it gets a bin of its own. Null to follow the data
+   * range, so it gets a bin of its own. Null to follow the data.
    */
   cap: number | null;
   /**
@@ -32,7 +32,7 @@ export interface MetricSpec {
 }
 
 // Weight stops at 10 because W_cp does (Constants.WEIGHT_MAX). The rest follow
-// the data: a fixed cap would clip a real professor off the chart
+// the data: a fixed cap would clip a real professor off the chart.
 export const METRICS: MetricSpec[] = [
   {
     id: 'weight',
@@ -69,7 +69,7 @@ export const METRICS: MetricSpec[] = [
 ];
 
 // `single` is the professors_results column; `compared` is what /compare puts
-// before "[solution name]" (evaluator.py)
+// before "[solution name]" (evaluator.py).
 export const METRIC_COLUMNS: Record<string, { single: string; compared: string }> = {
   weight: { single: 'Weight (W_p)', compared: 'Weight' },
   disciplines: { single: 'Different disciplines (N_p)', compared: 'Disciplines' },
@@ -143,7 +143,7 @@ export function collectValues(
 }
 
 // Positional, not the solution's name: Recharts reads a dotted dataKey as a
-// nested path, and "run 1.2 final.csv" keeps its dots. It would chart as empty
+// nested path, and "run 1.2 final.csv" keeps its dots. It would chart as empty.
 export function seriesKey(index: number): string {
   return `s${index}`;
 }

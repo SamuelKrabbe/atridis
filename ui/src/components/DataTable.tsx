@@ -28,7 +28,7 @@ export interface Column<T> {
   align?: 'left' | 'right';
 }
 
-/** One icon button in a row's action cell. Hidden until the row is hovered or focused */
+/** One icon button in a row's action cell. Hidden until the row is hovered or focused. */
 function RowActionButton({
   label,
   icon,
@@ -49,7 +49,7 @@ function RowActionButton({
       className={alwaysVisible ? undefined : 'row-actions'}
       size="xs"
       variant="ghost"
-      // The button's own min height, not the cell padding, sets the row height
+      // The button's own min height, not the cell padding, sets the row height.
       boxSize="22px"
       minW="22px"
       aria-label={label}
@@ -149,7 +149,7 @@ function FieldInput({
     const current: string = String(value ?? '');
     const options: string[] = (field.options ?? []).map(String);
     // Options come from another table, so a row can hold a value none of them cover — the
-    // dangling reference the validator flags. Without this the select renders blank
+    // dangling reference the validator flags. Without this the select renders blank.
     const isOrphan: boolean = current !== '' && !options.includes(current);
 
     return (
@@ -199,7 +199,7 @@ interface DataTableProps<T extends Record<string, unknown>> {
   data: T[];
   onDelete: (index: number) => void;
   onAdd?: (row: T) => void;
-  /** Replaces the row at `index`. Needs `formFields` too, which supply the inputs */
+  /** Replaces the row at `index`. Needs `formFields` too, which supply the inputs. */
   onEdit?: (index: number, row: T) => void;
   columns: Column<T>[];
   renderCell?: (key: string, value: unknown, row: T) => ReactNode;
@@ -272,7 +272,7 @@ export function DataTable<T extends Record<string, unknown>>({
   };
 
   // Deleting takes two clicks: rows are 22px tall, the buttons only appear on hover, and
-  // there is no undo
+  // there is no undo.
   const armDelete = (index: number): void => {
     setConfirmingDelete(index);
     window.clearTimeout(confirmTimer.current);
@@ -284,7 +284,7 @@ export function DataTable<T extends Record<string, unknown>>({
     setConfirmingDelete(null);
   };
 
-  // A delete shifts every later index, which would point an open edit at the wrong row
+  // A delete shifts every later index, which would point an open edit at the wrong row.
   const handleDelete = (index: number): void => {
     disarmDelete();
     cancelEdit();
@@ -293,7 +293,7 @@ export function DataTable<T extends Record<string, unknown>>({
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const highlightTimer = useRef<number | undefined>(undefined);
-  // A jump while a search is active has to wait for the cleared filter to render the row
+  // A jump while a search is active has to wait for the cleared filter to render the row.
   const pendingLine = useRef<number | null>(null);
 
   useEffect(() => () => {
@@ -302,7 +302,7 @@ export function DataTable<T extends Record<string, unknown>>({
   }, []);
 
   // Each match carries its index in `data`; looking it up per rendered row instead would be
-  // quadratic on the larger tables
+  // quadratic on the larger tables.
   const filtered: FilteredRow<T>[] = useMemo(() => {
     const needle: string = search.toLowerCase();
     const matches: FilteredRow<T>[] = [];
@@ -330,14 +330,14 @@ export function DataTable<T extends Record<string, unknown>>({
   // Chakra cell per column, which is what made a tab switch stall.
   //
   // The getters read live measurements, so React Compiler opts this component out of
-  // compilation. Nothing it returns reaches a memoized child, so that is the only effect
+  // compilation. Nothing it returns reaches a memoized child, so that is the only effect.
   // eslint-disable-next-line react-hooks/incompatible-library -- see above
   const virtualizer = useVirtualizer({
     count: filtered.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
     // Measured: even 4 leaves no blank gap under a hard wheel flick, so 12 is buffer to
-    // spare, and a larger window costs cold-mount time on the big tables
+    // spare, and a larger window costs cold-mount time on the big tables.
     overscan: 12,
   });
   const virtualRows = virtualizer.getVirtualItems();
@@ -346,7 +346,7 @@ export function DataTable<T extends Record<string, unknown>>({
     const target: number = filtered.findIndex(
       (f: FilteredRow<T>) => f.index === line - CSV_LINE_OFFSET
     );
-    // Instant, not smooth: a smooth scroll cannot land while rows are still measuring
+    // Instant, not smooth: a smooth scroll cannot land while rows are still measuring.
     if (target !== -1) virtualizer.scrollToIndex(target, { align: 'center' });
 
     setHighlighted(line);
@@ -374,7 +374,7 @@ export function DataTable<T extends Record<string, unknown>>({
     }
 
     setLineError('');
-    // Clearing the search first guarantees the target row exists in the rendered body
+    // Clearing the search first guarantees the target row exists in the rendered body.
     if (search) {
       setSearch('');
       pendingLine.current = line;
@@ -387,10 +387,10 @@ export function DataTable<T extends Record<string, unknown>>({
 
   useEffect(() => {
     if (!goto) return;
-    // The tab switch that mounted this table has just run; wait for the rows to lay out
+    // The tab switch that mounted this table has just run; wait for the rows to lay out.
     const frame: number = window.requestAnimationFrame(() => goToLine(goto.line));
     return () => window.cancelAnimationFrame(frame);
-    // A new request object, not a new line value, is what asks for a jump
+    // A new request object, not a new line value, is what asks for a jump.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goto]);
 
@@ -544,7 +544,7 @@ export function DataTable<T extends Record<string, unknown>>({
         </Box>
       )}
 
-      {/* Explicitly the scroll container on both axes: the virtualizer measures against it */}
+      {/* Explicitly the scroll container on both axes: the virtualizer measures against it. */}
       <Box overflow="auto" maxH={maxHeight} ref={scrollRef}>
         {/* No zebra striping: the stripe tone sits too close to the badge fills in the cells
             and costs them their contrast. Dividers and a hover tint separate rows instead. */}
@@ -673,7 +673,7 @@ export function DataTable<T extends Record<string, unknown>>({
             ) : (
               <>
               {/* Spacers stand in for the rows outside the window, so the scrollbar reflects
-                  the whole table and not just what is mounted */}
+                  the whole table and not just what is mounted. */}
               {padTop > 0 && <tr aria-hidden="true" style={{ height: padTop }} />}
               {virtualRows.map((virtualRow) => {
                 const { row, index } = filtered[virtualRow.index];
@@ -682,11 +682,11 @@ export function DataTable<T extends Record<string, unknown>>({
                 const isEditing = editingIndex === index;
                 return (
                 // Keyed by CSV line, not filtered position, so a search or delete does not
-                // hand one row's DOM to another
+                // hand one row's DOM to another.
                 <Table.Row
                   key={csvLine}
                   // Rows are not uniform — a long professor name wraps — so each reports its
-                  // real height. Without this a jump lands hundreds of pixels off
+                  // real height. Without this a jump lands hundreds of pixels off.
                   ref={virtualizer.measureElement}
                   data-index={virtualRow.index}
                   data-csv-line={csvLine}

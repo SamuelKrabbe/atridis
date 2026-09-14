@@ -37,7 +37,7 @@ class DataValidator:
 
         Raises:
             DataValidationError: A sheet has the wrong number of columns.
-                Raised immediately, since every later check reads by position
+                Raised immediately, since every later check reads by position.
         """
         expected: list[tuple[Sheet, pd.DataFrame, list[str]]] = [
             (Sheet.DISCIPLINES, self.loader.discs, list(Constants.DISC_COLUMN_LABELS)),
@@ -82,13 +82,13 @@ class DataValidator:
 
         # A duplicate eligibility column comes from a duplicate alias in
         # Disciplines, the row the user can actually fix, so that runs first
-        # and is reported alongside
+        # and is reported alongside.
         self._validate_alias_uniqueness()
         problems_before_headers: int = len(self.problems)
         self._validate_unique_headers(self.loader.eligibility)
 
         # Duplicate columns make the later matrix checks ambiguous, so this one
-        # stops the run
+        # stops the run.
         if len(self.problems) > problems_before_headers:
             raise DataValidationError(self.problems)
 
@@ -108,7 +108,7 @@ class DataValidator:
             return
 
         dup_cols: dict[str, list[int]] = defaultdict(list)
-        # +2: the alias column is the frame's index, so it holds CSV column 1
+        # +2: the alias column is the frame's index, so it holds CSV column 1.
         for idx, (clean_name, is_dup) in enumerate(zip(cleaned_headers, dup_mask)):
             if is_dup:
                 dup_cols[str(clean_name)].append(idx + 2)
@@ -121,7 +121,7 @@ class DataValidator:
                 problem=f"Discipline '{col_name}' has more than one column.",
                 fix="Remove the duplicate columns, keeping one per discipline.",
                 targets=tuple(
-                    # Headers live on CSV line 1
+                    # Headers live on CSV line 1.
                     ErrorTarget(sheet=Sheet.ELIGIBILITY, line=1, column=pos, col_key=col_name)
                     for pos in positions
                 ),
@@ -262,7 +262,7 @@ class DataValidator:
             entity_name: Word for a row in the message, e.g. "professor"
             sheet: Sheet the error targets point at
             row_key_column: Column holding the alias the UI addresses the row
-                by. None where a line number is enough
+                by. None where a line number is enough.
         """
         dup_mask: pd.Series = df.duplicated(subset=subset, keep=False)
         if not dup_mask.any():
@@ -282,7 +282,7 @@ class DataValidator:
                 ErrorTarget(
                     sheet=sheet,
                     line=int(idx) + 2,
-                    # Eligibility rows are addressed by alias, not by position
+                    # Eligibility rows are addressed by alias, not by position.
                     row_key=str(row[row_key_column]) if row_key_column else None,
                 )
                 for idx, row in group.iterrows()
@@ -364,7 +364,7 @@ class DataValidator:
         line_num: int
         row: pd.Series
 
-        # Classes point at a discipline and maybe a preassigned professor
+        # Classes point at a discipline and maybe a preassigned professor.
         for line_num, (_, row) in enumerate(self.loader.classes.iterrows(), start=2):
             class_target: ErrorTarget = ErrorTarget(sheet=Sheet.CLASSES, line=line_num)
             disc_val: Any = row[Constants.CLASS_DISC]
@@ -397,7 +397,7 @@ class DataValidator:
                         targets=(class_target,),
                     ))
 
-        # Preferences point at a professor and a discipline
+        # Preferences point at a professor and a discipline.
         for line_num, (_, row) in enumerate(self.loader.prefs.iterrows(), start=2):
             pref_target: ErrorTarget = ErrorTarget(sheet=Sheet.PREFERENCES, line=line_num)
             prof_val: Any = row[Constants.PREF_PROF]
@@ -430,7 +430,7 @@ class DataValidator:
                 continue
 
             # Unmatched here means no class id in Data, which would drop the
-            # row unreported
+            # row unreported.
             pref_semester: int | None = self._as_int(row[Constants.PREF_SEM])
             pref_class_num: int | None = self._as_int(row[Constants.PREF_CLASS_NUM])
             if (
@@ -459,7 +459,7 @@ class DataValidator:
         df: pd.DataFrame = self.loader.eligibility
 
         # The index is usually unnamed, and duplicates would be reported under
-        # 'index'
+        # 'index'.
         df_reset: pd.DataFrame = df.rename_axis(Constants.PROF_ALIAS).reset_index()
         index_col: str = str(df_reset.columns[0])
         self._validate_unique_rows(
@@ -474,7 +474,7 @@ class DataValidator:
         valid_discs: set[str] = set(self.loader.discs[Constants.DISC_ALIAS].dropna().astype(str))
 
         # The alias column occupies CSV column 1, so the first discipline
-        # column is column 2
+        # column is column 2.
         column_positions: dict[str, int] = {}
         pos: int
         raw_col: Any
@@ -487,7 +487,7 @@ class DataValidator:
             row_lines.setdefault(str(prof_row), pos)
 
         # A duplicated axis is already reported above; the set difference would
-        # pile on
+        # pile on.
         if df.index.is_unique:
             invalid_profs: set[str] = set(df.index.astype(str)) - valid_profs
             if invalid_profs:
@@ -534,7 +534,7 @@ class DataValidator:
                 ))
 
         # E_pd is used directly as the fallback W_cp weight, so an unnoticed 5
-        # here would quietly outrank a stated preference
+        # here would quietly outrank a stated preference.
         valid_values: set[Any] = {0, 1, 0.0, 1.0, '0', '1'}
 
         col: Any
@@ -561,7 +561,7 @@ class DataValidator:
                         ),
                         fix="Use 1, 0 or an empty cell.",
                         # A position is missing only when an axis is
-                        # already reported broken
+                        # already reported broken.
                         targets=(
                             (ErrorTarget(
                                 sheet=Sheet.ELIGIBILITY,

@@ -15,7 +15,7 @@ class TCCModelError(Exception):
         self.tag: str = self.TAG
         self.message: str = message
         # Empty when no sheet is responsible; app.py then falls back to the
-        # message
+        # message.
         self.problems: tuple[Problem, ...] = tuple(problems)
         super().__init__(f"{self.tag} {message}")
 
@@ -32,7 +32,7 @@ class DataValidationError(TCCModelError):
     TAG: str = "[DATA ERROR]"
 
     def __init__(self, items: Sequence[Problem | str]) -> None:
-        # A bare string is prose a caller built itself, with no rule behind it
+        # A bare string is prose a caller built itself, with no rule behind it.
         problems: list[Problem] = [
             item if isinstance(item, Problem) else Problem(code=Code.GEN, problem=item)
             for item in items
