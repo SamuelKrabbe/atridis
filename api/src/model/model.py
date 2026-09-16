@@ -169,8 +169,7 @@ class TCCModel:
         metrics: Times, statuses and objective values, keyed for the reporter
         x_cp, y_pd, STL_ps, ATL_p, TO_p, DELTA_p, N_p, y_p_PDS, W_p: Decision
             variables, keyed by id. Empty until build().
-        P_sat: Professors the satisfaction objectives range over
-        P_frag: Professors the fragmentation objectives range over
+        P_otm: Professors the four objectives range over
     """
 
     # CP-SAT is integer-only; W_p is a ratio, scaled to keep 2 decimals.
@@ -208,8 +207,7 @@ class TCCModel:
         self.N_p: dict[Any, IntVar] = {}
         self.y_p_PDS: dict[Any, IntVar] = {}
         self.W_p: dict[Any, IntVar] = {}
-        self.P_sat: list[Any] = []
-        self.P_frag: list[Any] = []
+        self.P_otm: list[Any] = []
         self.W_min: IntVar = cast(IntVar, None)
         self.N_max: IntVar = cast(IntVar, None)
 
@@ -299,7 +297,7 @@ class TCCModel:
                 key="1", label="Global satisfaction", sense="max", scale=self.SCALE,
                 budget=settings.stages[0].budget,
                 expr=lambda: LinearExpr.sum(
-                    [self.W_p[prof_id] for prof_id in self.P_sat]
+                    [self.W_p[prof_id] for prof_id in self.P_otm]
                 ),
                 bound=lambda expr, val: model.add(expr >= int(val * relax_obj1)),
             ),
@@ -313,7 +311,7 @@ class TCCModel:
                 key="3", label="Global fragmentation", sense="min", scale=1,
                 budget=settings.stages[2].budget,
                 expr=lambda: LinearExpr.sum(
-                    [self.N_p[prof_id] for prof_id in self.P_frag]
+                    [self.N_p[prof_id] for prof_id in self.P_otm]
                 ),
                 bound=lambda expr, val: model.add(expr <= val + relax_obj3),
             ),
@@ -777,7 +775,7 @@ class TCCModel:
 
         Raises:
             DataValidationError: No professor takes part in the objectives, so
-                stages 1 and 2 would optimize nothing.
+                no stage would optimize anything.
         """
         data: Data = self.data
         model: CpModel = self.model
@@ -789,17 +787,17 @@ class TCCModel:
 
         # W_p divides by the class count, so it needs a professor sure to take
         # a class: a minimum load forces one by R3, a preassignment by R1.
-        P_car: frozenset[int] = frozenset(
+        P_atrib: frozenset[int] = frozenset(
             prof_id for prof_id in data.profs.index if data.ATL_min_p[prof_id] > 0
         ) | frozenset(data.preassigned.values())
 
-        self.P_sat = [
+        self.P_otm = [
             prof_id for prof_id in data.profs.index
-            if prof_id in P_car and prof_id not in data.P_exc
+            if prof_id in P_atrib and prof_id not in data.P_exc
         ]
-        # Objectives 1 and 2 range over this list, so an empty one optimizes
-        # nothing.
-        if not self.P_sat:
+        # Every objective ranges over this list, and CP-SAT reads W_min or N_max
+        # over an empty one as infeasible.
+        if not self.P_otm:
             excluded: str = ", ".join(sorted(data.excluded_categories)) or "none"
             raise DataValidationError([Problem(
                 code=Code.S9,
@@ -908,8 +906,8 @@ class TCCModel:
                 )
 
             # W_p = sum(W_cp * x_cp) / sum(x_cp), scaled to survive integer
-            # division. Outside P_car the denominator can be 0.
-            if prof_id in P_car:
+            # division. Outside P_atrib the denominator can be 0.
+            if prof_id in P_atrib:
                 # R3/R4 cap p's load at ATL_min + TO_max, and the shortest class
                 # they may teach fills the least of it, so nothing fits more.
                 eligible_classes: list[int] = [
@@ -919,7 +917,7 @@ class TCCModel:
                 eligible_H: list[int] = [
                     data.H_d[data.d_c[class_id]] for class_id in eligible_classes
                 ]
-                # P_car always has an eligible class: V4 where ATL_min_p > 0,
+                # P_atrib always has an eligible class: V4 where ATL_min_p > 0,
                 # V3 for a preassignment. The floor hits 0 only where R3 and R4
                 # conflict, and an empty domain would hide that.
                 max_classes: int = max(1, min(
@@ -931,7 +929,7 @@ class TCCModel:
                     0, Constants.WEIGHT_MAX * max_classes * self.SCALE, f"W_p_num[{prof_id}]"
                 )
                 # add_division_equality rejects a domain containing 0, hence
-                # the lower bound of 1. Safe: P_car already has a class forced.
+                # the lower bound of 1. Safe: P_atrib has a class forced.
                 denominator: IntVar = model.new_int_var(
                     1, max_classes, f"W_p_den[{prof_id}]"
                 )
@@ -953,38 +951,14 @@ class TCCModel:
                     self.W_p[prof_id], numerator_scaled, denominator
                 )
 
-        # A non-default DR_max_p widened the cap on purpose, so that professor
-        # is an intended outlier: out of objectives 3 and 4, still in 1 and 2.
-        self.P_frag = [
-            prof_id for prof_id in self.P_sat
-            if data.DR_max_p[prof_id] == data.DR_max_def
-        ]
-        # N_max is the maximum of this list, and CP-SAT reads a maximum over an
-        # empty one as infeasible, failing objective 1 for a reason lying in 3.
-        if not self.P_frag:
-            raise DataValidationError([Problem(
-                code=Code.S9,
-                problem=(
-                    "No professor takes part in the fragmentation objectives: every professor "
-                    "the satisfaction objectives cover was granted a maximum annual discipline "
-                    f"repetition of their own, different from the default of "
-                    f"{data.DR_max_def}, which leaves them out as intended outliers."
-                ),
-                fix=(
-                    "Clear the annual repetition cell of at least one ordinary professor, so "
-                    f"they take the default of {data.DR_max_def}."
-                ),
-                targets=(ErrorTarget(sheet=Sheet.PROFESSORS),),
-            )])
-
         # The extremes objectives 2 and 4 act on. Equalities, not one-sided
         # bounds: a bound leaves the variable slack in the three stages that do
         # not optimize it, and the reports read it directly.
         self.W_min = model.new_int_var(0, W_p_upper_bound_scaled, "W_min")
-        model.add_min_equality(self.W_min, [self.W_p[prof_id] for prof_id in self.P_sat])
+        model.add_min_equality(self.W_min, [self.W_p[prof_id] for prof_id in self.P_otm])
 
         self.N_max = model.new_int_var(0, N_p_upper_bound, "N_max")
-        model.add_max_equality(self.N_max, [self.N_p[prof_id] for prof_id in self.P_frag])
+        model.add_max_equality(self.N_max, [self.N_p[prof_id] for prof_id in self.P_otm])
 
     def _build_constraints(self) -> None:
         """Posts hard rules R1-R7 on the variables from _build_variables().

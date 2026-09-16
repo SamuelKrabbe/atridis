@@ -1,9 +1,8 @@
 """Tests for the guards on the professors the objectives range over
 
-Objectives 1 and 2 act on `P_sat`, objectives 3 and 4 on `P_frag`. If either
-list comes out empty the model asks CP-SAT for the extreme of an empty set, so
-the build has to stop first, with a message rather than an unexplained
-INFEASIBLE at objective 1.
+All four objectives act on `P_otm`. If it comes out empty the model asks
+CP-SAT for the extreme of an empty set, so the build has to stop first, with a
+message rather than an unexplained INFEASIBLE at objective 1.
 """
 import pytest
 
@@ -47,23 +46,14 @@ def test_one_ordinary_professor_is_enough() -> None:
     build_model([professor("A", min_load=(4, 0))])
 
 
-def test_no_professor_left_for_the_fragmentation_objectives_is_reported() -> None:
-    """A repetition cap of their own takes a professor out of objectives 3 and
-    4. With every professor out, N_max is a maximum over nothing.
-    """
-    with pytest.raises(DataValidationError) as excinfo:
-        build_model([professor("A", min_load=(4, 0), max_DR=5)])
-
-    problem: Problem = excinfo.value.problems[0]
-    assert problem.code is Code.S9
-    assert problem.targets[0].sheet is Sheet.PROFESSORS
-
-
-def test_one_professor_at_the_default_repetition_cap_is_enough() -> None:
+def test_a_repetition_cap_of_their_own_keeps_a_professor_in_every_objective() -> None:
     data = make_data(
-        profs=[professor("A", min_load=(4, 0), max_DR=5), professor("B", min_load=(4, 0))],
+        profs=[professor("A", min_load=(4, 0), max_DR=5)],
         discs=[discipline("DA", hours=4)],
-        classes=[klass("DA", semester=1, number=1), klass("DA", semester=1, number=2)],
-        eligibility={"A": ["DA"], "B": ["DA"]},
+        classes=[klass("DA", semester=1, number=1)],
+        eligibility={"A": ["DA"]},
     )
-    TCCModel(data, ExecutionLogger()).build()
+    model = TCCModel(data, ExecutionLogger())
+    model.build()
+
+    assert model.P_otm == [data.prof_to_id["A"]]

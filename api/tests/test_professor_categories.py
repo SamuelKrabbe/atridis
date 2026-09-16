@@ -1,7 +1,7 @@
 """Tests for the professor categories a run leaves out of the objectives
 
 The category is a column of the Professors sheet, but which categories are
-left out is a setting of the run, so the same professor can be in `P_sat` on
+left out is a setting of the run, so the same professor can be in `P_otm` on
 one run and out of it on the next.
 """
 from collections.abc import Iterable, Sequence
@@ -20,11 +20,11 @@ from src.utils.problems import Code, ErrorTarget, Problem, Sheet
 from tests.builders import discipline, klass, make_data, professor
 
 
-def satisfaction_aliases(
+def objective_aliases(
     profs: Sequence[Sequence[Any]],
     excluded_categories: Iterable[str] = DEFAULTS.excluded_categories,
 ) -> set[str]:
-    """Aliases of the professors the satisfaction objectives range over
+    """Aliases of the professors the objectives range over
 
     Every professor carries a minimum load and has a class of their own to
     meet it with, so the category is the only thing that can leave one out.
@@ -38,11 +38,11 @@ def satisfaction_aliases(
     )
     model = TCCModel(data, ExecutionLogger())
     model.build()
-    return {data.id_to_prof[prof_id] for prof_id in model.P_sat}
+    return {data.id_to_prof[prof_id] for prof_id in model.P_otm}
 
 
 def test_the_default_leaves_out_substitutes_volunteers_and_externals() -> None:
-    assert satisfaction_aliases([
+    assert objective_aliases([
         professor("A", category="Q", min_load=(4, 0)),
         professor("B", category="S", min_load=(4, 0)),
         professor("C", category="V", min_load=(4, 0)),
@@ -52,13 +52,13 @@ def test_the_default_leaves_out_substitutes_volunteers_and_externals() -> None:
 
 def test_the_alias_plays_no_part() -> None:
     """An alias holding "SUBST" names no substitute unless the category does."""
-    assert satisfaction_aliases([professor("SUBST1", category="Q", min_load=(4, 0))]) == {
+    assert objective_aliases([professor("SUBST1", category="Q", min_load=(4, 0))]) == {
         "SUBST1"
     }
 
 
 def test_a_given_set_replaces_the_default() -> None:
-    assert satisfaction_aliases(
+    assert objective_aliases(
         [
             professor("A", category="Q", min_load=(4, 0)),
             professor("B", category="S", min_load=(4, 0)),
@@ -68,7 +68,7 @@ def test_a_given_set_replaces_the_default() -> None:
 
 
 def test_an_empty_set_leaves_every_professor_in() -> None:
-    assert satisfaction_aliases(
+    assert objective_aliases(
         [
             professor("A", category="Q", min_load=(4, 0)),
             professor("B", category="E", min_load=(4, 0)),
@@ -78,7 +78,7 @@ def test_an_empty_set_leaves_every_professor_in() -> None:
 
 
 def test_categories_match_regardless_of_case_and_padding() -> None:
-    assert satisfaction_aliases(
+    assert objective_aliases(
         [
             professor("A", category="Q", min_load=(4, 0)),
             professor("B", category=" s ", min_load=(4, 0)),
@@ -88,7 +88,7 @@ def test_categories_match_regardless_of_case_and_padding() -> None:
 
 
 def test_a_category_no_one_knows_yet_is_left_in_by_default() -> None:
-    assert satisfaction_aliases([
+    assert objective_aliases([
         professor("A", category="Q", min_load=(4, 0)),
         professor("B", category="X", min_load=(4, 0)),
     ]) == {"A", "B"}

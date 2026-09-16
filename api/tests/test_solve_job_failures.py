@@ -46,9 +46,9 @@ def run(client: StubRedis, job_id: str, data: Data) -> dict[str, Any]:
 
 
 def unbuildable() -> Data:
-    """Every professor out of the fragmentation objectives, which fails S9"""
+    """Every professor in an excluded category, which fails S9"""
     return make_data(
-        profs=[professor("A", min_load=(4, 0), max_DR=5)],
+        profs=[professor("A", category="S", min_load=(4, 0))],
         discs=[discipline("DA", hours=4)],
         classes=[klass("DA", semester=1, number=1)],
         eligibility={"A": ["DA"]},
