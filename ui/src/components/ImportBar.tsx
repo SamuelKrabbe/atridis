@@ -13,6 +13,7 @@ interface ImportBarProps<T> {
   activeCount?: number;
 }
 
+/** Imports one sheet's CSV by position into `columns`, refusing one whose column count differs */
 export function ImportBar<T>({
   onImport,
   columns,

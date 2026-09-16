@@ -283,6 +283,7 @@ def find_folders(drive: GoogleDriveClient, report: SyncReport) -> list[GoogleFol
 
 
 def print_header(title: str) -> None:
+    """Prints a title between two rules, marking a new section of the log."""
     print("\n" + "=" * 60)
     print(f" {title}")
     print("=" * 60)

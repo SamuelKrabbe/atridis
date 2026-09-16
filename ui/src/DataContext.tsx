@@ -75,7 +75,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     'data_eligibility', defaultEligibility, warnStorageFull
   );
 
-  // Not `solver_`-prefixed: SolverSetupPage wipes that prefix on reload, and used to take
+  // Not `solver_`-prefixed: SolverSetupPage wipes that prefix on reload, and would take
   // these bounds with it.
   const [maxTeachingOverload, setMaxTeachingOverload] = usePersistentState<number>(
     'data_max_to',

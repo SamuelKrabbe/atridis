@@ -2,9 +2,8 @@
 
 A job answers through its Redis record, not through an HTTP status code, so
 every domain failure has to arrive as FAILED carrying its problems. A
-DataValidationError raised while building is the one that used to fall through
-to the catch-all and reach the client as an internal error with nothing to act
-on.
+DataValidationError raised while building is the easy one to miss: left to the
+catch-all, it reaches the client as an internal error with nothing to act on.
 """
 import json
 from typing import Any

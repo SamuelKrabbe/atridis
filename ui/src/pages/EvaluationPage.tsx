@@ -45,6 +45,7 @@ interface EvaluationPageProps {
   pendingJump: PendingJump;
 }
 
+/** Scores one uploaded solution. Picking the file starts the evaluation; there is no button. */
 export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
   const dataset = useData();
 

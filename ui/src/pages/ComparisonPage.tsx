@@ -102,6 +102,7 @@ interface ComparisonPageProps {
   pendingJump: PendingJump;
 }
 
+/** Benchmarks two to four uploaded solutions side by side */
 export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JSX.Element {
   const dataset = useData();
 

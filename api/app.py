@@ -61,6 +61,11 @@ JOB_TTL_SECONDS = 3600
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    """Logs startup and shutdown, and whether Redis answers.
+
+    An unreachable Redis is logged, not raised: the API still starts, and only
+    the solve endpoints, which keep their jobs there, fail.
+    """
     try:
         redis_client.ping()
         log.info(f"Connected to Redis successfully at {REDIS_URL}")
@@ -90,9 +95,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 422 for input the user must fix, 409 for a solver in a bad state, 408 for a
-# timeout. Anything else is logged and returned as a bare 500, so internals
-# never reach the client.
 def problem_payload(problem: Problem) -> dict[str, Any]:
     """Serializes one problem. `message` travels along, pre-assembled."""
     return {
@@ -119,6 +121,9 @@ def error_response(status_code: int, message: str, exc: TCCModelError) -> JSONRe
         },
     )
 
+# 422 for input the user must fix, 409 for a solver in a bad state, 408 for a
+# timeout. Anything else is logged and returned as a bare 500, so internals
+# never reach the client.
 @app.exception_handler(DataValidationError)
 async def data_validation_error_handler(request: Request, exc: DataValidationError) -> JSONResponse:
     return error_response(422, "Base structural data validation failed", exc)
@@ -273,10 +278,12 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
 
 @app.get("/")
 async def root() -> dict[str, str]:
+    """Names the API and what it does."""
     return {"message": f"Welcome to {app.title}", "description": f"{app.description}"}
 
 @app.get("/health")
 async def health() -> dict[str, str]:
+    """Answers ok while the process is up, without touching Redis."""
     return {"status": "ok"}
 
 @app.post("/solve", status_code=202)

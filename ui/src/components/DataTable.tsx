@@ -210,6 +210,12 @@ interface DataTableProps<T extends Record<string, unknown>> {
   goto?: GotoRequest | null;
 }
 
+/**
+ * An input sheet as an editable, searchable table
+ *
+ * Rows keep their import order, which is what lets `goto` and the API's errors address a row
+ * by CSV line.
+ */
 export function DataTable<T extends Record<string, unknown>>({
   data,
   onDelete,
@@ -327,7 +333,7 @@ export function DataTable<T extends Record<string, unknown>>({
   };
 
   // Only the rows in view are mounted: Preferences runs to hundreds of rows, each a styled
-  // Chakra cell per column, which is what made a tab switch stall.
+  // Chakra cell per column, enough to stall a tab switch.
   //
   // The getters read live measurements, so React Compiler opts this component out of
   // compilation. Nothing it returns reaches a memoized child, so that is the only effect.
@@ -549,7 +555,7 @@ export function DataTable<T extends Record<string, unknown>>({
         {/* No zebra striping: the stripe tone sits too close to the badge fills in the cells
             and costs them their contrast. Dividers and a hover tint separate rows instead. */}
         {/* Fixed layout: auto layout sizes a column from the rows currently in the DOM, and
-            virtualization swaps those as you scroll, so columns jumped on every longer value. */}
+            virtualization swaps those as you scroll, so columns would jump on longer values. */}
         <Table.Root size="sm" tableLayout="fixed" minW={TABLE_MIN_WIDTH}>
           <colgroup>
             <col style={{ width: LINE_COL_WIDTH }} />

@@ -2,6 +2,7 @@ import type {
   ApiProblem, FastApiErrorDetail, FastApiErrorResponse
 } from '@/types/solver';
 
+/** A failure with problems to jump to, or one with only a message */
 export type ApiFailure =
   | { kind: 'validation'; problems: ApiProblem[] }
   | { kind: 'error'; message: string };
@@ -25,7 +26,7 @@ function statusMessage(status: number, statusText: string): string {
   return STATUS_MESSAGES[status] ?? `Unexpected API response (HTTP ${status} ${statusText}).`;
 }
 
-/** Reads a problem, or a bare string left by an older build, as a problem. */
+/** Reads a problem, or a bare message with nowhere to jump to, as a problem. */
 export function asProblem(value: ApiProblem | string): ApiProblem {
   if (typeof value === 'string') {
     return { code: '', problem: value, fix: null, message: value, targets: [] };
@@ -60,12 +61,6 @@ export async function readApiError(res: Response): Promise<ApiFailure> {
   if (detail && typeof detail === 'object' && !Array.isArray(detail)) {
     if ('errors' in detail && Array.isArray(detail.errors) && detail.errors.length > 0) {
       return { kind: 'validation', problems: asProblems(detail.errors) };
-    }
-    if ('details' in detail && typeof detail.details === 'string') {
-      return {
-        kind: 'validation',
-        problems: asProblems(detail.details.split('\n').filter(Boolean)),
-      };
     }
     // Nowhere to send the user, e.g. a solver left in a bad state
     if ('message' in detail && typeof detail.message === 'string') {

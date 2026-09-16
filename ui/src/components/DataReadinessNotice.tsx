@@ -9,6 +9,7 @@ type DataReadinessNoticeProps = {
   action: string;
 };
 
+/** Lists what the dataset lacks, or renders nothing when it lacks nothing */
 export function DataReadinessNotice({
   issues,
   action,

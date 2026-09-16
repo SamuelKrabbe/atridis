@@ -33,8 +33,8 @@ def test_no_professor_with_a_positive_minimum_load_is_reported() -> None:
 
 
 def test_a_positive_load_held_only_by_an_excluded_category_is_reported_too() -> None:
-    """Substitutes are out of the fairness objectives, so a load of theirs
-    leaves the objectives just as empty as no load at all.
+    """Substitutes are out of the objectives, so a load of theirs leaves them
+    just as empty as no load at all.
     """
     with pytest.raises(DataValidationError) as excinfo:
         build_model([professor("A", category="S", min_load=(4, 0))])

@@ -22,6 +22,10 @@ type ImportStatus = {
   eligibility: boolean;
 };
 
+/**
+ * Imports several sheets at once. Each file is routed by a keyword in its name: prof, disc,
+ * class or turm, pref, eligib or elegib. A file matching none is skipped.
+ */
 export function BulkImportModal(): JSX.Element {
   const [open, setOpen] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);

@@ -2,7 +2,7 @@
 
 A solution is uploaded by filename, not from one of the five tabs, so the label
 it arrives under is not a Sheet id. Building the error target from it
-unconditionally turned every unreadable solution into a bare 500.
+unchecked turns every unreadable solution into a bare 500.
 
 The four rejections are told apart by what actually reaches pandas: anything
 whitespace-only is stopped before the parse, so only content pandas finds no

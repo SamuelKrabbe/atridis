@@ -25,7 +25,7 @@ export interface ChartLegendEntry {
 
 export interface ChartCaption {
   title: string;
-  // The page's own text colors do not travel with the SVG.
+  /** The page's own text colors do not travel with the SVG. */
   color: string;
   mutedColor: string;
   /** Empty for a single-series chart, which needs no legend */
@@ -125,6 +125,7 @@ function triggerDownload(url: string, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
+/** Saves the chart as SVG, with the title and legend redrawn into it as for the PNG. */
 export function downloadChartSVG(
   svg: SVGSVGElement,
   filename: string,

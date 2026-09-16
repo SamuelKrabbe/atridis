@@ -98,6 +98,10 @@ export function flavorCssVars(flavor: Flavor): Array<[string, string]> {
   return out;
 }
 
+/**
+ * Overrides Chakra's color variables on the root element. Only Latte and Mocha are compiled
+ * into the theme, so this is how the other flavors take effect.
+ */
 export function applyFlavorVars(flavor: Flavor): void {
   const style = document.documentElement.style;
   for (const [name, value] of flavorCssVars(flavor)) style.setProperty(name, value);

@@ -68,6 +68,7 @@ class Code(StrEnum):
 
     @property
     def family(self) -> Family:
+        """Whether the code is about editable input or an audited solution"""
         return Family.AUDIT if self in _AUDIT_CODES else Family.INPUT
 
 _AUDIT_CODES: frozenset[Code] = frozenset(
@@ -127,6 +128,7 @@ class Problem:
 
     @property
     def where(self) -> str:
+        """The location clause, empty when the problem has no targets"""
         return _describe(self.targets)
 
     @property

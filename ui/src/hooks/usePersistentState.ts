@@ -7,6 +7,10 @@ function storageFor(area: StorageArea): Storage {
   return area === 'local' ? localStorage : sessionStorage;
 }
 
+/**
+ * useState mirrored to Web Storage as JSON under `key`. Setting null or undefined removes
+ * the key; a stored value that cannot be read falls back to `initialValue`.
+ */
 export function usePersistentState<T>(
   key: string,
   initialValue: T,

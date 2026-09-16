@@ -1,7 +1,7 @@
 """Regression tests for the referential check on Preferences
 
-A preference for a class that is not offered used to be dropped without a word,
-leaving the pair on the bare eligibility weight while the run still reported
+A preference for a class that is not offered, dropped without a word, would
+leave the pair on the bare eligibility weight while the run still reports
 OPTIMAL.
 """
 import pytest

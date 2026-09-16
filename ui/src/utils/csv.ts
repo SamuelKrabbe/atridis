@@ -1,9 +1,9 @@
 import Papa from 'papaparse';
 
 /**
-* Rows keyed by the header line, with `dynamicTyping` on: a numeric column
-* arrives as numbers rather than strings.
-*/
+ * Rows keyed by the header line, with `dynamicTyping` on: a numeric column
+ * arrives as numbers rather than strings.
+ */
 export function parseCSV<T>(text: string): T[] {
   const result = Papa.parse<T>(text.trim(), {
     header: true,
@@ -53,6 +53,7 @@ export function toCSV<T>(data: T[], columns?: readonly string[]): string {
   return Papa.unparse(data, columns ? { columns: [...columns] } : undefined);
 }
 
+/** Reads a file as UTF-8 text. Rejects with the reader's ProgressEvent, not an Error. */
 export function readFileAsText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

@@ -27,6 +27,10 @@ function countEligibilityMarks(
   );
 }
 
+/**
+ * What the dataset lacks for a run. Anything the API would reject is blocking; no
+ * preferences only warns, since every eligible assignment then weighs the same.
+ */
 export function getReadinessIssues(data: ReadinessInput): ReadinessIssue[] {
   const { professors, disciplines, classes, preferences, eligibility } = data;
   const issues: ReadinessIssue[] = [];

@@ -2,9 +2,9 @@ import Papa from 'papaparse';
 import type { Content } from '@/types/solver';
 
 /**
-* Report rows keyed by the header line, left as strings. Every header key is
-* present on every row, so a short line reads as empty rather than undefined.
-*/
+ * Report rows keyed by the header line, left as strings. Every header key is
+ * present on every row, so a short line reads as empty rather than undefined.
+ */
 export function parseCSV(csv: string): Record<string, string>[] {
   const parsed = Papa.parse<Record<string, string>>(csv.trim(), {
     header: true,
@@ -28,6 +28,7 @@ export function toJSONString(content: Content): string {
   return JSON.stringify(parseCSV(content as string), null, 2);
 }
 
+/** Local time as YYYY_MM_DD_HH_MM_SS, for download filenames */
 export function timestamp(): string {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');

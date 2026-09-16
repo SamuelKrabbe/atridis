@@ -2,8 +2,10 @@ export type Content = string | Record<string, unknown>[];
 
 export type SolverResponse = {
   status: string;
-  // CP-SAT status per lexicographic objective, keyed "1".."4". `status` is derived from
-  // these: OPTIMAL only when every stage proved optimality.
+  /**
+   * CP-SAT status per lexicographic objective, keyed "1".."4". `status` is derived from
+   * these: OPTIMAL only when every stage proved optimality.
+   */
   objective_statuses?: Record<string, string>;
   solver_time: string;
   log: string[];
@@ -31,8 +33,10 @@ export type SolveJobStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
 export interface SolveStageProgress {
   key: string;
   label: string;
-  // Anything but PENDING/RUNNING means the objective is done with: the other
-  // CP-SAT statuses raise rather than reaching a progress record.
+  /**
+   * Anything but PENDING/RUNNING means the objective is done with: the other
+   * CP-SAT statuses raise rather than reaching a progress record.
+   */
   status: 'PENDING' | 'RUNNING' | 'OPTIMAL' | 'FEASIBLE' | 'SKIPPED';
   /**
    * Seconds into the run at which this objective ended, null while it has not.
@@ -71,11 +75,13 @@ export interface SolveProgress {
 
 export type SolveJobStatusResponse = {
   status: SolveJobStatus;
+  /** Set once the job is COMPLETED */
   data?: SolverResponse | null;
+  /** Set once the job has FAILED */
   error?: string | null;
-  // The infeasibility core names professors, so a failed solve carries jump targets too.
+  /** The infeasibility core names professors, so a failed solve carries jump targets too. */
   problems?: ApiProblem[] | null;
-  // Null while the job is queued: a slot has to come free before a stage can start.
+  /** Null while the job is queued: a slot has to come free before a stage can start. */
   progress?: SolveProgress | null;
 };
 
@@ -92,7 +98,7 @@ export interface ApiTarget {
 export interface ApiProblem {
   code: string;
   problem: string;
-  // Null for a finding about a finished solution, where no single edit would fix it
+  /** Null for a finding about a finished solution, where no single edit would fix it */
   fix: string | null;
   message: string;
   targets: ApiTarget[];
@@ -141,10 +147,13 @@ export interface PydanticValidationError {
 
 export interface CustomDataValidationErrorDetail {
   message: string;
-  // Plain strings come from an older API build, which sent no targets.
-  errors: (ApiProblem | string)[];
+  errors: ApiProblem[];
 }
 
+/**
+ * Every shape FastAPI puts in `detail`: the catch-all string, a domain failure with its
+ * problems, or Pydantic's list for a malformed request
+ */
 export type FastApiErrorDetail =
   | string
   | CustomDataValidationErrorDetail

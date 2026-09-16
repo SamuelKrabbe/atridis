@@ -37,6 +37,7 @@ export function toLocation(target: ApiTarget): ErrorLocation | null {
   };
 }
 
+/** The targets the UI can open, dropping any on a sheet this build has no tab for */
 export function toLocations(targets: ApiTarget[] | undefined): ErrorLocation[] {
   if (!Array.isArray(targets)) return [];
   return targets
@@ -52,6 +53,7 @@ export function locationLabel(location: ErrorLocation): string {
   return `${sheet} L${location.line} C${location.column}`;
 }
 
+/** The jump button's tooltip: `locationLabel` spelled out */
 export function locationTitle(location: ErrorLocation): string {
   const sheet: string = DATA_TAB_LABELS[location.tab];
   if (location.line === null) return `Open ${sheet}`;

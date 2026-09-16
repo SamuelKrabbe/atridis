@@ -2,8 +2,8 @@
 
 Every failure is a Problem: a rule code, prose, a fix, and the targets the UI
 turns into jump buttons. Two things can go wrong and stay silent. A problem
-built without the field its family requires reaches the user as an error he
-cannot act on, and a target with the wrong line or column sends him to a cell
+built without the field its family requires reaches the user as an error they
+cannot act on, and a target with the wrong line or column sends them to a cell
 where the mistake is not -- neither of which an assertion on the prose catches.
 """
 import pandas as pd

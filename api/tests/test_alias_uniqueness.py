@@ -2,9 +2,9 @@
 
 The UI does not upload the eligibility CSV the user imported, it regenerates it
 with one column per Disciplines row. Two rows sharing an alias therefore
-produce two identical columns, and the duplicate-header check used to raise on
-its own -- pointing the user at a file they cannot edit, and never naming the
-Disciplines row responsible for it.
+produce two identical columns. The duplicate-header check raising on its own
+would point the user at a file they cannot edit, and never name the Disciplines
+row responsible for it.
 """
 import pandas as pd
 import pytest

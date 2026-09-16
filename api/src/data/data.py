@@ -398,11 +398,10 @@ class Data:
                 targets=totals_targets,
             ))
 
-        # (V3) every class needs at least one professor with W_cp > 0. A
-        # preassignment to a professor inactive that semester lands here too
-        # (rule 1 zeroes them, rule 2 zeroes everyone else) and gets its own
-        # message, since the generic one points at the eligibility matrix,
-        # where the mistake is not.
+        # (V3) every class needs a professor with W_cp > 0. A preassignment to a
+        # professor inactive that semester fails it too, and gets its own
+        # message: the generic one points at the eligibility matrix, where the
+        # mistake is not.
         for class_id in loader.classes.index:
             if any(
                 self.W_cp.get((class_id, _prof_id), 0) > Constants.WEIGHT_ZERO
