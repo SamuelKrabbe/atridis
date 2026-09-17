@@ -7,6 +7,11 @@ export type SolverResponse = {
    * these: OPTIMAL only when every stage proved optimality.
    */
   objective_statuses?: Record<string, string>;
+  /**
+   * Solutions each objective visited, keyed the same way. Absent from a result
+   * stored before the API sent them.
+   */
+  stage_solutions?: Record<string, number>;
   solver_time: string;
   log: string[];
   solution: {

@@ -109,3 +109,18 @@ def test_every_stage_records_its_bound_and_both_gaps() -> None:
         assert model.stage_statuses[key] == "OPTIMAL"
         assert model.metrics[f"abs_gap_obj_{key}"] == 0
         assert model.metrics[f"gap_obj_{key}"] == 0
+
+
+def test_every_stage_keeps_the_solutions_it_visited() -> None:
+    model = build_model()
+    model.solve(build_solve_settings(
+        max_time_obj1=8.0, max_time_obj2=2.0, max_time_obj3=8.0, max_time_obj4=2.0,
+        solver_debug_mode=False,
+        relax_obj1=1.0, relax_obj2=1.0, relax_obj3=0,
+    ))
+
+    # What the finished run's ladder reads: the progress record it came from
+    # while running is deleted with the job.
+    assert set(model.stage_solutions) == {"1", "2", "3", "4"}
+    for key in ("1", "2", "3", "4"):
+        assert model.stage_solutions[key] > 0

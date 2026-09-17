@@ -166,6 +166,7 @@ class TCCModel:
         solved_successfully: False until every stage has finished
         final_status: OPTIMAL only when all four stages proved optimality
         stage_statuses: CP-SAT status per objective, keyed "1".."4"
+        stage_solutions: Solutions each objective visited, keyed the same way
         metrics: Times, statuses and objective values, keyed for the reporter
         x_cp, y_pd, STL_ps, ATL_p, TO_p, DELTA_p, N_p, y_p_PDS, W_p: Decision
             variables, keyed by id. Empty until build().
@@ -195,6 +196,9 @@ class TCCModel:
         # Keyed "1".."4". A FEASIBLE stage means that objective was never
         # proved optimal, and final_status has to keep reporting it.
         self.stage_statuses: dict[str, str] = {}
+        # Keyed the same. The progress record is deleted the moment the job
+        # ends, so a finished run has nowhere else to report the count from.
+        self.stage_solutions: dict[str, int] = {}
         self.metrics: dict[str, Any] = {}
 
         # Populated by build()
@@ -449,6 +453,7 @@ class TCCModel:
         self.solved_successfully = False
         self.final_status = "Model has not been solved yet."
         self.stage_statuses = {}
+        self.stage_solutions = {}
         # The units the results tables print: a percentage given up for the two
         # that maximize, absolute slack in disciplines for the one that does not
         self.metrics = {
@@ -502,8 +507,8 @@ class TCCModel:
             stage_start_time: float = time.perf_counter()
             status: CpSolverStatus | None
             command: str | None
-            # The solution count reaches the control through the callback.
-            status, _solutions, command = self._run_stage(control, stage)
+            status, solutions, command = self._run_stage(control, stage)
+            self.stage_solutions[stage.key] = solutions
 
             if status is None:
                 if stage_index == 0:

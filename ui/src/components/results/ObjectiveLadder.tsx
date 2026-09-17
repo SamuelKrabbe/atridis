@@ -31,7 +31,7 @@ interface Stage {
   stageValue: number | null;
   /** Where it settled once every later objective had run. Null mid-run. */
   final: number | null;
-  /** Solutions found, while the run is live. Null on a finished run. */
+  /** Solutions found. Null when the run that produced these never reported it. */
   solutions: number | null;
 }
 
@@ -57,6 +57,7 @@ function pct(value: number | null): string {
 function stagesFromReport(
   globalResults: Content,
   statuses: Record<string, string>,
+  solutions: Record<string, number>,
 ): Stage[] {
   const metrics: Record<string, string> = {};
   parseCSV(toCSVString(globalResults)).forEach(row => {
@@ -73,7 +74,7 @@ function stagesFromReport(
     relGap: num(metrics[`Relative gap obj ${key} (${label}) [% of bound]`]),
     stageValue: num(metrics[`Stage value obj ${key} (${label})`]),
     final: num(metrics[`Final value obj ${key} (${label})`]),
-    solutions: null,
+    solutions: solutions[key] ?? null,
   }));
 }
 
@@ -276,14 +277,21 @@ function Ladder({ stages, summary }: LadderProps): JSX.Element {
 interface ObjectiveLadderProps {
   globalResults: Content;
   statuses: Record<string, string>;
+  /**
+   * Solutions each objective visited, keyed as the stages are. No report
+   * carries the count, so it comes from the run record itself; omitted for a
+   * result stored before the API sent it, which leaves the line off.
+   */
+  solutions?: Record<string, number>;
 }
 
 /** Where a finished run's four objectives landed */
 export function ObjectiveLadder({
   globalResults,
   statuses,
+  solutions = {},
 }: ObjectiveLadderProps): JSX.Element | null {
-  const stages = stagesFromReport(globalResults, statuses);
+  const stages = stagesFromReport(globalResults, statuses, solutions);
   if (stages.every(s => s.stageValue === null && s.final === null && s.status === null)) {
     return null;
   }

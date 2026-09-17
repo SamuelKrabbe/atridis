@@ -133,6 +133,7 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
             <ObjectiveLadder
               globalResults={result.reports.global_results}
               statuses={result.objective_statuses ?? {}}
+              solutions={result.stage_solutions}
             />
           )}
 

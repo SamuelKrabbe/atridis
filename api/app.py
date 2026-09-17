@@ -233,6 +233,7 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
             "data": {
                 "status": model.final_status,
                 "objective_statuses": model.stage_statuses,
+                "stage_solutions": model.stage_solutions,
                 "solver_time": f"{model.solver_total_time:.2f}s",
                 "log": logger.lines(),
                 "solution": reporter.solution(),
