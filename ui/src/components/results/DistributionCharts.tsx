@@ -49,9 +49,11 @@ export function DistributionCharts({
   excludedCategories,
   storageKey,
 }: DistributionChartsProps): JSX.Element | null {
-  const [excludeCategories, setExcludeCategories] = usePersistentState<boolean>(
-    `${storageKey}_exclude_categories`,
-    true
+  // A new key, not the old `_exclude_categories`: the flag now means the
+  // opposite, so a session carrying the stored one over would read it inverted.
+  const [showExcluded, setShowExcluded] = usePersistentState<boolean>(
+    `${storageKey}_show_excluded_categories`,
+    false
   );
   const { categories } = useData();
 
@@ -65,7 +67,7 @@ export function DistributionCharts({
   // away from the objectives it shows.
   const skipped = useMemo(() => {
     const aliases = new Set<string>();
-    if (!excludeCategories) return aliases;
+    if (showExcluded) return aliases;
     for (const source of sources) {
       for (const row of source.rows) {
         if (excluded.includes(normalizeCategory(row[CATEGORY_COLUMN]))) {
@@ -74,7 +76,7 @@ export function DistributionCharts({
       }
     }
     return aliases;
-  }, [excludeCategories, excluded, sources]);
+  }, [showExcluded, excluded, sources]);
 
   const charts = useMemo(
     () =>
@@ -129,13 +131,13 @@ export function DistributionCharts({
         {excluded.length > 0 && (
           <Checkbox.Root
             size="sm"
-            checked={excludeCategories}
-            onCheckedChange={(details) => setExcludeCategories(details.checked === true)}
+            checked={showExcluded}
+            onCheckedChange={(details) => setShowExcluded(details.checked === true)}
           >
             <Checkbox.HiddenInput />
             <Checkbox.Control />
             <Checkbox.Label fontSize="xs" color="fg.muted" fontWeight="500">
-              Exclude categories this run left out of the objectives
+              Show excluded categories
               ({excluded.map(code => categoryLabel(categories, code)).join(', ')})
             </Checkbox.Label>
           </Checkbox.Root>
