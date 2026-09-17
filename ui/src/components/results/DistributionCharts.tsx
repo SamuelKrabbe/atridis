@@ -3,14 +3,13 @@ import {
   Box, HStack, Text, Icon, Checkbox, SimpleGrid,
 } from '@chakra-ui/react';
 import { BarChart3 } from 'lucide-react';
-import { useData } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { HistogramChart } from '@/components/results/HistogramChart';
 import {
   METRICS, buildBins, collectValues, lastEdge, toChartRows,
   type ProfessorRow, type Series,
 } from '@/utils/histograms';
-import { categoryLabel, normalizeCategory } from '@/utils/professorCategories';
+import { normalizeCategory } from '@/utils/professorCategories';
 
 /** Column of the professor rows holding the alias the exclusion filter reads */
 const ALIAS_COLUMN = 'Professor';
@@ -55,14 +54,13 @@ export function DistributionCharts({
     `${storageKey}_show_excluded_categories`,
     false
   );
-  const { categories } = useData();
 
   const excluded: string[] = useMemo(
     () => (excludedCategories ?? []).map(normalizeCategory),
     [excludedCategories]
   );
 
-  // Both the categories and each professor's category come with the result,
+  // The excluded list and each professor's category both come with the result,
   // never from the sheets, so editing either after a run cannot move the chart
   // away from the objectives it shows.
   const skipped = useMemo(() => {
@@ -138,7 +136,6 @@ export function DistributionCharts({
             <Checkbox.Control />
             <Checkbox.Label fontSize="xs" color="fg.muted" fontWeight="500">
               Show excluded categories
-              ({excluded.map(code => categoryLabel(categories, code)).join(', ')})
             </Checkbox.Label>
           </Checkbox.Root>
         )}
