@@ -79,7 +79,7 @@ def test_that_failure_is_not_reported_as_an_internal_error(
 ) -> None:
     result = run(stub_redis, "job-2", unbuildable())
 
-    assert "Internal server error" not in result["error"]
+    assert "Erro interno do servidor" not in result["error"]
 
 
 def test_a_solvable_instance_still_completes(stub_redis: StubRedis) -> None:

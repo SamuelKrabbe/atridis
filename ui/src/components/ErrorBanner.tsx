@@ -28,7 +28,7 @@ export function ErrorBanner({ title, children, copyText }: ErrorBannerProps): JS
       copiedTimer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
     } catch (e) {
       toaster.create({
-        title: 'Could not copy to the clipboard',
+        title: 'Não foi possível copiar para a área de transferência',
         description: e instanceof Error ? e.message : String(e),
         type: 'error',
       });
@@ -56,8 +56,8 @@ export function ErrorBanner({ title, children, copyText }: ErrorBannerProps): JS
             variant="ghost"
             colorPalette="red"
             ml="auto"
-            aria-label={copied ? 'Copied' : 'Copy error text'}
-            title={copied ? 'Copied' : 'Copy error text'}
+            aria-label={copied ? 'Copiado' : 'Copiar texto do erro'}
+            title={copied ? 'Copiado' : 'Copiar texto do erro'}
             onClick={handleCopy}
           >
             <Icon as={copied ? Check : Copy} boxSize={3.5} />

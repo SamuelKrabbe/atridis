@@ -8,22 +8,22 @@ export type ApiFailure =
   | { kind: 'error'; message: string };
 
 const STATUS_MESSAGES: Record<number, string> = {
-  400: 'The request was rejected as malformed. Check the uploaded files and try again.',
-  404: 'The API endpoint was not found. The backend may be running an older version.',
-  408: 'The solver ran out of time before finding a solution. Raise Solver Max Time or relax '
-    + 'the constraint bounds.',
-  409: 'The solver was left in an inconsistent state and could not finish this run. Try again.',
-  413: 'The uploaded data is too large for the API to accept.',
-  429: 'Too many runs at once. Wait for the current ones to finish and try again.',
-  500: 'The API hit an internal error while processing the data. Check that every table is '
-    + 'filled in and that the uploaded CSVs match the expected columns.',
-  502: 'The API is unreachable (bad gateway). Check that the backend container is running.',
-  503: 'The API is unavailable. Check that the backend container is running.',
-  504: 'The API took too long to respond and the request timed out.',
+  400: 'A requisição foi recusada por estar malformada. Verifique os arquivos enviados e tente novamente.',
+  404: 'O endereço da API não foi encontrado. O serviço pode estar em uma versão antiga.',
+  408: 'O resolvedor esgotou o tempo antes de encontrar uma solução. Aumente o tempo máximo do '
+    + 'resolvedor ou relaxe os limites das restrições.',
+  409: 'O resolvedor ficou em estado inconsistente e não pôde concluir esta execução. Tente novamente.',
+  413: 'Os dados enviados são grandes demais para a API aceitar.',
+  429: 'Execuções demais ao mesmo tempo. Aguarde as atuais terminarem e tente novamente.',
+  500: 'A API encontrou um erro interno ao processar os dados. Verifique se todas as tabelas '
+    + 'estão preenchidas e se os CSVs enviados têm as colunas esperadas.',
+  502: 'A API está inacessível (bad gateway). Verifique se o contêiner do serviço está em execução.',
+  503: 'A API está indisponível. Verifique se o contêiner do serviço está em execução.',
+  504: 'A API demorou demais para responder e a requisição expirou.',
 };
 
 function statusMessage(status: number, statusText: string): string {
-  return STATUS_MESSAGES[status] ?? `Unexpected API response (HTTP ${status} ${statusText}).`;
+  return STATUS_MESSAGES[status] ?? `Resposta inesperada da API (HTTP ${status} ${statusText}).`;
 }
 
 /** Reads a problem, or a bare message with nowhere to jump to, as a problem. */
@@ -77,7 +77,7 @@ export async function readApiError(res: Response): Promise<ApiFailure> {
 
   if (typeof detail === 'string' && detail.trim()) {
     // The API's catch-all string; the status-based message says more.
-    if (detail === 'Internal server error.') {
+    if (detail === 'Erro interno do servidor.') {
       return { kind: 'error', message: statusMessage(res.status, res.statusText) };
     }
     return { kind: 'error', message: detail };
@@ -96,8 +96,8 @@ export function failureText(failure: ApiFailure): string {
 /** Describes a thrown value from a fetch call, naming the offline-API case explicitly. */
 export function describeException(e: unknown): string {
   if (e instanceof TypeError) {
-    return 'Could not reach the API. Check that the backend is running and that the API status '
-      + 'indicator in the header reads "API Online".';
+    return 'Não foi possível falar com a API. Verifique se o serviço está em execução e se o '
+      + 'indicador de status no cabeçalho mostra "API disponível".';
   }
   return e instanceof Error ? e.message : String(e);
 }

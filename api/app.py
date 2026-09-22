@@ -148,7 +148,7 @@ async def solver_time_limit_error_handler(
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     log.exception(f"Unexpected error handling {request.method} {request.url.path}")
-    return JSONResponse(status_code=500, content={"detail": "Internal server error."})
+    return JSONResponse(status_code=500, content={"detail": "Erro interno do servidor."})
 
 
 # Solver entry points, run off the event loop: CP-SAT blocks, so it must not
@@ -264,7 +264,7 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
         payload = {
             "status": "FAILED",
             "data": None,
-            "error": "Internal server error during optimization.",
+            "error": "Erro interno do servidor durante a otimização.",
             "problems": [],
         }
         redis_client.setex(key, JOB_TTL_SECONDS, json.dumps(payload))
