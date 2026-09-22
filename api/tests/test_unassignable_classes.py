@@ -28,7 +28,7 @@ def test_class_with_no_eligible_professor_is_rejected() -> None:
     problems: tuple[Problem, ...] = excinfo.value.problems
     assert any(p.code is Code.V3 for p in problems)
     assert any(
-        "has no professor with an assignment weight greater than zero" in p.problem
+        "não tem nenhum professor com peso de atribuição maior que zero" in p.problem
         for p in problems
     )
 
@@ -40,8 +40,11 @@ def test_preassignment_to_an_inactive_professor_is_reported_as_such() -> None:
     v3: list[Problem] = [p for p in excinfo.value.problems if p.code is Code.V3]
 
     assert len(v3) == 1
-    assert "is preassigned to professor 'A', who is marked inactive in semester 1" in v3[0].problem
-    assert "has no professor with an assignment weight" not in v3[0].problem
+    assert (
+        "está pré-atribuída ao professor 'A', que está marcado como inativo no semestre 1"
+        in v3[0].problem
+    )
+    assert "peso de atribuição" not in v3[0].problem
     # Either row can hold the mistake: the wrong name, or the wrong flag.
     assert [t.sheet for t in v3[0].targets] == [Sheet.CLASSES, Sheet.PROFESSORS]
     assert [t.line for t in v3[0].targets] == [2, 2]

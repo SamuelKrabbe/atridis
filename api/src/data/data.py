@@ -372,11 +372,11 @@ class Data:
             problems.append(Problem(
                 code=Code.V1,
                 problem=(
-                    f"The total minimum annual teaching load of all professors "
-                    f"({total_min_ATL} hrs) exceeds the total contact hours of all classes "
-                    f"({total_disc_h} hrs), so the system is under-demanded."
+                    f"A carga horária mínima anual de todos os professores "
+                    f"({total_min_ATL} h) excede a carga horária total das turmas "
+                    f"({total_disc_h} h), de modo que a demanda é insuficiente."
                 ),
-                fix="Lower the minimum semester loads, or offer more classes.",
+                fix="Reduza as cargas horárias mínimas por semestre ou ofereça mais turmas.",
                 targets=totals_targets,
             ))
 
@@ -388,13 +388,13 @@ class Data:
             problems.append(Problem(
                 code=Code.V2,
                 problem=(
-                    f"The total contact hours of all classes ({total_disc_h} hrs) exceed the "
-                    f"maximum capacity of the professors ({abs_max_TL} hrs, calculated as "
-                    f"total minimum annual teaching load [{total_min_ATL} hrs] + total "
-                    f"maximum teaching overload [{total_max_TO} hrs]), so the system is "
-                    f"over-demanded."
+                    f"A carga horária total das turmas ({total_disc_h} h) excede a "
+                    f"capacidade máxima dos professores ({abs_max_TL} h, calculada como "
+                    f"carga horária mínima anual total [{total_min_ATL} h] + carga horária "
+                    f"excedente máxima total [{total_max_TO} h]), de modo que a demanda é "
+                    f"excessiva."
                 ),
-                fix="Raise the maximum teaching overload, or offer fewer classes.",
+                fix="Aumente a carga horária excedente máxima ou ofereça menos turmas.",
                 targets=totals_targets,
             ))
 
@@ -412,7 +412,7 @@ class Data:
             class_num, disc_id, class_semester = self.id_to_class[class_id]
             disc_alias: str = self.id_to_disc[disc_id]
             which: str = (
-                f"Class '{class_num}' of discipline '{disc_alias}' in semester "
+                f"A turma '{class_num}' da disciplina '{disc_alias}' no semestre "
                 f"{class_semester}"
             )
 
@@ -424,11 +424,12 @@ class Data:
                 problems.append(Problem(
                     code=Code.V3,
                     problem=(
-                        f"{which} is preassigned to professor "
-                        f"'{self.id_to_prof[preassigned_id]}', who is marked inactive in "
-                        f"semester {class_semester}, so no professor can take it."
+                        f"{which} está pré-atribuída ao professor "
+                        f"'{self.id_to_prof[preassigned_id]}', que está marcado como inativo "
+                        f"no semestre {class_semester}, de modo que nenhum professor pode "
+                        f"recebê-la."
                     ),
-                    fix="Fix the preassignment, or the professor's active-semester flag.",
+                    fix="Corrija a pré-atribuição ou a marcação de semestre ativo do professor.",
                     targets=(
                         self.class_target(class_id), self.prof_target(preassigned_id)
                     ),
@@ -439,12 +440,12 @@ class Data:
                 problems.append(Problem(
                     code=Code.V3,
                     problem=(
-                        f"{which} has no professor with an assignment weight greater than "
-                        f"zero, so it cannot be assigned."
+                        f"{which} não tem nenhum professor com peso de atribuição maior que "
+                        f"zero, de modo que não pode ser atribuída."
                     ),
                     fix=(
-                        f"Mark at least one professor active in semester {class_semester} as "
-                        f"eligible for '{disc_alias}'."
+                        f"Marque ao menos um professor ativo no semestre {class_semester} "
+                        f"como elegível para '{disc_alias}'."
                     ),
                     targets=(
                         (self.class_target(class_id), column_target)
@@ -465,11 +466,14 @@ class Data:
                 problems.append(Problem(
                     code=Code.V4,
                     problem=(
-                        f"Professor '{prof_alias}' has a minimum annual teaching load "
-                        f"({min_ATL} hrs) that exceeds the total contact hours of all classes "
-                        f"they are eligible to teach ({total_possible_ATL} hrs)."
+                        f"O professor '{prof_alias}' tem carga horária mínima anual "
+                        f"({min_ATL} h) que excede a carga horária total das turmas para as "
+                        f"quais é elegível ({total_possible_ATL} h)."
                     ),
-                    fix="Lower their minimum semester loads, or widen their eligibility.",
+                    fix=(
+                        "Reduza as cargas horárias mínimas por semestre do professor ou "
+                        "amplie sua elegibilidade."
+                    ),
                     targets=(prof_target,),
                 ))
 
@@ -487,15 +491,15 @@ class Data:
                     problems.append(Problem(
                         code=Code.V5,
                         problem=(
-                            f"For professor '{prof_alias}' in semester {semester}, the "
-                            f"required bound ({difference} hrs, calculated as minimum semester "
-                            f"teaching load [{min_STL} hrs] - maximum imbalance "
-                            f"[{max_DELTA} hrs]) exceeds the total contact hours of classes "
-                            f"available to them that semester ({total_possible_STL} hrs)."
+                            f"Para o professor '{prof_alias}' no semestre {semester}, o "
+                            f"limite exigido ({difference} h, calculado como carga horária "
+                            f"mínima do semestre [{min_STL} h] - desbalanceamento máximo "
+                            f"[{max_DELTA} h]) excede a carga horária das turmas "
+                            f"disponíveis a ele naquele semestre ({total_possible_STL} h)."
                         ),
                         fix=(
-                            f"Lower their minimum load for semester {semester}, or raise their "
-                            f"maximum imbalance."
+                            f"Reduza a carga horária mínima do professor no semestre "
+                            f"{semester} ou aumente seu desbalanceamento máximo."
                         ),
                         targets=(prof_target,),
                     ))

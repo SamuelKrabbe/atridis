@@ -133,7 +133,7 @@ def test_a_category_holding_a_comma_is_reported() -> None:
     """The excluded categories reach the API as one comma-separated value."""
     (problem,) = category_problems("S,V")
 
-    assert "comma" in problem.problem
+    assert "vírgula" in problem.problem
 
 
 def test_the_reserved_spellings_are_the_ones_pandas_reads_as_empty() -> None:

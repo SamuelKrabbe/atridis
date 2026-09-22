@@ -37,8 +37,8 @@ def test_preference_for_an_unknown_class_number_is_rejected() -> None:
         build([preference("A", "DA", semester=1, number=2, value=7)])
 
     errors: list[str] = excinfo.value.errors
-    assert any("which the Classes spreadsheet does not offer" in e for e in errors)
-    assert any("class number '2' of discipline 'DA' in semester 1" in e for e in errors)
+    assert any("que a planilha de turmas não oferece" in e for e in errors)
+    assert any("turma '2' da disciplina 'DA' no semestre 1" in e for e in errors)
 
 
 def test_preference_for_the_wrong_semester_is_rejected() -> None:
@@ -49,7 +49,7 @@ def test_preference_for_the_wrong_semester_is_rejected() -> None:
     with pytest.raises(DataValidationError) as excinfo:
         build([preference("A", "DA", semester=2, number=1, value=7)])
 
-    assert any("in semester 2" in e for e in excinfo.value.errors)
+    assert any("no semestre 2" in e for e in excinfo.value.errors)
 
 
 def test_unknown_discipline_is_reported_once_not_twice() -> None:
@@ -58,5 +58,5 @@ def test_unknown_discipline_is_reported_once_not_twice() -> None:
         build([preference("A", "DB", semester=1, number=1, value=7)])
 
     errors: list[str] = excinfo.value.errors
-    assert any("refers to discipline alias 'DB'" in e for e in errors)
+    assert any("abreviação de disciplina 'DB'" in e for e in errors)
     assert not any("which the Classes spreadsheet does not offer" in e for e in errors)
