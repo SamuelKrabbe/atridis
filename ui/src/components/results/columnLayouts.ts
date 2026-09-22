@@ -4,22 +4,22 @@ import type { ResultColumn } from '@/components/results/ReportTable';
 // output (api/src/model/reporter.py).
 const PROFESSORS_RESULTS: ResultColumn[] = [
   { key: 'Professor', label: 'Professor' },
-  { key: 'Min Semester 1 Teaching Load', group: 'Min Teaching Load (STL_min)', label: 'S1' },
-  { key: 'Min Semester 2 Teaching Load', group: 'Min Teaching Load (STL_min)', label: 'S2' },
-  { key: 'Average Teaching Load', group: 'Min Teaching Load (STL_min)', label: 'Avg' },
-  { key: 'Max Annual Teaching Overload', group: 'Max Annual Teaching Overload', label: '(TO_max)' },
-  { key: 'Max Imbalance', group: 'Max Imbalance', label: '(Δ_max)' },
-  { key: 'Assigned Semester 1 Teaching Load (STL_p1)', group: 'Assigned Teaching Load (STL)', label: 'S1' },
-  { key: 'Assigned Semester 2 Teaching Load (STL_p2)', group: 'Assigned Teaching Load (STL)', label: 'S2' },
-  { key: 'Assigned Average Teaching Load', group: 'Assigned Teaching Load (STL)', label: 'Avg' },
-  { key: 'Teaching Overload (TO_p)', group: 'Teaching Overload', label: '(TO)' },
-  { key: 'Imbalance (∆_p)', group: 'Imbalance', label: '(Δ)' },
-  { key: 'Different disciplines (N_p)', group: 'Different disciplines', label: '(N)' },
-  { key: 'Weight (W_p)', group: 'Weight', label: '(W)' },
+  { key: 'Carga horária mínima — semestre 1', group: 'Carga horária mínima (STL_min)', label: 'S1' },
+  { key: 'Carga horária mínima — semestre 2', group: 'Carga horária mínima (STL_min)', label: 'S2' },
+  { key: 'Carga horária mínima — média', group: 'Carga horária mínima (STL_min)', label: 'Média' },
+  { key: 'Carga horária excedente máxima', group: 'Carga horária excedente máxima', label: '(TO_max)' },
+  { key: 'Desbalanceamento máximo', group: 'Desbalanceamento máximo', label: '(Δ_max)' },
+  { key: 'Carga horária atribuída — semestre 1 (STL_p1)', group: 'Carga horária atribuída (STL)', label: 'S1' },
+  { key: 'Carga horária atribuída — semestre 2 (STL_p2)', group: 'Carga horária atribuída (STL)', label: 'S2' },
+  { key: 'Carga horária atribuída — média', group: 'Carga horária atribuída (STL)', label: 'Média' },
+  { key: 'Carga horária excedente (TO_p)', group: 'Carga horária excedente', label: '(TO)' },
+  { key: 'Desbalanceamento (Δ_p)', group: 'Desbalanceamento', label: '(Δ)' },
+  { key: 'Disciplinas diferentes (N_p)', group: 'Disciplinas diferentes', label: '(N)' },
+  { key: 'Peso anual médio (W_p)', group: 'Peso anual médio', label: '(W)' },
 ];
 
 /** Columns the charts read but a reader has no use for, so no table shows them */
-export const HIDDEN_COLUMNS: ReadonlySet<string> = new Set(['Category']);
+export const HIDDEN_COLUMNS: ReadonlySet<string> = new Set(['Categoria']);
 
 const LAYOUTS: Record<string, ResultColumn[]> = {
   professors_results: PROFESSORS_RESULTS,

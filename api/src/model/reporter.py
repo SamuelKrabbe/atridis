@@ -34,7 +34,7 @@ class SolutionReporter:
         """
         if not self.model.solved_successfully:
             raise ModelStateError(
-                "No valid solution available: solver did not complete successfully."
+                "Nenhuma solução válida disponível: o resolvedor não concluiu com sucesso."
             )
         df: pd.DataFrame = self.get_assignments_df()
         return {"content": df.to_csv(index=False)}
@@ -47,7 +47,7 @@ class SolutionReporter:
         """
         if not self.model.solved_successfully:
             raise ModelStateError(
-                "No valid solution available: solver did not complete successfully."
+                "Nenhuma solução válida disponível: o resolvedor não concluiu com sucesso."
             )
 
         return {
@@ -88,13 +88,14 @@ class SolutionReporter:
     def get_execution_time_metrics_df(self) -> pd.DataFrame:
         """Returns the time budget and the time actually spent, per stage."""
         report_data: dict[str, list[Any]] = {
-            "Metric": [
-                "Max time obj 1 [s]", "Max time obj 2 [s]",
-                "Max time obj 3 [s]", "Max time obj 4 [s]", "Solver total time (internal) [s]",
-                "Total execution time [s]", "Execution time obj 1 [s]", "Execution time obj 2 [s]",
-                "Execution time obj 3 [s]", "Execution time obj 4 [s]"
+            "Métrica": [
+                "Tempo máximo obj 1 [s]", "Tempo máximo obj 2 [s]",
+                "Tempo máximo obj 3 [s]", "Tempo máximo obj 4 [s]",
+                "Tempo total do resolvedor (interno) [s]", "Tempo total de execução [s]",
+                "Tempo de execução obj 1 [s]", "Tempo de execução obj 2 [s]",
+                "Tempo de execução obj 3 [s]", "Tempo de execução obj 4 [s]"
             ],
-            "Value": [
+            "Valor": [
                 self.model.metrics.get("max_time_obj_1"),
                 self.model.metrics.get("max_time_obj_2"),
                 self.model.metrics.get("max_time_obj_3"),
@@ -116,20 +117,20 @@ class SolutionReporter:
         """
         metrics = self.model.metrics
         labels: dict[str, str] = {
-            "1": "Global satisfaction", "2": "Satisfaction balance",
-            "3": "Global fragmentation", "4": "Fragmentation balance"
+            "1": "Satisfação global", "2": "Equilíbrio da satisfação",
+            "3": "Fragmentação global", "4": "Equilíbrio da fragmentação"
         }
 
         if not self.staged:
             return pd.DataFrame({
-                "Metric": [f"Final value obj {key} ({label})"
-                           for key, label in labels.items()],
-                "Value": [metrics.get(f"result_obj_{key}") for key in labels],
+                "Métrica": [f"Valor final obj {key} ({label})"
+                            for key, label in labels.items()],
+                "Valor": [metrics.get(f"result_obj_{key}") for key in labels],
             })
 
         names: list[str] = [
-            "Relaxation Factor obj 1 [%]", "Relaxation Factor obj 2 [%]",
-            "Relaxation Factor obj 3", "Status (overall)"
+            "Fator de relaxação obj 1 [%]", "Fator de relaxação obj 2 [%]",
+            "Fator de relaxação obj 3", "Status (geral)"
         ]
         values: list[Any] = [
             metrics.get("relax_obj1"), metrics.get("relax_obj2"),
@@ -142,27 +143,27 @@ class SolutionReporter:
 
         # Its distance from the final value is what the relaxation bought.
         for key, label in labels.items():
-            names.append(f"Stage value obj {key} ({label})")
+            names.append(f"Valor da etapa obj {key} ({label})")
             values.append(metrics.get(f"stage_result_obj_{key}"))
 
         for key, label in labels.items():
-            names.append(f"Bound obj {key} ({label})")
+            names.append(f"Limite obj {key} ({label})")
             values.append(metrics.get(f"bound_obj_{key}"))
 
         # FEASIBLE says optimality went unproven, never by how much.
         for key, label in labels.items():
-            names.append(f"Absolute gap obj {key} ({label})")
+            names.append(f"Gap absoluto obj {key} ({label})")
             values.append(metrics.get(f"abs_gap_obj_{key}"))
 
         for key, label in labels.items():
-            names.append(f"Relative gap obj {key} ({label}) [% of bound]")
+            names.append(f"Gap relativo obj {key} ({label}) [% do limite]")
             values.append(metrics.get(f"gap_obj_{key}"))
 
         for key, label in labels.items():
-            names.append(f"Final value obj {key} ({label})")
+            names.append(f"Valor final obj {key} ({label})")
             values.append(metrics.get(f"result_obj_{key}"))
 
-        return pd.DataFrame({"Metric": names, "Value": values})
+        return pd.DataFrame({"Métrica": names, "Valor": values})
 
     def get_profs_results_df(self) -> pd.DataFrame:
         """Returns one row per professor: bounds beside what they were given.
@@ -195,24 +196,24 @@ class SolutionReporter:
 
             results.append({
                 "Professor": prof_alias,
-                "Category": data.profs.at[prof_id, Constants.PROF_CATEGORY],
-                "Max Imbalance": data.DELTA_max_p[prof_id],
-                "Min Semester 1 Teaching Load": data.STL_min_ps[prof_id, 1],
-                "Min Semester 2 Teaching Load": data.STL_min_ps[prof_id, 2],
-                "Max Annual Teaching Overload": data.TO_max_p[prof_id],
+                "Categoria": data.profs.at[prof_id, Constants.PROF_CATEGORY],
+                "Desbalanceamento máximo": data.DELTA_max_p[prof_id],
+                "Carga horária mínima — semestre 1": data.STL_min_ps[prof_id, 1],
+                "Carga horária mínima — semestre 2": data.STL_min_ps[prof_id, 2],
+                "Carga horária excedente máxima": data.TO_max_p[prof_id],
                 # Annual loads divided by 2 to read as a per-semester average
-                "Average Teaching Load": round(total_ATL / 2.0, 2),
-                "Assigned Semester 1 Teaching Load (STL_p1)": assigned_STL_1,
-                "Assigned Semester 2 Teaching Load (STL_p2)": assigned_STL_2,
-                "Teaching Overload (TO_p)": TO_p,
-                "Assigned Average Teaching Load": round(assigned_total_ATL / 2.0, 2),
-                "Imbalance (∆_p)": DELTA_p,
-                "Different disciplines (N_p)": N_p,
-                "Weight (W_p)": W_p
+                "Carga horária mínima — média": round(total_ATL / 2.0, 2),
+                "Carga horária atribuída — semestre 1 (STL_p1)": assigned_STL_1,
+                "Carga horária atribuída — semestre 2 (STL_p2)": assigned_STL_2,
+                "Carga horária excedente (TO_p)": TO_p,
+                "Carga horária atribuída — média": round(assigned_total_ATL / 2.0, 2),
+                "Desbalanceamento (Δ_p)": DELTA_p,
+                "Disciplinas diferentes (N_p)": N_p,
+                "Peso anual médio (W_p)": W_p
             })
         df: pd.DataFrame = pd.DataFrame(results)
         # A blank turns the column to float, and "8.0 disciplines" is wrong.
-        df["Different disciplines (N_p)"] = df["Different disciplines (N_p)"].astype("Int64")
+        df["Disciplinas diferentes (N_p)"] = df["Disciplinas diferentes (N_p)"].astype("Int64")
         return df
 
     def get_distribution_results_df(self) -> pd.DataFrame:
@@ -234,12 +235,12 @@ class SolutionReporter:
                     
                     results.append({
                         "Professor": prof_alias, 
-                        "Semester": semester,
-                        "Discipline": data.id_to_disc[disc_id], 
-                        "Class Number": class_num,
-                        "Discipline Contact Hours (H_d)": data.H_d[disc_id],
-                        "Weight (W_cp)": data.W_cp[class_id, prof_id], 
-                        "Preference": str(int(pref)) if pref is not None else None,
+                        "Semestre": semester,
+                        "Disciplina": data.id_to_disc[disc_id], 
+                        "Turma": class_num,
+                        "Carga horária da disciplina (H_d)": data.H_d[disc_id],
+                        "Peso da turma (W_cp)": data.W_cp[class_id, prof_id], 
+                        "Preferência": str(int(pref)) if pref is not None else None,
                     })
         df: pd.DataFrame = pd.DataFrame(results)
-        return df.sort_values(by=["Professor", "Semester", "Discipline", "Class Number"])
+        return df.sort_values(by=["Professor", "Semestre", "Disciplina", "Turma"])

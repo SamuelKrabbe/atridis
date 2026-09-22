@@ -14,7 +14,7 @@ class StagePlan:
 
     Attributes:
         key: Objective number, "1" to "4"
-        label: Human name, e.g. "Global satisfaction"
+        label: Human name, e.g. "Satisfação global"
     """
 
     key: str

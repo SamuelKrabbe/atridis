@@ -99,8 +99,8 @@ export function BulkImportModal(): JSX.Element {
       // Files are routed by filename; nothing recognised means nothing loaded.
       if (importCount === 0) {
         toaster.create({
-          title: "No Files Recognised",
-          description: "Filenames must contain professors, disciplines, classes, preferences or eligibility.",
+          title: "Nenhum arquivo reconhecido",
+          description: "O nome do arquivo deve conter professors, disciplines, classes, preferences ou eligibility.",
           type: "warning",
           duration: 6000,
           closable: true,
@@ -108,10 +108,10 @@ export function BulkImportModal(): JSX.Element {
       }
     } catch (error: unknown) {
       toaster.create({
-        title: "Batch Import System Error",
+        title: "Erro na importação",
         description: `${currentFile}: ${
-          error instanceof Error ? error.message : 'the file could not be read.'
-        } Files after it were not imported.`,
+          error instanceof Error ? error.message : 'não foi possível ler o arquivo.'
+        } Os arquivos seguintes não foram importados.`,
         type: "error",
         duration: 5000,
         closable: true,
@@ -123,11 +123,11 @@ export function BulkImportModal(): JSX.Element {
   };
 
   const checklist = [
-    { key: 'professors', label: 'Professors Data (professors.csv)' },
-    { key: 'disciplines', label: 'Disciplines Data (disciplines.csv)' },
-    { key: 'classes', label: 'Classes Data (classes.csv)' },
-    { key: 'preferences', label: 'Teaching Preferences (preferences.csv)' },
-    { key: 'eligibility', label: 'Eligibility Matrix (eligibility.csv)' },
+    { key: 'professors', label: 'Dados de professores (professors.csv)' },
+    { key: 'disciplines', label: 'Dados de disciplinas (disciplines.csv)' },
+    { key: 'classes', label: 'Dados de turmas (classes.csv)' },
+    { key: 'preferences', label: 'Preferências (preferences.csv)' },
+    { key: 'eligibility', label: 'Matriz de elegibilidade (eligibility.csv)' },
   ];
 
   return (
@@ -144,12 +144,12 @@ export function BulkImportModal(): JSX.Element {
           {loading ? (
             <>
               <Spinner size="sm" />
-              <Text as="span">Parsing files...</Text>
+              <Text as="span">Lendo os arquivos...</Text>
             </>
           ) : (
             <>
               <Icon as={Layers} boxSize={4} />
-              <Text as="span">Bulk Import CSVs</Text>
+              <Text as="span">Importar tudo</Text>
             </>
           )}
         </Button>
@@ -160,12 +160,12 @@ export function BulkImportModal(): JSX.Element {
           <Dialog.Content maxW="600px" bg="bg.panel" p={6} borderRadius="lg">
             <Dialog.Header mb={4}>
               <HStack>
-                <Dialog.Title fontSize="lg" fontWeight="bold" minW="100px">
-                  Bulk Data Intake
+                <Dialog.Title fontSize="lg" fontWeight="bold" flexShrink={0}>
+                  Importar tudo
                 </Dialog.Title>
                 <Text fontSize="sm" color="fg.muted">
-                  Upload all 5 structural CSV files simultaneously. The system auto-detects
-                  data types by inspecting file names.
+                  Envie os 5 arquivos CSV de uma vez. Cada arquivo é reconhecido pelo
+                  seu nome.
                 </Text>
               </HStack>
             </Dialog.Header>
@@ -199,15 +199,15 @@ export function BulkImportModal(): JSX.Element {
                   <Icon as={UploadCloud} boxSize={10} color="blue.500" mx="auto" mb={3} />
                 )}
                 <Text fontSize="sm" fontWeight="600">
-                  {loading ? 'Reading CSV files into memory...' : 'Click to Browse or Drop CSV Files Here'}
+                  {loading ? 'Lendo os arquivos CSV...' : 'Clique para escolher ou arraste os arquivos CSV aqui'}
                 </Text>
                 <Text fontSize="xs" color="fg.muted" mt={1}>
-                  Select all 5 files at once from your local directory
+                  Selecione os 5 arquivos de uma vez
                 </Text>
               </Box>
 
               <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" mb={3} color="fg.muted">
-                Intake Status Checklist
+                Situação da importação
               </Text>
               <VStack align="stretch" gap={2}>
                 {checklist.map((item) => {
@@ -234,7 +234,7 @@ export function BulkImportModal(): JSX.Element {
                         </Text>
                       </HStack>
                       <Badge colorPalette={isLoaded ? "green" : "gray"} size="sm" variant="subtle">
-                        {isLoaded ? "Loaded" : "Pending"}
+                        {isLoaded ? "Carregado" : "Pendente"}
                       </Badge>
                     </HStack>
                   );
@@ -244,7 +244,7 @@ export function BulkImportModal(): JSX.Element {
 
             <Dialog.Footer mt={6}>
               <Button variant="outline" size="sm" disabled={loading} onClick={() => setOpen(false)}>
-                Close
+                Fechar
               </Button>
             </Dialog.Footer>
           </Dialog.Content>

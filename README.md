@@ -2,6 +2,20 @@
 
 Optimization system for classes assignment using the CP-SAT solver from Google OR-Tools.
 
+```bash
+./run.sh              # start everything, then open http://localhost:8000
+./run.sh dev up       # same with hot reload, on http://localhost:8080
+./run.sh help         # every command
+```
+
+No prerequisites: the script installs Docker or Podman if neither is there. Windows uses
+`run.cmd`.
+
+**New here?** The interface is in Portuguese and the code is in English — see
+[Language](#language). Read [Project Structure](#project-structure) for where things live and
+[Pipeline](#pipeline) for how a solve flows; the rest of this file is reference you can come
+back to.
+
 ## Problem Description
 
 The problem consists of assigning classes to professors while respecting institutional constraints, workload limits, and faculty preferences. The objective is to produce a fair and balanced distribution of teaching assignments while maximizing overall satisfaction.
@@ -49,8 +63,9 @@ None. The runner script auto-detects Docker/Podman. If only one is installed it'
 │   ├── data/tests/           input datasets used as test fixtures
 │   ├── tests/                pytest suite
 │   ├── app.py                HTTP layer
-│   └── main.py               CLI solve
-├── ui/                       React 19 + TypeScript + Chakra UI (Vite)
+│   ├── main.py               CLI solve
+│   └── README.md             backend layout and commands
+├── ui/                       React 19 + TypeScript + Chakra UI (Vite), see ui/README.md
 ├── docker-compose.yaml       redis + api + ui, ui published on :8000
 ├── docker-compose.dev.yaml   same, with hot reload, ui published on :8080
 ├── run.sh                    Linux/macOS runner
@@ -87,48 +102,82 @@ A budget and a relaxation factor per stage are what `solve()` takes, as one `Sol
 — `max_time_obj1`, `relax_obj1`, and so on — and `build_solve_settings` is the one place they
 become that object, so nothing downstream carries eight loose numbers.
 
+## Language
+
+Everything a user reads is pt-BR. Everything a developer reads is English.
+
+pt-BR: screen text, buttons, table headers, chart labels, validation and solver messages,
+report column names, and the headers of every exported CSV or JSON.
+
+English: identifiers, comments, docstrings, log lines, CLI `--help`, API payload keys and
+query parameters, and every enum *value* the code routes on — `Code` (`S1`-`S9`, `V1`-`V5`,
+`R1`-`R7`, `A1`-`A3`, `PRE`, `GEN`), `Sheet` (its values are UI tab ids), `ErrorTarget`
+fields, and the CP-SAT statuses `OPTIMAL`, `FEASIBLE`, `INFEASIBLE`, `UNKNOWN`,
+`MODEL_INVALID`.
+
+There is no i18n library and no language switcher: one audience, one language. New strings
+are written in Portuguese directly, in the file where they are used.
+
+**Report column names are payload keys, not labels.** `SolutionReporter` emits them
+(`api/src/model/reporter.py`), the UI indexes the exact strings
+(`ui/src/components/results/columnLayouts.ts`, `utils/histograms.ts`,
+`pages/ComparisonPage.tsx`), and they become the exported file's headers. `resolveColumns`
+falls back to a flat, ungrouped table when one key does not match — silently, with no error.
+Rename one and you rename all of them, in the same commit. The same holds for the metric
+names in the global-results table, which `ObjectiveLadder.tsx` rebuilds by template
+(`Limite obj 1 (Satisfação global)`), and for the per-solution comparison prefixes
+(`Peso [nome]`), which `histograms.ts` splits on.
+
+### Glossary
+
+One concept, one term, everywhere. The terms come from the monografia, which is the
+authority; a term missing here is looked up there before a new one is invented.
+
+| Concept | pt-BR | Note |
+|---|---|---|
+| teaching load, per semester | carga horária atribuída por semestre | report shows `(STL_p1)`, `(STL_p2)` |
+| minimum teaching load | carga horária mínima | group heading shows `(STL_min)` |
+| annual average load | carga horária atribuída — média | annual figure divided by 2 |
+| teaching overload | carga horária excedente | report shows `(TO_p)`, bound `(TO_max)` |
+| imbalance | desbalanceamento | report shows `(Δ_p)`, bound `(Δ_max)`; `Δ` is U+0394 |
+| distinct disciplines | disciplinas diferentes | report shows `(N_p)` |
+| assignment weight | peso anual médio | report shows `(W_p)`; per class, `(W_cp)` |
+| objective 1 | satisfação global | stage label, `model.py` |
+| objective 2 | equilíbrio da satisfação | |
+| objective 3 | fragmentação global | |
+| objective 4 | equilíbrio da fragmentação | |
+| solver | resolvedor | |
+| stage | etapa | |
+| run | execução | |
+| bound | limite | |
+| gap | gap | kept in English, as the monografia does |
+| relaxation factor | fator de relaxação | never "relaxamento" |
+| sheet | planilha | |
+| record / row | registro | |
+| slack | folga | the share a stage may give up, `1 - fator` |
+| bulk import | Importar tudo | the header button and its dialog |
+| solver status | ótima, viável, inviável, avaliada, interrompida, pulada, pendente, em execução | display only: `utils/statusLabels.ts` maps them, the values stay English |
+
+A model symbol already shown in a label stays exactly as it is — never translated, never
+re-lettered (`TO_p` does not become `CHE_p`). Labels that carry no symbol do not gain one.
+
+Portuguese runs 20-30% longer than English, so a new string is also a layout change: check
+it at 1366px before calling it done.
+
 ## Running the Application
 
-The project includes helper scripts (`run.sh` for Linux/macOS, `run.ps1`/`run.cmd` for Windows) that detect or install Docker/Podman and manage the application containers.
-
-Start the application:
-
 ```bash
-./run.sh
+./run.sh up          # or just ./run.sh
+./run.sh dev up      # same, with hot reload
+./run.sh help        # every command
 ```
 
-or
+On Windows, `.\run.ps1 up` from PowerShell, or double-click `run.cmd`.
 
-```bash
-./run.sh up
-```
-
-On Windows:
-
-```powershell
-.\run.ps1 up
-```
-
-### Available Commands
-
-To view all available commands:
-
-```bash
-./run.sh help
-```
-
-### Hot Reload
-
-Prefix any command with `dev` to use `docker-compose.dev.yaml`, which runs the Vite dev
-server and mounts both source trees:
-
-```bash
-./run.sh dev up
-```
+The `dev` prefix switches to `docker-compose.dev.yaml`, which runs the Vite dev server and
+mounts both source trees.
 
 ## Accessing the Application
-
-After startup, the web interface is available at:
 
 ```text
 http://localhost:8000        # ./run.sh up
@@ -136,11 +185,7 @@ http://localhost:8080        # ./run.sh dev up
 ```
 
 The API container publishes no host port. Nginx serves the frontend and reverse-proxies
-`/api/` to it, so the browser only ever talks to one origin:
-
-```text
-/api
-```
+`/api/` to it, so the browser only ever talks to one origin.
 
 ## Solving
 
@@ -262,8 +307,8 @@ is wrong, how to fix it, and the places in the sheets it is about.
 ```python
 Problem(
     code=Code.S3,
-    problem="Column 'Nome' has no value.",
-    fix="Fill the cell, or delete the row.",
+    problem="A coluna 'Nome' está sem valor.",
+    fix="Preencha a célula ou remova a linha.",
     targets=(ErrorTarget(sheet=Sheet.PROFESSORS, line=7),),
 )
 ```
@@ -271,7 +316,7 @@ Problem(
 Its message is **derived**, never written by hand:
 
 ```text
-[S3 ] Column 'Nome' has no value. In 'Professors', CSV line 7. Fill the cell, or delete the row.
+[S3 ] A coluna 'Nome' está sem valor. Em 'Professores', linha 7 do CSV. Preencha a célula ou remova a linha.
 ```
 
 The location clause is generated from `targets` alone, so a message and the row it points at

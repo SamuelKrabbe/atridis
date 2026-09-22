@@ -10,15 +10,15 @@ import type { Class } from '@/types';
 import { CLASS_COLUMNS } from '@/utils/sheetColumns';
 
 const COLUMNS: Column<Class>[] = [
-  { key: 'Semestre', label: 'Semester', width: '90px' },
-  { key: 'Disciplina', label: 'Discipline', primary: true, width: '190px' },
-  { key: 'Turma', label: 'Class Number', align: 'right', width: '120px' },
-  { key: 'Turno', label: 'Shift', width: '90px' },
-  { key: 'Cursos', label: 'Courses', width: '200px' },
-  { key: 'Professor pré-atribuído', label: 'Preassigned', width: '170px' },
+  { key: 'Semestre', label: 'Semestre', width: '100px' },
+  { key: 'Disciplina', label: 'Disciplina', primary: true, width: '190px' },
+  { key: 'Turma', label: 'Turma', align: 'right', width: '100px' },
+  { key: 'Turno', label: 'Turno', width: '90px' },
+  { key: 'Cursos', label: 'Cursos', width: '200px' },
+  { key: 'Professor pré-atribuído', label: 'Pré-atribuído', width: '175px' },
 ];
 
-const SHIFT_LABEL: Record<string, string> = { M: 'Morning', V: 'Afternoon', N: 'Night' };
+const SHIFT_LABEL: Record<string, string> = { M: 'Matutino', V: 'Vespertino', N: 'Noturno' };
 const SHIFT_DOT: Record<string, string> = { M: 'yellow.solid', V: 'orange.solid', N: 'blue.solid' };
 
 function CourseList({ value }: { value: string }) {
@@ -54,12 +54,12 @@ export function ClassesPage({ goto }: DataPageProps) {
   const profAbbrs = professors.map(p => p.Abreviação).filter(Boolean);
 
   const formFields: FormField[] = [
-    { key: 'Semestre', label: 'Semester', type: 'select', options: [1, 2] },
-    { key: 'Disciplina', label: 'Discipline', type: 'select', options: discCodes },
-    { key: 'Turma', label: 'Class Number', type: 'number' },
-    { key: 'Turno', label: 'Shift', type: 'select', options: ['M', 'V', 'N'] },
-    { key: 'Cursos', label: 'Courses (+ separated)', placeholder: 'CI+EE+EA' },
-    { key: 'Professor pré-atribuído', label: 'Preassigned', type: 'select', options: ['', ...profAbbrs] },
+    { key: 'Semestre', label: 'Semestre', type: 'select', options: [1, 2] },
+    { key: 'Disciplina', label: 'Disciplina', type: 'select', options: discCodes },
+    { key: 'Turma', label: 'Turma', type: 'number' },
+    { key: 'Turno', label: 'Turno', type: 'select', options: ['M', 'V', 'N'] },
+    { key: 'Cursos', label: 'Cursos (separados por +)', placeholder: 'CI+EE+EA' },
+    { key: 'Professor pré-atribuído', label: 'Pré-atribuído', type: 'select', options: ['', ...profAbbrs] },
   ];
 
   const defaultRow: Partial<Class> = {
@@ -68,8 +68,8 @@ export function ClassesPage({ goto }: DataPageProps) {
 
   return (
     <PageShell 
-      title="Classes" 
-      description="Classes to be assigned a professor to. Preassigned slots are fixed by the solver."
+      title="Turmas" 
+      description="Turmas a serem atribuídas a um professor. As turmas pré-atribuídas são fixadas pelo resolvedor."
     >
       <ImportBar<Class>
         onImport={rows => setClasses(rows)}

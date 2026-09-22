@@ -15,7 +15,7 @@ import { normalizeCategory } from '@/utils/professorCategories';
 const ALIAS_COLUMN = 'Professor';
 
 /** Column of the professor rows holding the category the run compared */
-const CATEGORY_COLUMN = 'Category';
+const CATEGORY_COLUMN = 'Categoria';
 
 export interface ChartSource {
   /** Legend entry. A single source is unlabelled, so any name will do. */
@@ -122,7 +122,7 @@ export function DistributionCharts({
         <HStack gap={2.5}>
           <Icon as={BarChart3} boxSize={4} color="fg.muted" />
           <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wider" color="fg.muted">
-            Histograms
+            Histogramas
           </Text>
         </HStack>
 
@@ -135,7 +135,7 @@ export function DistributionCharts({
             <Checkbox.HiddenInput />
             <Checkbox.Control />
             <Checkbox.Label fontSize="xs" color="fg.muted" fontWeight="500">
-              Show excluded categories
+              Mostrar categorias excluídas
             </Checkbox.Label>
           </Checkbox.Root>
         )}

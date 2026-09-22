@@ -17,6 +17,7 @@ import { useData } from '@/hooks/useData';
 import { useRunOutcome } from '@/hooks/useRunOutcome';
 import { useDatasetReadiness } from '@/hooks/useDatasetReadiness';
 import { compareSolutions } from '@/api/client';
+import { statusLabel } from '@/utils/statusLabels';
 import { toCSV } from '@/utils/csv';
 import { downloadText, timestamp } from '@/utils/solverResult';
 import { toaster } from '@/components/ui/toaster-instance';
@@ -34,18 +35,18 @@ import type { ComparisonResponse, GlobalComparisonRecord } from '@/types/solver'
 // Read down the transposed table, one row each
 const GLOBAL_METRICS = [
   "Status",
-  "Global Satisfaction (Obj 1)",
-  "Satisfaction Balance (Obj 2)",
-  "Global Fragmentation (Obj 3)",
-  "Fragmentation Balance (Obj 4)",
+  "Satisfação global (Obj 1)",
+  "Equilíbrio da satisfação (Obj 2)",
+  "Fragmentação global (Obj 3)",
+  "Equilíbrio da fragmentação (Obj 4)",
 ] as const satisfies readonly (keyof GlobalComparisonRecord)[];
 
 /** Printed under the metric name, as the objective ladder prints it */
 const METRIC_SENSE: Partial<Record<keyof GlobalComparisonRecord, string>> = {
-  "Global Satisfaction (Obj 1)": "maximize",
-  "Satisfaction Balance (Obj 2)": "maximize",
-  "Global Fragmentation (Obj 3)": "minimize",
-  "Fragmentation Balance (Obj 4)": "minimize",
+  "Satisfação global (Obj 1)": "maximizar",
+  "Equilíbrio da satisfação (Obj 2)": "maximizar",
+  "Fragmentação global (Obj 3)": "minimizar",
+  "Equilíbrio da fragmentação (Obj 4)": "minimizar",
 };
 
 // Spares the round trip; /compare enforces the same bound in
@@ -140,9 +141,9 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
       setSolutionFiles(prev => [...prev, ...accepted]);
       if (duplicates.length > 0) {
         toaster.create({
-          title: "Solution names must differ",
-          description: `${duplicates.join(', ')} shares a name with a solution already in the `
-            + `list. The comparison identifies solutions by filename, so rename one of them.`,
+          title: "Os nomes das soluções devem ser diferentes",
+          description: `${duplicates.join(', ')} tem o mesmo nome de uma solução já na lista. `
+            + `A comparação identifica as soluções pelo nome do arquivo, então renomeie uma delas.`,
           type: "warning",
           duration: 7000,
           closable: true,
@@ -151,7 +152,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
       if (overCap > 0) {
         toaster.create({
           title: `At most ${MAX_SOLUTIONS} solutions`,
-          description: `${overCap} file(s) were not added. Remove one from the list to make room.`,
+          description: `${overCap} arquivo(s) não foram adicionados. Remova um da lista para abrir espaço.`,
           type: "warning",
           duration: 5000,
           closable: true,
@@ -180,10 +181,10 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
 
     if (readiness.incomplete) {
       toaster.create({
-        title: "Input data missing",
-        description: "Comparison scores each solution against the base data (professors, "
-          + "disciplines, classes, eligibility), which is not loaded yet. See the details "
-          + "above the Run Comparison button.",
+        title: "Faltam dados de entrada",
+        description: "A comparação avalia cada solução contra os dados de entrada (professores, "
+          + "disciplinas, turmas, elegibilidade), que ainda não foram carregados. Veja os "
+          + "detalhes acima do botão de comparação.",
         type: "error",
         duration: 6000,
         closable: true,
@@ -205,7 +206,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
 
   // Only global_comparison lists every solution; professors_comparison omits the failures.
   const solutionNames: string[] = useMemo(
-    () => result?.global_comparison.map(r => r["Solution Name"]) ?? [],
+    () => result?.global_comparison.map(r => r["Solução"]) ?? [],
     [result]
   );
 
@@ -213,9 +214,9 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
   const globalRows: Record<string, unknown>[] = useMemo(() => {
     if (!result) return [];
     return GLOBAL_METRICS.map(metric => {
-      const row: Record<string, unknown> = { Metric: metric };
+      const row: Record<string, unknown> = { 'Métrica': metric };
       result.global_comparison.forEach(record => {
-        row[`${SOLUTION_KEY_PREFIX}${record["Solution Name"]}`] = record[metric];
+        row[`${SOLUTION_KEY_PREFIX}${record["Solução"]}`] = record[metric];
       });
       return row;
     });
@@ -223,7 +224,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
 
   const globalColumns: ResultColumn[] = useMemo(
     () => [
-      { key: 'Metric', label: 'Metric' },
+      { key: 'Métrica', label: 'Métrica' },
       ...solutionNames.map(name => ({
         key: `${SOLUTION_KEY_PREFIX}${name}`,
         label: name,
@@ -236,7 +237,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
   // A failed solution has a row in global_comparison but no professor columns.
   const statusOf: Map<string, string> = useMemo(() => {
     const map = new Map<string, string>();
-    result?.global_comparison.forEach(r => map.set(r["Solution Name"], r.Status));
+    result?.global_comparison.forEach(r => map.set(r["Solução"], r.Status));
     return map;
   }, [result]);
 
@@ -279,15 +280,15 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
   return (
     <Box px={6} py={3} maxW="1800px">
       <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={1}>
-        Solution Comparison
+        Comparação de soluções
       </Heading>
       <Text fontSize="sm" color="fg.muted" mb={6}>
-        Upload 2 or more historical or generated solutions to compare objectives side-by-side.
+        Envie 2 ou mais soluções, adotadas ou geradas, para comparar os objetivos lado a lado.
       </Text>
 
       <Separator mb={6} />
 
-      <ClassLabel>Solution Files (At least 2 required)</ClassLabel>
+      <ClassLabel>Arquivos de solução (ao menos 2)</ClassLabel>
       <Box
         bg="bg.subtle"
         border="1px dashed"
@@ -309,11 +310,11 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
           {solutionFiles.length === 0 && <Icon as={Upload} boxSize={8} color="fg.muted" />}
           <Text fontSize="sm" fontWeight="500">
             {solutionFiles.length === 0
-              ? "Select Solution CSVs"
-              : `${solutionFiles.length} files selected`}
+              ? "Selecione os arquivos CSV das soluções"
+              : `${solutionFiles.length} arquivo(s) selecionado(s)`}
           </Text>
           <Button size="sm" variant="outline" onClick={() => fileInputRef.current?.click()}>
-            Add Files...
+            Adicionar arquivos...
           </Button>
         </VStack>
 
@@ -348,7 +349,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
         )}
       </Box>
 
-      {readiness.show && <DataReadinessNotice issues={readiness.issues} action="comparison" />}
+      {readiness.show && <DataReadinessNotice issues={readiness.issues} action="a comparação" />}
 
       <Button
         size="lg"
@@ -359,16 +360,16 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
         disabled={loading || solutionFiles.length < 2}
         title={
           solutionFiles.length < 2
-            ? 'Select at least 2 solution CSVs first.'
+            ? 'Selecione ao menos 2 arquivos de solução.'
             : readiness.incomplete
-              ? 'Input data is missing — see the list above.'
+              ? 'Faltam dados de entrada — veja a lista acima.'
               : undefined
         }
       >
         {loading ? (
-          <><Spinner size="sm" /> Comparing…</>
+          <><Spinner size="sm" /> Comparando…</>
         ) : (
-          <><GitCompare size={16} /> Run Comparison</>
+          <><GitCompare size={16} /> Comparar soluções</>
         )}
       </Button>
 
@@ -398,11 +399,11 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
               <HStack gap={2.5}>
                 <Icon as={BarChart2} boxSize={5} color="green.500" />
                 <VStack align="start" gap={0}>
-                  <Text fontWeight="600" fontSize="sm">Global Results Comparison</Text>
+                  <Text fontWeight="600" fontSize="sm">Comparação dos resultados globais</Text>
                 </VStack>
               </HStack>
               <Badge colorPalette="green" variant="subtle" size="sm" fontFamily="mono">
-                {result.global_comparison.length} Solutions
+                {result.global_comparison.length} soluções
               </Badge>
             </HStack>
 
@@ -412,19 +413,19 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                 columns={globalColumns}
                 maxHeight="none"
                 cellRender={(row, column) => {
-                  if (column.key === 'Metric') {
-                    const sense = METRIC_SENSE[row.Metric as keyof GlobalComparisonRecord];
+                  if (column.key === 'Métrica') {
+                    const sense = METRIC_SENSE[row['Métrica'] as keyof GlobalComparisonRecord];
                     if (!sense) return undefined;
                     return (
                       <VStack align="start" gap={0}>
-                        <Text>{String(row.Metric)}</Text>
+                        <Text>{String(row['Métrica'])}</Text>
                         <Text fontSize="2xs" color="fg.muted">{sense}</Text>
                       </VStack>
                     );
                   }
                   const value = row[column.key];
                   if (value === null || value === undefined) return '—';
-                  if (row.Metric !== 'Status') return undefined;
+                  if (row['Métrica'] !== 'Status') return undefined;
                   const failed = String(value).includes('FAILED');
                   return (
                     <Badge
@@ -432,8 +433,9 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                       variant="subtle"
                       size="sm"
                       fontFamily="mono"
+                      textTransform="uppercase"
                     >
-                      {String(value)}
+                      {statusLabel(String(value))}
                     </Badge>
                   );
                 }}
@@ -468,12 +470,12 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                   <HStack gap={2.5}>
                     <Icon as={Users} boxSize={5} color="blue.500" />
                     <VStack align="start" gap={0}>
-                      <Text fontWeight="600" fontSize="sm">Professor Results Comparison</Text>
+                      <Text fontWeight="600" fontSize="sm">Comparação dos resultados por professor</Text>
                     </VStack>
                   </HStack>
                   <HStack gap={2}>
                     <Badge colorPalette="blue" variant="subtle" size="sm" fontFamily="mono">
-                      {result.professors_comparison.length} Professors
+                      {result.professors_comparison.length} professores
                     </Badge>
                     <Button
                       size="xs"

@@ -30,13 +30,13 @@ export function ResultView({ content, filenameBase, status }: ResultViewProps): 
         <HStack gap={2} color="fg.muted">
           <Icon as={Layers} boxSize={3.5} />
           <Text fontSize="xs" fontWeight="500">
-            Dataset Summary: <strong>{rows.length}</strong> records detected across <strong>{columns.length}</strong> columns.
+            <strong>{rows.length}</strong> registros em <strong>{columns.length}</strong> colunas.
           </Text>
         </HStack>
         
         <HStack gap={2}>
           <Text fontSize="10px" fontFamily="mono" textTransform="uppercase" color="fg.muted" mr={1}>
-            Export Dataset
+            Exportar dados
           </Text>
           <Button 
             size="xs" 

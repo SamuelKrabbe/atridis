@@ -74,10 +74,10 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
       // flush mid-render.
       if (readiness.incomplete) {
         toaster.create({
-          title: "Input data missing",
-          description: "Evaluation scores the solution against the base data (professors, "
-            + "disciplines, classes, eligibility), which is not loaded yet. Load it and the "
-            + "evaluation starts on its own.",
+          title: "Faltam dados de entrada",
+          description: "A avaliação pontua a solução contra os dados de entrada (professores, "
+            + "disciplinas, turmas, elegibilidade), que ainda não foram carregados. Carregue-os "
+            + "e a avaliação começa sozinha.",
           type: "warning",
           duration: 7000,
           closable: true,
@@ -125,14 +125,14 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
 
   return (
     <Box px={6} py={3} maxW="1800px">
-      <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={1}>Solution Evaluation</Heading>
+      <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={1}>Avaliação de solução</Heading>
       <Text fontSize="sm" color="fg.muted" mb={6}>
-        Upload an existing assignment CSV to verify constraints and compute objective scores.
+        Envie um CSV de distribuição existente para verificar as restrições e calcular os objetivos.
       </Text>
 
       <Separator mb={6} />
 
-      <ClassLabel>Solution File</ClassLabel>
+      <ClassLabel>Arquivo da solução</ClassLabel>
       <Box bg="bg.subtle" border="1px dashed" borderColor="border.emphasized" borderRadius="md" p={6} mb={6} textAlign="center">
         <input
           type="file"
@@ -144,12 +144,12 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
         {!solutionFile ? (
           <VStack gap={2}>
             <Icon as={Upload} boxSize={8} color="fg.muted" />
-            <Text fontSize="sm" fontWeight="500">Select a Solution CSV</Text>
+            <Text fontSize="sm" fontWeight="500">Selecione o CSV da solução</Text>
             <Text fontSize="xs" color="fg.muted">
-              Evaluation starts as soon as a file is selected
+              A avaliação começa assim que um arquivo é selecionado
             </Text>
             <Button size="sm" variant="outline" mt={2} onClick={() => fileInputRef.current?.click()}>
-              Browse File
+              Escolher arquivo
             </Button>
           </VStack>
         ) : (
@@ -165,12 +165,12 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
               {loading && (
                 <HStack gap={2} color="fg.muted">
                   <Spinner size="sm" />
-                  <Text fontSize="sm">Evaluating…</Text>
+                  <Text fontSize="sm">Avaliando…</Text>
                 </HStack>
               )}
               {!loading && readiness.incomplete && (
                 <Text fontSize="sm" color="orange.600">
-                  Waiting on the input data
+                  Aguardando os dados de entrada
                 </Text>
               )}
               <Button size="sm" variant="ghost" colorPalette="red" onClick={clearFile} disabled={loading}>
@@ -181,7 +181,7 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
         )}
       </Box>
 
-      {readiness.show && <DataReadinessNotice issues={readiness.issues} action="evaluation" />}
+      {readiness.show && <DataReadinessNotice issues={readiness.issues} action="a avaliação" />}
 
       <div ref={anchor} style={{ paddingBottom: '1px' }} />
 

@@ -101,7 +101,7 @@ class Stage:
 
     Attributes:
         key: Objective number, "1" to "4"
-        label: Human name, e.g. "Global satisfaction"
+        label: Human name, e.g. "Satisfação global"
         scale: Divisor undoing SCALE for reporting. 1 where the objective
             already counts whole disciplines.
         sense: "max" or "min"
@@ -298,7 +298,7 @@ class TCCModel:
 
         return [
             Stage(  # max sum(W_p)
-                key="1", label="Global satisfaction", sense="max", scale=self.SCALE,
+                key="1", label="Satisfação global", sense="max", scale=self.SCALE,
                 budget=settings.stages[0].budget,
                 expr=lambda: LinearExpr.sum(
                     [self.W_p[prof_id] for prof_id in self.P_otm]
@@ -306,13 +306,13 @@ class TCCModel:
                 bound=lambda expr, val: model.add(expr >= int(val * relax_obj1)),
             ),
             Stage(  # max W_min
-                key="2", label="Satisfaction balance", sense="max", scale=self.SCALE,
+                key="2", label="Equilíbrio da satisfação", sense="max", scale=self.SCALE,
                 budget=settings.stages[1].budget,
                 expr=lambda: self.W_min,
                 bound=lambda expr, val: model.add(expr >= int(val * relax_obj2)),
             ),
             Stage(  # min sum(N_p)
-                key="3", label="Global fragmentation", sense="min", scale=1,
+                key="3", label="Fragmentação global", sense="min", scale=1,
                 budget=settings.stages[2].budget,
                 expr=lambda: LinearExpr.sum(
                     [self.N_p[prof_id] for prof_id in self.P_otm]
@@ -320,7 +320,7 @@ class TCCModel:
                 bound=lambda expr, val: model.add(expr <= val + relax_obj3),
             ),
             Stage(  # min N_max
-                key="4", label="Fragmentation balance", sense="min", scale=1,
+                key="4", label="Equilíbrio da fragmentação", sense="min", scale=1,
                 budget=settings.stages[3].budget,
                 expr=lambda: self.N_max,
                 bound=None,
@@ -688,7 +688,7 @@ class TCCModel:
             diag_model.add(atl_expr >= data.ATL_min_p[prof_id]).only_enforce_if(r3_lit)
             register(
                 r3_lit, Code.R3,
-                f"Professor '{prof_name}': cannot reach the minimum annual load "
+                f"Professor '{prof_name}': não alcança a carga horária mínima anual "
                 f"(ATL_min={data.ATL_min_p[prof_id]}).",
                 prof_id
             )
@@ -699,7 +699,7 @@ class TCCModel:
             ).only_enforce_if(r4_lit)
             register(
                 r4_lit, Code.R4,
-                f"Professor '{prof_name}': cannot stay within the overload limit "
+                f"Professor '{prof_name}': não respeita o limite de carga horária excedente "
                 f"(TO_max={data.TO_max_p[prof_id]}).",
                 prof_id
             )
@@ -722,8 +722,8 @@ class TCCModel:
                 diag_model.add(delta <= data.DELTA_max_p[prof_id]).only_enforce_if(r5_lit)
                 register(
                     r5_lit, Code.R5,
-                    f"Professor '{prof_name}': cannot stay within the semester imbalance "
-                    f"limit (DELTA_max={data.DELTA_max_p[prof_id]}).",
+                    f"Professor '{prof_name}': não respeita o limite de desbalanceamento "
+                    f"entre semestres (DELTA_max={data.DELTA_max_p[prof_id]}).",
                     prof_id
                 )
 
@@ -737,8 +737,8 @@ class TCCModel:
                 diag_model.add(pds_expr <= data.PDS_max_def).only_enforce_if(r6_lit)
                 register(
                     r6_lit, Code.R6,
-                    f"Professor '{prof_name}', semester {semester}: cannot stay within the "
-                    f"{'/'.join(Constants.PDS_DISC_ALIASES)} cap ({data.PDS_max_def}).",
+                    f"Professor '{prof_name}', semestre {semester}: não respeita o limite de "
+                    f"{'/'.join(Constants.PDS_DISC_ALIASES)} ({data.PDS_max_def}).",
                     prof_id
                 )
 
@@ -753,8 +753,8 @@ class TCCModel:
                 diag_model.add(disc_expr <= data.DR_max_p[prof_id]).only_enforce_if(r7_lit)
                 register(
                     r7_lit, Code.R7,
-                    f"Professor '{prof_name}': cannot stay within the repeated-class cap for "
-                    f"'{data.id_to_disc[disc_id]}' ({data.DR_max_p[prof_id]}).",
+                    f"Professor '{prof_name}': não respeita o limite de repetição de turmas "
+                    f"de '{data.id_to_disc[disc_id]}' ({data.DR_max_p[prof_id]}).",
                     prof_id
                 )
 
@@ -807,12 +807,15 @@ class TCCModel:
             raise DataValidationError([Problem(
                 code=Code.S9,
                 problem=(
-                    "No professor takes part in the objectives: each one either is guaranteed "
-                    "no class at all, having neither a minimum annual teaching load nor a "
-                    "preassigned class, or belongs to a category left out of the objectives "
-                    f"(excluded: {excluded})."
+                    "Nenhum professor participa das funções objetivo: cada um deles ou não "
+                    "tem nenhuma turma garantida, por não ter carga horária mínima anual nem "
+                    "turma pré-atribuída, ou pertence a uma categoria deixada de fora das "
+                    f"funções objetivo (excluídas: {excluded})."
                 ),
-                fix="Set a minimum semester load for at least one ordinary professor.",
+                fix=(
+                    "Defina uma carga horária mínima por semestre para ao menos um professor "
+                    "comum."
+                ),
                 targets=(ErrorTarget(sheet=Sheet.PROFESSORS),),
             )])
 

@@ -16,11 +16,11 @@ class Sheet(StrEnum):
     ELIGIBILITY = "eligibility"
 
 SHEET_LABELS: dict[Sheet, str] = {
-    Sheet.PROFESSORS: "Professors",
-    Sheet.DISCIPLINES: "Disciplines",
-    Sheet.CLASSES: "Classes",
-    Sheet.PREFERENCES: "Preferences",
-    Sheet.ELIGIBILITY: "Eligibility",
+    Sheet.PROFESSORS: "Professores",
+    Sheet.DISCIPLINES: "Disciplinas",
+    Sheet.CLASSES: "Turmas",
+    Sheet.PREFERENCES: "Preferências",
+    Sheet.ELIGIBILITY: "Elegibilidade",
 }
 
 class Family(Enum):
@@ -162,16 +162,16 @@ def _describe_lines(targets: list[ErrorTarget]) -> str:
 
     if not any(by_line.values()):
         if len(by_line) == 1:
-            return f"CSV line {next(iter(by_line))}"
-        return f"CSV lines {', '.join(str(line) for line in by_line)}"
+            return f"linha {next(iter(by_line))} do CSV"
+        return f"linhas {', '.join(str(line) for line in by_line)} do CSV"
 
     parts: list[str] = []
     for line, columns in by_line.items():
-        part: str = f"CSV line {line}"
+        part: str = f"linha {line} do CSV"
         if len(columns) == 1:
-            part += f", column {columns[0]}"
+            part += f", coluna {columns[0]}"
         elif columns:
-            part += f", columns {', '.join(str(column) for column in columns)}"
+            part += f", colunas {', '.join(str(column) for column in columns)}"
         parts.append(part)
     return "; ".join(parts)
 
@@ -182,8 +182,8 @@ def _describe(targets: tuple[ErrorTarget, ...]) -> str:
         targets: Where the problem is, in no particular order
 
     Returns:
-        A sentence like "In 'Classes', lines 4 and 7." Empty when there are no
-        targets, so the caller can leave the location out entirely.
+        A sentence like "Em 'Turmas', linhas 4, 7 do CSV." Empty when there
+        are no targets, so the caller can leave the location out entirely.
     """
     if not targets:
         return ""
@@ -193,12 +193,12 @@ def _describe(targets: tuple[ErrorTarget, ...]) -> str:
     # Sheets as a whole read as a list, not as a series of locations.
     if all(target.line is None for target in targets):
         names: list[str] = [f"'{SHEET_LABELS[sheet]}'" for sheet in grouped]
-        joined: str = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
-        return f"In {joined}."
+        joined: str = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} e {names[-1]}"
+        return f"Em {joined}."
 
     clauses: list[str] = []
     for sheet, sheet_targets in grouped.items():
         label: str = f"'{SHEET_LABELS[sheet]}'"
         lines: str = _describe_lines(sheet_targets)
         clauses.append(f"{label}, {lines}" if lines else label)
-    return f"In {'; '.join(clauses)}."
+    return f"Em {'; '.join(clauses)}."

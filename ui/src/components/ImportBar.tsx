@@ -17,7 +17,7 @@ interface ImportBarProps<T> {
 export function ImportBar<T>({
   onImport,
   columns,
-  label = 'Import CSV',
+  label = 'Importar CSV',
   extra,
   activeCount = 0,
 }: ImportBarProps<T>): JSX.Element {
@@ -33,7 +33,7 @@ export function ImportBar<T>({
     } catch (error: unknown) {
       toaster.create({
         title: `Could not import ${file.name}`,
-        description: error instanceof Error ? error.message : 'The file could not be read.',
+        description: error instanceof Error ? error.message : 'Não foi possível ler o arquivo.',
         type: 'error',
         duration: 8000,
         closable: true,
@@ -60,14 +60,14 @@ export function ImportBar<T>({
           <Box>
             <HStack gap={2}>
               <Text fontSize="sm" fontWeight="600">
-                Individual Table Intake
+                Importação por tabela
               </Text>
               <Badge size="sm" variant="subtle" colorPalette={activeCount > 0 ? "green" : "gray"}>
-                {activeCount > 0 ? `${activeCount} Records Active` : "Empty Store"}
+                {activeCount > 0 ? `${activeCount} registros carregados` : "Sem dados"}
               </Badge>
             </HStack>
             <Text fontSize="xs" color="fg.muted" fontFamily="mono">
-              Target File: {label}
+              Arquivo esperado: {label}
             </Text>
           </Box>
         </HStack>
@@ -75,7 +75,7 @@ export function ImportBar<T>({
         <HStack gap={2}>
           {extra}
           <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()}>
-            <Icon as={Upload} boxSize={4} /> Replace Table Data
+            <Icon as={Upload} boxSize={4} /> Substituir dados
           </Button>
           <input
             ref={fileRef}

@@ -20,8 +20,8 @@ from src.solve_progress import (
 )
 
 PLAN: list[StagePlan] = [
-    StagePlan(key="1", label="Global satisfaction"),
-    StagePlan(key="2", label="Satisfaction balance"),
+    StagePlan(key="1", label="Satisfação global"),
+    StagePlan(key="2", label="Equilíbrio da satisfação"),
 ]
 
 
@@ -85,7 +85,7 @@ def test_a_started_stage_becomes_the_active_one() -> None:
     record = published(client)
     assert record["stage_index"] == 1
     assert record["stage_key"] == "2"
-    assert record["stage_label"] == "Satisfaction balance"
+    assert record["stage_label"] == "Equilíbrio da satisfação"
     assert record["stages"][1]["status"] == "RUNNING"
     assert record["solutions"] == 0, "the incumbent count belongs to one stage"
 

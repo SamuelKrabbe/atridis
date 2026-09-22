@@ -50,7 +50,7 @@ def test_duplicate_professor_alias_does_not_stop_the_report() -> None:
     assert any(
         p.code is Code.S5 and p.targets[0].sheet is Sheet.PROFESSORS for p in problems
     )
-    assert any("refers to discipline alias 'DB'" in p.problem for p in problems)
+    assert any("abreviação de disciplina 'DB'" in p.problem for p in problems)
 
 
 def test_duplicate_alias_without_a_duplicate_column_reports_everything() -> None:
@@ -89,4 +89,4 @@ def test_duplicate_alias_without_a_duplicate_column_reports_everything() -> None
     assert any(
         p.code is Code.S5 and p.targets[0].sheet is Sheet.DISCIPLINES for p in problems
     )
-    assert any("refers to discipline alias 'DB'" in p.problem for p in problems)
+    assert any("abreviação de disciplina 'DB'" in p.problem for p in problems)

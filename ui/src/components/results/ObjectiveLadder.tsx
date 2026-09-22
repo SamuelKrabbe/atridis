@@ -5,14 +5,15 @@ import type { Content, SolveProgress } from '@/types/solver';
 import { parseCSV, toCSVString } from '@/utils/solverResult';
 import { objectiveColor } from '@/utils/progressBar';
 import { Tooltip } from '@/components/ui/tooltip';
+import { statusLabel } from '@/utils/statusLabels';
 
 type Sense = 'max' | 'min';
 
 const OBJECTIVES: { key: string; label: string; sense: Sense }[] = [
-  { key: '1', label: 'Global satisfaction', sense: 'max' },
-  { key: '2', label: 'Satisfaction balance', sense: 'max' },
-  { key: '3', label: 'Global fragmentation', sense: 'min' },
-  { key: '4', label: 'Fragmentation balance', sense: 'min' },
+  { key: '1', label: 'Satisfação global', sense: 'max' },
+  { key: '2', label: 'Equilíbrio da satisfação', sense: 'max' },
+  { key: '3', label: 'Fragmentação global', sense: 'min' },
+  { key: '4', label: 'Equilíbrio da fragmentação', sense: 'min' },
 ];
 
 /** One objective's row, however the numbers were sourced */
@@ -61,7 +62,7 @@ function stagesFromReport(
 ): Stage[] {
   const metrics: Record<string, string> = {};
   parseCSV(toCSVString(globalResults)).forEach(row => {
-    metrics[row['Metric']] = row['Value'];
+    metrics[row['Métrica']] = row['Valor'];
   });
 
   return OBJECTIVES.map(({ key, label, sense }) => ({
@@ -69,11 +70,11 @@ function stagesFromReport(
     label,
     sense,
     status: statuses[key] ?? null,
-    bound: num(metrics[`Bound obj ${key} (${label})`]),
-    absGap: num(metrics[`Absolute gap obj ${key} (${label})`]),
-    relGap: num(metrics[`Relative gap obj ${key} (${label}) [% of bound]`]),
-    stageValue: num(metrics[`Stage value obj ${key} (${label})`]),
-    final: num(metrics[`Final value obj ${key} (${label})`]),
+    bound: num(metrics[`Limite obj ${key} (${label})`]),
+    absGap: num(metrics[`Gap absoluto obj ${key} (${label})`]),
+    relGap: num(metrics[`Gap relativo obj ${key} (${label}) [% do limite]`]),
+    stageValue: num(metrics[`Valor da etapa obj ${key} (${label})`]),
+    final: num(metrics[`Valor final obj ${key} (${label})`]),
     solutions: solutions[key] ?? null,
   }));
 }
@@ -114,19 +115,20 @@ function StatusCell({ stage }: { stage: Stage }): JSX.Element {
   const muted = status === 'SKIPPED' || status === 'PENDING';
 
   return (
-    <HStack gap={1.5} align="start">
-      <Icon as={icon} boxSize={4} mt={0.5} color={statusColor(status)} />
-      <VStack align="start" gap={0}>
+    <VStack align="start" gap={0}>
+      <HStack gap={1.5} align="center">
+        <Icon as={icon} boxSize={4} color={statusColor(status)} />
         <Text fontSize="sm" color={muted ? 'fg.subtle' : 'fg.muted'} textTransform="lowercase">
-          {status ? status.toLowerCase() : 'unknown'}
+          {statusLabel(status)}
         </Text>
-        {solutions !== null && solutions > 0 && (
-          <Text fontSize="xs" color="fg.muted">
-            {solutions} solution{solutions === 1 ? '' : 's'}
-          </Text>
-        )}
-      </VStack>
-    </HStack>
+      </HStack>
+      {/* pl clears the icon and its gap, so the count sits under the status word. */}
+      {solutions !== null && solutions > 0 && (
+        <Text fontSize="xs" color="fg.muted" pl="22px">
+          {solutions} {solutions === 1 ? 'solução' : 'soluções'}
+        </Text>
+      )}
+    </VStack>
   );
 }
 
@@ -143,7 +145,7 @@ function GapCell({ stage }: { stage: Stage }): JSX.Element {
     <VStack align="end" gap={0} cursor={settled ? undefined : 'help'}>
       <Text fontSize="md" fontFamily="mono">{fmt(absGap)}</Text>
       {relGap !== null && (
-        <Text fontSize="xs" color="fg.muted">{pct(relGap)} of the bound</Text>
+        <Text fontSize="xs" color="fg.muted">{pct(relGap)} do limite</Text>
       )}
     </VStack>
   );
@@ -158,9 +160,9 @@ function GapCell({ stage }: { stage: Stage }): JSX.Element {
       positioning={{ placement: 'left' }}
       contentProps={{ maxW: '280px', fontSize: 'xs', px: 3, py: 2.5 }}
       content={
-        `If a better solution exists it is at most ${fmt(absGap)} better, and that `
-        + 'could not be ruled out yet. It does not say this solution is '
-        + `${fmt(absGap)} worse than the best one.`
+        `Se existir uma solução melhor, ela é no máximo ${fmt(absGap)} melhor, e isso `
+        + 'ainda não pôde ser descartado. Não significa que esta solução seja '
+        + `${fmt(absGap)} pior que a melhor.`
       }
     >
       {cell}
@@ -191,7 +193,7 @@ function HeaderCell({
 
 interface LadderProps {
   stages: Stage[];
-  /** Short summary shown opposite the title, e.g. "3 of 4 proved optimal" */
+  /** Short summary shown opposite the title, e.g. "3 de 4 com otimalidade provada" */
   summary: string;
 }
 
@@ -212,7 +214,7 @@ function Ladder({ stages, summary }: LadderProps): JSX.Element {
           letterSpacing="wider"
           color="fg.muted"
         >
-          Objective Stages
+          Etapas da otimização
         </Text>
         <Text fontSize="sm" color="fg.muted">{summary}</Text>
       </HStack>
@@ -221,12 +223,12 @@ function Ladder({ stages, summary }: LadderProps): JSX.Element {
         <Table.Root size="sm" variant="line" minW="760px">
           <Table.Header>
             <Table.Row bg="transparent">
-              <HeaderCell>Stage</HeaderCell>
+              <HeaderCell>Etapa</HeaderCell>
               <HeaderCell width="130px">Status</HeaderCell>
-              <HeaderCell width="110px" align="end">Bound</HeaderCell>
+              <HeaderCell width="110px" align="end">Limite</HeaderCell>
               <HeaderCell width="150px" align="end">Gap</HeaderCell>
-              <HeaderCell width="120px" align="end">Stage value</HeaderCell>
-              <HeaderCell width="120px" align="end">Final value</HeaderCell>
+              <HeaderCell width="130px" align="end">Valor da etapa</HeaderCell>
+              <HeaderCell width="130px" align="end">Valor final</HeaderCell>
             </Table.Row>
           </Table.Header>
           <Table.Body>
@@ -249,7 +251,7 @@ function Ladder({ stages, summary }: LadderProps): JSX.Element {
                     <VStack align="start" gap={0}>
                       <Text fontSize="sm" fontWeight="600">{stage.label}</Text>
                       <Text fontSize="xs" fontFamily="mono" color="fg.muted">
-                        {stage.sense === 'max' ? 'maximize' : 'minimize'}
+                        {stage.sense === 'max' ? 'maximizar' : 'minimizar'}
                       </Text>
                     </VStack>
                   </HStack>
@@ -297,7 +299,7 @@ export function ObjectiveLadder({
   }
 
   const proved = stages.filter(s => s.status === 'OPTIMAL').length;
-  return <Ladder stages={stages} summary={`${proved} of ${stages.length} proved optimal`} />;
+  return <Ladder stages={stages} summary={`${proved} de ${stages.length} com otimalidade provada`} />;
 }
 
 /** The same ladder mid-run, so a stage can be skipped once its gap stalls */
@@ -306,7 +308,7 @@ export function LiveObjectiveLadder({ progress }: { progress: SolveProgress }): 
   return (
     <Ladder
       stages={stages}
-      summary={`objective ${progress.stage_index + 1} of ${stages.length} running`}
+      summary={`objetivo ${progress.stage_index + 1} de ${stages.length} em execução`}
     />
   );
 }

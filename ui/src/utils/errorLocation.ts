@@ -5,11 +5,11 @@ export type DataTabId =
   | 'professors' | 'disciplines' | 'classes' | 'preferences' | 'eligibility';
 
 export const DATA_TAB_LABELS: Record<DataTabId, string> = {
-  professors: 'Professors',
-  disciplines: 'Disciplines',
-  classes: 'Classes',
-  preferences: 'Preferences',
-  eligibility: 'Eligibility',
+  professors: 'Professores',
+  disciplines: 'Disciplinas',
+  classes: 'Turmas',
+  preferences: 'Preferências',
+  eligibility: 'Elegibilidade',
 };
 
 /** A target the UI knows how to open */
@@ -45,10 +45,10 @@ export function toLocations(targets: ApiTarget[] | undefined): ErrorLocation[] {
     .filter((location): location is ErrorLocation => location !== null);
 }
 
-/** `Classes L7`, `Eligibility L4 C7`, or `Open Professors` when no row is named */
+/** `Turmas L7`, `Elegibilidade L4 C7`, or `Abrir Professores` when no row is named */
 export function locationLabel(location: ErrorLocation): string {
   const sheet: string = DATA_TAB_LABELS[location.tab];
-  if (location.line === null) return `Open ${sheet}`;
+  if (location.line === null) return `Abrir ${sheet}`;
   if (location.column === null) return `${sheet} L${location.line}`;
   return `${sheet} L${location.line} C${location.column}`;
 }
@@ -56,9 +56,9 @@ export function locationLabel(location: ErrorLocation): string {
 /** The jump button's tooltip: `locationLabel` spelled out */
 export function locationTitle(location: ErrorLocation): string {
   const sheet: string = DATA_TAB_LABELS[location.tab];
-  if (location.line === null) return `Open ${sheet}`;
-  if (location.column === null) return `Open ${sheet} at CSV line ${location.line}`;
-  return `Open ${sheet} at CSV line ${location.line}, column ${location.column}`;
+  if (location.line === null) return `Abrir ${sheet}`;
+  if (location.column === null) return `Abrir ${sheet} na linha ${location.line} do CSV`;
+  return `Abrir ${sheet} na linha ${location.line} do CSV, coluna ${location.column}`;
 }
 
 /** Identifies a pending jump, so only the button clicked shows a spinner. */

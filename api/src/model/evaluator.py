@@ -28,7 +28,7 @@ class SolutionEvaluator:
     def __init__(self, data: Data, logger: ExecutionLogger) -> None:
         self.data: Data = data
         self.logger: ExecutionLogger = logger
-        self.final_status: str = "Not evaluated yet"
+        self.final_status: str = "Ainda não avaliada"
         self.last_eval_model: TCCModel | None = None
 
     def evaluate_solution(self, solution: pd.DataFrame) -> dict[str, Any]:
@@ -60,7 +60,7 @@ class SolutionEvaluator:
         violations: list[Problem] = SolutionChecker(self.data).check(solution)
         if violations:
             raise ModelInfeasibleError(
-                f"External solution violates {len(violations)} hard constraint(s).",
+                f"A solução enviada viola {len(violations)} restrição(ões) rígida(s).",
                 problems=violations,
             )
 
@@ -72,7 +72,7 @@ class SolutionEvaluator:
             except (KeyError, ValueError, IndexError) as e:
                 raise DataValidationError([Problem(
                     code=Code.A1,
-                    problem=f"Row {idx} of the solution holds a reference that does not "
+                    problem=f"A linha {idx} da solução contém uma referência que não se "
                             f"resolve ({e}).",
                 )])
 
@@ -88,8 +88,8 @@ class SolutionEvaluator:
 
         if status not in (OPTIMAL, FEASIBLE):
             msg = (
-                f"Evaluation failed with status: {self.final_status}. "
-                "Solution violates constraints."
+                f"A avaliação falhou com status: {self.final_status}. "
+                "A solução viola restrições."
             )
             self.logger.log(msg, level="ERROR")
             raise ModelInfeasibleError(msg)
@@ -155,15 +155,15 @@ class SolutionEvaluator:
         if len(solutions) < 2:
             raise DataValidationError([Problem(
                 code=Code.A3,
-                problem=f"Only {len(solutions)} solution file(s) were uploaded.",
-                fix="Upload at least two solutions to compare.",
+                problem=f"Apenas {len(solutions)} arquivo(s) de solução foram enviados.",
+                fix="Envie ao menos duas soluções para comparar.",
             )])
 
         if len(solutions) > self.MAX_COMPARED_SOLUTIONS:
             raise DataValidationError([Problem(
                 code=Code.A3,
-                problem=f"{len(solutions)} solution files were uploaded.",
-                fix=f"Compare at most {self.MAX_COMPARED_SOLUTIONS} solutions at a time.",
+                problem=f"{len(solutions)} arquivos de solução foram enviados.",
+                fix=f"Compare no máximo {self.MAX_COMPARED_SOLUTIONS} soluções por vez.",
             )])
 
         self.logger.header(f"Benchmarking {len(solutions)} Solutions")
@@ -179,11 +179,11 @@ class SolutionEvaluator:
                 assert eval_model is not None
 
                 global_records.append({
-                    "Solution Name": name, "Status": "EVALUATED",
-                    "Global Satisfaction (Obj 1)": metrics.get("result_obj_1"),
-                    "Satisfaction Balance (Obj 2)": metrics.get("result_obj_2"),
-                    "Global Fragmentation (Obj 3)": metrics.get("result_obj_3"),
-                    "Fragmentation Balance (Obj 4)": metrics.get("result_obj_4"),
+                    "Solução": name, "Status": "EVALUATED",
+                    "Satisfação global (Obj 1)": metrics.get("result_obj_1"),
+                    "Equilíbrio da satisfação (Obj 2)": metrics.get("result_obj_2"),
+                    "Fragmentação global (Obj 3)": metrics.get("result_obj_3"),
+                    "Equilíbrio da fragmentação (Obj 4)": metrics.get("result_obj_4"),
                 })
 
                 reporter = SolutionReporter(eval_model, staged=False)
@@ -192,24 +192,24 @@ class SolutionEvaluator:
                 # Also what the distribution charts bin and filter by, so they
                 # must survive.
                 df_profs_subset: pd.DataFrame | pd.Series = df_profs[[
-                    "Professor", "Category", "Weight (W_p)", "Imbalance (∆_p)",
-                    "Different disciplines (N_p)", "Assigned Average Teaching Load",
-                    "Teaching Overload (TO_p)"
+                    "Professor", "Categoria", "Peso anual médio (W_p)", "Desbalanceamento (Δ_p)",
+                    "Disciplinas diferentes (N_p)", "Carga horária atribuída — média",
+                    "Carga horária excedente (TO_p)"
                 ]].copy()
 
                 df_profs_subset.columns = [
-                    "Professor", "Category", f"Weight [{name}]", f"Imbalance [{name}]",
-                    f"Disciplines [{name}]", f"Avg Load [{name}]",
-                    f"Overload [{name}]"
+                    "Professor", "Categoria", f"Peso [{name}]", f"Desbalanceamento [{name}]",
+                    f"Disciplinas [{name}]", f"Carga média [{name}]",
+                    f"Excedente [{name}]"
                 ]
                 prof_dfs.append(df_profs_subset)
 
             except Exception as e:
                 self.logger.log(f"Failed to evaluate solution '{name}': {str(e)}", level="ERROR")
                 global_records.append({
-                    "Solution Name": name, "Status": "FAILED",
-                    "Global Satisfaction (Obj 1)": None, "Satisfaction Balance (Obj 2)": None,
-                    "Global Fragmentation (Obj 3)": None, "Fragmentation Balance (Obj 4)": None,
+                    "Solução": name, "Status": "FAILED",
+                    "Satisfação global (Obj 1)": None, "Equilíbrio da satisfação (Obj 2)": None,
+                    "Fragmentação global (Obj 3)": None, "Equilíbrio da fragmentação (Obj 4)": None,
                 })
 
         df_global_comp = pd.DataFrame(global_records)
@@ -218,7 +218,7 @@ class SolutionEvaluator:
         if prof_dfs:
             indexed_dfs: list[pd.DataFrame] = [
                 (df.to_frame() if isinstance(df, pd.Series) else df)
-                .set_index(["Professor", "Category"])
+                .set_index(["Professor", "Categoria"])
                 for df in prof_dfs
             ]
             df_profs_comp = pd.concat(indexed_dfs, axis=1, join="outer").reset_index()

@@ -138,7 +138,7 @@ export function SolveProgressBar({
     >
       {progress === null ? (
         <Text fontSize="sm" color="fg.muted">
-          Queued — waiting for a solver slot.
+          Na fila — aguardando o resolvedor ficar livre.
         </Text>
       ) : (
         <>
@@ -155,13 +155,13 @@ export function SolveProgressBar({
               flexShrink={0}
             />
             <Text fontSize="sm" fontFamily="mono" color="fg.muted">
-              Objective {progress.stage_index + 1}/{progress.stages.length} ·{' '}
+              Objetivo {progress.stage_index + 1}/{progress.stages.length} ·{' '}
               {progress.stage_label}
             </Text>
             <Spacer />
             <Text fontSize="sm" fontFamily="mono" color="fg.muted">
               {isUnlimited(progress)
-                ? `${Math.round(elapsed)}s · no time limit`
+                ? `${Math.round(elapsed)}s · sem limite de tempo`
                 : `${Math.round(elapsed)}s / ${Math.round(progress.total_budget)}s`}
             </Text>
           </HStack>
@@ -176,7 +176,7 @@ export function SolveProgressBar({
             alignItems={{ base: 'stretch', md: 'center' }}
           >
             <Tooltip
-              content="No solution found in this objective yet"
+              content="Nenhuma solução encontrada nesta etapa ainda"
               disabled={progress.solutions > 0}
             >
               {/* The Box takes the hover: a disabled button fires no pointer
@@ -191,7 +191,7 @@ export function SolveProgressBar({
                   onClick={onSkip}
                 >
                   <Icon as={SkipForward} boxSize={4} />
-                  {pendingCommand === 'skip' ? 'Skipping…' : 'Skip to next objective'}
+                  {pendingCommand === 'skip' ? 'Avançando…' : 'Avançar para a próxima etapa'}
                 </Button>
               </Box>
             </Tooltip>
@@ -205,7 +205,7 @@ export function SolveProgressBar({
               onClick={onAbort}
             >
               <Icon as={Square} boxSize={4} />
-              {pendingCommand === 'abort' ? 'Aborting…' : 'Abort run'}
+              {pendingCommand === 'abort' ? 'Interrompendo…' : 'Interromper execução'}
             </Button>
           </HStack>
         </>

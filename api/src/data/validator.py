@@ -15,8 +15,9 @@ if TYPE_CHECKING:
 
 
 CATEGORY_BLANK_FIX: str = (
-    "Fill in the professor's category code. NA, N/A, NULL, None and the other "
-    "spellings pandas reads as empty count as blank, so none of them can be a code."
+    "Preencha o código de categoria do professor. NA, N/A, NULL, None e as demais "
+    "grafias que o pandas lê como vazio contam como célula em branco, então nenhuma "
+    "delas pode ser um código."
 )
 
 
@@ -70,12 +71,12 @@ class DataValidator:
                 self.problems.append(Problem(
                     code=Code.S1,
                     problem=(
-                        f"The spreadsheet has {actual_count} column(s), expected exactly "
-                        f"{len(labels)}, in this order: {', '.join(labels)}."
+                        f"A planilha tem {actual_count} coluna(s), quando o esperado são "
+                        f"exatamente {len(labels)}, nesta ordem: {', '.join(labels)}."
                     ),
                     fix=(
-                        "Add or remove columns until the count and the order match. The "
-                        "header text on CSV line 1 is free."
+                        "Adicione ou remova colunas até que a quantidade e a ordem "
+                        "coincidam. O texto do cabeçalho na linha 1 do CSV é livre."
                     ),
                     targets=(ErrorTarget(sheet=sheet),),
                 ))
@@ -131,8 +132,8 @@ class DataValidator:
         for col_name, positions in dup_cols.items():
             self.problems.append(Problem(
                 code=Code.S2,
-                problem=f"Discipline '{col_name}' has more than one column.",
-                fix="Remove the duplicate columns, keeping one per discipline.",
+                problem=f"A disciplina '{col_name}' tem mais de uma coluna.",
+                fix="Remova as colunas duplicadas, mantendo uma por disciplina.",
                 targets=tuple(
                     # Headers live on CSV line 1.
                     ErrorTarget(sheet=Sheet.ELIGIBILITY, line=1, column=pos, col_key=col_name)
@@ -229,11 +230,11 @@ class DataValidator:
                         if is_req:
                             self.problems.append(Problem(
                                 code=Code.S3,
-                                problem=f"Column '{col}' has no value.",
+                                problem=f"A coluna '{col}' está sem valor.",
                                 fix=(
                                     CATEGORY_BLANK_FIX
                                     if col == Constants.PROF_CATEGORY
-                                    else "Fill the cell, or delete the row."
+                                    else "Preencha a célula ou remova a linha."
                                 ),
                                 targets=(target,),
                             ))
@@ -243,16 +244,16 @@ class DataValidator:
                         self.problems.append(Problem(
                             code=Code.S4,
                             problem=(
-                                f"Value '{val}' in column '{col}' is not a whole number."
+                                f"O valor '{val}' na coluna '{col}' não é um número inteiro."
                             ),
-                            fix="Replace it with a whole number.",
+                            fix="Substitua-o por um número inteiro.",
                             targets=(target,),
                         ))
                     elif is_float and not is_valid_numeric(val):
                         self.problems.append(Problem(
                             code=Code.S4,
-                            problem=f"Value '{val}' in column '{col}' is not a number.",
-                            fix="Replace it with a number.",
+                            problem=f"O valor '{val}' na coluna '{col}' não é um número.",
+                            fix="Substitua-o por um número.",
                             targets=(target,),
                         ))
 
@@ -275,18 +276,18 @@ class DataValidator:
             if code in Constants.RESERVED_CATEGORY_CODES:
                 self.problems.append(Problem(
                     code=Code.S4,
-                    problem=f"Category '{val}' is spelled like an empty cell.",
+                    problem=f"A categoria '{val}' é grafada como uma célula vazia.",
                     fix=(
-                        "Pick another code. NA, N/A, NULL, None and the other spellings "
-                        "pandas reads as empty cannot name a category."
+                        "Escolha outro código. NA, N/A, NULL, None e as demais grafias que "
+                        "o pandas lê como vazio não podem nomear uma categoria."
                     ),
                     targets=(target,),
                 ))
             elif "," in code:
                 self.problems.append(Problem(
                     code=Code.S4,
-                    problem=f"Category '{val}' contains a comma.",
-                    fix="Pick a code without commas.",
+                    problem=f"A categoria '{val}' contém uma vírgula.",
+                    fix="Escolha um código sem vírgulas.",
                     targets=(target,),
                 ))
 
@@ -333,8 +334,8 @@ class DataValidator:
             )
             self.problems.append(Problem(
                 code=Code.S5,
-                problem=f"More than one {entity_name} row has ({key_str}).",
-                fix="Keep one row and remove the others.",
+                problem=f"Mais de uma linha de {entity_name} tem ({key_str}).",
+                fix="Mantenha uma linha e remova as demais.",
                 targets=targets,
             ))
 
@@ -348,21 +349,21 @@ class DataValidator:
             self.loader.profs, [Constants.PROF_ALIAS], "professor", Sheet.PROFESSORS
         )
         self._validate_unique_rows(
-            self.loader.discs, [Constants.DISC_ALIAS], "discipline", Sheet.DISCIPLINES
+            self.loader.discs, [Constants.DISC_ALIAS], "disciplina", Sheet.DISCIPLINES
         )
 
     def _validate_table_row_uniqueness(self) -> None:
         self._validate_unique_rows(
             self.loader.classes,
             [Constants.CLASS_SEM, Constants.CLASS_DISC, Constants.CLASS_NUM],
-            "class",
+            "turma",
             Sheet.CLASSES
         )
         self._validate_unique_rows(
             self.loader.prefs,
             [Constants.PREF_PROF, Constants.PREF_SEM, Constants.PREF_DISC,
              Constants.PREF_CLASS_NUM],
-            "preference",
+            "preferência",
             Sheet.PREFERENCES
         )
 
@@ -418,10 +419,11 @@ class DataValidator:
                 self.problems.append(Problem(
                     code=Code.S6,
                     problem=(
-                        f"The class in column '{Constants.CLASS_DISC}' refers to discipline "
-                        f"alias '{disc}', which the Disciplines spreadsheet does not define."
+                        f"A turma, na coluna '{Constants.CLASS_DISC}', se refere à "
+                        f"abreviação de disciplina '{disc}', que a planilha de disciplinas "
+                        f"não define."
                     ),
-                    fix="Add the discipline to Disciplines, or correct the alias.",
+                    fix="Adicione a disciplina à planilha de disciplinas ou corrija a abreviação.",
                     targets=(class_target,),
                 ))
 
@@ -431,12 +433,12 @@ class DataValidator:
                     self.problems.append(Problem(
                         code=Code.S6,
                         problem=(
-                            f"The class is preassigned to professor '{preassigned}', whom the "
-                            f"Professors spreadsheet does not define."
+                            f"A turma está pré-atribuída ao professor '{preassigned}', que a "
+                            f"planilha de professores não define."
                         ),
                         fix=(
-                            "Add the professor to Professors, correct the alias, or clear the "
-                            "preassignment."
+                            "Adicione o professor à planilha de professores, corrija a "
+                            "abreviação ou remova a pré-atribuição."
                         ),
                         targets=(class_target,),
                     ))
@@ -454,10 +456,10 @@ class DataValidator:
                 self.problems.append(Problem(
                     code=Code.S6,
                     problem=(
-                        f"The preference refers to professor alias '{prof}', which the "
-                        f"Professors spreadsheet does not define."
+                        f"A preferência se refere à abreviação de professor '{prof}', que a "
+                        f"planilha de professores não define."
                     ),
-                    fix="Add the professor to Professors, or correct the alias.",
+                    fix="Adicione o professor à planilha de professores ou corrija a abreviação.",
                     targets=(pref_target,),
                 ))
 
@@ -465,10 +467,10 @@ class DataValidator:
                 self.problems.append(Problem(
                     code=Code.S6,
                     problem=(
-                        f"The preference refers to discipline alias '{disc}', which the "
-                        f"Disciplines spreadsheet does not define."
+                        f"A preferência se refere à abreviação de disciplina '{disc}', que a "
+                        f"planilha de disciplinas não define."
                     ),
-                    fix="Add the discipline to Disciplines, or correct the alias.",
+                    fix="Adicione a disciplina à planilha de disciplinas ou corrija a abreviação.",
                     targets=(pref_target,),
                 ))
                 continue
@@ -485,11 +487,11 @@ class DataValidator:
                 self.problems.append(Problem(
                     code=Code.S6,
                     problem=(
-                        f"The preference refers to class number '{pref_class_num}' of "
-                        f"discipline '{disc}' in semester {pref_semester}, which the Classes "
-                        f"spreadsheet does not offer."
+                        f"A preferência se refere à turma '{pref_class_num}' da disciplina "
+                        f"'{disc}' no semestre {pref_semester}, que a planilha de turmas não "
+                        f"oferece."
                     ),
-                    fix="Offer the class in Classes, or correct the preference.",
+                    fix="Ofereça a turma na planilha de turmas ou corrija a preferência.",
                     targets=(pref_target,),
                 ))
 
@@ -539,10 +541,10 @@ class DataValidator:
                 self.problems.append(Problem(
                     code=Code.S6,
                     problem=(
-                        f"The matrix has rows for professor aliases the Professors "
-                        f"spreadsheet does not define: {listed}."
+                        f"A matriz tem linhas para abreviações de professor que a planilha "
+                        f"de professores não define: {listed}."
                     ),
-                    fix="Add the professors to Professors, or remove the rows.",
+                    fix="Adicione os professores à planilha de professores ou remova as linhas.",
                     targets=tuple(
                         ErrorTarget(
                             sheet=Sheet.ELIGIBILITY,
@@ -562,10 +564,10 @@ class DataValidator:
                 self.problems.append(Problem(
                     code=Code.S6,
                     problem=(
-                        f"The matrix has columns for discipline aliases the Disciplines "
-                        f"spreadsheet does not define: {listed}."
+                        f"A matriz tem colunas para abreviações de disciplina que a planilha "
+                        f"de disciplinas não define: {listed}."
                     ),
-                    fix="Add the disciplines to Disciplines, or remove the columns.",
+                    fix="Adicione as disciplinas à planilha de disciplinas ou remova as colunas.",
                     targets=tuple(
                         ErrorTarget(
                             sheet=Sheet.ELIGIBILITY,
@@ -600,10 +602,10 @@ class DataValidator:
                     self.problems.append(Problem(
                         code=Code.S7,
                         problem=(
-                            f"The cell for professor '{prof_str}' and discipline "
-                            f"'{disc_clean}' holds '{val}'."
+                            f"A célula do professor '{prof_str}' com a disciplina "
+                            f"'{disc_clean}' contém '{val}'."
                         ),
-                        fix="Use 1, 0 or an empty cell.",
+                        fix="Use 1, 0 ou uma célula vazia.",
                         # A position is missing only when an axis is
                         # already reported broken.
                         targets=(

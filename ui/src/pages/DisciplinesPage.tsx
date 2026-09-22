@@ -9,15 +9,15 @@ import type { Discipline } from '@/types';
 import { DISCIPLINE_COLUMNS } from '@/utils/sheetColumns';
 
 const COLUMNS: Column<Discipline>[] = [
-  { key: 'Nome', label: 'Name', primary: true, width: '340px' },
-  { key: 'Abreviação', label: 'Alias', width: '160px' },
-  { key: 'CH', label: 'Contact Hours', width: '120px' },
+  { key: 'Nome', label: 'Nome', primary: true, width: '340px' },
+  { key: 'Abreviação', label: 'Abreviação', width: '160px' },
+  { key: 'CH', label: 'Carga horária', width: '120px' },
 ];
 
 const FORM_FIELDS: FormField[] = [
-  { key: 'Nome', label: 'Name', placeholder: 'Cálculo I' },
-  { key: 'Abreviação', label: 'Alias', placeholder: 'CALC1' },
-  { key: 'CH', label: 'Contact Hours', type: 'number' },
+  { key: 'Nome', label: 'Nome', placeholder: 'Cálculo I' },
+  { key: 'Abreviação', label: 'Abreviação', placeholder: 'CALC1' },
+  { key: 'CH', label: 'Carga horária', type: 'number' },
 ];
 
 const DEFAULT_ROW: Partial<Discipline> = {
@@ -35,7 +35,7 @@ export function DisciplinesPage({ goto }: DataPageProps) {
   const { disciplines, setDisciplines } = useData();
 
   return (
-    <PageShell title="Disciplines" description="Name and contact hours.">
+    <PageShell title="Disciplinas" description="Nome, abreviação e carga horária.">
       <ImportBar<Discipline>
         onImport={rows => setDisciplines(rows)}
         columns={DISCIPLINE_COLUMNS}

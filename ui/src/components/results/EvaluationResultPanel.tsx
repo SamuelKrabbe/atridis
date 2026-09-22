@@ -10,12 +10,13 @@ import { DistributionChartsPanel } from '@/components/results/DistributionCharts
 import type { ChartSource } from '@/components/results/DistributionCharts';
 import { METRIC_COLUMNS } from '@/utils/histograms';
 import { toRows } from '@/utils/solverResult';
+import { statusLabel } from '@/utils/statusLabels';
 import { useMemo, type JSX } from 'react';
 
 const EVAL_TABS = [
-  { key: 'global_results', label: 'Global Results' },
-  { key: 'professors_results', label: 'Professors Results' },
-  { key: 'distribution_results', label: 'Distribution Results' },
+  { key: 'global_results', label: 'Resultados globais' },
+  { key: 'professors_results', label: 'Resultados por professor' },
+  { key: 'distribution_results', label: 'Distribuição detalhada' },
 ] as const;
 
 interface EvaluationResultPanelProps {
@@ -37,7 +38,7 @@ export function EvaluationResultPanel({
   const professorsReport = result.reports?.professors_results;
   const chartSources: ChartSource[] = useMemo(
     () => (professorsReport === undefined ? [] : [{
-      name: 'Solution',
+      name: 'Solução',
       rows: toRows(professorsReport),
       columnFor: (metricId: string) => METRIC_COLUMNS[metricId].single,
     }]),
@@ -65,10 +66,10 @@ export function EvaluationResultPanel({
                 color={`${statusPalette}.500`} 
               />
               <Heading size="md">
-                Solution Analysis
+                Resultado da avaliação
               </Heading>
-              <Badge size="md" colorPalette={statusPalette} variant="solid" fontFamily="mono">
-                {result.status}
+              <Badge size="md" colorPalette={statusPalette} variant="solid" fontFamily="mono" textTransform="uppercase">
+                {statusLabel(result.status)}
               </Badge>
             </HStack>
             
@@ -85,7 +86,7 @@ export function EvaluationResultPanel({
                 boxSize={3.5}
                 style={{ transition: 'transform 0.25s ease' }}
               />
-              {showLogs ? 'Hide Log Streams' : 'Inspect Log Streams'}
+              {showLogs ? 'Ocultar registros' : 'Ver registros'}
             </Button>
           </HStack>
 
@@ -120,7 +121,7 @@ export function EvaluationResultPanel({
                 borderColor="neutral.800"
                 boxShadow="inner"
               >
-                {result.log ? result.log.join('\n') : 'No logs generated.'}
+                {result.log ? result.log.join('\n') : 'Nenhum registro gerado.'}
               </Box>
             </VStack>
           </Box>

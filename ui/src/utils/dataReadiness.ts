@@ -37,24 +37,24 @@ export function getReadinessIssues(data: ReadinessInput): ReadinessIssue[] {
 
   if (professors.length === 0) {
     issues.push({
-      tab: 'Professors',
-      message: 'No professors loaded. Add at least one professor, or use Bulk Import.',
+      tab: 'Professores',
+      message: 'Nenhum professor carregado. Adicione ao menos um professor ou use Importar tudo.',
       blocking: true,
     });
   }
 
   if (disciplines.length === 0) {
     issues.push({
-      tab: 'Disciplines',
-      message: 'No disciplines loaded. Add at least one discipline, or use Bulk Import.',
+      tab: 'Disciplinas',
+      message: 'Nenhuma disciplina carregada. Adicione ao menos uma disciplina ou use Importar tudo.',
       blocking: true,
     });
   }
 
   if (classes.length === 0) {
     issues.push({
-      tab: 'Classes',
-      message: 'No classes loaded. There is nothing to assign until classes are added.',
+      tab: 'Turmas',
+      message: 'Nenhuma turma carregada. Não há o que atribuir enquanto nenhuma turma for adicionada.',
       blocking: true,
     });
   }
@@ -65,10 +65,10 @@ export function getReadinessIssues(data: ReadinessInput): ReadinessIssue[] {
   const profsMissingAlias: number = professors.length - profKeys.length;
   if (profsMissingAlias > 0) {
     issues.push({
-      tab: 'Professors',
+      tab: 'Professores',
       message:
-        `${profsMissingAlias} professor(s) have no abbreviation. ` +
-        'Abbreviations key the eligibility and preference data, so each one is required.',
+        `${profsMissingAlias} professor(es) sem abreviação. ` +
+        'As abreviações identificam os dados de elegibilidade e de preferência, então cada uma é obrigatória.',
       blocking: true,
     });
   }
@@ -76,10 +76,10 @@ export function getReadinessIssues(data: ReadinessInput): ReadinessIssue[] {
   const discsMissingAlias: number = disciplines.length - discKeys.length;
   if (discsMissingAlias > 0) {
     issues.push({
-      tab: 'Disciplines',
+      tab: 'Disciplinas',
       message:
-        `${discsMissingAlias} discipline(s) have no abbreviation. ` +
-        'Abbreviations key the class and eligibility data, so each one is required.',
+        `${discsMissingAlias} disciplina(s) sem abreviação. ` +
+        'As abreviações identificam os dados de turmas e de elegibilidade, então cada uma é obrigatória.',
       blocking: true,
     });
   }
@@ -87,9 +87,9 @@ export function getReadinessIssues(data: ReadinessInput): ReadinessIssue[] {
   if (profKeys.length > 0 && discKeys.length > 0) {
     if (countEligibilityMarks(eligibility, profKeys, discKeys) === 0) {
       issues.push({
-        tab: 'Eligibility',
+        tab: 'Elegibilidade',
         message:
-          'No professor is marked eligible for any discipline, so no assignment is possible.',
+          'Nenhum professor está marcado como elegível para alguma disciplina, então nenhuma atribuição é possível.',
         blocking: true,
       });
     }
@@ -97,10 +97,10 @@ export function getReadinessIssues(data: ReadinessInput): ReadinessIssue[] {
 
   if (preferences.length === 0) {
     issues.push({
-      tab: 'Preferences',
+      tab: 'Preferências',
       message:
-        'No preferences registered. The run will proceed, but every eligible assignment ' +
-        'counts the same.',
+        'Nenhuma preferência cadastrada. A execução ocorrerá, mas toda atribuição elegível ' +
+        'terá o mesmo peso.',
       blocking: false,
     });
   }

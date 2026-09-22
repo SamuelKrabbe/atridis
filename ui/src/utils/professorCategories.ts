@@ -14,9 +14,9 @@ export interface CategoryDefinition {
 /** The categories a browser starts with before anything is saved */
 export const DEFAULT_CATEGORIES: CategoryDefinition[] = [
   { code: 'Q', name: 'Quadro', excludedByDefault: false },
-  { code: 'S', name: 'Substitute', excludedByDefault: true },
-  { code: 'V', name: 'Volunteer', excludedByDefault: true },
-  { code: 'E', name: 'External', excludedByDefault: true },
+  { code: 'S', name: 'Substituto', excludedByDefault: true },
+  { code: 'V', name: 'Voluntário', excludedByDefault: true },
+  { code: 'E', name: 'Externo', excludedByDefault: true },
 ];
 
 /** Mirrors the API's Constants.RESERVED_CATEGORY_CODES. */
@@ -26,7 +26,7 @@ export const RESERVED_CATEGORY_CODES: ReadonlySet<string> = new Set([
 ]);
 
 /** Column order of the file the settings dialog exports and imports */
-export const CATEGORY_CSV_COLUMNS = ['Code', 'Name', 'Excluded by default'] as const;
+export const CATEGORY_CSV_COLUMNS = ['Código', 'Nome', 'Excluída por padrão'] as const;
 
 /** A category as the API compares it: trimmed, upper case */
 export function normalizeCategory(value: unknown): string {
@@ -71,14 +71,14 @@ export function categoryCodeError(
   index: number,
 ): string | null {
   const code = normalizeCategory(definitions[index].code);
-  if (code === '') return 'Enter a code.';
+  if (code === '') return 'Informe um código.';
   if (RESERVED_CATEGORY_CODES.has(code)) {
-    return `${code} is how pandas spells an empty cell, so it cannot be a code.`;
+    return `${code} é como o pandas grafa uma célula vazia, então não pode ser um código.`;
   }
   // The excluded categories reach the API as one comma-separated parameter.
-  if (code.includes(',')) return 'A code cannot contain a comma.';
+  if (code.includes(',')) return 'Um código não pode conter vírgula.';
   if (definitions.some((d, i) => i < index && normalizeCategory(d.code) === code)) {
-    return `${code} is already defined above.`;
+    return `${code} já está definido acima.`;
   }
   return null;
 }
@@ -110,12 +110,12 @@ export function parseCategoriesCSV(text: string): CategoryDefinition[] {
   const { data } = Papa.parse<string[]>(text.trim(), { header: false });
   const [header, ...rows] = data;
   if (!header || header.every(cell => cell.trim() === '')) {
-    throw new Error('The file is empty.');
+    throw new Error('O arquivo está vazio.');
   }
   if (header.length !== CATEGORY_CSV_COLUMNS.length) {
     throw new Error(
-      `The file has ${header.length} column(s), expected ${CATEGORY_CSV_COLUMNS.length}, `
-        + `in this order: ${CATEGORY_CSV_COLUMNS.join(', ')}.`
+      `O arquivo tem ${header.length} coluna(s), quando o esperado são ${CATEGORY_CSV_COLUMNS.length}, `
+        + `nesta ordem: ${CATEGORY_CSV_COLUMNS.join(', ')}.`
     );
   }
 
@@ -125,7 +125,7 @@ export function parseCategoriesCSV(text: string): CategoryDefinition[] {
     const line = i + 2;
     const excludedByDefault = parseFlag(cells[2]);
     if (excludedByDefault === null) {
-      throw new Error(`Line ${line}: "Excluded by default" must be 1 or 0, not "${cells[2]}".`);
+      throw new Error(`Linha ${line}: "Excluída por padrão" deve ser 1 ou 0, e não "${cells[2]}".`);
     }
     definitions.push({
       code: normalizeCategory(cells[0]),

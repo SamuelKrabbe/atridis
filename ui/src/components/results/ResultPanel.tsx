@@ -11,14 +11,15 @@ import { DistributionChartsPanel } from '@/components/results/DistributionCharts
 import type { ChartSource } from '@/components/results/DistributionCharts';
 import { METRIC_COLUMNS } from '@/utils/histograms';
 import { toRows } from '@/utils/solverResult';
+import { statusLabel } from '@/utils/statusLabels';
 import { useMemo, type JSX } from 'react';
 
 const RESULT_TABS = [
-  { key: 'solution', label: 'Solution' },
-  { key: 'execution_time_results', label: 'Execution Time Metrics' },
-  { key: 'global_results', label: 'Global Results' },
-  { key: 'professors_results', label: 'Professors Results' },
-  { key: 'distribution_results', label: 'Distribution Results' },
+  { key: 'solution', label: 'Solução' },
+  { key: 'execution_time_results', label: 'Tempo de execução' },
+  { key: 'global_results', label: 'Resultados globais' },
+  { key: 'professors_results', label: 'Resultados por professor' },
+  { key: 'distribution_results', label: 'Distribuição detalhada' },
 ] as const;
 
 interface ResultPanelProps {
@@ -39,7 +40,7 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
 
   const chartSources: ChartSource[] = useMemo(
     () => [{
-      name: 'Solution',
+      name: 'Solução',
       rows: toRows(result.reports.professors_results),
       columnFor: (metricId: string) => METRIC_COLUMNS[metricId].single,
     }],
@@ -67,10 +68,10 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
                 color={`${statusPalette}.500`} 
               />
               <Heading size="md">
-                Optimization Analysis
+                Resultado da otimização
               </Heading>
-              <Badge size="md" colorPalette={statusPalette} variant="solid" fontFamily="mono">
-                {result.status}
+              <Badge size="md" colorPalette={statusPalette} variant="solid" fontFamily="mono" textTransform="uppercase">
+                {statusLabel(result.status)}
               </Badge>
             </HStack>
 
@@ -89,7 +90,7 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
                   transition: 'transform 0.25s ease' 
                 }}
               />
-              {showLogs ? 'Hide Execution Log' : 'Inspect Execution Log'}
+              {showLogs ? 'Ocultar registro de execução' : 'Ver registro de execução'}
             </Button>
           </HStack>
 
@@ -171,7 +172,7 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
           ) : (
             <Box py={6} textAlign="center" bg="bg.subtle" borderRadius="md" border="1px dashed" borderColor="border">
               <Text fontSize="sm" color="fg.muted">
-                No solution matrix data structures available. Inspect technical console logs for failure trace diagnostics.
+                Nenhuma tabela de resultados disponível. Consulte o registro de execução.
               </Text>
             </Box>
           )}

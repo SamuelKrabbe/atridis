@@ -113,12 +113,12 @@ export type RowPrimitiveValue = string | number | boolean | null;
 
 /** One solution's line in the global comparison table */
 export type GlobalComparisonRecord = {
-  "Solution Name": string;
+  "Solução": string;
   "Status": string;
-  "Global Satisfaction (Obj 1)": number | null;
-  "Satisfaction Balance (Obj 2)": number | null;
-  "Global Fragmentation (Obj 3)": number | null;
-  "Fragmentation Balance (Obj 4)": number | null;
+  "Satisfação global (Obj 1)": number | null;
+  "Equilíbrio da satisfação (Obj 2)": number | null;
+  "Fragmentação global (Obj 3)": number | null;
+  "Equilíbrio da fragmentação (Obj 4)": number | null;
 };
 
 export type ComparisonResponse = {

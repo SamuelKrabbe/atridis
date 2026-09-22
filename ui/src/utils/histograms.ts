@@ -36,45 +36,45 @@ export interface MetricSpec {
 export const METRICS: MetricSpec[] = [
   {
     id: 'weight',
-    title: 'Satisfaction',
-    axisLabel: 'Weight (W)',
+    title: 'Satisfação',
+    axisLabel: 'Peso anual médio (W)',
     cap: 10,
     continuous: true,
-    caption: 'How many professors fall in each satisfaction weight range.',
+    caption: 'Quantos professores estão em cada faixa de peso de satisfação.',
   },
   {
     id: 'disciplines',
-    title: 'Fragmentation',
-    axisLabel: 'Different disciplines (N)',
+    title: 'Fragmentação',
+    axisLabel: 'Disciplinas diferentes (N)',
     cap: null,
     continuous: false,
-    caption: 'How many professors teach each number of distinct disciplines.',
+    caption: 'Quantos professores lecionam cada quantidade de disciplinas distintas.',
   },
   {
     id: 'load',
-    title: 'Teaching load',
-    axisLabel: 'Assigned average teaching load',
+    title: 'Carga horária',
+    axisLabel: 'Carga horária atribuída média',
     cap: null,
     continuous: false,
-    caption: 'How many professors carry each average per-semester load.',
+    caption: 'Quantos professores têm cada carga horária média por semestre.',
   },
   {
     id: 'overload',
-    title: 'Overload',
-    axisLabel: 'Teaching overload (TO)',
+    title: 'Carga excedente',
+    axisLabel: 'Carga horária excedente (TO)',
     cap: null,
     continuous: false,
-    caption: 'How many professors exceed their annual load, and by how much.',
+    caption: 'Quantos professores excedem sua carga horária anual, e em quanto.',
   },
 ];
 
 // `single` is the professors_results column; `compared` is what /compare puts
 // before "[solution name]" (evaluator.py).
 export const METRIC_COLUMNS: Record<string, { single: string; compared: string }> = {
-  weight: { single: 'Weight (W_p)', compared: 'Weight' },
-  disciplines: { single: 'Different disciplines (N_p)', compared: 'Disciplines' },
-  load: { single: 'Assigned Average Teaching Load', compared: 'Avg Load' },
-  overload: { single: 'Teaching Overload (TO_p)', compared: 'Overload' },
+  weight: { single: 'Peso anual médio (W_p)', compared: 'Peso' },
+  disciplines: { single: 'Disciplinas diferentes (N_p)', compared: 'Disciplinas' },
+  load: { single: 'Carga horária atribuída — média', compared: 'Carga média' },
+  overload: { single: 'Carga horária excedente (TO_p)', compared: 'Excedente' },
 };
 
 function toNumber(raw: unknown): number | null {

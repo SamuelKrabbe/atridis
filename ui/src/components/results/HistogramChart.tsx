@@ -59,7 +59,7 @@ function ChartTooltip({
           <Box w="8px" h="8px" borderRadius="2px" bg={entry.color} flexShrink={0} />
           <Text fontSize="xs" color={ink}>
             {payload.length > 1 ? `${entry.name}: ` : ''}
-            <strong>{entry.value}</strong> professor{entry.value === 1 ? '' : 's'}
+            <strong>{entry.value}</strong> professor{entry.value === 1 ? '' : 'es'}
           </Text>
         </HStack>
       ))}
@@ -149,7 +149,7 @@ interface HistogramChartProps {
   continuous: boolean;
 }
 
-/** "Teaching load" -> "teaching_load", so the saved file names itself. */
+/** "Carga horária" -> "carga_horaria", so the saved file names itself. */
 function slug(title: string): string {
   return title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 }
@@ -322,7 +322,7 @@ export function HistogramChart({
       <Box ref={containerRef} h="240px" mt={2}>
         {rows.length === 0 ? (
           <Box h="100%" display="flex" alignItems="center" justifyContent="center">
-            <Text fontSize="xs" color="fg.muted">No professors left to chart</Text>
+            <Text fontSize="xs" color="fg.muted">Nenhum professor a exibir no gráfico</Text>
           </Box>
         ) : (
           <ResponsiveContainer width="100%" height="100%">

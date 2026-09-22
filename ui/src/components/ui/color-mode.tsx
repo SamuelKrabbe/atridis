@@ -102,8 +102,8 @@ export function ThemeMenu(): JSX.Element {
         <IconButton
           size="sm"
           variant="ghost"
-          aria-label="Change theme"
-          title={`Theme: ${FLAVORS[flavor].label}`}
+          aria-label="Alternar tema"
+          title={`Tema: ${FLAVORS[flavor].label}`}
         >
           <ActiveIcon size={16} />
         </IconButton>
@@ -116,7 +116,7 @@ export function ThemeMenu(): JSX.Element {
               onValueChange={(details) => setPreference(details.value as ColorModePreference)}
             >
               <Menu.RadioItem value="system">
-                System
+                Sistema
                 <Menu.ItemIndicator>
                   <Check size={14} />
                 </Menu.ItemIndicator>

@@ -26,7 +26,7 @@ src/
 
 ## The three run pages
 
-Solver Setup, Solution Evaluation and Solution Comparison all do the same three things: send
+`SolverSetupPage`, `EvaluationPage` and `ComparisonPage` all do the same three things: send
 the five sheets somewhere, wait, then show a result or a list of problems to jump to. Each
 part of that lives in one place rather than three.
 
