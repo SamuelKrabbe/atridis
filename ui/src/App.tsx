@@ -20,17 +20,17 @@ import {
 } from '@/pages';
 
 const INPUT_TABS = [
-  { id: 'professors', label: 'Professors', icon: Users, countKey: 'professors' as const },
-  { id: 'disciplines', label: 'Disciplines', icon: BookOpen, countKey: 'disciplines' as const },
-  { id: 'classes', label: 'Classes', icon: CalendarDays, countKey: 'classes' as const },
-  { id: 'preferences', label: 'Preferences', icon: Star, countKey: 'preferences' as const },
-  { id: 'eligibility', label: 'Eligibility', icon: Grid3X3, countKey: 'eligibility' as const },
+  { id: 'professors', label: 'Professores', icon: Users, countKey: 'professors' as const },
+  { id: 'disciplines', label: 'Disciplinas', icon: BookOpen, countKey: 'disciplines' as const },
+  { id: 'classes', label: 'Turmas', icon: CalendarDays, countKey: 'classes' as const },
+  { id: 'preferences', label: 'Preferências', icon: Star, countKey: 'preferences' as const },
+  { id: 'eligibility', label: 'Elegibilidade', icon: Grid3X3, countKey: 'eligibility' as const },
 ] as const;
 
 const ENGINE_TABS = [
-  { id: 'solverSetup', label: 'Solver Setup', icon: Settings2 },
-  { id: 'evaluation', label: 'Solution Evaluation', icon: ChartCandlestick },
-  { id: 'comparison', label: 'Solution Comparison', icon: Scale },
+  { id: 'solverSetup', label: 'Configuração do resolvedor', icon: Settings2 },
+  { id: 'evaluation', label: 'Avaliação de solução', icon: ChartCandlestick },
+  { id: 'comparison', label: 'Comparação de soluções', icon: Scale },
 ] as const;
 
 type TabId = typeof INPUT_TABS[number]['id'] | typeof ENGINE_TABS[number]['id'];
@@ -132,9 +132,9 @@ function Inner(): JSX.Element {
   }, []);
 
   const statusConfig = {
-    connecting: { label: 'Connecting...', color: 'yellow.500' },
-    on: { label: 'API Online', color: 'green.500' },
-    off: { label: 'API Offline', color: 'red.500' },
+    connecting: { label: 'Conectando...', color: 'yellow.500' },
+    on: { label: 'API disponível', color: 'green.500' },
+    off: { label: 'API indisponível', color: 'red.500' },
   };
 
   const currentStatus = statusConfig[healthStatus];
@@ -171,7 +171,7 @@ function Inner(): JSX.Element {
               </Tooltip>
             </HStack>
             <Text fontSize="10px" fontFamily="mono" color="fg.muted" textTransform="uppercase">
-              UFMS · Class Assignment System
+              UFMS · Sistema de Atribuição de Disciplinas
             </Text>
           </VStack>
         </HStack>
@@ -207,7 +207,7 @@ function Inner(): JSX.Element {
             fontSize="10px" fontFamily="mono" textTransform="uppercase"
             letterSpacing="widest" color="fg.muted" px={2} pt={1} pb={2}
           >
-            Data Management
+            Dados de entrada
           </Text>
 
           {INPUT_TABS.map(tab => {
@@ -236,7 +236,7 @@ function Inner(): JSX.Element {
             fontSize="10px" fontFamily="mono" textTransform="uppercase"
             letterSpacing="widest" color="fg.muted" px={2} pb={2}
           >
-            Optimization Engine
+            Otimização
           </Text>
 
           {ENGINE_TABS.map(tab => {
@@ -263,12 +263,12 @@ function Inner(): JSX.Element {
               low-emphasis line rather than a list the eye reads as items */}
           <Box mt="auto" pt={4} px={2}>
             <Separator mb={3} />
-            <Text fontSize="xs" color="fg.subtle" mb={0.5}>Developed by</Text>
+            <Text fontSize="xs" color="fg.subtle" mb={0.5}>Desenvolvido por</Text>
             {/* The drawer is too narrow for one line, so break where the phrase
                 does and never inside a name. */}
             <Text fontSize="xs" color="fg.muted" lineHeight="1.6">
               <chakra.span whiteSpace="nowrap">Samuel Krabbe</chakra.span>
-              {' and '}
+              {' e '}
               <chakra.span whiteSpace="nowrap">Nahri Moreano</chakra.span>
             </Text>
           </Box>

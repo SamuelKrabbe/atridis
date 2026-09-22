@@ -48,10 +48,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (warnedOfFullStorage.current) return;
     warnedOfFullStorage.current = true;
     toaster.create({
-      title: 'Imported data will not survive a reload',
-      description: 'The browser refused to store this session\'s tables, most likely because '
-        + `they exceed its storage quota (${error instanceof Error ? error.name : 'unknown error'}). `
-        + 'The data is still loaded — export or re-import it if you reload the page.',
+      title: 'Os dados importados não sobreviverão a uma recarga da página',
+      description: 'O navegador recusou armazenar as tabelas desta sessão, muito provavelmente '
+        + `por excederem sua cota de armazenamento (${error instanceof Error ? error.name : 'erro desconhecido'}). `
+        + 'Os dados continuam carregados — exporte-os ou importe-os novamente se recarregar a página.',
       type: 'warning',
       duration: 10000,
       closable: true,

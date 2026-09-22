@@ -143,8 +143,8 @@ export async function fetchSolveStatus(jobId: string): Promise<SolveJobStatusRes
   if (res.status === 404) {
     throw new ApiError({
       kind: 'error',
-      message: 'This solve is no longer tracked by the API — it expired or the backend '
-        + 'restarted. Run the solver again.',
+      message: 'Esta execução não é mais acompanhada pela API — ela expirou ou o serviço '
+        + 'foi reiniciado. Execute o resolvedor novamente.',
     });
   }
   if (!res.ok) await failOn(res);
