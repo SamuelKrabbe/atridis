@@ -225,7 +225,7 @@ export function DataTable<T extends Record<string, unknown>>({
   renderCell,
   formFields,
   defaultNewRow = {},
-  emptyMessage = 'No data. Import a CSV or manually add a record.',
+  emptyMessage = 'Nenhum dado. Importe um CSV ou adicione um registro manualmente.',
   maxHeight = '550px',
   goto = null,
 }: DataTableProps<T>): JSX.Element {
@@ -432,9 +432,9 @@ export function DataTable<T extends Record<string, unknown>>({
       >
         <HStack gap={2.5}>
           <Icon as={TableIcon} boxSize={5} color="blue.500" />
-          <Text fontWeight="600" fontSize="sm">Active Data Repository</Text>
+          <Text fontWeight="600" fontSize="sm">Dados carregados</Text>
           <Badge colorPalette="blue" variant="subtle" size="sm" fontFamily="mono">
-            {filtered.length} / {data.length} Rows
+            {filtered.length} / {data.length} registros
           </Badge>
         </HStack>
 
@@ -456,11 +456,11 @@ export function DataTable<T extends Record<string, unknown>>({
               <Input
                 size="sm"
                 type="number"
-                placeholder="Go to line"
+                placeholder="Ir para a linha"
                 value={lineQuery}
                 bg="bg.panel"
                 borderColor={lineError ? 'red.500' : undefined}
-                aria-label="Go to CSV line"
+                aria-label="Ir para a linha do CSV"
                 aria-invalid={Boolean(lineError)}
                 onChange={(e) => { setLineQuery(e.target.value); setLineError(''); }}
                 onKeyDown={(e) => { if (e.key === 'Enter') handleGoToLine(); }}
@@ -480,7 +480,7 @@ export function DataTable<T extends Record<string, unknown>>({
               <IconButton
                 size="2xs"
                 variant="ghost"
-                aria-label="Clear search"
+                aria-label="Limpar busca"
                 onClick={clearSearch}
               >
                 <Icon as={X} boxSize={3.5} />
@@ -490,7 +490,7 @@ export function DataTable<T extends Record<string, unknown>>({
             <Input
               ref={searchRef}
               size="sm"
-              placeholder="Search records…"
+              placeholder="Buscar registros…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Escape' && search) clearSearch(); }}
@@ -506,7 +506,7 @@ export function DataTable<T extends Record<string, unknown>>({
               onClick={() => setShowForm((v) => !v)}
             >
               <Icon as={showForm ? X : Plus} boxSize={4} />
-              {showForm ? 'Close Form' : 'Add Record'}
+              {showForm ? 'Fechar formulário' : 'Adicionar registro'}
             </Button>
           )}
         </HStack>
@@ -540,10 +540,10 @@ export function DataTable<T extends Record<string, unknown>>({
           </Flex>
           <HStack mt={4} gap={2}>
             <Button size="sm" colorPalette="blue" onClick={handleAdd}>
-              <Icon as={Plus} boxSize={4} /> Save to Repository
+              <Icon as={Plus} boxSize={4} /> Salvar registro
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setShowForm(false)}>
-              Cancel
+              Cancelar
             </Button>
           </HStack>
           <Separator mt={4} />
@@ -581,9 +581,9 @@ export function DataTable<T extends Record<string, unknown>>({
                 bg="bg.subtle"
                 borderBottomWidth={hasGroups ? '1px' : '2px'}
                 borderColor={hasGroups ? 'border' : 'border.emphasized'}
-                title="CSV line number, matching the line the API reports in errors"
+                title="Número da linha do CSV, igual ao que a API informa nos erros"
               >
-                Line
+                Linha
               </Table.ColumnHeader>
               {headerGroups.map((g: HeaderGroup, idx: number) => (
                 <Table.ColumnHeader
@@ -750,7 +750,7 @@ export function DataTable<T extends Record<string, unknown>>({
                       {isEditing ? (
                         <>
                           <RowActionButton
-                            label={`Save CSV line ${csvLine}`}
+                            label={`Salvar a linha ${csvLine} do CSV`}
                             icon={Check}
                             hoverColor="green.500"
                             hoverBg="green.subtle"
@@ -758,7 +758,7 @@ export function DataTable<T extends Record<string, unknown>>({
                             onClick={commitEdit}
                           />
                           <RowActionButton
-                            label={`Discard changes to CSV line ${csvLine}`}
+                            label={`Descartar as alterações na linha ${csvLine} do CSV`}
                             icon={X}
                             hoverColor="fg"
                             hoverBg="bg.muted"
@@ -774,19 +774,19 @@ export function DataTable<T extends Record<string, unknown>>({
                             variant="solid"
                             fontSize="11px"
                             autoFocus
-                            aria-label={`Confirm deleting CSV line ${csvLine}`}
-                            title="Click again to delete. Ignores itself after a moment."
+                            aria-label={`Confirmar a exclusão da linha ${csvLine} do CSV`}
+                            title="Clique novamente para excluir. A confirmação expira em instantes."
                             onClick={() => handleDelete(index)}
                             onBlur={disarmDelete}
                             onKeyDown={(e) => { if (e.key === 'Escape') disarmDelete(); }}
                           >
-                            <Icon as={Trash2} boxSize={3} /> Delete
+                            <Icon as={Trash2} boxSize={3} /> Excluir
                           </Button>
                         ) : (
                         <>
                           {canEdit && (
                             <RowActionButton
-                              label={`Edit record on CSV line ${csvLine}`}
+                              label={`Editar o registro da linha ${csvLine} do CSV`}
                               icon={Pencil}
                               hoverColor="blue.500"
                               hoverBg="blue.subtle"
@@ -794,7 +794,7 @@ export function DataTable<T extends Record<string, unknown>>({
                             />
                           )}
                           <RowActionButton
-                            label={`Delete record on CSV line ${csvLine}`}
+                            label={`Excluir o registro da linha ${csvLine} do CSV`}
                             icon={Trash2}
                             hoverColor="red.500"
                             hoverBg="red.subtle"

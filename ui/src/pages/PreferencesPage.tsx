@@ -11,10 +11,10 @@ import { PREFERENCE_COLUMNS } from '@/utils/sheetColumns';
 
 const COLUMNS: Column<Preference>[] = [
   { key: 'Professor', label: 'Professor', primary: true, width: '220px' },
-  { key: 'Semestre', label: 'Semester', width: '110px' },
-  { key: 'Disciplina', label: 'Discipline', width: '220px' },
-  { key: 'Turma', label: 'Class Number', align: 'right', width: '130px' },
-  { key: 'Preferência', label: 'Preference', width: '150px' },
+  { key: 'Semestre', label: 'Semestre', width: '110px' },
+  { key: 'Disciplina', label: 'Disciplina', width: '220px' },
+  { key: 'Turma', label: 'Turma', align: 'right', width: '110px' },
+  { key: 'Preferência', label: 'Preferência', width: '150px' },
 ];
 
 function PrefBar({ value }: { value: number }) {
@@ -51,16 +51,16 @@ export function PreferencesPage({ goto }: DataPageProps) {
 
   const formFields: FormField[] = [
     { key: 'Professor', label: 'Professor', type: 'select', options: profAbbrs },
-    { key: 'Semestre', label: 'Semester', type: 'select', options: [1, 2] },
-    { key: 'Disciplina', label: 'Discipline', type: 'select', options: discCodes },
-    { key: 'Turma', label: 'Class Number', type: 'number' },
-    { key: 'Preferência', label: 'Preference (0–10)', type: 'number', placeholder: '10' },
+    { key: 'Semestre', label: 'Semestre', type: 'select', options: [1, 2] },
+    { key: 'Disciplina', label: 'Disciplina', type: 'select', options: discCodes },
+    { key: 'Turma', label: 'Turma', type: 'number' },
+    { key: 'Preferência', label: 'Preferência (0–10)', type: 'number', placeholder: '10' },
   ];
 
   return (
     <PageShell 
-      title="Preferences" 
-      description="Professors' preferences for a given class. Preference (0–10) higher = more preferred."
+      title="Preferências" 
+      description="Preferências dos professores por uma turma. Preferência (0–10): quanto maior, mais preferida."
     >
       <ImportBar<Preference>
         onImport={rows => setPreferences(rows)}

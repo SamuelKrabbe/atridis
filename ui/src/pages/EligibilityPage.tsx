@@ -96,7 +96,7 @@ export function EligibilityPage({ goto = null }: { goto?: EligibilityGotoRequest
   }, [goto]);
 
   return (
-    <PageShell title="Eligibility Matrix" description="Click any cell to toggle teaching eligibility. Green ✓ = eligible.">
+    <PageShell title="Matriz de elegibilidade" description="Clique em uma célula para alternar a elegibilidade. Verde ✓ = elegível.">
       <HStack
         gap={3} px={3} py={2}
         bg="bg.subtle" border="1px solid" borderColor="border"

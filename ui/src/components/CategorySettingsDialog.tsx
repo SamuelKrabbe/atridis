@@ -77,7 +77,7 @@ export function CategorySettingsDialog(): JSX.Element {
     } catch (error: unknown) {
       toaster.create({
         title: `Could not import ${file.name}`,
-        description: error instanceof Error ? error.message : 'The file could not be read.',
+        description: error instanceof Error ? error.message : 'Não foi possível ler o arquivo.',
         type: 'error',
         duration: 8000,
         closable: true,
@@ -89,9 +89,9 @@ export function CategorySettingsDialog(): JSX.Element {
 
   return (
     <Dialog.Root open={open} onOpenChange={(details) => handleOpenChange(details.open)}>
-      <Tooltip content="Professor categories" contentProps={{ fontSize: 'xs' }}>
+      <Tooltip content="Categorias de professor" contentProps={{ fontSize: 'xs' }}>
         <Dialog.Trigger asChild>
-          <IconButton aria-label="Professor category settings" size="sm" variant="ghost">
+          <IconButton aria-label="Configuração das categorias de professor" size="sm" variant="ghost">
             <Settings />
           </IconButton>
         </Dialog.Trigger>
@@ -102,27 +102,27 @@ export function CategorySettingsDialog(): JSX.Element {
           <Dialog.Content maxW="640px" bg="bg.panel" p={6} borderRadius="lg">
             <Dialog.Header mb={2} flexDir="column" alignItems="start" gap={1}>
               <Dialog.Title fontSize="lg" fontWeight="bold">
-                Professor Categories
+                Categorias de professor
               </Dialog.Title>
               <Text fontSize="sm" color="fg.muted">
-                Codes match the Professors sheet's Category column, ignoring case and
-                padding. Kept in this browser. Saving a change to the defaults also
-                applies it to Solver Setup.
+                Os códigos correspondem à coluna Categoria da planilha de professores,
+                ignorando maiúsculas e espaços. Ficam guardados neste navegador. Salvar uma
+                alteração nos padrões também a aplica à configuração do resolvedor.
               </Text>
             </Dialog.Header>
 
             <Dialog.Body>
               <HStack px={1} pb={2} gap={3} fontSize="xs" color="fg.muted" fontFamily="mono">
-                <Text w="90px">Code</Text>
-                <Text flex={1}>Name</Text>
-                <Text w="150px">Excluded by default</Text>
+                <Text w="90px">Código</Text>
+                <Text flex={1}>Nome</Text>
+                <Text w="150px">Excluída por padrão</Text>
                 <Box w="32px" />
               </HStack>
 
               <VStack align="stretch" gap={2} maxH="50vh" overflowY="auto">
                 {draft.length === 0 && (
                   <Text fontSize="sm" color="fg.muted" py={3}>
-                    No categories: every code shows as itself and none is excluded by default.
+                    Nenhuma categoria: cada código aparece como ele mesmo e nenhum é excluído por padrão.
                   </Text>
                 )}
                 {draft.map((row, index) => (
@@ -140,7 +140,7 @@ export function CategorySettingsDialog(): JSX.Element {
                         flex={1}
                         size="sm"
                         value={row.name}
-                        placeholder={normalizeCategory(row.code) || 'Name'}
+                        placeholder={normalizeCategory(row.code) || 'Nome'}
                         onChange={(e) => update(index, { name: e.target.value })}
                       />
                       <Box w="150px">
@@ -155,7 +155,7 @@ export function CategorySettingsDialog(): JSX.Element {
                         </Checkbox.Root>
                       </Box>
                       <IconButton
-                        aria-label={`Remove category ${row.code}`}
+                        aria-label={`Remover a categoria ${row.code}`}
                         size="sm"
                         variant="ghost"
                         onClick={() => setDraft(rows => rows.filter((_, i) => i !== index))}
@@ -180,16 +180,16 @@ export function CategorySettingsDialog(): JSX.Element {
                     ...rows, { code: '', name: '', excludedByDefault: false },
                   ])}
                 >
-                  <Plus /> Add Category
+                  <Plus /> Adicionar categoria
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()}>
-                  <Upload /> Import CSV
+                  <Upload /> Importar CSV
                 </Button>
                 <Button size="sm" variant="outline" disabled={invalid} onClick={handleExport}>
-                  <Download /> Export CSV
+                  <Download /> Exportar CSV
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setDraft(DEFAULT_CATEGORIES)}>
-                  <RotateCcw /> Restore Built-in
+                  <RotateCcw /> Restaurar padrão
                 </Button>
                 <input
                   ref={fileRef}
@@ -203,10 +203,10 @@ export function CategorySettingsDialog(): JSX.Element {
 
             <Dialog.Footer mt={6} gap={2}>
               <Button variant="outline" size="sm" onClick={() => setOpen(false)}>
-                Cancel
+                Cancelar
               </Button>
               <Button colorPalette="blue" size="sm" disabled={invalid} onClick={handleSave}>
-                Save
+                Salvar
               </Button>
             </Dialog.Footer>
           </Dialog.Content>

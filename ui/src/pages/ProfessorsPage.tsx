@@ -13,29 +13,29 @@ import {
 } from '@/utils/professorCategories';
 
 const COLUMNS: Column<Professor>[] = [
-  { key: 'Nome', label: 'Name', primary: true, width: '200px' },
-  { key: 'Abreviação', label: 'Alias', width: '120px' },
-  { key: 'Categoria', label: 'Category', width: '120px' },
-  { key: 'Ativo semestre 1', group: 'Active', label: 'S1', width: '70px' },
-  { key: 'Ativo semestre 2', group: 'Active', label: 'S2', width: '70px' },
-  { key: 'CH mínima semestre 1', group: 'Min Teaching Load (STL_min)', label: 'S1', width: '110px' },
-  { key: 'CH mínima semestre 2', group: 'Min Teaching Load (STL_min)', label: 'S2', width: '110px' },
-  { key: 'CH excedente ano máxima', group: 'Max Teaching Overload', label: '(TO_max)', width: '175px' },
-  { key: 'Desbalanceamento máximo', group: 'Max Imbalance', label: '(Δ_max)', width: '130px' },
-  { key: 'Repetição ano máxima', group: 'Max Discipline Repetition', label: '(DR_max)', width: '205px' },
+  { key: 'Nome', label: 'Nome', primary: true, width: '200px' },
+  { key: 'Abreviação', label: 'Abreviação', width: '130px' },
+  { key: 'Categoria', label: 'Categoria', width: '120px' },
+  { key: 'Ativo semestre 1', group: 'Ativo', label: 'S1', width: '70px' },
+  { key: 'Ativo semestre 2', group: 'Ativo', label: 'S2', width: '70px' },
+  { key: 'CH mínima semestre 1', group: 'CH mínima (STL_min)', label: 'S1', width: '110px' },
+  { key: 'CH mínima semestre 2', group: 'CH mínima (STL_min)', label: 'S2', width: '110px' },
+  { key: 'CH excedente ano máxima', group: 'CH excedente máxima', label: '(TO_max)', width: '190px' },
+  { key: 'Desbalanceamento máximo', group: 'Desbalanceamento máximo', label: '(Δ_max)', width: '210px' },
+  { key: 'Repetição ano máxima', group: 'Repetição máxima por ano', label: '(DR_max)', width: '205px' },
 ];
 
 const FORM_FIELDS: FormField[] = [
-  { key: 'Nome', label: 'Name', placeholder: 'João Silva' },
-  { key: 'Abreviação', label: 'Alias', placeholder: 'JOAO' },
-  { key: 'Categoria', label: 'Category Code', placeholder: 'Q' },
-  { key: 'Ativo semestre 1', label: 'Active S1', type: 'select', options: [0, 1] },
-  { key: 'Ativo semestre 2', label: 'Active S2', type: 'select', options: [0, 1] },
-  { key: 'CH mínima semestre 1', label: 'Min Teaching Load S1 (STL 1)', type: 'number' },
-  { key: 'CH mínima semestre 2', label: 'Min Teaching Load S2 (STL 2)', type: 'number' },
-  { key: 'CH excedente ano máxima', label: 'Max Teaching Overload (TO)', type: 'number' },
-  { key: 'Desbalanceamento máximo', label: 'Max Imbalance (DELTA)', type: 'number' },
-  { key: 'Repetição ano máxima', label: 'Max Discipline Repetition (DR)', type: 'number' },
+  { key: 'Nome', label: 'Nome', placeholder: 'João Silva' },
+  { key: 'Abreviação', label: 'Abreviação', placeholder: 'JOAO' },
+  { key: 'Categoria', label: 'Código de categoria', placeholder: 'Q' },
+  { key: 'Ativo semestre 1', label: 'Ativo semestre 1', type: 'select', options: [0, 1] },
+  { key: 'Ativo semestre 2', label: 'Ativo semestre 2', type: 'select', options: [0, 1] },
+  { key: 'CH mínima semestre 1', label: 'CH mínima semestre 1 (STL 1)', type: 'number' },
+  { key: 'CH mínima semestre 2', label: 'CH mínima semestre 2 (STL 2)', type: 'number' },
+  { key: 'CH excedente ano máxima', label: 'CH excedente máxima (TO)', type: 'number' },
+  { key: 'Desbalanceamento máximo', label: 'Desbalanceamento máximo (DELTA)', type: 'number' },
+  { key: 'Repetição ano máxima', label: 'Repetição máxima por ano (DR)', type: 'number' },
 ];
 
 const DEFAULT_ROW: Partial<Professor> = {
@@ -55,8 +55,8 @@ function renderCell(
   if (key === 'Categoria') return categoryLabel(categories, normalizeCategory(value));
   if (key === 'Ativo semestre 1' || key === 'Ativo semestre 2') {
     return value === 1
-      ? <DotCell color="green.solid" label="Yes" />
-      : <DotCell color="red.solid" label="No" />;
+      ? <DotCell color="green.solid" label="Sim" />
+      : <DotCell color="red.solid" label="Não" />;
   }
   return String(value);
 }
@@ -70,8 +70,8 @@ export function ProfessorsPage({ goto }: DataPageProps) {
 
   return (
     <PageShell 
-    title="Professors" 
-    description="Name, active semesters, min/max teaching load per semester, imbalance and discipline repetition constraints."
+    title="Professores" 
+    description="Nome, semestres ativos, carga horária mínima e excedente máxima por semestre, desbalanceamento e repetição de disciplina."
     >
       <ImportBar<Professor>
         onImport={rows => setProfessors(rows)}
