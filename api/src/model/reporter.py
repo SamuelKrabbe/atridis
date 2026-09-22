@@ -195,24 +195,24 @@ class SolutionReporter:
 
             results.append({
                 "Professor": prof_alias,
-                "Category": data.profs.at[prof_id, Constants.PROF_CATEGORY],
-                "Max Imbalance": data.DELTA_max_p[prof_id],
-                "Min Semester 1 Teaching Load": data.STL_min_ps[prof_id, 1],
-                "Min Semester 2 Teaching Load": data.STL_min_ps[prof_id, 2],
-                "Max Annual Teaching Overload": data.TO_max_p[prof_id],
+                "Categoria": data.profs.at[prof_id, Constants.PROF_CATEGORY],
+                "Desbalanceamento máximo": data.DELTA_max_p[prof_id],
+                "Carga horária mínima — semestre 1": data.STL_min_ps[prof_id, 1],
+                "Carga horária mínima — semestre 2": data.STL_min_ps[prof_id, 2],
+                "Carga horária excedente máxima": data.TO_max_p[prof_id],
                 # Annual loads divided by 2 to read as a per-semester average
-                "Average Teaching Load": round(total_ATL / 2.0, 2),
-                "Assigned Semester 1 Teaching Load (STL_p1)": assigned_STL_1,
-                "Assigned Semester 2 Teaching Load (STL_p2)": assigned_STL_2,
-                "Teaching Overload (TO_p)": TO_p,
-                "Assigned Average Teaching Load": round(assigned_total_ATL / 2.0, 2),
-                "Imbalance (∆_p)": DELTA_p,
-                "Different disciplines (N_p)": N_p,
-                "Weight (W_p)": W_p
+                "Carga horária mínima — média": round(total_ATL / 2.0, 2),
+                "Carga horária atribuída — semestre 1 (STL_p1)": assigned_STL_1,
+                "Carga horária atribuída — semestre 2 (STL_p2)": assigned_STL_2,
+                "Carga horária excedente (TO_p)": TO_p,
+                "Carga horária atribuída — média": round(assigned_total_ATL / 2.0, 2),
+                "Desbalanceamento (Δ_p)": DELTA_p,
+                "Disciplinas diferentes (N_p)": N_p,
+                "Peso anual médio (W_p)": W_p
             })
         df: pd.DataFrame = pd.DataFrame(results)
         # A blank turns the column to float, and "8.0 disciplines" is wrong.
-        df["Different disciplines (N_p)"] = df["Different disciplines (N_p)"].astype("Int64")
+        df["Disciplinas diferentes (N_p)"] = df["Disciplinas diferentes (N_p)"].astype("Int64")
         return df
 
     def get_distribution_results_df(self) -> pd.DataFrame:
@@ -234,12 +234,12 @@ class SolutionReporter:
                     
                     results.append({
                         "Professor": prof_alias, 
-                        "Semester": semester,
-                        "Discipline": data.id_to_disc[disc_id], 
-                        "Class Number": class_num,
-                        "Discipline Contact Hours (H_d)": data.H_d[disc_id],
-                        "Weight (W_cp)": data.W_cp[class_id, prof_id], 
-                        "Preference": str(int(pref)) if pref is not None else None,
+                        "Semestre": semester,
+                        "Disciplina": data.id_to_disc[disc_id], 
+                        "Turma": class_num,
+                        "Carga horária da disciplina (H_d)": data.H_d[disc_id],
+                        "Peso da turma (W_cp)": data.W_cp[class_id, prof_id], 
+                        "Preferência": str(int(pref)) if pref is not None else None,
                     })
         df: pd.DataFrame = pd.DataFrame(results)
-        return df.sort_values(by=["Professor", "Semester", "Discipline", "Class Number"])
+        return df.sort_values(by=["Professor", "Semestre", "Disciplina", "Turma"])

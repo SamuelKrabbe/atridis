@@ -12,8 +12,8 @@ from src.model import SolutionEvaluator, SolutionReporter, TCCModel
 from src.utils.logger import ExecutionLogger
 from tests.builders import discipline, klass, make_data, preference, professor
 
-N_COLUMN = "Different disciplines (N_p)"
-W_COLUMN = "Weight (W_p)"
+N_COLUMN = "Disciplinas diferentes (N_p)"
+W_COLUMN = "Peso anual médio (W_p)"
 
 
 def solved_model() -> TCCModel:
@@ -65,8 +65,8 @@ def test_each_row_names_the_professors_category_as_compared() -> None:
     """The charts read it to leave out the categories the run excluded."""
     table = report()
 
-    assert table.loc["A", "Category"] == "Q"
-    assert table.loc["FREE", "Category"] == "V"
+    assert table.loc["A", "Categoria"] == "Q"
+    assert table.loc["FREE", "Categoria"] == "V"
 
 
 def test_the_comparison_names_each_professors_category_once() -> None:
@@ -77,8 +77,8 @@ def test_the_comparison_names_each_professors_category_once() -> None:
         {"first": solution, "second": solution}
     )["professors_comparison"]
 
-    assert list(table.columns[:2]) == ["Professor", "Category"]
-    assert table.set_index("Professor").loc["FREE", "Category"] == "V"
+    assert list(table.columns[:2]) == ["Professor", "Categoria"]
+    assert table.set_index("Professor").loc["FREE", "Categoria"] == "V"
 
 
 def test_a_professor_active_in_neither_semester_reports_neither_value() -> None:

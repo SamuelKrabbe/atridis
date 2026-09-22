@@ -34,18 +34,18 @@ import type { ComparisonResponse, GlobalComparisonRecord } from '@/types/solver'
 // Read down the transposed table, one row each
 const GLOBAL_METRICS = [
   "Status",
-  "Global Satisfaction (Obj 1)",
-  "Satisfaction Balance (Obj 2)",
-  "Global Fragmentation (Obj 3)",
-  "Fragmentation Balance (Obj 4)",
+  "Satisfação global (Obj 1)",
+  "Equilíbrio da satisfação (Obj 2)",
+  "Fragmentação global (Obj 3)",
+  "Equilíbrio da fragmentação (Obj 4)",
 ] as const satisfies readonly (keyof GlobalComparisonRecord)[];
 
 /** Printed under the metric name, as the objective ladder prints it */
 const METRIC_SENSE: Partial<Record<keyof GlobalComparisonRecord, string>> = {
-  "Global Satisfaction (Obj 1)": "maximize",
-  "Satisfaction Balance (Obj 2)": "maximize",
-  "Global Fragmentation (Obj 3)": "minimize",
-  "Fragmentation Balance (Obj 4)": "minimize",
+  "Satisfação global (Obj 1)": "maximizar",
+  "Equilíbrio da satisfação (Obj 2)": "maximizar",
+  "Fragmentação global (Obj 3)": "minimizar",
+  "Equilíbrio da fragmentação (Obj 4)": "minimizar",
 };
 
 // Spares the round trip; /compare enforces the same bound in
@@ -205,7 +205,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
 
   // Only global_comparison lists every solution; professors_comparison omits the failures.
   const solutionNames: string[] = useMemo(
-    () => result?.global_comparison.map(r => r["Solution Name"]) ?? [],
+    () => result?.global_comparison.map(r => r["Solução"]) ?? [],
     [result]
   );
 
@@ -215,7 +215,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     return GLOBAL_METRICS.map(metric => {
       const row: Record<string, unknown> = { Metric: metric };
       result.global_comparison.forEach(record => {
-        row[`${SOLUTION_KEY_PREFIX}${record["Solution Name"]}`] = record[metric];
+        row[`${SOLUTION_KEY_PREFIX}${record["Solução"]}`] = record[metric];
       });
       return row;
     });
@@ -236,7 +236,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
   // A failed solution has a row in global_comparison but no professor columns.
   const statusOf: Map<string, string> = useMemo(() => {
     const map = new Map<string, string>();
-    result?.global_comparison.forEach(r => map.set(r["Solution Name"], r.Status));
+    result?.global_comparison.forEach(r => map.set(r["Solução"], r.Status));
     return map;
   }, [result]);
 

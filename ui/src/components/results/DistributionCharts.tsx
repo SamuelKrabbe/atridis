@@ -15,7 +15,7 @@ import { normalizeCategory } from '@/utils/professorCategories';
 const ALIAS_COLUMN = 'Professor';
 
 /** Column of the professor rows holding the category the run compared */
-const CATEGORY_COLUMN = 'Category';
+const CATEGORY_COLUMN = 'Categoria';
 
 export interface ChartSource {
   /** Legend entry. A single source is unlabelled, so any name will do. */

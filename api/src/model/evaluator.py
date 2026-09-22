@@ -179,11 +179,11 @@ class SolutionEvaluator:
                 assert eval_model is not None
 
                 global_records.append({
-                    "Solution Name": name, "Status": "EVALUATED",
-                    "Global Satisfaction (Obj 1)": metrics.get("result_obj_1"),
-                    "Satisfaction Balance (Obj 2)": metrics.get("result_obj_2"),
-                    "Global Fragmentation (Obj 3)": metrics.get("result_obj_3"),
-                    "Fragmentation Balance (Obj 4)": metrics.get("result_obj_4"),
+                    "Solução": name, "Status": "EVALUATED",
+                    "Satisfação global (Obj 1)": metrics.get("result_obj_1"),
+                    "Equilíbrio da satisfação (Obj 2)": metrics.get("result_obj_2"),
+                    "Fragmentação global (Obj 3)": metrics.get("result_obj_3"),
+                    "Equilíbrio da fragmentação (Obj 4)": metrics.get("result_obj_4"),
                 })
 
                 reporter = SolutionReporter(eval_model, staged=False)
@@ -192,24 +192,24 @@ class SolutionEvaluator:
                 # Also what the distribution charts bin and filter by, so they
                 # must survive.
                 df_profs_subset: pd.DataFrame | pd.Series = df_profs[[
-                    "Professor", "Category", "Weight (W_p)", "Imbalance (∆_p)",
-                    "Different disciplines (N_p)", "Assigned Average Teaching Load",
-                    "Teaching Overload (TO_p)"
+                    "Professor", "Categoria", "Peso anual médio (W_p)", "Desbalanceamento (Δ_p)",
+                    "Disciplinas diferentes (N_p)", "Carga horária atribuída — média",
+                    "Carga horária excedente (TO_p)"
                 ]].copy()
 
                 df_profs_subset.columns = [
-                    "Professor", "Category", f"Weight [{name}]", f"Imbalance [{name}]",
-                    f"Disciplines [{name}]", f"Avg Load [{name}]",
-                    f"Overload [{name}]"
+                    "Professor", "Categoria", f"Peso [{name}]", f"Desbalanceamento [{name}]",
+                    f"Disciplinas [{name}]", f"Carga média [{name}]",
+                    f"Excedente [{name}]"
                 ]
                 prof_dfs.append(df_profs_subset)
 
             except Exception as e:
                 self.logger.log(f"Failed to evaluate solution '{name}': {str(e)}", level="ERROR")
                 global_records.append({
-                    "Solution Name": name, "Status": "FAILED",
-                    "Global Satisfaction (Obj 1)": None, "Satisfaction Balance (Obj 2)": None,
-                    "Global Fragmentation (Obj 3)": None, "Fragmentation Balance (Obj 4)": None,
+                    "Solução": name, "Status": "FAILED",
+                    "Satisfação global (Obj 1)": None, "Equilíbrio da satisfação (Obj 2)": None,
+                    "Fragmentação global (Obj 3)": None, "Equilíbrio da fragmentação (Obj 4)": None,
                 })
 
         df_global_comp = pd.DataFrame(global_records)
@@ -218,7 +218,7 @@ class SolutionEvaluator:
         if prof_dfs:
             indexed_dfs: list[pd.DataFrame] = [
                 (df.to_frame() if isinstance(df, pd.Series) else df)
-                .set_index(["Professor", "Category"])
+                .set_index(["Professor", "Categoria"])
                 for df in prof_dfs
             ]
             df_profs_comp = pd.concat(indexed_dfs, axis=1, join="outer").reset_index()
