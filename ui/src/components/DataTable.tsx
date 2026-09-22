@@ -93,7 +93,7 @@ const HEADER_ROW_HEIGHT = '34px';
 /** Height of an unwrapped body row, the starting guess before each row measures itself */
 const ROW_HEIGHT = 35.5;
 
-const LINE_COL_WIDTH = '56px';
+const LINE_COL_WIDTH = '72px';
 /** Wide enough for the confirm button that replaces the two icons while a delete is armed */
 const ACTION_COL_WIDTH = '92px';
 /** An armed delete disarms itself after this long. */
@@ -225,7 +225,7 @@ export function DataTable<T extends Record<string, unknown>>({
   renderCell,
   formFields,
   defaultNewRow = {},
-  emptyMessage = 'Nenhum dado. Importe um CSV ou adicione um registro manualmente.',
+  emptyMessage = 'Nenhum dado. Importe um CSV ou adicione um registro.',
   maxHeight = '550px',
   goto = null,
 }: DataTableProps<T>): JSX.Element {
@@ -441,7 +441,7 @@ export function DataTable<T extends Record<string, unknown>>({
         <HStack gap={2.5} align="start">
           <Box>
             <InputGroup
-              w="170px"
+              w="190px"
               startElement={
                 <Text fontSize="xs" fontFamily="mono" color="fg.muted">L</Text>
               }

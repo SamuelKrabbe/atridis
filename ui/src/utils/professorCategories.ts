@@ -14,9 +14,9 @@ export interface CategoryDefinition {
 /** The categories a browser starts with before anything is saved */
 export const DEFAULT_CATEGORIES: CategoryDefinition[] = [
   { code: 'Q', name: 'Quadro', excludedByDefault: false },
-  { code: 'S', name: 'Substitute', excludedByDefault: true },
-  { code: 'V', name: 'Volunteer', excludedByDefault: true },
-  { code: 'E', name: 'External', excludedByDefault: true },
+  { code: 'S', name: 'Substituto', excludedByDefault: true },
+  { code: 'V', name: 'Voluntário', excludedByDefault: true },
+  { code: 'E', name: 'Externo', excludedByDefault: true },
 ];
 
 /** Mirrors the API's Constants.RESERVED_CATEGORY_CODES. */

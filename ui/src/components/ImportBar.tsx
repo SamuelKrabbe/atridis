@@ -67,7 +67,7 @@ export function ImportBar<T>({
               </Badge>
             </HStack>
             <Text fontSize="xs" color="fg.muted" fontFamily="mono">
-              Target File: {label}
+              Arquivo esperado: {label}
             </Text>
           </Box>
         </HStack>
@@ -75,7 +75,7 @@ export function ImportBar<T>({
         <HStack gap={2}>
           {extra}
           <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()}>
-            <Icon as={Upload} boxSize={4} /> Replace Table Data
+            <Icon as={Upload} boxSize={4} /> Substituir dados
           </Button>
           <input
             ref={fileRef}

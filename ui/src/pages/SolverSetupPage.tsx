@@ -184,7 +184,7 @@ function CategorySelect({ options, value, onChange }: CategorySelectProps): JSX.
 type StageRowProps = {
   label: string;
   /** Direction the stage optimizes in, worded as the results tables word it */
-  sense: 'maximize' | 'minimize';
+  sense: 'maximizar' | 'minimizar';
   time: number;
   onTimeChange: (value: number) => void;
   /** Greys out the time field: the run ignores every budget. */
@@ -508,7 +508,7 @@ export function SolverSetupPage({
       <Panel>
         <StageRow
           label="Objetivo 1 (satisfação global)"
-          sense="maximize"
+          sense="maximizar"
           time={obj1MaxTime}
           onTimeChange={setObj1MaxTime}
           timeDisabled={noTimeLimit}
@@ -524,7 +524,7 @@ export function SolverSetupPage({
         <Separator />
         <StageRow
           label="Objetivo 2 (equilíbrio da satisfação)"
-          sense="maximize"
+          sense="maximizar"
           time={obj2MaxTime}
           onTimeChange={setObj2MaxTime}
           timeDisabled={noTimeLimit}
@@ -540,7 +540,7 @@ export function SolverSetupPage({
         <Separator />
         <StageRow
           label="Objetivo 3 (fragmentação global)"
-          sense="minimize"
+          sense="minimizar"
           time={obj3MaxTime}
           onTimeChange={setObj3MaxTime}
           timeDisabled={noTimeLimit}
@@ -554,7 +554,7 @@ export function SolverSetupPage({
         <Separator />
         <StageRow
           label="Objetivo 4 (equilíbrio da fragmentação)"
-          sense="minimize"
+          sense="minimizar"
           time={obj4MaxTime}
           onTimeChange={setObj4MaxTime}
           timeDisabled={noTimeLimit}

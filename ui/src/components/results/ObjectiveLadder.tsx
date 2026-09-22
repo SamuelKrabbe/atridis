@@ -249,7 +249,7 @@ function Ladder({ stages, summary }: LadderProps): JSX.Element {
                     <VStack align="start" gap={0}>
                       <Text fontSize="sm" fontWeight="600">{stage.label}</Text>
                       <Text fontSize="xs" fontFamily="mono" color="fg.muted">
-                        {stage.sense === 'max' ? 'maximize' : 'minimize'}
+                        {stage.sense === 'max' ? 'maximizar' : 'minimizar'}
                       </Text>
                     </VStack>
                   </HStack>
