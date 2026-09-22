@@ -86,7 +86,7 @@ export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: 
   if (!rows.length) {
     return (
       <Box py={8} textAlign="center" border="1px dashed" borderColor="border" borderRadius="md">
-        <Text fontSize="sm" color="fg.muted">No data to display</Text>
+        <Text fontSize="sm" color="fg.muted">Nenhum dado a exibir</Text>
       </Box>
     );
   }
@@ -109,7 +109,7 @@ export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: 
             <IconButton
               size="2xs"
               variant="ghost"
-              aria-label="Clear search"
+              aria-label="Limpar busca"
               onClick={() => setSearch('')}
             >
               <Icon as={X} boxSize={3.5} />
@@ -118,7 +118,7 @@ export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: 
         >
           <Input
             size="sm"
-            placeholder="Search rows…"
+            placeholder="Buscar linhas…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Escape' && search) setSearch(''); }}

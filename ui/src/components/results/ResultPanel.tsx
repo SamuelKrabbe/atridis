@@ -14,11 +14,11 @@ import { toRows } from '@/utils/solverResult';
 import { useMemo, type JSX } from 'react';
 
 const RESULT_TABS = [
-  { key: 'solution', label: 'Solution' },
-  { key: 'execution_time_results', label: 'Execution Time Metrics' },
-  { key: 'global_results', label: 'Global Results' },
-  { key: 'professors_results', label: 'Professors Results' },
-  { key: 'distribution_results', label: 'Distribution Results' },
+  { key: 'solution', label: 'Distribuição' },
+  { key: 'execution_time_results', label: 'Tempo de execução' },
+  { key: 'global_results', label: 'Resultados globais' },
+  { key: 'professors_results', label: 'Resultados por professor' },
+  { key: 'distribution_results', label: 'Distribuição detalhada' },
 ] as const;
 
 interface ResultPanelProps {
@@ -39,7 +39,7 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
 
   const chartSources: ChartSource[] = useMemo(
     () => [{
-      name: 'Solution',
+      name: 'Solução',
       rows: toRows(result.reports.professors_results),
       columnFor: (metricId: string) => METRIC_COLUMNS[metricId].single,
     }],
@@ -89,7 +89,7 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
                   transition: 'transform 0.25s ease' 
                 }}
               />
-              {showLogs ? 'Hide Execution Log' : 'Inspect Execution Log'}
+              {showLogs ? 'Ocultar registro de execução' : 'Ver registro de execução'}
             </Button>
           </HStack>
 

@@ -9,10 +9,10 @@ import { Tooltip } from '@/components/ui/tooltip';
 type Sense = 'max' | 'min';
 
 const OBJECTIVES: { key: string; label: string; sense: Sense }[] = [
-  { key: '1', label: 'Global satisfaction', sense: 'max' },
-  { key: '2', label: 'Satisfaction balance', sense: 'max' },
-  { key: '3', label: 'Global fragmentation', sense: 'min' },
-  { key: '4', label: 'Fragmentation balance', sense: 'min' },
+  { key: '1', label: 'Satisfação global', sense: 'max' },
+  { key: '2', label: 'Equilíbrio da satisfação', sense: 'max' },
+  { key: '3', label: 'Fragmentação global', sense: 'min' },
+  { key: '4', label: 'Equilíbrio da fragmentação', sense: 'min' },
 ];
 
 /** One objective's row, however the numbers were sourced */
@@ -61,7 +61,7 @@ function stagesFromReport(
 ): Stage[] {
   const metrics: Record<string, string> = {};
   parseCSV(toCSVString(globalResults)).forEach(row => {
-    metrics[row['Metric']] = row['Value'];
+    metrics[row['Métrica']] = row['Valor'];
   });
 
   return OBJECTIVES.map(({ key, label, sense }) => ({
@@ -69,11 +69,11 @@ function stagesFromReport(
     label,
     sense,
     status: statuses[key] ?? null,
-    bound: num(metrics[`Bound obj ${key} (${label})`]),
-    absGap: num(metrics[`Absolute gap obj ${key} (${label})`]),
-    relGap: num(metrics[`Relative gap obj ${key} (${label}) [% of bound]`]),
-    stageValue: num(metrics[`Stage value obj ${key} (${label})`]),
-    final: num(metrics[`Final value obj ${key} (${label})`]),
+    bound: num(metrics[`Limite obj ${key} (${label})`]),
+    absGap: num(metrics[`Gap absoluto obj ${key} (${label})`]),
+    relGap: num(metrics[`Gap relativo obj ${key} (${label}) [% do limite]`]),
+    stageValue: num(metrics[`Valor da etapa obj ${key} (${label})`]),
+    final: num(metrics[`Valor final obj ${key} (${label})`]),
     solutions: solutions[key] ?? null,
   }));
 }
@@ -221,12 +221,12 @@ function Ladder({ stages, summary }: LadderProps): JSX.Element {
         <Table.Root size="sm" variant="line" minW="760px">
           <Table.Header>
             <Table.Row bg="transparent">
-              <HeaderCell>Stage</HeaderCell>
+              <HeaderCell>Etapa</HeaderCell>
               <HeaderCell width="130px">Status</HeaderCell>
-              <HeaderCell width="110px" align="end">Bound</HeaderCell>
+              <HeaderCell width="110px" align="end">Limite</HeaderCell>
               <HeaderCell width="150px" align="end">Gap</HeaderCell>
-              <HeaderCell width="120px" align="end">Stage value</HeaderCell>
-              <HeaderCell width="120px" align="end">Final value</HeaderCell>
+              <HeaderCell width="130px" align="end">Valor da etapa</HeaderCell>
+              <HeaderCell width="130px" align="end">Valor final</HeaderCell>
             </Table.Row>
           </Table.Header>
           <Table.Body>

@@ -159,7 +159,7 @@ export async function downloadChartPNG(
   const image = new Image();
   await new Promise<void>((resolve, reject) => {
     image.onload = () => resolve();
-    image.onerror = () => reject(new Error('The browser could not read the chart image.'));
+    image.onerror = () => reject(new Error('O navegador não conseguiu ler a imagem do gráfico.'));
     image.src = url;
   });
 
@@ -168,13 +168,13 @@ export async function downloadChartPNG(
   canvas.height = Math.max(1, Math.round(height * PNG_SCALE));
 
   const context = canvas.getContext('2d');
-  if (!context) throw new Error('The browser did not provide a canvas to draw on.');
+  if (!context) throw new Error('O navegador não forneceu uma área de desenho.');
 
   context.scale(PNG_SCALE, PNG_SCALE);
   context.drawImage(image, 0, 0, width, height);
 
   const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
-  if (!blob) throw new Error('The browser produced no image data.');
+  if (!blob) throw new Error('O navegador não produziu dados de imagem.');
 
   triggerDownload(URL.createObjectURL(blob), `${filename}.png`);
 }

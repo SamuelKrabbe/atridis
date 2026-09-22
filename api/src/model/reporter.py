@@ -88,13 +88,14 @@ class SolutionReporter:
     def get_execution_time_metrics_df(self) -> pd.DataFrame:
         """Returns the time budget and the time actually spent, per stage."""
         report_data: dict[str, list[Any]] = {
-            "Metric": [
-                "Max time obj 1 [s]", "Max time obj 2 [s]",
-                "Max time obj 3 [s]", "Max time obj 4 [s]", "Solver total time (internal) [s]",
-                "Total execution time [s]", "Execution time obj 1 [s]", "Execution time obj 2 [s]",
-                "Execution time obj 3 [s]", "Execution time obj 4 [s]"
+            "Métrica": [
+                "Tempo máximo obj 1 [s]", "Tempo máximo obj 2 [s]",
+                "Tempo máximo obj 3 [s]", "Tempo máximo obj 4 [s]",
+                "Tempo total do resolvedor (interno) [s]", "Tempo total de execução [s]",
+                "Tempo de execução obj 1 [s]", "Tempo de execução obj 2 [s]",
+                "Tempo de execução obj 3 [s]", "Tempo de execução obj 4 [s]"
             ],
-            "Value": [
+            "Valor": [
                 self.model.metrics.get("max_time_obj_1"),
                 self.model.metrics.get("max_time_obj_2"),
                 self.model.metrics.get("max_time_obj_3"),
@@ -122,14 +123,14 @@ class SolutionReporter:
 
         if not self.staged:
             return pd.DataFrame({
-                "Metric": [f"Final value obj {key} ({label})"
-                           for key, label in labels.items()],
-                "Value": [metrics.get(f"result_obj_{key}") for key in labels],
+                "Métrica": [f"Valor final obj {key} ({label})"
+                            for key, label in labels.items()],
+                "Valor": [metrics.get(f"result_obj_{key}") for key in labels],
             })
 
         names: list[str] = [
-            "Relaxation Factor obj 1 [%]", "Relaxation Factor obj 2 [%]",
-            "Relaxation Factor obj 3", "Status (overall)"
+            "Fator de relaxação obj 1 [%]", "Fator de relaxação obj 2 [%]",
+            "Fator de relaxação obj 3", "Status (geral)"
         ]
         values: list[Any] = [
             metrics.get("relax_obj1"), metrics.get("relax_obj2"),
@@ -142,27 +143,27 @@ class SolutionReporter:
 
         # Its distance from the final value is what the relaxation bought.
         for key, label in labels.items():
-            names.append(f"Stage value obj {key} ({label})")
+            names.append(f"Valor da etapa obj {key} ({label})")
             values.append(metrics.get(f"stage_result_obj_{key}"))
 
         for key, label in labels.items():
-            names.append(f"Bound obj {key} ({label})")
+            names.append(f"Limite obj {key} ({label})")
             values.append(metrics.get(f"bound_obj_{key}"))
 
         # FEASIBLE says optimality went unproven, never by how much.
         for key, label in labels.items():
-            names.append(f"Absolute gap obj {key} ({label})")
+            names.append(f"Gap absoluto obj {key} ({label})")
             values.append(metrics.get(f"abs_gap_obj_{key}"))
 
         for key, label in labels.items():
-            names.append(f"Relative gap obj {key} ({label}) [% of bound]")
+            names.append(f"Gap relativo obj {key} ({label}) [% do limite]")
             values.append(metrics.get(f"gap_obj_{key}"))
 
         for key, label in labels.items():
-            names.append(f"Final value obj {key} ({label})")
+            names.append(f"Valor final obj {key} ({label})")
             values.append(metrics.get(f"result_obj_{key}"))
 
-        return pd.DataFrame({"Metric": names, "Value": values})
+        return pd.DataFrame({"Métrica": names, "Valor": values})
 
     def get_profs_results_df(self) -> pd.DataFrame:
         """Returns one row per professor: bounds beside what they were given.
