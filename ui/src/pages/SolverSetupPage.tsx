@@ -159,7 +159,7 @@ function CategorySelect({ options, value, onChange }: CategorySelectProps): JSX.
       <Select.HiddenSelect />
       <Select.Control>
         <Select.Trigger>
-          <Select.ValueText placeholder="None: every professor counts" />
+          <Select.ValueText placeholder="Nenhuma: todos os professores contam" />
         </Select.Trigger>
         <Select.IndicatorGroup>
           <Select.Indicator />
@@ -330,7 +330,7 @@ export function SolverSetupPage({
           // infeasibility core naming the clashing bounds on professors' rows.
           failWith(
             data.error
-              || 'The solver stopped without producing a solution and reported no reason.',
+              || 'O resolvedor parou sem produzir uma solução e não informou o motivo.',
             data.problems?.length ? asProblems(data.problems) : null,
           );
           endRun();
@@ -372,7 +372,7 @@ export function SolverSetupPage({
       await commandSolve(activeJobId, command);
     } catch (e: unknown) {
       toaster.create({
-        title: command === 'skip' ? 'Could not skip' : 'Could not abort',
+        title: command === 'skip' ? 'Não foi possível avançar' : 'Não foi possível interromper',
         description: describeException(e),
         type: 'error',
         duration: 5000,
@@ -387,9 +387,9 @@ export function SolverSetupPage({
 
     if (readiness.incomplete) {
       toaster.create({
-        title: "Input data missing",
-        description: "The solver needs professors, disciplines, classes and eligibility data "
-          + "before it can run. See the details above the Run button.",
+        title: "Faltam dados de entrada",
+        description: "O resolvedor precisa dos dados de professores, disciplinas, turmas e "
+          + "elegibilidade antes de executar. Veja os detalhes acima do botão de execução.",
         type: "error",
         duration: 6000,
         closable: true,
@@ -423,22 +423,22 @@ export function SolverSetupPage({
   return (
     <Box px={6} py={3} maxW="1800px">
       <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={1}>
-        Solver Setup
+        Configuração do resolvedor
       </Heading>
       <Text fontSize="sm" color="fg.muted" mb={6}>
-        Configure which professor categories the objectives leave out, the constraint bounds,
-        and the relaxation factor and time limit of each objective stage.
+        Defina quais categorias de professor ficam de fora das funções objetivo, os limites
+        das restrições e o fator de relaxação e o tempo de cada etapa da otimização.
       </Text>
 
       <Separator mb={6} />
 
-      <ClassLabel>Professor Categories</ClassLabel>
+      <ClassLabel>Categorias de professor</ClassLabel>
       <Panel>
         <HStack justify="space-between" align="center" py={3} gap={4}>
           <VStack align="start" gap={0}>
-            <Text fontSize="sm" fontWeight="500">Excluded Categories</Text>
+            <Text fontSize="sm" fontWeight="500">Categorias excluídas</Text>
             <Text fontSize="xs" color="fg.muted">
-              Left out of the satisfaction and fragmentation objectives
+              Ficam de fora das funções objetivo de satisfação e de fragmentação
             </Text>
           </VStack>
           <CategorySelect
@@ -449,10 +449,10 @@ export function SolverSetupPage({
         </HStack>
       </Panel>
 
-      <ClassLabel>Constraint Bounds</ClassLabel>
+      <ClassLabel>Limites das restrições</ClassLabel>
       <Panel>
         <ParamInput
-          label="Max Teaching Overload (TO)"
+          label="Carga horária excedente máxima (TO)"
           value={maxTeachingOverload}
           onChange={setMaxTeachingOverload}
           min={0}
@@ -460,7 +460,7 @@ export function SolverSetupPage({
         />
         <Separator />
         <ParamInput
-          label="Max Imbalance (DELTA)"
+          label="Desbalanceamento máximo (DELTA)"
           value={maxImbalance}
           onChange={setMaxImbalance}
           min={0}
@@ -468,7 +468,7 @@ export function SolverSetupPage({
         />
         <Separator />
         <ParamInput
-          label="Max Discipline Repetition / Year (DR)"
+          label="Repetição de disciplina por ano (DR)"
           value={maxDisciplineRepetition}
           onChange={setMaxDisciplineRepetition}
           min={1}
@@ -476,7 +476,7 @@ export function SolverSetupPage({
         />
         <Separator />
         <ParamInput
-          label="Max PDS Repetition / Semester (PDS)"
+          label="Repetição de turmas de PDS por semestre (PDS)"
           value={maxPdsRepetition}
           onChange={setMaxPdsRepetition}
           min={1}
@@ -486,7 +486,7 @@ export function SolverSetupPage({
 
       <HStack justify="space-between" align="baseline" mb={2} gap={4} flexWrap="wrap">
         <HStack gap={5} align="baseline">
-          <ClassLabel mb={0}>Objective Stages</ClassLabel>
+          <ClassLabel mb={0}>Etapas da otimização</ClassLabel>
           <Checkbox.Root
             size="sm"
             checked={noTimeLimit}
@@ -495,19 +495,19 @@ export function SolverSetupPage({
             <Checkbox.HiddenInput />
             <Checkbox.Control />
             <Checkbox.Label fontSize="xs" color="fg.muted" fontWeight="500">
-              No time limit
+              Sem limite de tempo
             </Checkbox.Label>
           </Checkbox.Root>
         </HStack>
         {/* pr matches Panel's px, which is what puts a caption over its field. */}
         <HStack gap={4} pr={4}>
-          <ColumnLabel>Relaxation Factor</ColumnLabel>
-          <ColumnLabel>Time Limit [s]</ColumnLabel>
+          <ColumnLabel>Fator de relaxação</ColumnLabel>
+          <ColumnLabel>Tempo máximo [s]</ColumnLabel>
         </HStack>
       </HStack>
       <Panel>
         <StageRow
-          label="Objective 1 (Global Satisfaction)"
+          label="Objetivo 1 (satisfação global)"
           sense="maximize"
           time={obj1MaxTime}
           onTimeChange={setObj1MaxTime}
@@ -523,7 +523,7 @@ export function SolverSetupPage({
         />
         <Separator />
         <StageRow
-          label="Objective 2 (Satisfaction Balance)"
+          label="Objetivo 2 (equilíbrio da satisfação)"
           sense="maximize"
           time={obj2MaxTime}
           onTimeChange={setObj2MaxTime}
@@ -539,7 +539,7 @@ export function SolverSetupPage({
         />
         <Separator />
         <StageRow
-          label="Objective 3 (Global Fragmentation)"
+          label="Objetivo 3 (fragmentação global)"
           sense="minimize"
           time={obj3MaxTime}
           onTimeChange={setObj3MaxTime}
@@ -553,7 +553,7 @@ export function SolverSetupPage({
         />
         <Separator />
         <StageRow
-          label="Objective 4 (Fragmentation Balance)"
+          label="Objetivo 4 (equilíbrio da fragmentação)"
           sense="minimize"
           time={obj4MaxTime}
           onTimeChange={setObj4MaxTime}
@@ -579,9 +579,9 @@ export function SolverSetupPage({
           colorPalette="green"
           className="solve-run-button"
           onClick={handleRun}
-          title={readiness.incomplete ? 'Input data is missing — see the list above.' : undefined}
+          title={readiness.incomplete ? 'Faltam dados de entrada — veja a lista acima.' : undefined}
         >
-          <Icon as={Play} boxSize={4} /> Run Solver
+          <Icon as={Play} boxSize={4} /> Executar resolvedor
         </Button>
       )}
 
@@ -596,7 +596,7 @@ export function SolverSetupPage({
       )}
 
       <ProblemBanner
-        title={`Found ${problems?.length ?? 0} validation rule conflict(s)`}
+        title={`${problems?.length ?? 0} conflito(s) com as regras de validação`}
         error={error}
         problems={problems}
         onGoTo={onGoTo}
