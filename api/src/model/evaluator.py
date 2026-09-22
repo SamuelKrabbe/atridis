@@ -28,7 +28,7 @@ class SolutionEvaluator:
     def __init__(self, data: Data, logger: ExecutionLogger) -> None:
         self.data: Data = data
         self.logger: ExecutionLogger = logger
-        self.final_status: str = "Not evaluated yet"
+        self.final_status: str = "Ainda não avaliada"
         self.last_eval_model: TCCModel | None = None
 
     def evaluate_solution(self, solution: pd.DataFrame) -> dict[str, Any]:
@@ -60,7 +60,7 @@ class SolutionEvaluator:
         violations: list[Problem] = SolutionChecker(self.data).check(solution)
         if violations:
             raise ModelInfeasibleError(
-                f"External solution violates {len(violations)} hard constraint(s).",
+                f"A solução enviada viola {len(violations)} restrição(ões) rígida(s).",
                 problems=violations,
             )
 
@@ -88,8 +88,8 @@ class SolutionEvaluator:
 
         if status not in (OPTIMAL, FEASIBLE):
             msg = (
-                f"Evaluation failed with status: {self.final_status}. "
-                "Solution violates constraints."
+                f"A avaliação falhou com status: {self.final_status}. "
+                "A solução viola restrições."
             )
             self.logger.log(msg, level="ERROR")
             raise ModelInfeasibleError(msg)

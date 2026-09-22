@@ -158,9 +158,9 @@ function GapCell({ stage }: { stage: Stage }): JSX.Element {
       positioning={{ placement: 'left' }}
       contentProps={{ maxW: '280px', fontSize: 'xs', px: 3, py: 2.5 }}
       content={
-        `If a better solution exists it is at most ${fmt(absGap)} better, and that `
-        + 'could not be ruled out yet. It does not say this solution is '
-        + `${fmt(absGap)} worse than the best one.`
+        `Se existir uma solução melhor, ela é no máximo ${fmt(absGap)} melhor, e isso `
+        + 'ainda não pôde ser descartado. Não significa que esta solução seja '
+        + `${fmt(absGap)} pior que a melhor.`
       }
     >
       {cell}
@@ -191,7 +191,7 @@ function HeaderCell({
 
 interface LadderProps {
   stages: Stage[];
-  /** Short summary shown opposite the title, e.g. "3 of 4 proved optimal" */
+  /** Short summary shown opposite the title, e.g. "3 de 4 com otimalidade provada" */
   summary: string;
 }
 
@@ -297,7 +297,7 @@ export function ObjectiveLadder({
   }
 
   const proved = stages.filter(s => s.status === 'OPTIMAL').length;
-  return <Ladder stages={stages} summary={`${proved} of ${stages.length} proved optimal`} />;
+  return <Ladder stages={stages} summary={`${proved} de ${stages.length} com otimalidade provada`} />;
 }
 
 /** The same ladder mid-run, so a stage can be skipped once its gap stalls */
@@ -306,7 +306,7 @@ export function LiveObjectiveLadder({ progress }: { progress: SolveProgress }): 
   return (
     <Ladder
       stages={stages}
-      summary={`objective ${progress.stage_index + 1} of ${stages.length} running`}
+      summary={`objetivo ${progress.stage_index + 1} de ${stages.length} em execução`}
     />
   );
 }

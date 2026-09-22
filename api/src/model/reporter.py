@@ -34,7 +34,7 @@ class SolutionReporter:
         """
         if not self.model.solved_successfully:
             raise ModelStateError(
-                "No valid solution available: solver did not complete successfully."
+                "Nenhuma solução válida disponível: o resolvedor não concluiu com sucesso."
             )
         df: pd.DataFrame = self.get_assignments_df()
         return {"content": df.to_csv(index=False)}
@@ -47,7 +47,7 @@ class SolutionReporter:
         """
         if not self.model.solved_successfully:
             raise ModelStateError(
-                "No valid solution available: solver did not complete successfully."
+                "Nenhuma solução válida disponível: o resolvedor não concluiu com sucesso."
             )
 
         return {
