@@ -11,10 +11,11 @@ import { DistributionChartsPanel } from '@/components/results/DistributionCharts
 import type { ChartSource } from '@/components/results/DistributionCharts';
 import { METRIC_COLUMNS } from '@/utils/histograms';
 import { toRows } from '@/utils/solverResult';
+import { statusLabel } from '@/utils/statusLabels';
 import { useMemo, type JSX } from 'react';
 
 const RESULT_TABS = [
-  { key: 'solution', label: 'Distribuição' },
+  { key: 'solution', label: 'Solução' },
   { key: 'execution_time_results', label: 'Tempo de execução' },
   { key: 'global_results', label: 'Resultados globais' },
   { key: 'professors_results', label: 'Resultados por professor' },
@@ -67,10 +68,10 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
                 color={`${statusPalette}.500`} 
               />
               <Heading size="md">
-                Optimization Analysis
+                Resultado da otimização
               </Heading>
-              <Badge size="md" colorPalette={statusPalette} variant="solid" fontFamily="mono">
-                {result.status}
+              <Badge size="md" colorPalette={statusPalette} variant="solid" fontFamily="mono" textTransform="uppercase">
+                {statusLabel(result.status)}
               </Badge>
             </HStack>
 
@@ -171,7 +172,7 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
           ) : (
             <Box py={6} textAlign="center" bg="bg.subtle" borderRadius="md" border="1px dashed" borderColor="border">
               <Text fontSize="sm" color="fg.muted">
-                No solution matrix data structures available. Inspect technical console logs for failure trace diagnostics.
+                Nenhuma tabela de resultados disponível. Consulte o registro de execução.
               </Text>
             </Box>
           )}

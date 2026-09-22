@@ -484,8 +484,8 @@ export function SolverSetupPage({
         />
       </Panel>
 
-      <HStack justify="space-between" align="baseline" mb={2} gap={4} flexWrap="wrap">
-        <HStack gap={5} align="baseline">
+      <HStack justify="space-between" align="center" mb={2} gap={4} flexWrap="wrap">
+        <HStack gap={5} align="center">
           <ClassLabel mb={0}>Etapas da otimização</ClassLabel>
           <Checkbox.Root
             size="sm"
@@ -518,7 +518,7 @@ export function SolverSetupPage({
             min: 0,
             max: 1,
             step: 0.01,
-            formatHint: (v: number) => `${((1 - v) * 100).toFixed(1)}% slack`,
+            formatHint: (v: number) => `${((1 - v) * 100).toFixed(1)}% de folga`,
           }}
         />
         <Separator />
@@ -534,7 +534,7 @@ export function SolverSetupPage({
             min: 0,
             max: 1,
             step: 0.01,
-            formatHint: (v: number) => `${((1 - v) * 100).toFixed(1)}% slack`,
+            formatHint: (v: number) => `${((1 - v) * 100).toFixed(1)}% de folga`,
           }}
         />
         <Separator />
@@ -562,7 +562,7 @@ export function SolverSetupPage({
         />
       </Panel>
 
-      {readiness.show && <DataReadinessNotice issues={readiness.issues} action="solve" />}
+      {readiness.show && <DataReadinessNotice issues={readiness.issues} action="a otimização" />}
 
       {loading ? (
         <SolveProgressBar

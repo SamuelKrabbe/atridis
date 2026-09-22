@@ -116,7 +116,7 @@ export function ThemeMenu(): JSX.Element {
               onValueChange={(details) => setPreference(details.value as ColorModePreference)}
             >
               <Menu.RadioItem value="system">
-                System
+                Sistema
                 <Menu.ItemIndicator>
                   <Check size={14} />
                 </Menu.ItemIndicator>

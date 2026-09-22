@@ -10,6 +10,7 @@ import { DistributionChartsPanel } from '@/components/results/DistributionCharts
 import type { ChartSource } from '@/components/results/DistributionCharts';
 import { METRIC_COLUMNS } from '@/utils/histograms';
 import { toRows } from '@/utils/solverResult';
+import { statusLabel } from '@/utils/statusLabels';
 import { useMemo, type JSX } from 'react';
 
 const EVAL_TABS = [
@@ -65,10 +66,10 @@ export function EvaluationResultPanel({
                 color={`${statusPalette}.500`} 
               />
               <Heading size="md">
-                Solution Analysis
+                Resultado da avaliação
               </Heading>
-              <Badge size="md" colorPalette={statusPalette} variant="solid" fontFamily="mono">
-                {result.status}
+              <Badge size="md" colorPalette={statusPalette} variant="solid" fontFamily="mono" textTransform="uppercase">
+                {statusLabel(result.status)}
               </Badge>
             </HStack>
             

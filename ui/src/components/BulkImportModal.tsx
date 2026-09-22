@@ -108,7 +108,7 @@ export function BulkImportModal(): JSX.Element {
       }
     } catch (error: unknown) {
       toaster.create({
-        title: "Erro na importação em lote",
+        title: "Erro na importação",
         description: `${currentFile}: ${
           error instanceof Error ? error.message : 'não foi possível ler o arquivo.'
         } Os arquivos seguintes não foram importados.`,
@@ -149,7 +149,7 @@ export function BulkImportModal(): JSX.Element {
           ) : (
             <>
               <Icon as={Layers} boxSize={4} />
-              <Text as="span">Importação em lote</Text>
+              <Text as="span">Importar tudo</Text>
             </>
           )}
         </Button>
@@ -160,12 +160,12 @@ export function BulkImportModal(): JSX.Element {
           <Dialog.Content maxW="600px" bg="bg.panel" p={6} borderRadius="lg">
             <Dialog.Header mb={4}>
               <HStack>
-                <Dialog.Title fontSize="lg" fontWeight="bold" minW="100px">
-                  Bulk Data Intake
+                <Dialog.Title fontSize="lg" fontWeight="bold" flexShrink={0}>
+                  Importar tudo
                 </Dialog.Title>
                 <Text fontSize="sm" color="fg.muted">
-                  Upload all 5 structural CSV files simultaneously. The system auto-detects
-                  data types by inspecting file names.
+                  Envie os 5 arquivos CSV de uma vez. Cada arquivo é reconhecido pelo
+                  seu nome.
                 </Text>
               </HStack>
             </Dialog.Header>

@@ -88,8 +88,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
   const [maxPdsRepetition, setMaxPdsRepetition] = usePersistentState<number>('data_max_pds', 2);
   // localStorage: the definitions outlive the tab, unlike the data they describe.
+  // Key versioned to drop the English names saved before the pt-BR translation.
   const [categories, setCategories] = usePersistentState<CategoryDefinition[]>(
-    'settings_professor_categories',
+    'settings_professor_categories_v2',
     DEFAULT_CATEGORIES,
     undefined,
     'local'

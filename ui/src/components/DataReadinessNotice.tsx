@@ -5,7 +5,7 @@ import type { ReadinessIssue } from '@/utils/dataReadiness';
 
 type DataReadinessNoticeProps = {
   issues: ReadinessIssue[];
-  /** What the run would be, e.g. "solve", "evaluation" — used in the banner title */
+  /** What the run would be, e.g. "a otimização" — used in the banner title */
   action: string;
 };
 
@@ -21,8 +21,8 @@ export function DataReadinessNotice({
 
   const palette: string = isBlocking ? 'orange' : 'blue';
   const title: string = isBlocking
-    ? `Input data is missing — the ${action} cannot run yet`
-    : `Optional input data is missing`;
+    ? `Faltam dados de entrada — ${action} ainda não pode ser executada`
+    : `Faltam dados de entrada opcionais`;
 
   return (
     <Box
@@ -71,8 +71,8 @@ export function DataReadinessNotice({
           ))}
         </VStack>
         <Text fontSize="xs" color="fg.muted" mt={3}>
-          Fill these in from the sidebar tabs listed above, or load everything at once with
-          Bulk Import in the header.
+          Preencha os dados nas abas listadas acima, ou carregue todos de uma vez com
+          Importar tudo, no topo da página.
         </Text>
       </Box>
     </Box>

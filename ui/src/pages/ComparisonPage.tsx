@@ -17,6 +17,7 @@ import { useData } from '@/hooks/useData';
 import { useRunOutcome } from '@/hooks/useRunOutcome';
 import { useDatasetReadiness } from '@/hooks/useDatasetReadiness';
 import { compareSolutions } from '@/api/client';
+import { statusLabel } from '@/utils/statusLabels';
 import { toCSV } from '@/utils/csv';
 import { downloadText, timestamp } from '@/utils/solverResult';
 import { toaster } from '@/components/ui/toaster-instance';
@@ -213,7 +214,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
   const globalRows: Record<string, unknown>[] = useMemo(() => {
     if (!result) return [];
     return GLOBAL_METRICS.map(metric => {
-      const row: Record<string, unknown> = { Metric: metric };
+      const row: Record<string, unknown> = { 'Métrica': metric };
       result.global_comparison.forEach(record => {
         row[`${SOLUTION_KEY_PREFIX}${record["Solução"]}`] = record[metric];
       });
@@ -348,7 +349,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
         )}
       </Box>
 
-      {readiness.show && <DataReadinessNotice issues={readiness.issues} action="comparison" />}
+      {readiness.show && <DataReadinessNotice issues={readiness.issues} action="a comparação" />}
 
       <Button
         size="lg"
@@ -402,7 +403,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                 </VStack>
               </HStack>
               <Badge colorPalette="green" variant="subtle" size="sm" fontFamily="mono">
-                {result.global_comparison.length} Solutions
+                {result.global_comparison.length} soluções
               </Badge>
             </HStack>
 
@@ -424,7 +425,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                   }
                   const value = row[column.key];
                   if (value === null || value === undefined) return '—';
-                  if (row.Metric !== 'Status') return undefined;
+                  if (row['Métrica'] !== 'Status') return undefined;
                   const failed = String(value).includes('FAILED');
                   return (
                     <Badge
@@ -432,8 +433,9 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                       variant="subtle"
                       size="sm"
                       fontFamily="mono"
+                      textTransform="uppercase"
                     >
-                      {String(value)}
+                      {statusLabel(String(value))}
                     </Badge>
                   );
                 }}

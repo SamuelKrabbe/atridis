@@ -38,7 +38,7 @@ export function getReadinessIssues(data: ReadinessInput): ReadinessIssue[] {
   if (professors.length === 0) {
     issues.push({
       tab: 'Professores',
-      message: 'Nenhum professor carregado. Adicione ao menos um professor ou use a importação em lote.',
+      message: 'Nenhum professor carregado. Adicione ao menos um professor ou use Importar tudo.',
       blocking: true,
     });
   }
@@ -46,7 +46,7 @@ export function getReadinessIssues(data: ReadinessInput): ReadinessIssue[] {
   if (disciplines.length === 0) {
     issues.push({
       tab: 'Disciplinas',
-      message: 'Nenhuma disciplina carregada. Adicione ao menos uma disciplina ou use a importação em lote.',
+      message: 'Nenhuma disciplina carregada. Adicione ao menos uma disciplina ou use Importar tudo.',
       blocking: true,
     });
   }

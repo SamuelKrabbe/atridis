@@ -99,7 +99,7 @@ export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: 
     <Box>
       <HStack justify="space-between" mb={2.5} gap={3} flexWrap="wrap">
         <Badge colorPalette="blue" variant="subtle" size="sm" fontFamily="mono">
-          {display.length} / {rows.length} Rows
+          {display.length} / {rows.length} linhas
         </Badge>
 
         <InputGroup

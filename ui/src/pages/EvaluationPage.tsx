@@ -170,7 +170,7 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
               )}
               {!loading && readiness.incomplete && (
                 <Text fontSize="sm" color="orange.600">
-                  Waiting on the input data
+                  Aguardando os dados de entrada
                 </Text>
               )}
               <Button size="sm" variant="ghost" colorPalette="red" onClick={clearFile} disabled={loading}>
@@ -181,7 +181,7 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
         )}
       </Box>
 
-      {readiness.show && <DataReadinessNotice issues={readiness.issues} action="evaluation" />}
+      {readiness.show && <DataReadinessNotice issues={readiness.issues} action="a avaliação" />}
 
       <div ref={anchor} style={{ paddingBottom: '1px' }} />
 

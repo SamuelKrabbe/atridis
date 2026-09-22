@@ -59,7 +59,7 @@ function ChartTooltip({
           <Box w="8px" h="8px" borderRadius="2px" bg={entry.color} flexShrink={0} />
           <Text fontSize="xs" color={ink}>
             {payload.length > 1 ? `${entry.name}: ` : ''}
-            <strong>{entry.value}</strong> professor{entry.value === 1 ? '' : 's'}
+            <strong>{entry.value}</strong> professor{entry.value === 1 ? '' : 'es'}
           </Text>
         </HStack>
       ))}

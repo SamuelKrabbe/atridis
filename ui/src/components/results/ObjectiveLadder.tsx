@@ -5,6 +5,7 @@ import type { Content, SolveProgress } from '@/types/solver';
 import { parseCSV, toCSVString } from '@/utils/solverResult';
 import { objectiveColor } from '@/utils/progressBar';
 import { Tooltip } from '@/components/ui/tooltip';
+import { statusLabel } from '@/utils/statusLabels';
 
 type Sense = 'max' | 'min';
 
@@ -114,19 +115,20 @@ function StatusCell({ stage }: { stage: Stage }): JSX.Element {
   const muted = status === 'SKIPPED' || status === 'PENDING';
 
   return (
-    <HStack gap={1.5} align="start">
-      <Icon as={icon} boxSize={4} mt={0.5} color={statusColor(status)} />
-      <VStack align="start" gap={0}>
+    <VStack align="start" gap={0}>
+      <HStack gap={1.5} align="center">
+        <Icon as={icon} boxSize={4} color={statusColor(status)} />
         <Text fontSize="sm" color={muted ? 'fg.subtle' : 'fg.muted'} textTransform="lowercase">
-          {status ? status.toLowerCase() : 'unknown'}
+          {statusLabel(status)}
         </Text>
-        {solutions !== null && solutions > 0 && (
-          <Text fontSize="xs" color="fg.muted">
-            {solutions} solution{solutions === 1 ? '' : 's'}
-          </Text>
-        )}
-      </VStack>
-    </HStack>
+      </HStack>
+      {/* pl clears the icon and its gap, so the count sits under the status word. */}
+      {solutions !== null && solutions > 0 && (
+        <Text fontSize="xs" color="fg.muted" pl="22px">
+          {solutions} {solutions === 1 ? 'solução' : 'soluções'}
+        </Text>
+      )}
+    </VStack>
   );
 }
 
@@ -143,7 +145,7 @@ function GapCell({ stage }: { stage: Stage }): JSX.Element {
     <VStack align="end" gap={0} cursor={settled ? undefined : 'help'}>
       <Text fontSize="md" fontFamily="mono">{fmt(absGap)}</Text>
       {relGap !== null && (
-        <Text fontSize="xs" color="fg.muted">{pct(relGap)} of the bound</Text>
+        <Text fontSize="xs" color="fg.muted">{pct(relGap)} do limite</Text>
       )}
     </VStack>
   );
@@ -212,7 +214,7 @@ function Ladder({ stages, summary }: LadderProps): JSX.Element {
           letterSpacing="wider"
           color="fg.muted"
         >
-          Objective Stages
+          Etapas da otimização
         </Text>
         <Text fontSize="sm" color="fg.muted">{summary}</Text>
       </HStack>

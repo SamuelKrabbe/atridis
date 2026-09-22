@@ -138,7 +138,7 @@ export function SolveProgressBar({
     >
       {progress === null ? (
         <Text fontSize="sm" color="fg.muted">
-          Queued — waiting for a solver slot.
+          Na fila — aguardando o resolvedor ficar livre.
         </Text>
       ) : (
         <>
@@ -161,7 +161,7 @@ export function SolveProgressBar({
             <Spacer />
             <Text fontSize="sm" fontFamily="mono" color="fg.muted">
               {isUnlimited(progress)
-                ? `${Math.round(elapsed)}s · no time limit`
+                ? `${Math.round(elapsed)}s · sem limite de tempo`
                 : `${Math.round(elapsed)}s / ${Math.round(progress.total_budget)}s`}
             </Text>
           </HStack>

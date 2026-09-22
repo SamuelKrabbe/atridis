@@ -108,13 +108,13 @@ export function EligibilityPage({ goto = null }: { goto?: EligibilityGotoRequest
         </Button>
         <input ref={fileRef} type="file" accept=".csv" style={{ display: 'none' }} onChange={handleImport} />
         <Text fontSize="xs" fontFamily="mono" color="fg.muted" ml="auto">
-          {totalAssignments} eligible · {profKeys.length} profs · {discKeys.length} disciplines
+          {totalAssignments} elegíveis · {profKeys.length} professores · {discKeys.length} disciplinas
         </Text>
       </HStack>
 
       {profKeys.length === 0 || discKeys.length === 0 ? (
         <Box textAlign="center" py={12} color="fg.muted" fontSize="sm">
-          Add professors and disciplines first, or import the CSV directly.
+          Adicione professores e disciplinas primeiro, ou importe o CSV diretamente.
         </Box>
       ) : (
         <Box 
