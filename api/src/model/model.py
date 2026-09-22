@@ -688,7 +688,7 @@ class TCCModel:
             diag_model.add(atl_expr >= data.ATL_min_p[prof_id]).only_enforce_if(r3_lit)
             register(
                 r3_lit, Code.R3,
-                f"Professor '{prof_name}': cannot reach the minimum annual load "
+                f"Professor '{prof_name}': não alcança a carga horária mínima anual "
                 f"(ATL_min={data.ATL_min_p[prof_id]}).",
                 prof_id
             )
@@ -699,7 +699,7 @@ class TCCModel:
             ).only_enforce_if(r4_lit)
             register(
                 r4_lit, Code.R4,
-                f"Professor '{prof_name}': cannot stay within the overload limit "
+                f"Professor '{prof_name}': não respeita o limite de carga horária excedente "
                 f"(TO_max={data.TO_max_p[prof_id]}).",
                 prof_id
             )
@@ -722,8 +722,8 @@ class TCCModel:
                 diag_model.add(delta <= data.DELTA_max_p[prof_id]).only_enforce_if(r5_lit)
                 register(
                     r5_lit, Code.R5,
-                    f"Professor '{prof_name}': cannot stay within the semester imbalance "
-                    f"limit (DELTA_max={data.DELTA_max_p[prof_id]}).",
+                    f"Professor '{prof_name}': não respeita o limite de desbalanceamento "
+                    f"entre semestres (DELTA_max={data.DELTA_max_p[prof_id]}).",
                     prof_id
                 )
 
@@ -737,8 +737,8 @@ class TCCModel:
                 diag_model.add(pds_expr <= data.PDS_max_def).only_enforce_if(r6_lit)
                 register(
                     r6_lit, Code.R6,
-                    f"Professor '{prof_name}', semester {semester}: cannot stay within the "
-                    f"{'/'.join(Constants.PDS_DISC_ALIASES)} cap ({data.PDS_max_def}).",
+                    f"Professor '{prof_name}', semestre {semester}: não respeita o limite de "
+                    f"{'/'.join(Constants.PDS_DISC_ALIASES)} ({data.PDS_max_def}).",
                     prof_id
                 )
 
@@ -753,8 +753,8 @@ class TCCModel:
                 diag_model.add(disc_expr <= data.DR_max_p[prof_id]).only_enforce_if(r7_lit)
                 register(
                     r7_lit, Code.R7,
-                    f"Professor '{prof_name}': cannot stay within the repeated-class cap for "
-                    f"'{data.id_to_disc[disc_id]}' ({data.DR_max_p[prof_id]}).",
+                    f"Professor '{prof_name}': não respeita o limite de repetição de turmas "
+                    f"de '{data.id_to_disc[disc_id]}' ({data.DR_max_p[prof_id]}).",
                     prof_id
                 )
 
@@ -807,12 +807,15 @@ class TCCModel:
             raise DataValidationError([Problem(
                 code=Code.S9,
                 problem=(
-                    "No professor takes part in the objectives: each one either is guaranteed "
-                    "no class at all, having neither a minimum annual teaching load nor a "
-                    "preassigned class, or belongs to a category left out of the objectives "
-                    f"(excluded: {excluded})."
+                    "Nenhum professor participa das funções objetivo: cada um deles ou não "
+                    "tem nenhuma turma garantida, por não ter carga horária mínima anual nem "
+                    "turma pré-atribuída, ou pertence a uma categoria deixada de fora das "
+                    f"funções objetivo (excluídas: {excluded})."
                 ),
-                fix="Set a minimum semester load for at least one ordinary professor.",
+                fix=(
+                    "Defina uma carga horária mínima por semestre para ao menos um professor "
+                    "comum."
+                ),
                 targets=(ErrorTarget(sheet=Sheet.PROFESSORS),),
             )])
 

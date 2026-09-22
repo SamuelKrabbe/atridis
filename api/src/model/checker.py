@@ -66,7 +66,7 @@ class SolutionChecker:
             except (KeyError, ValueError, IndexError) as e:
                 problems.append(Problem(
                     code=Code.A1,
-                    problem=f"Row {idx} of the solution holds a reference that does not "
+                    problem=f"A linha {idx} da solução contém uma referência que não se "
                             f"resolve ({e}).",
                 ))
                 continue
@@ -75,9 +75,9 @@ class SolutionChecker:
                 class_num, disc_id, semester = data.id_to_class[class_id]
                 problems.append(Problem(
                     code=Code.A2,
-                    problem=f"Class '{class_num}' ({data.id_to_disc[disc_id]}, semester "
-                            f"{semester}) appears more than once in the solution; the repeat "
-                            f"is at row {idx}.",
+                    problem=f"A turma '{class_num}' ({data.id_to_disc[disc_id]}, semestre "
+                            f"{semester}) aparece mais de uma vez na solução; a repetição "
+                            f"está na linha {idx}.",
                     targets=(data.class_target(class_id),),
                 ))
                 continue
@@ -90,8 +90,8 @@ class SolutionChecker:
                 class_num, disc_id, semester = data.id_to_class[class_id]
                 problems.append(Problem(
                     code=Code.R1,
-                    problem=f"Class '{class_num}' ({data.id_to_disc[disc_id]}, semester "
-                            f"{semester}) was not assigned to any professor.",
+                    problem=f"A turma '{class_num}' ({data.id_to_disc[disc_id]}, semestre "
+                            f"{semester}) não foi atribuída a nenhum professor.",
                     targets=(data.class_target(class_id),),
                 ))
 
@@ -104,8 +104,8 @@ class SolutionChecker:
                 cell: ErrorTarget | None = data.eligibility_target(prof_alias, disc_alias)
                 problems.append(Problem(
                     code=Code.R2,
-                    problem=f"Professor '{prof_alias}' is not eligible for class "
-                            f"'{class_num}' ({disc_alias}, semester {semester}).",
+                    problem=f"O professor '{prof_alias}' não é elegível para a turma "
+                            f"'{class_num}' ({disc_alias}, semestre {semester}).",
                     targets=(
                         (data.class_target(class_id), cell)
                         if cell is not None
@@ -127,9 +127,9 @@ class SolutionChecker:
                 got = data.id_to_prof[actual_prof_id] if actual_prof_id is not None else "NONE"
                 problems.append(Problem(
                     code=Code.PRE,
-                    problem=f"Class '{class_num}' ({data.id_to_disc[disc_id]}, semester "
-                            f"{semester}) should belong to professor '{preassigned}', but was "
-                            f"assigned to '{got}'.",
+                    problem=f"A turma '{class_num}' ({data.id_to_disc[disc_id]}, semestre "
+                            f"{semester}) deveria pertencer ao professor '{preassigned}', mas "
+                            f"foi atribuída a '{got}'.",
                     targets=(data.class_target(class_id),),
                 ))
 
@@ -151,7 +151,7 @@ class SolutionChecker:
             if ATL_p < data.ATL_min_p[prof_id]:
                 problems.append(Problem(
                     code=Code.R3,
-                    problem=f"Professor '{prof_name}': ATL={ATL_p}, below the minimum of "
+                    problem=f"Professor '{prof_name}': ATL={ATL_p}, abaixo do mínimo de "
                             f"{data.ATL_min_p[prof_id]}.",
                     targets=(data.prof_target(prof_id),),
                 ))
@@ -160,8 +160,8 @@ class SolutionChecker:
             if TO_p > data.TO_max_p[prof_id]:
                 problems.append(Problem(
                     code=Code.R4,
-                    problem=f"Professor '{prof_name}': overload TO={TO_p}, above the limit of "
-                            f"{data.TO_max_p[prof_id]}.",
+                    problem=f"Professor '{prof_name}': excedente TO={TO_p}, acima do limite "
+                            f"de {data.TO_max_p[prof_id]}.",
                     targets=(data.prof_target(prof_id),),
                 ))
 
@@ -170,8 +170,8 @@ class SolutionChecker:
                 if DELTA_p > data.DELTA_max_p[prof_id]:
                     problems.append(Problem(
                         code=Code.R5,
-                        problem=f"Professor '{prof_name}': imbalance ∆={DELTA_p}, above the "
-                                f"limit of {data.DELTA_max_p[prof_id]}.",
+                        problem=f"Professor '{prof_name}': desbalanceamento Δ={DELTA_p}, "
+                                f"acima do limite de {data.DELTA_max_p[prof_id]}.",
                         targets=(data.prof_target(prof_id),),
                     ))
 
@@ -184,8 +184,8 @@ class SolutionChecker:
                     pds_names = "/".join(Constants.PDS_DISC_ALIASES)
                     problems.append(Problem(
                         code=Code.R6,
-                        problem=f"Professor '{prof_name}', semester {semester}: {pds_count} "
-                                f"{pds_names} classes, above the limit of "
+                        problem=f"Professor '{prof_name}', semestre {semester}: {pds_count} "
+                                f"turmas de {pds_names}, acima do limite de "
                                 f"{data.PDS_max_def}.",
                         targets=(data.prof_target(prof_id),),
                     ))
@@ -201,8 +201,8 @@ class SolutionChecker:
                 if count > data.DR_max_p[prof_id]:
                     problems.append(Problem(
                         code=Code.R7,
-                        problem=f"Professor '{prof_name}': {count} classes of "
-                                f"'{data.id_to_disc[disc_id]}', above the limit of "
+                        problem=f"Professor '{prof_name}': {count} turmas de "
+                                f"'{data.id_to_disc[disc_id]}', acima do limite de "
                                 f"{data.DR_max_p[prof_id]}.",
                         targets=(data.prof_target(prof_id),),
                     ))

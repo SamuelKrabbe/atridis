@@ -72,7 +72,7 @@ class SolutionEvaluator:
             except (KeyError, ValueError, IndexError) as e:
                 raise DataValidationError([Problem(
                     code=Code.A1,
-                    problem=f"Row {idx} of the solution holds a reference that does not "
+                    problem=f"A linha {idx} da solução contém uma referência que não se "
                             f"resolve ({e}).",
                 )])
 
@@ -155,15 +155,15 @@ class SolutionEvaluator:
         if len(solutions) < 2:
             raise DataValidationError([Problem(
                 code=Code.A3,
-                problem=f"Only {len(solutions)} solution file(s) were uploaded.",
-                fix="Upload at least two solutions to compare.",
+                problem=f"Apenas {len(solutions)} arquivo(s) de solução foram enviados.",
+                fix="Envie ao menos duas soluções para comparar.",
             )])
 
         if len(solutions) > self.MAX_COMPARED_SOLUTIONS:
             raise DataValidationError([Problem(
                 code=Code.A3,
-                problem=f"{len(solutions)} solution files were uploaded.",
-                fix=f"Compare at most {self.MAX_COMPARED_SOLUTIONS} solutions at a time.",
+                problem=f"{len(solutions)} arquivos de solução foram enviados.",
+                fix=f"Compare no máximo {self.MAX_COMPARED_SOLUTIONS} soluções por vez.",
             )])
 
         self.logger.header(f"Benchmarking {len(solutions)} Solutions")

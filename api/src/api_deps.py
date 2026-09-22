@@ -43,7 +43,7 @@ def read_uploaded_csv(raw: bytes, label: str, index_col: int | None = None) -> p
     if sheet is not None:
         code: Code = Code.S8
         targets: tuple[ErrorTarget, ...] = (ErrorTarget(sheet=sheet),)
-        which: str = "The uploaded file"
+        which: str = "O arquivo enviado"
     else:
         # A solution arrives as a file, not from a tab, so there is nowhere to
         # send the user and the filename has to identify it in the prose.
@@ -54,8 +54,8 @@ def read_uploaded_csv(raw: bytes, label: str, index_col: int | None = None) -> p
     if not raw.strip():
         raise DataValidationError([Problem(
             code=code,
-            problem=f"{which} is empty.",
-            fix="Add a header line and at least one row, then upload it again.",
+            problem=f"{which} está vazio.",
+            fix="Adicione uma linha de cabeçalho e ao menos uma linha de dados, e envie novamente.",
             targets=targets,
         )])
 
@@ -67,8 +67,8 @@ def read_uploaded_csv(raw: bytes, label: str, index_col: int | None = None) -> p
         # a plain CSV export encodes accented names in the local codepage.
         raise DataValidationError([Problem(
             code=code,
-            problem=f"{which} is not UTF-8 text, so it cannot be read.",
-            fix="Export it again as CSV UTF-8, not as plain CSV.",
+            problem=f"{which} não está em texto UTF-8, portanto não pode ser lido.",
+            fix="Exporte-o novamente como CSV UTF-8, e não como CSV comum.",
             targets=targets,
         )]) from exc
     except pd.errors.EmptyDataError as exc:
@@ -77,15 +77,15 @@ def read_uploaded_csv(raw: bytes, label: str, index_col: int | None = None) -> p
         # one that reaches here in practice.
         raise DataValidationError([Problem(
             code=code,
-            problem=f"{which} has no readable columns.",
-            fix="Add a header line and at least one row, then upload it again.",
+            problem=f"{which} não tem colunas legíveis.",
+            fix="Adicione uma linha de cabeçalho e ao menos uma linha de dados, e envie novamente.",
             targets=targets,
         )]) from exc
     except pd.errors.ParserError as exc:
         raise DataValidationError([Problem(
             code=code,
-            problem=f"{which} is not valid CSV: {exc}",
-            fix="Export it as CSV again, without merged cells or stray separators.",
+            problem=f"{which} não é um CSV válido: {exc}",
+            fix="Exporte-o como CSV novamente, sem células mescladas ou separadores soltos.",
             targets=targets,
         )]) from exc
 

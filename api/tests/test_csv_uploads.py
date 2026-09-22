@@ -51,7 +51,7 @@ def test_an_empty_sheet_upload_points_at_its_tab() -> None:
     problem: Problem = only_problem(excinfo)
     assert problem.code is Code.S8
     assert problem.targets == (ErrorTarget(sheet=Sheet.PROFESSORS),)
-    assert "is empty" in problem.problem
+    assert "está vazio" in problem.problem
 
 
 def test_an_empty_solution_upload_names_the_file_instead_of_a_tab() -> None:
@@ -70,7 +70,7 @@ def test_a_solution_upload_of_nothing_but_a_byte_order_mark_is_reported() -> Non
 
     problem: Problem = only_problem(excinfo)
     assert problem.code is Code.A1
-    assert "no readable columns" in problem.problem
+    assert "não tem colunas legíveis" in problem.problem
     assert "comparison_a.csv" in problem.problem
 
 
@@ -82,7 +82,7 @@ def test_a_solution_saved_in_a_local_codepage_is_reported() -> None:
 
     problem: Problem = only_problem(excinfo)
     assert problem.code is Code.A1
-    assert "not UTF-8" in problem.problem
+    assert "não está em texto UTF-8" in problem.problem
     assert "solucao.csv" in problem.problem
 
 
@@ -103,4 +103,4 @@ def test_an_unparseable_solution_upload_is_reported_rather_than_propagated() -> 
 
     problem: Problem = only_problem(excinfo)
     assert problem.code is Code.A1
-    assert "not valid CSV" in problem.problem
+    assert "não é um CSV válido" in problem.problem
