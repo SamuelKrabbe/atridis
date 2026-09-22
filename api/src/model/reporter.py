@@ -116,8 +116,8 @@ class SolutionReporter:
         """
         metrics = self.model.metrics
         labels: dict[str, str] = {
-            "1": "Global satisfaction", "2": "Satisfaction balance",
-            "3": "Global fragmentation", "4": "Fragmentation balance"
+            "1": "Satisfação global", "2": "Equilíbrio da satisfação",
+            "3": "Fragmentação global", "4": "Equilíbrio da fragmentação"
         }
 
         if not self.staged:

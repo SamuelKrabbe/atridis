@@ -112,8 +112,8 @@ def test_the_control_is_told_the_plan_before_the_first_stage() -> None:
     assert control.events[0] == ("run_started", 4)
     assert control.total_budget == 20.0
     assert [stage.key for stage in control.plan] == ["1", "2", "3", "4"]
-    assert [stage.label for stage in control.plan][0] == "Global satisfaction"
-    assert [stage.label for stage in control.plan][-1] == "Fragmentation balance"
+    assert [stage.label for stage in control.plan][0] == "Satisfação global"
+    assert [stage.label for stage in control.plan][-1] == "Equilíbrio da fragmentação"
 
 
 def test_every_stage_reports_its_start_and_its_finish() -> None:

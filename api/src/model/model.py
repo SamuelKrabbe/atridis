@@ -101,7 +101,7 @@ class Stage:
 
     Attributes:
         key: Objective number, "1" to "4"
-        label: Human name, e.g. "Global satisfaction"
+        label: Human name, e.g. "Satisfação global"
         scale: Divisor undoing SCALE for reporting. 1 where the objective
             already counts whole disciplines.
         sense: "max" or "min"
@@ -298,7 +298,7 @@ class TCCModel:
 
         return [
             Stage(  # max sum(W_p)
-                key="1", label="Global satisfaction", sense="max", scale=self.SCALE,
+                key="1", label="Satisfação global", sense="max", scale=self.SCALE,
                 budget=settings.stages[0].budget,
                 expr=lambda: LinearExpr.sum(
                     [self.W_p[prof_id] for prof_id in self.P_otm]
@@ -306,13 +306,13 @@ class TCCModel:
                 bound=lambda expr, val: model.add(expr >= int(val * relax_obj1)),
             ),
             Stage(  # max W_min
-                key="2", label="Satisfaction balance", sense="max", scale=self.SCALE,
+                key="2", label="Equilíbrio da satisfação", sense="max", scale=self.SCALE,
                 budget=settings.stages[1].budget,
                 expr=lambda: self.W_min,
                 bound=lambda expr, val: model.add(expr >= int(val * relax_obj2)),
             ),
             Stage(  # min sum(N_p)
-                key="3", label="Global fragmentation", sense="min", scale=1,
+                key="3", label="Fragmentação global", sense="min", scale=1,
                 budget=settings.stages[2].budget,
                 expr=lambda: LinearExpr.sum(
                     [self.N_p[prof_id] for prof_id in self.P_otm]
@@ -320,7 +320,7 @@ class TCCModel:
                 bound=lambda expr, val: model.add(expr <= val + relax_obj3),
             ),
             Stage(  # min N_max
-                key="4", label="Fragmentation balance", sense="min", scale=1,
+                key="4", label="Equilíbrio da fragmentação", sense="min", scale=1,
                 budget=settings.stages[3].budget,
                 expr=lambda: self.N_max,
                 bound=None,
