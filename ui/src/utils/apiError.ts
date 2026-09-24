@@ -10,9 +10,9 @@ export type ApiFailure =
 const STATUS_MESSAGES: Record<number, string> = {
   400: 'A requisição foi recusada por estar malformada. Verifique os arquivos enviados e tente novamente.',
   404: 'O endereço da API não foi encontrado. O serviço pode estar em uma versão antiga.',
-  408: 'O resolvedor esgotou o tempo antes de encontrar uma solução. Aumente o tempo máximo do '
-    + 'resolvedor ou relaxe os limites das restrições.',
-  409: 'O resolvedor ficou em estado inconsistente e não pôde concluir esta execução. Tente novamente.',
+  408: 'O otimizador esgotou o tempo antes de encontrar uma solução. Aumente o tempo máximo do '
+    + 'otimizador ou relaxe os limites das restrições.',
+  409: 'O otimizador ficou em estado inconsistente e não pôde concluir esta execução. Tente novamente.',
   413: 'Os dados enviados são grandes demais para a API aceitar.',
   429: 'Execuções demais ao mesmo tempo. Aguarde as atuais terminarem e tente novamente.',
   500: 'A API encontrou um erro interno ao processar os dados. Verifique se todas as tabelas '

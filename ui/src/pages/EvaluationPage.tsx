@@ -125,10 +125,7 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
 
   return (
     <Box px={6} py={3} maxW="1800px">
-      <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={1}>Avaliação de solução</Heading>
-      <Text fontSize="sm" color="fg.muted" mb={6}>
-        Envie um CSV de distribuição existente para verificar as restrições e calcular os objetivos.
-      </Text>
+      <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={4}>Avaliação de solução</Heading>
 
       <Separator mb={6} />
 
@@ -145,9 +142,6 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
           <VStack gap={2}>
             <Icon as={Upload} boxSize={8} color="fg.muted" />
             <Text fontSize="sm" fontWeight="500">Selecione o CSV da solução</Text>
-            <Text fontSize="xs" color="fg.muted">
-              A avaliação começa assim que um arquivo é selecionado
-            </Text>
             <Button size="sm" variant="outline" mt={2} onClick={() => fileInputRef.current?.click()}>
               Escolher arquivo
             </Button>

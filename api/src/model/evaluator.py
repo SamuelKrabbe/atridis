@@ -192,15 +192,15 @@ class SolutionEvaluator:
                 # Also what the distribution charts bin and filter by, so they
                 # must survive.
                 df_profs_subset: pd.DataFrame | pd.Series = df_profs[[
-                    "Professor", "Categoria", "Peso anual médio (W_p)", "Desbalanceamento (Δ_p)",
-                    "Disciplinas diferentes (N_p)", "Carga horária atribuída — média",
-                    "Carga horária excedente (TO_p)"
+                    "Professor", "Categoria", "Carga horária atribuída — média",
+                    "Peso anual médio (W_p)", "Disciplinas diferentes (N_p)",
+                    "Carga horária excedente (TO_p)", "Desbalanceamento (Δ_p)"
                 ]].copy()
 
                 df_profs_subset.columns = [
-                    "Professor", "Categoria", f"Peso [{name}]", f"Desbalanceamento [{name}]",
-                    f"Disciplinas [{name}]", f"Carga média [{name}]",
-                    f"Excedente [{name}]"
+                    "Professor", "Categoria", f"Carga média [{name}]", f"Peso [{name}]",
+                    f"Disciplinas [{name}]", f"Excedente [{name}]",
+                    f"Desbalanceamento [{name}]"
                 ]
                 prof_dfs.append(df_profs_subset)
 

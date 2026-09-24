@@ -34,7 +34,7 @@ const FORM_FIELDS: FormField[] = [
   { key: 'CH mínima semestre 1', label: 'CH mínima semestre 1 (STL 1)', type: 'number' },
   { key: 'CH mínima semestre 2', label: 'CH mínima semestre 2 (STL 2)', type: 'number' },
   { key: 'CH excedente ano máxima', label: 'CH excedente máxima (TO)', type: 'number' },
-  { key: 'Desbalanceamento máximo', label: 'Desbalanceamento máximo (DELTA)', type: 'number' },
+  { key: 'Desbalanceamento máximo', label: 'Desbalanceamento máximo (Δ)', type: 'number' },
   { key: 'Repetição ano máxima', label: 'Repetição máxima por ano (DR)', type: 'number' },
 ];
 
@@ -70,8 +70,7 @@ export function ProfessorsPage({ goto }: DataPageProps) {
 
   return (
     <PageShell 
-    title="Professores" 
-    description="Nome, semestres ativos, carga horária mínima e excedente máxima por semestre, desbalanceamento e repetição de disciplina."
+    title="Professores"
     >
       <ImportBar<Professor>
         onImport={rows => setProfessors(rows)}

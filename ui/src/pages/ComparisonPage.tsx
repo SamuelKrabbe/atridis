@@ -279,12 +279,9 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
 
   return (
     <Box px={6} py={3} maxW="1800px">
-      <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={1}>
+      <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={4}>
         Comparação de soluções
       </Heading>
-      <Text fontSize="sm" color="fg.muted" mb={6}>
-        Envie 2 ou mais soluções, adotadas ou geradas, para comparar os objetivos lado a lado.
-      </Text>
 
       <Separator mb={6} />
 

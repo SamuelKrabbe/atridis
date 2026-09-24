@@ -330,7 +330,7 @@ export function SolverSetupPage({
           // infeasibility core naming the clashing bounds on professors' rows.
           failWith(
             data.error
-              || 'O resolvedor parou sem produzir uma solução e não informou o motivo.',
+              || 'O otimizador parou sem produzir uma solução e não informou o motivo.',
             data.problems?.length ? asProblems(data.problems) : null,
           );
           endRun();
@@ -388,7 +388,7 @@ export function SolverSetupPage({
     if (readiness.incomplete) {
       toaster.create({
         title: "Faltam dados de entrada",
-        description: "O resolvedor precisa dos dados de professores, disciplinas, turmas e "
+        description: "O otimizador precisa dos dados de professores, disciplinas, turmas e "
           + "elegibilidade antes de executar. Veja os detalhes acima do botão de execução.",
         type: "error",
         duration: 6000,
@@ -422,25 +422,16 @@ export function SolverSetupPage({
 
   return (
     <Box px={6} py={3} maxW="1800px">
-      <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={1}>
-        Configuração do resolvedor
+      <Heading size="xl" className="font-serif" letterSpacing="-0.03em" mb={4}>
+        Configuração do otimizador
       </Heading>
-      <Text fontSize="sm" color="fg.muted" mb={6}>
-        Defina quais categorias de professor ficam de fora das funções objetivo, os limites
-        das restrições e o fator de relaxação e o tempo de cada etapa da otimização.
-      </Text>
 
       <Separator mb={6} />
 
-      <ClassLabel>Categorias de professor</ClassLabel>
+      <ClassLabel>Categorias de professores</ClassLabel>
       <Panel>
         <HStack justify="space-between" align="center" py={3} gap={4}>
-          <VStack align="start" gap={0}>
-            <Text fontSize="sm" fontWeight="500">Categorias excluídas</Text>
-            <Text fontSize="xs" color="fg.muted">
-              Ficam de fora das funções objetivo de satisfação e de fragmentação
-            </Text>
-          </VStack>
+          <Text fontSize="sm" fontWeight="500">Categorias excluídas da otimização</Text>
           <CategorySelect
             options={categoryCodes}
             value={excludedCategories}
@@ -460,7 +451,7 @@ export function SolverSetupPage({
         />
         <Separator />
         <ParamInput
-          label="Desbalanceamento máximo (DELTA)"
+          label="Desbalanceamento máximo (Δ)"
           value={maxImbalance}
           onChange={setMaxImbalance}
           min={0}
@@ -468,7 +459,7 @@ export function SolverSetupPage({
         />
         <Separator />
         <ParamInput
-          label="Repetição de disciplina por ano (DR)"
+          label="Repetição máxima de disciplina por ano (DR)"
           value={maxDisciplineRepetition}
           onChange={setMaxDisciplineRepetition}
           min={1}
@@ -476,7 +467,7 @@ export function SolverSetupPage({
         />
         <Separator />
         <ParamInput
-          label="Repetição de turmas de PDS por semestre (PDS)"
+          label="Repetição máxima de turmas de PDS por semestre (PDS)"
           value={maxPdsRepetition}
           onChange={setMaxPdsRepetition}
           min={1}
@@ -581,7 +572,7 @@ export function SolverSetupPage({
           onClick={handleRun}
           title={readiness.incomplete ? 'Faltam dados de entrada — veja a lista acima.' : undefined}
         >
-          <Icon as={Play} boxSize={4} /> Executar resolvedor
+          <Icon as={Play} boxSize={4} /> Executar otimizador
         </Button>
       )}
 

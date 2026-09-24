@@ -40,7 +40,7 @@ export const METRICS: MetricSpec[] = [
     axisLabel: 'Peso anual médio (W)',
     cap: 10,
     continuous: true,
-    caption: 'Quantos professores estão em cada faixa de peso de satisfação.',
+    caption: 'Número de professores em cada faixa de peso de satisfação.',
   },
   {
     id: 'disciplines',
@@ -48,7 +48,7 @@ export const METRICS: MetricSpec[] = [
     axisLabel: 'Disciplinas diferentes (N)',
     cap: null,
     continuous: false,
-    caption: 'Quantos professores lecionam cada quantidade de disciplinas distintas.',
+    caption: 'Número de professores que lecionam cada quantidade de disciplinas distintas.',
   },
   {
     id: 'load',
@@ -56,7 +56,7 @@ export const METRICS: MetricSpec[] = [
     axisLabel: 'Carga horária atribuída média',
     cap: null,
     continuous: false,
-    caption: 'Quantos professores têm cada carga horária média por semestre.',
+    caption: 'Número de professores com cada carga horária média por semestre.',
   },
   {
     id: 'overload',
@@ -64,7 +64,7 @@ export const METRICS: MetricSpec[] = [
     axisLabel: 'Carga horária excedente (TO)',
     cap: null,
     continuous: false,
-    caption: 'Quantos professores excedem sua carga horária anual, e em quanto.',
+    caption: 'Número de professores que excedem sua carga horária anual, e em quanto.',
   },
 ];
 

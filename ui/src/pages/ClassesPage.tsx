@@ -68,8 +68,7 @@ export function ClassesPage({ goto }: DataPageProps) {
 
   return (
     <PageShell 
-      title="Turmas" 
-      description="Turmas a serem atribuídas a um professor. As turmas pré-atribuídas são fixadas pelo resolvedor."
+      title="Turmas"
     >
       <ImportBar<Class>
         onImport={rows => setClasses(rows)}

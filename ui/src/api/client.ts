@@ -144,7 +144,7 @@ export async function fetchSolveStatus(jobId: string): Promise<SolveJobStatusRes
     throw new ApiError({
       kind: 'error',
       message: 'Esta execução não é mais acompanhada pela API — ela expirou ou o serviço '
-        + 'foi reiniciado. Execute o resolvedor novamente.',
+        + 'foi reiniciado. Execute o otimizador novamente.',
     });
   }
   if (!res.ok) await failOn(res);

@@ -138,7 +138,7 @@ export function SolveProgressBar({
     >
       {progress === null ? (
         <Text fontSize="sm" color="fg.muted">
-          Na fila — aguardando o resolvedor ficar livre.
+          Na fila — aguardando o otimizador ficar livre.
         </Text>
       ) : (
         <>

@@ -7,15 +7,13 @@ const PROFESSORS_RESULTS: ResultColumn[] = [
   { key: 'Carga horária mínima — semestre 1', group: 'Carga horária mínima (STL_min)', label: 'S1' },
   { key: 'Carga horária mínima — semestre 2', group: 'Carga horária mínima (STL_min)', label: 'S2' },
   { key: 'Carga horária mínima — média', group: 'Carga horária mínima (STL_min)', label: 'Média' },
-  { key: 'Carga horária excedente máxima', group: 'Carga horária excedente máxima', label: '(TO_max)' },
-  { key: 'Desbalanceamento máximo', group: 'Desbalanceamento máximo', label: '(Δ_max)' },
   { key: 'Carga horária atribuída — semestre 1 (STL_p1)', group: 'Carga horária atribuída (STL)', label: 'S1' },
   { key: 'Carga horária atribuída — semestre 2 (STL_p2)', group: 'Carga horária atribuída (STL)', label: 'S2' },
   { key: 'Carga horária atribuída — média', group: 'Carga horária atribuída (STL)', label: 'Média' },
+  { key: 'Peso anual médio (W_p)', group: 'Peso anual médio', label: '(W)' },
+  { key: 'Disciplinas diferentes (N_p)', group: 'Disciplinas diferentes', label: '(N)' },
   { key: 'Carga horária excedente (TO_p)', group: 'Carga horária excedente', label: '(TO)' },
   { key: 'Desbalanceamento (Δ_p)', group: 'Desbalanceamento', label: '(Δ)' },
-  { key: 'Disciplinas diferentes (N_p)', group: 'Disciplinas diferentes', label: '(N)' },
-  { key: 'Peso anual médio (W_p)', group: 'Peso anual médio', label: '(W)' },
 ];
 
 /** Columns the charts read but a reader has no use for, so no table shows them */

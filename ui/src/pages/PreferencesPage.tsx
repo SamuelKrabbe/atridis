@@ -59,8 +59,7 @@ export function PreferencesPage({ goto }: DataPageProps) {
 
   return (
     <PageShell 
-      title="Preferências" 
-      description="Preferências dos professores por uma turma. Preferência (0–10): quanto maior, mais preferida."
+      title="Preferências"
     >
       <ImportBar<Preference>
         onImport={rows => setPreferences(rows)}

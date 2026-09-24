@@ -28,7 +28,7 @@ const INPUT_TABS = [
 ] as const;
 
 const ENGINE_TABS = [
-  { id: 'solverSetup', label: 'Configuração do resolvedor', icon: Settings2 },
+  { id: 'solverSetup', label: 'Configuração do otimizador', icon: Settings2 },
   { id: 'evaluation', label: 'Avaliação de solução', icon: ChartCandlestick },
   { id: 'comparison', label: 'Comparação de soluções', icon: Scale },
 ] as const;

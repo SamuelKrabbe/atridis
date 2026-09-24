@@ -34,7 +34,7 @@ class SolutionReporter:
         """
         if not self.model.solved_successfully:
             raise ModelStateError(
-                "Nenhuma solução válida disponível: o resolvedor não concluiu com sucesso."
+                "Nenhuma solução válida disponível: o otimizador não concluiu com sucesso."
             )
         df: pd.DataFrame = self.get_assignments_df()
         return {"content": df.to_csv(index=False)}
@@ -47,7 +47,7 @@ class SolutionReporter:
         """
         if not self.model.solved_successfully:
             raise ModelStateError(
-                "Nenhuma solução válida disponível: o resolvedor não concluiu com sucesso."
+                "Nenhuma solução válida disponível: o otimizador não concluiu com sucesso."
             )
 
         return {
@@ -91,7 +91,7 @@ class SolutionReporter:
             "Métrica": [
                 "Tempo máximo obj 1 [s]", "Tempo máximo obj 2 [s]",
                 "Tempo máximo obj 3 [s]", "Tempo máximo obj 4 [s]",
-                "Tempo total do resolvedor (interno) [s]", "Tempo total de execução [s]",
+                "Tempo total do otimizador (interno) [s]", "Tempo total de execução [s]",
                 "Tempo de execução obj 1 [s]", "Tempo de execução obj 2 [s]",
                 "Tempo de execução obj 3 [s]", "Tempo de execução obj 4 [s]"
             ],
@@ -197,19 +197,17 @@ class SolutionReporter:
             results.append({
                 "Professor": prof_alias,
                 "Categoria": data.profs.at[prof_id, Constants.PROF_CATEGORY],
-                "Desbalanceamento máximo": data.DELTA_max_p[prof_id],
                 "Carga horária mínima — semestre 1": data.STL_min_ps[prof_id, 1],
                 "Carga horária mínima — semestre 2": data.STL_min_ps[prof_id, 2],
-                "Carga horária excedente máxima": data.TO_max_p[prof_id],
                 # Annual loads divided by 2 to read as a per-semester average
                 "Carga horária mínima — média": round(total_ATL / 2.0, 2),
                 "Carga horária atribuída — semestre 1 (STL_p1)": assigned_STL_1,
                 "Carga horária atribuída — semestre 2 (STL_p2)": assigned_STL_2,
-                "Carga horária excedente (TO_p)": TO_p,
                 "Carga horária atribuída — média": round(assigned_total_ATL / 2.0, 2),
-                "Desbalanceamento (Δ_p)": DELTA_p,
+                "Peso anual médio (W_p)": W_p,
                 "Disciplinas diferentes (N_p)": N_p,
-                "Peso anual médio (W_p)": W_p
+                "Carga horária excedente (TO_p)": TO_p,
+                "Desbalanceamento (Δ_p)": DELTA_p
             })
         df: pd.DataFrame = pd.DataFrame(results)
         # A blank turns the column to float, and "8.0 disciplines" is wrong.

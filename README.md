@@ -146,7 +146,7 @@ authority; a term missing here is looked up there before a new one is invented.
 | objective 2 | equilíbrio da satisfação | |
 | objective 3 | fragmentação global | |
 | objective 4 | equilíbrio da fragmentação | |
-| solver | resolvedor | |
+| solver | otimizador | |
 | stage | etapa | |
 | run | execução | |
 | bound | limite | |

@@ -89,9 +89,9 @@ export function CategorySettingsDialog(): JSX.Element {
 
   return (
     <Dialog.Root open={open} onOpenChange={(details) => handleOpenChange(details.open)}>
-      <Tooltip content="Categorias de professor" contentProps={{ fontSize: 'xs' }}>
+      <Tooltip content="Categorias de professores" contentProps={{ fontSize: 'xs' }}>
         <Dialog.Trigger asChild>
-          <IconButton aria-label="Configuração das categorias de professor" size="sm" variant="ghost">
+          <IconButton aria-label="Configuração das categorias de professores" size="sm" variant="ghost">
             <Settings />
           </IconButton>
         </Dialog.Trigger>
@@ -102,12 +102,12 @@ export function CategorySettingsDialog(): JSX.Element {
           <Dialog.Content maxW="640px" bg="bg.panel" p={6} borderRadius="lg">
             <Dialog.Header mb={2} flexDir="column" alignItems="start" gap={1}>
               <Dialog.Title fontSize="lg" fontWeight="bold">
-                Categorias de professor
+                Categorias de professores
               </Dialog.Title>
               <Text fontSize="sm" color="fg.muted">
                 Os códigos correspondem à coluna Categoria da planilha de professores,
                 ignorando maiúsculas e espaços. Ficam guardados neste navegador. Salvar uma
-                alteração nos padrões também a aplica à configuração do resolvedor.
+                alteração nos padrões também a aplica à configuração do otimizador.
               </Text>
             </Dialog.Header>
 
