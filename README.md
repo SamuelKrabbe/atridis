@@ -8,8 +8,7 @@ Optimization system for classes assignment using the CP-SAT solver from Google O
 ./run.sh help         # every command
 ```
 
-No prerequisites: the script installs Docker or Podman if neither is there. Windows uses
-`run.cmd`.
+No prerequisites: the script installs Docker or Podman if neither is there.
 
 **New here?** The interface is in Portuguese and the code is in English — see
 [Language](#language). Read [Project Structure](#project-structure) for where things live and
@@ -45,7 +44,6 @@ together in `_build_variables`.
 None. The runner script auto-detects Docker/Podman. If only one is installed it's used automatically; if both are installed, or neither is, you're prompted to pick which one to use/install.
 
 * **Linux** (apt, dnf, yum, zypper, pacman, or apk) and **macOS** (Homebrew): use `./run.sh`
-* **Windows**: double-click `run.cmd`, or run `.\run.ps1` from PowerShell (installs via `winget`)
 
 ## Project Structure
 
@@ -69,8 +67,6 @@ None. The runner script auto-detects Docker/Podman. If only one is installed it'
 ├── docker-compose.yaml       redis + api + ui, ui published on :8000
 ├── docker-compose.dev.yaml   same, with hot reload, ui published on :8080
 ├── run.sh                    Linux/macOS runner
-├── run.ps1                   Windows runner
-├── run.cmd                   double-click wrapper around run.ps1
 └── README.md
 ```
 
@@ -169,10 +165,13 @@ it at 1366px before calling it done.
 ```bash
 ./run.sh up          # or just ./run.sh
 ./run.sh dev up      # same, with hot reload
+./run.sh status      # what is running, and whether the interface answers
 ./run.sh help        # every command
 ```
 
-On Windows, `.\run.ps1 up` from PowerShell, or double-click `run.cmd`.
+Each step shows one progress line; the build and server output goes to `atridis-run.log` in
+the temp directory, and a failed step prints the log's last lines. `-v` streams it all to
+the terminal instead.
 
 The `dev` prefix switches to `docker-compose.dev.yaml`, which runs the Vite dev server and
 mounts both source trees.
