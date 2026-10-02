@@ -6,6 +6,7 @@ import { parseCSV, toCSVString } from '@/utils/solverResult';
 import { objectiveColor } from '@/utils/progressBar';
 import { Tooltip } from '@/components/ui/tooltip';
 import { statusLabel } from '@/utils/statusLabels';
+import { formatDecimal } from '@/utils/numberFormat';
 
 type Sense = 'max' | 'min';
 
@@ -44,14 +45,14 @@ function num(raw: string | undefined): number | null {
 
 function fmt(value: number | null): string {
   if (value === null) return '—';
-  return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(2)));
+  return Number.isInteger(value) ? String(value) : formatDecimal(Number(value.toFixed(2)));
 }
 
 function pct(value: number | null): string {
   if (value === null) return '—';
   const abs = Math.abs(value);
   const digits = abs >= 10 ? 0 : abs >= 1 ? 1 : 2;
-  return `${Number(value.toFixed(digits))}%`;
+  return `${formatDecimal(Number(value.toFixed(digits)))}%`;
 }
 
 /** The ladder of a finished run, read back from its Global Results table */

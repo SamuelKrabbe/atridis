@@ -1,4 +1,5 @@
 /** Binning for the four professor-distribution charts */
+import { formatDecimal, formatFixed } from '@/utils/numberFormat';
 
 /** A professor's row of a `professors_results` report, values already parsed */
 export type ProfessorRow = Record<string, unknown>;
@@ -170,8 +171,8 @@ export function shortenSeriesName(name: string, maxChars: number): string {
  * [0, 1).
  */
 function binRange(bin: Bin, continuous: boolean): string {
-  if (!continuous || bin.end === null) return String(bin.start);
-  return `${bin.start} – ${(bin.end - 0.01).toFixed(2)}`;
+  if (!continuous || bin.end === null) return formatDecimal(bin.start);
+  return `${formatDecimal(bin.start)} – ${formatFixed(bin.end - 0.01, 2)}`;
 }
 
 /**
@@ -182,7 +183,7 @@ function binRange(bin: Bin, continuous: boolean): string {
 export function lastEdge(bins: Bin[], continuous: boolean): string | null {
   const last = bins[bins.length - 1];
   if (!continuous || !last || last.end === null) return null;
-  return String(last.end);
+  return formatDecimal(last.end);
 }
 
 /** Rows Recharts reads: one per bin, one key per series */
@@ -193,7 +194,7 @@ export function toChartRows(
 ): Record<string, string | number>[] {
   return bins.map(bin => {
     const row: Record<string, string | number> = {
-      bin: String(bin.start),
+      bin: formatDecimal(bin.start),
       range: binRange(bin, continuous),
     };
     seriesNames.forEach((name, idx) => { row[seriesKey(idx)] = bin.counts[name] ?? 0; });

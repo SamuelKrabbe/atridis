@@ -32,7 +32,7 @@ export function ImportBar<T>({
       if (rows.length) onImport(rows);
     } catch (error: unknown) {
       toaster.create({
-        title: `Could not import ${file.name}`,
+        title: `Não foi possível importar ${file.name}`,
         description: error instanceof Error ? error.message : 'Não foi possível ler o arquivo.',
         type: 'error',
         duration: 8000,

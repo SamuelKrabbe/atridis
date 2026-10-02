@@ -16,6 +16,7 @@ import type { PendingJump } from '@/components/ProblemList';
 import type { ErrorLocation } from '@/utils/errorLocation';
 import type { EvaluationResponse } from '@/types/solver';
 import { EvaluationResultPanel } from '@/components/results/EvaluationResultPanel';
+import { formatFixed } from '@/utils/numberFormat';
 
 // The uploaded File does not survive a reload, so its results must not either.
 if (typeof window !== 'undefined') {
@@ -152,7 +153,7 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
               <Icon as={FileSpreadsheet} boxSize={6} color="green.500" />
               <VStack align="start" gap={0}>
                 <Text fontSize="sm" fontWeight="600">{solutionFile.name}</Text>
-                <Text fontSize="xs" color="fg.muted">{(solutionFile.size / 1024).toFixed(1)} KB</Text>
+                <Text fontSize="xs" color="fg.muted">{formatFixed(solutionFile.size / 1024, 1)} KB</Text>
               </VStack>
             </HStack>
             <HStack gap={3}>

@@ -3,6 +3,7 @@ import {
 } from '@chakra-ui/react';
 import { Search, X } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
+import { formatCell } from '@/utils/numberFormat';
 
 export interface ResultColumn {
   /** Column name as returned by the API */
@@ -79,7 +80,10 @@ export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: 
     const query = search.trim().toLowerCase();
     if (!query) return rows;
     return rows.filter(row =>
-      columns.some(c => String(row[c.key] ?? '').toLowerCase().includes(query))
+      columns.some(c =>
+        String(row[c.key] ?? '').toLowerCase().includes(query)
+        || formatCell(row[c.key]).toLowerCase().includes(query)
+      )
     );
   }, [rows, columns, search]);
 
@@ -201,7 +205,7 @@ export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: 
                       borderLeftColor={GROUP_BORDER_COLOR}
                       whiteSpace="nowrap"
                     >
-                      {custom ?? String(row[c.key] ?? '')}
+                      {custom ?? formatCell(row[c.key])}
                     </Table.Cell>
                   );
                 })}

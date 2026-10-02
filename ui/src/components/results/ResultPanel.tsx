@@ -107,7 +107,7 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
               <HStack gap={1.5} px={1} color="fg.muted" align="center">
                 <Icon as={Terminal} boxSize={3.5} />
                 <Text fontSize="10px" fontFamily="mono" textTransform="uppercase" letterSpacing="wider" flex={1}>
-                  Raw Framework Standard Output Stream
+                  Saída bruta do otimizador
                 </Text>
               </HStack>
               <Box

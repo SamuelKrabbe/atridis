@@ -4,6 +4,8 @@ import {
   useMemo,
   type ReactNode,
   type JSX,
+  type KeyboardEvent,
+  type ClipboardEvent,
 } from 'react';
 import {
   Box, VStack, HStack, Heading, Text, Button,
@@ -29,6 +31,9 @@ import type {
   SolveProgress,
   SolveJobStatusResponse
 } from '@/types/solver';
+import {
+  formatDecimal, formatFixed, NUMBER_FORMAT_OPTIONS, NUMBER_LOCALE,
+} from '@/utils/numberFormat';
 
 function ClassLabel({ children, mb = 2 }: { children: ReactNode; mb?: number }): JSX.Element {
   return (
@@ -65,6 +70,23 @@ type NumberFieldProps = {
   formatHint?: (value: number) => string;
 };
 
+// pt-BR reads a point as a thousands separator: "0.95" would become 95 and be
+// clamped silently. Inserted as text so the field's own input handling runs.
+function insertText(text: string): void {
+  document.execCommand('insertText', false, text);
+}
+
+function typePointAsComma(e: KeyboardEvent<HTMLInputElement>): void {
+  if (e.key !== '.') return;
+  e.preventDefault();
+  insertText(',');
+}
+
+function pastePointAsComma(e: ClipboardEvent<HTMLInputElement>): void {
+  e.preventDefault();
+  insertText(e.clipboardData.getData('text').trim().replace('.', ','));
+}
+
 function NumberField({
   value,
   onChange,
@@ -77,15 +99,18 @@ function NumberField({
   return (
     <VStack align="end" gap={1} width={FIELD_WIDTH}>
       <NumberInput.Root
-        value={String(value)}
+        // An emptied field holds NaN, which would print into the input as "NaN".
+        value={Number.isNaN(value) ? '' : formatDecimal(value)}
         onValueChange={(e) => onChange(e.valueAsNumber)}
+        locale={NUMBER_LOCALE}
+        formatOptions={NUMBER_FORMAT_OPTIONS}
         min={min}
         max={max}
         step={step}
         disabled={disabled}
         width="100%"
       >
-        <NumberInput.Input />
+        <NumberInput.Input onKeyDown={typePointAsComma} onPaste={pastePointAsComma} />
         <NumberInput.Control>
           <NumberInput.IncrementTrigger />
           <NumberInput.DecrementTrigger />
@@ -509,7 +534,7 @@ export function SolverSetupPage({
             min: 0,
             max: 1,
             step: 0.01,
-            formatHint: (v: number) => `${((1 - v) * 100).toFixed(1)}% de folga`,
+            formatHint: (v: number) => `${formatFixed((1 - v) * 100, 1)}% de folga`,
           }}
         />
         <Separator />
@@ -525,7 +550,7 @@ export function SolverSetupPage({
             min: 0,
             max: 1,
             step: 0.01,
-            formatHint: (v: number) => `${((1 - v) * 100).toFixed(1)}% de folga`,
+            formatHint: (v: number) => `${formatFixed((1 - v) * 100, 1)}% de folga`,
           }}
         />
         <Separator />

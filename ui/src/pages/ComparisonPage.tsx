@@ -31,6 +31,7 @@ import { ProblemBanner } from '@/components/ProblemBanner';
 import type { PendingJump } from '@/components/ProblemList';
 import type { ErrorLocation } from '@/utils/errorLocation';
 import type { ComparisonResponse, GlobalComparisonRecord } from '@/types/solver';
+import { formatFixed } from '@/utils/numberFormat';
 
 // Read down the transposed table, one row each
 const GLOBAL_METRICS = [
@@ -330,7 +331,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                 <HStack gap={3}>
                   <Icon as={FileSpreadsheet} boxSize={5} color="blue.500" />
                   <Text fontSize="sm" fontWeight="500">{file.name}</Text>
-                  <Text fontSize="xs" color="fg.muted">{(file.size / 1024).toFixed(1)} KB</Text>
+                  <Text fontSize="xs" color="fg.muted">{formatFixed(file.size / 1024, 1)} KB</Text>
                 </HStack>
                 <Button
                   size="sm"
@@ -508,7 +509,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
       )}
 
       <ProblemBanner
-        title={`Found ${problems?.length ?? 0} issue(s) in uploaded files`}
+        title={`${problems?.length ?? 0} problema(s) nos arquivos enviados`}
         error={error}
         problems={problems}
         onGoTo={onGoTo}
