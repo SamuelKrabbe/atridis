@@ -26,6 +26,25 @@ export function formatFixed(value: number, digits: number): string {
 }
 
 /**
+ * Pasted text as a number field expects it: digits and one decimal comma.
+ * Grouping is undone, since the fields print none. With both separators the
+ * last is the decimal; a lone one is taken as decimal, because exported files
+ * write "1.5" and never group.
+ */
+export function normalizePastedNumber(text: string): string {
+  const compact = text.replace(/\s/g, '');
+  const lastPoint = compact.lastIndexOf('.');
+  const lastComma = compact.lastIndexOf(',');
+  if (lastPoint === -1 && lastComma === -1) return compact;
+
+  const decimal = lastPoint > lastComma ? '.' : ',';
+  const group = decimal === '.' ? ',' : '.';
+  let digits = compact.split(group).join('');
+  if (digits.split(decimal).length > 2) digits = digits.split(decimal).join('');
+  return digits.replace(decimal, ',');
+}
+
+/**
  * A table cell as shown: a decimal number gets a comma, anything else passes
  * unchanged. Report values arrive as CSV strings, so a string that is only a
  * decimal number counts as one; codes, names and integers carry no point.

@@ -32,7 +32,8 @@ import type {
   SolveJobStatusResponse
 } from '@/types/solver';
 import {
-  formatDecimal, formatFixed, NUMBER_FORMAT_OPTIONS, NUMBER_LOCALE,
+  formatDecimal, formatFixed, normalizePastedNumber, NUMBER_FORMAT_OPTIONS,
+  NUMBER_LOCALE,
 } from '@/utils/numberFormat';
 
 function ClassLabel({ children, mb = 2 }: { children: ReactNode; mb?: number }): JSX.Element {
@@ -82,9 +83,9 @@ function typePointAsComma(e: KeyboardEvent<HTMLInputElement>): void {
   insertText(',');
 }
 
-function pastePointAsComma(e: ClipboardEvent<HTMLInputElement>): void {
+function pasteAsNumber(e: ClipboardEvent<HTMLInputElement>): void {
   e.preventDefault();
-  insertText(e.clipboardData.getData('text').trim().replace('.', ','));
+  insertText(normalizePastedNumber(e.clipboardData.getData('text')));
 }
 
 function NumberField({
@@ -110,7 +111,7 @@ function NumberField({
         disabled={disabled}
         width="100%"
       >
-        <NumberInput.Input onKeyDown={typePointAsComma} onPaste={pastePointAsComma} />
+        <NumberInput.Input onKeyDown={typePointAsComma} onPaste={pasteAsNumber} />
         <NumberInput.Control>
           <NumberInput.IncrementTrigger />
           <NumberInput.DecrementTrigger />
