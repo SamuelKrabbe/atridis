@@ -60,8 +60,11 @@ class SolutionEvaluator:
         violations: list[Problem] = SolutionChecker(self.data).check(solution)
         if violations:
             raise ModelInfeasibleError(
-                f"A solução enviada viola {len(violations)} restrição(ões) rígida(s).",
+                f"The submitted solution violates {len(violations)} hard constraint(s).",
                 problems=violations,
+                user_message=(
+                    f"A solução enviada viola {len(violations)} restrição(ões) rígida(s)."
+                ),
             )
 
         active_assignments: set[tuple[int, int]] = set()
@@ -88,11 +91,14 @@ class SolutionEvaluator:
 
         if status not in (OPTIMAL, FEASIBLE):
             msg = (
-                f"A avaliação falhou com status: {self.final_status}. "
-                "A solução viola restrições."
+                f"Evaluation failed with status {self.final_status}: the solution "
+                "violates constraints."
             )
             self.logger.log(msg, level="ERROR")
-            raise ModelInfeasibleError(msg)
+            raise ModelInfeasibleError(msg, user_message=(
+                f"A avaliação falhou com status {self.final_status}: a solução viola "
+                "restrições."
+            ))
 
         eval_model.solved_successfully = True
         solver = eval_model.solver

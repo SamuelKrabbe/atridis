@@ -194,6 +194,16 @@ def test_an_abort_before_anything_is_solved_is_a_model_state_error() -> None:
         solve(model, ScriptedControl("ABORT", from_stage=0))
 
 
+def test_a_failed_stage_logs_english_and_tells_the_user_in_portuguese() -> None:
+    model = build_model()
+    with pytest.raises(ModelStateError) as excinfo:
+        solve(model, ScriptedControl("ABORT", from_stage=0))
+
+    assert str(excinfo.value).startswith("[MODEL ERROR] Run aborted")
+    assert excinfo.value.user_message.startswith("A execução foi interrompida")
+    assert any("Run aborted" in line for line in model.logger.lines())
+
+
 def test_a_skip_leaves_that_objective_and_runs_the_next_one() -> None:
     model = build_model()
     solve(model, ScriptedControl("SKIP", from_stage=1))

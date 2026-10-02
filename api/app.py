@@ -58,6 +58,9 @@ solver_semaphore = threading.Semaphore(2)
 # How long a finished job stays readable in Redis before expiring (1 hour)
 JOB_TTL_SECONDS = 3600
 
+JOB_NOT_FOUND = "Execução não encontrada: ela não existe ou expirou."
+NOT_STARTED = "A execução foi interrompida antes de começar."
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
@@ -126,24 +129,24 @@ def error_response(status_code: int, message: str, exc: TCCModelError) -> JSONRe
 # never reach the client.
 @app.exception_handler(DataValidationError)
 async def data_validation_error_handler(request: Request, exc: DataValidationError) -> JSONResponse:
-    return error_response(422, "Base structural data validation failed", exc)
+    return error_response(422, exc.user_message, exc)
 
 @app.exception_handler(ModelInfeasibleError)
 async def model_infeasible_error_handler(
     request: Request, exc: ModelInfeasibleError
 ) -> JSONResponse:
-    return error_response(422, str(exc), exc)
+    return error_response(422, exc.user_message, exc)
 
 @app.exception_handler(ModelStateError)
 async def model_state_error_handler(request: Request, exc: ModelStateError) -> JSONResponse:
-    return error_response(409, str(exc), exc)
+    return error_response(409, exc.user_message, exc)
 
 @app.exception_handler(SolverTimeLimitError)
 async def solver_time_limit_error_handler(
     request: Request, exc: SolverTimeLimitError
 ) -> JSONResponse:
     log.warning(f"Solver timed out: {exc}")
-    return error_response(408, str(exc), exc)
+    return error_response(408, exc.user_message, exc)
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -220,11 +223,11 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
         # The job reports RUNNING before it holds a slot, so a queued solve can
         # be aborted without waiting for its turn just to stop.
         if control.command() == "ABORT":
-            raise ModelStateError("Run aborted before it started.")
+            raise ModelStateError("Run aborted before it started.", user_message=NOT_STARTED)
 
         with solver_semaphore:
             if control.command() == "ABORT":
-                raise ModelStateError("Run aborted before it started.")
+                raise ModelStateError("Run aborted before it started.", user_message=NOT_STARTED)
 
             model, reporter = solve_model_thread(data, logger, settings, control)
 
@@ -252,7 +255,7 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
         payload = {
             "status": "FAILED",
             "data": None,
-            "error": str(exc),
+            "error": exc.user_message,
             # The infeasibility core names professors, so a failed solve
             # carries jump targets.
             "problems": [problem_payload(problem) for problem in exc.problems],
@@ -357,7 +360,7 @@ async def get_solve_status(job_id: str) -> dict[str, Any]:
     """
     raw_job = redis_client.get(job_key(job_id))
     if not raw_job:
-        raise HTTPException(status_code=404, detail="Job ID not found or expired.")
+        raise HTTPException(status_code=404, detail=JOB_NOT_FOUND)
 
     renew_watch(redis_client, job_id)
     record: dict[str, Any] = json.loads(raw_job)
@@ -381,13 +384,13 @@ def queue_command(job_id: str, command: str) -> dict[str, str]:
     """
     raw_job = redis_client.get(job_key(job_id))
     if not raw_job:
-        raise HTTPException(status_code=404, detail="Job ID not found or expired.")
+        raise HTTPException(status_code=404, detail=JOB_NOT_FOUND)
 
     status: str = json.loads(raw_job).get("status", "")
     if status not in ("PENDING", "RUNNING"):
         raise HTTPException(
             status_code=409,
-            detail=f"Job is {status.lower()}, so it can no longer be controlled.",
+            detail="Esta execução já terminou e não aceita mais comandos.",
         )
 
     request_command(redis_client, job_id, command, JOB_TTL_SECONDS)
@@ -419,7 +422,7 @@ async def watch_run(job_id: str) -> dict[str, str]:
         HTTPException: 404, the job is unknown or its hour-long TTL expired.
     """
     if not redis_client.exists(job_key(job_id)):
-        raise HTTPException(status_code=404, detail="Job ID not found or expired.")
+        raise HTTPException(status_code=404, detail=JOB_NOT_FOUND)
 
     renew_watch(redis_client, job_id)
     return {"job_id": job_id, "status": "WATCHED"}
@@ -480,7 +483,7 @@ async def compare(
     if len(solutions) < 2:
         raise HTTPException(
             status_code=400,
-            detail="You must upload at least 2 solution files to perform a comparison.",
+            detail="Envie ao menos 2 arquivos de solução para compará-los.",
         )
 
     # Before the files are read, so too many uploads is reported as such rather
@@ -489,7 +492,7 @@ async def compare(
     if len(solutions) > max_solutions:
         raise HTTPException(
             status_code=400,
-            detail=f"You may compare at most {max_solutions} solution files at a time.",
+            detail=f"É possível comparar no máximo {max_solutions} arquivos de solução por vez.",
         )
 
     solutions_dict: dict[str, pd.DataFrame] = {}

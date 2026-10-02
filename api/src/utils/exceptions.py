@@ -7,14 +7,22 @@ from src.utils.problems import Code, Problem
 class TCCModelError(Exception):
     """Base exception for all TCC Model and Solver errors
 
-    Prefixes messages with TAG.
+    Carries two texts: `message` is English, for logs and the CLI, and str()
+    prefixes it with TAG; `user_message` is the pt-BR text the UI shows.
     """
     TAG: str = "[ERROR]"
 
-    def __init__(self, message: str, problems: Sequence[Problem] = ()) -> None:
+    def __init__(
+        self,
+        message: str,
+        problems: Sequence[Problem] = (),
+        *,
+        user_message: str,
+    ) -> None:
         self.tag: str = self.TAG
         self.message: str = message
-        # Empty when no sheet is responsible; app.py then falls back to the
+        self.user_message: str = user_message
+        # Empty when no sheet is responsible; app.py then falls back to the user
         # message.
         self.problems: tuple[Problem, ...] = tuple(problems)
         super().__init__(f"{self.tag} {message}")
@@ -37,7 +45,9 @@ class DataValidationError(TCCModelError):
             item if isinstance(item, Problem) else Problem(code=Code.GEN, problem=item)
             for item in items
         ]
-        super().__init__("; ".join(problem.message for problem in problems), problems)
+        # Problem prose is pt-BR by design and has no English twin to log.
+        joined: str = "; ".join(problem.message for problem in problems)
+        super().__init__(joined, problems, user_message=joined)
 
 class ModelStateError(TCCModelError):
     """Raised when building the model's variables and constraints goes wrong"""

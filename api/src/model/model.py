@@ -379,12 +379,17 @@ class TCCModel:
         if command == "ABORT":
             msg = f"Run aborted during stage {stage.key} before any solution was found."
             self.logger.log(msg, level="ERROR")
-            raise ModelStateError(msg)
+            raise ModelStateError(msg, user_message=(
+                f"A execução foi interrompida na etapa {stage.key}, antes de encontrar "
+                "qualquer solução."
+            ))
 
         if command == "SKIP":
             msg = f"Stage {stage.key} was skipped before any solution was found."
             self.logger.log(msg, level="ERROR")
-            raise SolverTimeLimitError(msg)
+            raise SolverTimeLimitError(msg, user_message=(
+                f"A etapa {stage.key} foi pulada antes de encontrar qualquer solução."
+            ))
 
         if status == INFEASIBLE:
             violations: list[Problem] = self._diagnose_infeasibility()
@@ -394,21 +399,35 @@ class TCCModel:
             self.logger.log(
                 msg + "".join(f"\n  - {v.message}" for v in violations), level="ERROR"
             )
-            raise ModelInfeasibleError(msg, problems=violations)
+            raise ModelInfeasibleError(msg, problems=violations, user_message=(
+                f"A etapa {stage.key} provou que o modelo é inviável: as restrições não "
+                "podem ser satisfeitas ao mesmo tempo."
+            ))
 
         if status == UNKNOWN:
             # The 408 tells the user to raise a budget that is not in force.
             if math.isinf(stage_time):
                 msg = f"Stage {stage.key} failed: Solver stopped before finding a solution."
                 self.logger.log(msg, level="ERROR")
-                raise ModelStateError(msg)
+                raise ModelStateError(msg, user_message=(
+                    f"A etapa {stage.key} parou antes de encontrar uma solução."
+                ))
 
             msg = f"Stage {stage.key} failed: Solver timed out after {stage_time:.2f}s."
             self.logger.log(msg, level="ERROR")
-            raise SolverTimeLimitError(msg)
+            seconds: str = f"{stage_time:.1f}".replace(".", ",")
+            raise SolverTimeLimitError(msg, user_message=(
+                f"A etapa {stage.key} esgotou seu tempo ({seconds} s) antes de encontrar "
+                "uma solução. Aumente o tempo máximo dessa etapa."
+            ))
 
+        status_name: str = self.solver.status_name(status)
         raise ModelStateError(
-            f"Stage {stage.key} terminated with status: {self.solver.status_name(status)}."
+            f"Stage {stage.key} terminated with status: {status_name}.",
+            user_message=(
+                f"A etapa {stage.key} terminou com um status inesperado do otimizador "
+                f"({status_name})."
+            ),
         )
 
     def solve(self, settings: SolveSettings, control: SolveControl | None = None) -> None:
@@ -442,7 +461,11 @@ class TCCModel:
         if len(settings.stages) != self.STAGE_COUNT:
             raise ModelStateError(
                 f"The solve needs settings for {self.STAGE_COUNT} stages, "
-                f"but {len(settings.stages)} were given."
+                f"but {len(settings.stages)} were given.",
+                user_message=(
+                    f"A execução precisa da configuração de {self.STAGE_COUNT} etapas, "
+                    f"mas recebeu {len(settings.stages)}."
+                ),
             )
 
         total_max_time: float = settings.total_budget
@@ -519,8 +542,12 @@ class TCCModel:
                     )
                     self.logger.log(msg, level="ERROR")
                     if command == "ABORT":
-                        raise ModelStateError(msg)
-                    raise SolverTimeLimitError(msg)
+                        raise ModelStateError(msg, user_message=(
+                            "A execução foi interrompida antes de encontrar qualquer solução."
+                        ))
+                    raise SolverTimeLimitError(msg, user_message=(
+                        "A primeira etapa foi pulada antes de encontrar qualquer solução."
+                    ))
 
                 self.stage_statuses[stage.key] = "SKIPPED"
                 self.metrics[f"status_obj_{stage.key}"] = "SKIPPED"

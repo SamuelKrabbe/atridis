@@ -366,8 +366,10 @@ R2 points at both the class and the eligibility cell whose tick is missing.
 
 ### Errors over HTTP
 
-All exceptions inherit `TCCModelError`, carry a tag and may carry problems. `app.py` maps them
-onto one body — `{"detail": {"message": ..., "errors": [<problem>, ...]}}`, where each problem
+All exceptions inherit `TCCModelError`, carry a tag and may carry problems. Each also carries
+two texts: `message`, in English, is what `str()` tags and the logs and CLI print;
+`user_message`, in pt-BR, is the only one that reaches the client. `app.py` maps them onto one
+body — `{"detail": {"message": <user_message>, "errors": [<problem>, ...]}}`, where each problem
 is serialized with its own derived `message`. `errors` is empty for a failure no sheet is
 responsible for, and the frontend then shows `message` alone.
 
@@ -380,7 +382,7 @@ responsible for, and the frontend then shows `message` alone.
 | anything else | — | 500 |
 
 A solve runs in a background job, so its failure never passes through a handler: `run_solver_job`
-writes the same serialized problems into the job's Redis payload instead.
+writes the `user_message` and the same serialized problems into the job's Redis payload instead.
 
 ## Tests
 

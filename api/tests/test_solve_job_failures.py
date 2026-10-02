@@ -82,6 +82,18 @@ def test_that_failure_is_not_reported_as_an_internal_error(
     assert "Erro interno do servidor" not in result["error"]
 
 
+def test_a_failed_job_records_the_portuguese_message_without_the_log_tag(
+    stub_redis: StubRedis,
+) -> None:
+    """The record is what the UI shows; the English text belongs to the log."""
+    # No lease, so the job aborts itself before it starts.
+    api.run_solver_job("job-4", solvable(), SETTINGS)
+    result = json.loads(stub_redis.store[job_key("job-4")])
+
+    assert result["status"] == "FAILED"
+    assert result["error"] == api.NOT_STARTED
+
+
 def test_a_solvable_instance_still_completes(stub_redis: StubRedis) -> None:
     result = run(stub_redis, "job-3", solvable())
 

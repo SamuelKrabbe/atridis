@@ -34,7 +34,10 @@ class SolutionReporter:
         """
         if not self.model.solved_successfully:
             raise ModelStateError(
-                "Nenhuma solução válida disponível: o otimizador não concluiu com sucesso."
+                "No valid solution available: the solver did not finish successfully.",
+                user_message=(
+                    "Nenhuma solução válida disponível: o otimizador não concluiu com sucesso."
+                ),
             )
         df: pd.DataFrame = self.get_assignments_df()
         return {"content": df.to_csv(index=False)}
@@ -47,7 +50,10 @@ class SolutionReporter:
         """
         if not self.model.solved_successfully:
             raise ModelStateError(
-                "Nenhuma solução válida disponível: o otimizador não concluiu com sucesso."
+                "No valid solution available: the solver did not finish successfully.",
+                user_message=(
+                    "Nenhuma solução válida disponível: o otimizador não concluiu com sucesso."
+                ),
             )
 
         return {
