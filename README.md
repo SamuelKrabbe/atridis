@@ -64,6 +64,7 @@ None. The runner script auto-detects Docker/Podman. If only one is installed it'
 │   ├── main.py               CLI solve
 │   └── README.md             backend layout and commands
 ├── ui/                       React 19 + TypeScript + Chakra UI (Vite), see ui/README.md
+├── experimentos/             chapter 5 runs: scripts, results, figures, one dir per round
 ├── docker-compose.yaml       redis + api + ui, ui published on :8000
 ├── docker-compose.dev.yaml   same, with hot reload, ui published on :8080
 ├── run.sh                    Linux/macOS runner
