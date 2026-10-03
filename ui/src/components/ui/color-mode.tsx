@@ -17,7 +17,7 @@ import {
   type ColorModePreference,
 } from '@/hooks/useColorMode';
 
-const STORAGE_KEY = 'tcc-color-mode';
+const STORAGE_KEY = 'atridis-color-mode';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 const SYSTEM_LIGHT_FLAVOR: FlavorName = 'latte';
 const SYSTEM_DARK_FLAVOR: FlavorName = 'mocha';

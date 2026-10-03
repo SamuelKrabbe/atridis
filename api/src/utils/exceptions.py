@@ -4,8 +4,8 @@ from collections.abc import Sequence
 from src.utils.problems import Code, Problem
 
 
-class TCCModelError(Exception):
-    """Base exception for all TCC Model and Solver errors
+class PDTFModelError(Exception):
+    """Base exception for all PDTFModel and solver errors
 
     Carries two texts: `message` is English, for logs and the CLI, and str()
     prefixes it with TAG; `user_message` is the pt-BR text the UI shows.
@@ -32,7 +32,7 @@ class TCCModelError(Exception):
         """Returns every problem as one line, for the CLI and the clipboard."""
         return [problem.message for problem in self.problems]
 
-class DataValidationError(TCCModelError):
+class DataValidationError(PDTFModelError):
     """Raised when the input data fails validation
 
     Carries one Problem per failure.
@@ -49,14 +49,14 @@ class DataValidationError(TCCModelError):
         joined: str = "; ".join(problem.message for problem in problems)
         super().__init__(joined, problems, user_message=joined)
 
-class ModelStateError(TCCModelError):
+class ModelStateError(PDTFModelError):
     """Raised when building the model's variables and constraints goes wrong"""
     TAG: str = "[MODEL ERROR]"
 
-class ModelInfeasibleError(TCCModelError):
+class ModelInfeasibleError(PDTFModelError):
     """Raised when the model is proven infeasible"""
     TAG: str = "[MODEL INFEASIBLE]"
 
-class SolverTimeLimitError(TCCModelError):
+class SolverTimeLimitError(PDTFModelError):
     """Raised when the solver times out without a feasible solution"""
     TAG: str = "[SOLVER ERROR]"

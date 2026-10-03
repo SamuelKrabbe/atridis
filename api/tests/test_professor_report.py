@@ -8,7 +8,7 @@ rather than print a zero.
 import pandas as pd
 
 from src.config import build_solve_settings
-from src.model import SolutionEvaluator, SolutionReporter, TCCModel
+from src.model import PDTFModel, SolutionEvaluator, SolutionReporter
 from src.utils.logger import ExecutionLogger
 from tests.builders import discipline, klass, make_data, preference, professor
 
@@ -16,7 +16,7 @@ N_COLUMN = "Disciplinas diferentes (N_p)"
 W_COLUMN = "Peso anual médio (W_p)"
 
 
-def solved_model() -> TCCModel:
+def solved_model() -> PDTFModel:
     """A solved instance holding one professor of each reported kind"""
     profs = [
         professor("A", min_load=(4, 4)),
@@ -45,7 +45,7 @@ def solved_model() -> TCCModel:
         prefs=prefs,
         eligibility={alias: ["DA", "DB"] for alias in ("A", "B")},
     )
-    model = TCCModel(data, ExecutionLogger())
+    model = PDTFModel(data, ExecutionLogger())
     model.build()
     model.solve(build_solve_settings(
         max_time_obj1=8.0, max_time_obj2=2.0, max_time_obj3=8.0, max_time_obj4=2.0,

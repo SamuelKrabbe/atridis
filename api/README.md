@@ -1,4 +1,4 @@
-# TCC — Backend
+# Atridis — Backend
 
 FastAPI + OR-Tools CP-SAT, Python 3.13. Two entry points over the same `src/`: `app.py` for
 HTTP and `main.py` for a one-off solve from the terminal.

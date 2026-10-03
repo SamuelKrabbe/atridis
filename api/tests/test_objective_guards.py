@@ -6,7 +6,7 @@ message rather than an unexplained INFEASIBLE at objective 1.
 """
 import pytest
 
-from src.model import TCCModel
+from src.model import PDTFModel
 from src.utils.exceptions import DataValidationError
 from src.utils.logger import ExecutionLogger
 from src.utils.problems import Code, Problem, Sheet
@@ -20,7 +20,7 @@ def build_model(profs: list[list[object]]) -> None:
         classes=[klass("DA", semester=1, number=1)],
         eligibility={str(row[1]): ["DA"] for row in profs},
     )
-    TCCModel(data, ExecutionLogger()).build()
+    PDTFModel(data, ExecutionLogger()).build()
 
 
 def test_no_professor_with_a_positive_minimum_load_is_reported() -> None:
@@ -53,7 +53,7 @@ def test_a_repetition_cap_of_their_own_keeps_a_professor_in_every_objective() ->
         classes=[klass("DA", semester=1, number=1)],
         eligibility={"A": ["DA"]},
     )
-    model = TCCModel(data, ExecutionLogger())
+    model = PDTFModel(data, ExecutionLogger())
     model.build()
 
     assert model.P_otm == [data.prof_to_id["A"]]

@@ -7,7 +7,7 @@ these numbers say by how much.
 import math
 
 from src.config import build_solve_settings
-from src.model import TCCModel
+from src.model import PDTFModel
 from src.model.model import measure_stage, relative_gap
 from src.utils.logger import ExecutionLogger
 from tests.builders import discipline, klass, make_data, preference, professor
@@ -64,7 +64,7 @@ def test_an_unproved_bound_leaves_the_value_but_no_gap() -> None:
     assert values.rel_gap is None
 
 
-def build_model() -> TCCModel:
+def build_model() -> PDTFModel:
     """A four-professor instance, proved optimal in well under a second"""
     profs = [professor(alias, min_load=(4, 4)) for alias in ("A", "B", "C", "D")]
     discs = [discipline(alias, hours=4) for alias in ("DA", "DB", "DC", "DD")]
@@ -87,7 +87,7 @@ def build_model() -> TCCModel:
         prefs=prefs,
         eligibility={alias: ["DA", "DB", "DC", "DD"] for alias in ("A", "B", "C", "D")},
     )
-    model = TCCModel(data, ExecutionLogger())
+    model = PDTFModel(data, ExecutionLogger())
     model.build()
     return model
 

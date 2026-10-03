@@ -147,7 +147,7 @@ class _IncumbentCounter(CpSolverSolutionCallback):
         )
 
 
-class TCCModel:
+class PDTFModel:
     """CP-SAT formulation of the class assignment problem
 
     Solves the 4 objectives lexicographically:

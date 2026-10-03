@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 from src.api_deps import build_data, read_uploaded_csv
 from src.config import DEFAULTS, SolveSettings, build_solve_settings
 from src.data import Data
-from src.model import SolutionEvaluator, SolutionReporter, SolveControl, TCCModel
+from src.model import PDTFModel, SolutionEvaluator, SolutionReporter, SolveControl
 from src.solve_progress import (
     RedisSolveControl,
     clear_progress,
@@ -35,8 +35,8 @@ from src.utils.exceptions import (
     DataValidationError,
     ModelInfeasibleError,
     ModelStateError,
+    PDTFModelError,
     SolverTimeLimitError,
-    TCCModelError,
 )
 from src.utils.logger import ExecutionLogger
 from src.utils.problems import Problem
@@ -45,7 +45,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
 )
-log: logging.Logger = logging.getLogger("tcc_api")
+log: logging.Logger = logging.getLogger("atridis_api")
 
 origins: list[str] = os.getenv("ALLOWED_ORIGINS", "").split(",")
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379")
@@ -108,7 +108,7 @@ def problem_payload(problem: Problem) -> dict[str, Any]:
         "targets": [asdict(target) for target in problem.targets],
     }
 
-def error_response(status_code: int, message: str, exc: TCCModelError) -> JSONResponse:
+def error_response(status_code: int, message: str, exc: PDTFModelError) -> JSONResponse:
     """Builds the one body every domain exception returns.
 
     `errors` is empty when no sheet is responsible, and the frontend then shows
@@ -162,9 +162,9 @@ def solve_model_thread(
     logger: ExecutionLogger,
     settings: SolveSettings,
     control: SolveControl | None = None,
-) -> tuple[TCCModel, SolutionReporter]:
+) -> tuple[PDTFModel, SolutionReporter]:
     """Builds and solves the model, returning it beside its reporter."""
-    model: TCCModel = TCCModel(data, logger)
+    model: PDTFModel = PDTFModel(data, logger)
     model.build()
     model.solve(settings, control=control)
     reporter: SolutionReporter = SolutionReporter(model)
@@ -250,7 +250,7 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
 
     # The base class: a job has no status code to map onto, so every domain
     # failure reports through the record, DataValidationError included.
-    except TCCModelError as exc:
+    except PDTFModelError as exc:
         log.warning(f"Job {job_id} failed with business error: {exc}")
         payload = {
             "status": "FAILED",

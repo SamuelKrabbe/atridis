@@ -23,7 +23,7 @@ class StageSettings:
 
 @dataclass(frozen=True)
 class SolveSettings:
-    """Everything one run of TCCModel.solve() is steered by
+    """Everything one run of PDTFModel.solve() is steered by
 
     Attributes:
         stages: One entry per lexicographic stage, in run order

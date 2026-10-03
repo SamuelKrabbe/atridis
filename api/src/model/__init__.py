@@ -2,11 +2,11 @@
 from src.model.checker import SolutionChecker
 from src.model.control import NullControl, SolveControl, StagePlan
 from src.model.evaluator import SolutionEvaluator
-from src.model.model import TCCModel
+from src.model.model import PDTFModel
 from src.model.reporter import SolutionReporter
 
 __all__ = [
-    "TCCModel",
+    "PDTFModel",
     "SolutionChecker",
     "SolutionReporter",
     "SolutionEvaluator",

@@ -9,14 +9,14 @@ from typing import Any
 import pytest
 
 from src.config import build_solve_settings
-from src.model import SolutionReporter, TCCModel
+from src.model import PDTFModel, SolutionReporter
 from src.model.control import SolveControl, StagePlan, StageValues
 from src.utils.exceptions import ModelStateError, SolverTimeLimitError
 from src.utils.logger import ExecutionLogger
 from tests.builders import discipline, klass, make_data, preference, professor
 
 
-def build_model() -> TCCModel:
+def build_model() -> PDTFModel:
     """A four-professor instance, solved in well under a second"""
     profs = [professor(alias, min_load=(4, 4)) for alias in ("A", "B", "C", "D")]
     discs = [discipline(alias, hours=4) for alias in ("DA", "DB", "DC", "DD")]
@@ -40,7 +40,7 @@ def build_model() -> TCCModel:
         prefs=prefs,
         eligibility={alias: ["DA", "DB", "DC", "DD"] for alias in ("A", "B", "C", "D")},
     )
-    model = TCCModel(data, ExecutionLogger())
+    model = PDTFModel(data, ExecutionLogger())
     model.build()
     return model
 
@@ -85,7 +85,7 @@ class RecordingControl:
 
 
 def solve(
-    model: TCCModel, control: SolveControl | None = None, *, no_time_limit: bool = False
+    model: PDTFModel, control: SolveControl | None = None, *, no_time_limit: bool = False
 ) -> None:
     settings = build_solve_settings(
         max_time_obj1=8.0, max_time_obj2=2.0, max_time_obj3=8.0, max_time_obj4=2.0,
@@ -224,7 +224,7 @@ def test_a_run_without_a_time_limit_spends_no_budget_and_announces_none() -> Non
     # 0 is what tells the bar it has nothing to fill towards.
     assert control.total_budget == 0.0
     for key in ("1", "2", "3", "4"):
-        assert model.metrics[f"max_time_obj_{key}"] == TCCModel.NO_LIMIT_LABEL
+        assert model.metrics[f"max_time_obj_{key}"] == PDTFModel.NO_LIMIT_LABEL
         assert model.stage_statuses[key] == "OPTIMAL"
 
 

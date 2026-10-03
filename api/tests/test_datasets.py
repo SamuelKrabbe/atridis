@@ -3,7 +3,7 @@
 Each directory under data/tests/ is a full input dataset. The directory name
 prefix encodes the expectation:
   - "invalid_*" / "malformed_*": must fail loading/building with a
-    DataValidationError or other TCCModelError (V1-V5 structural/logical
+    DataValidationError or other PDTFModelError (V1-V5 structural/logical
     validation).
   - "infeasible_*": passes V1-V5 on purpose -- the violation (a hard
     R3/R4/R5/R6/R7 bound) is only provable by CP-SAT itself, so solve() must
@@ -17,8 +17,8 @@ import pytest
 from src.config import DEFAULTS, build_solve_settings
 from src.data import Data
 from src.data.loader import DataLoader
-from src.model import TCCModel
-from src.utils.exceptions import TCCModelError
+from src.model import PDTFModel
+from src.utils.exceptions import PDTFModelError
 from src.utils.logger import ExecutionLogger
 
 BASE_DIR: Path = Path(__file__).resolve().parent.parent
@@ -27,7 +27,7 @@ TESTS_DIR: Path = BASE_DIR / "data" / "tests"
 DATASET_DIRS: list[Path] = sorted(d for d in TESTS_DIR.iterdir() if d.is_dir())
 
 
-def _load_and_build(test_dir: Path, logger: ExecutionLogger) -> TCCModel:
+def _load_and_build(test_dir: Path, logger: ExecutionLogger) -> PDTFModel:
     loader = DataLoader.from_csvs(
         data_dir=test_dir,
         default_max_TO=DEFAULTS.max_TO,
@@ -37,7 +37,7 @@ def _load_and_build(test_dir: Path, logger: ExecutionLogger) -> TCCModel:
         excluded_categories=DEFAULTS.excluded_categories,
     )
     data = Data(loader)
-    model = TCCModel(data, logger)
+    model = PDTFModel(data, logger)
     model.build()
     return model
 
@@ -53,7 +53,7 @@ def test_dataset(test_dir: Path) -> None:
         _load_and_build(test_dir, logger)
         return
 
-    with pytest.raises(TCCModelError):
+    with pytest.raises(PDTFModelError):
         model = _load_and_build(test_dir, logger)
         # "infeasible_*" datasets are only provably wrong once CP-SAT runs.
         if test_dir.name.startswith("infeasible"):

@@ -6,12 +6,12 @@ from ortools.sat.python.cp_model import CpSolver
 
 from src.data import Data
 from src.data.constants import Constants
-from src.model.model import TCCModel
+from src.model.model import PDTFModel
 from src.utils.exceptions import ModelStateError
 
 
 class SolutionReporter:
-    """Turns a solved TCCModel into the CSV tables the API and CLI hand back.
+    """Turns a solved PDTFModel into the CSV tables the API and CLI hand back.
 
     The assignment itself, plus the timing, global, per-professor and per-class
     reports. Every method here requires a model that solved successfully.
@@ -22,8 +22,8 @@ class SolutionReporter:
             once, so it has no stage statuses, relaxation factors or gaps
     """
 
-    def __init__(self, model: TCCModel, *, staged: bool = True) -> None:
-        self.model: TCCModel = model
+    def __init__(self, model: PDTFModel, *, staged: bool = True) -> None:
+        self.model: PDTFModel = model
         self.staged: bool = staged
 
     def solution(self) -> dict[str, Any]:
@@ -185,7 +185,7 @@ class SolutionReporter:
             prof_alias: str = data.id_to_prof[prof_id]
             total_ATL: int = data.ATL_min_p[prof_id]
             
-            m: TCCModel = self.model
+            m: PDTFModel = self.model
             in_STL_1 = (prof_id, 1) in m.STL_ps
             in_STL_2 = (prof_id, 2) in m.STL_ps
             assigned_STL_1: int = solver.value(m.STL_ps[prof_id, 1]) if in_STL_1 else 0

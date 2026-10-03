@@ -7,8 +7,8 @@ import pandas as pd
 from src.config import DEFAULTS, SolveSettings, build_solve_settings
 from src.data import Data
 from src.data.loader import DataLoader
-from src.model import SolutionEvaluator, SolutionReporter, TCCModel
-from src.utils.exceptions import DataValidationError, TCCModelError
+from src.model import PDTFModel, SolutionEvaluator, SolutionReporter
+from src.utils.exceptions import DataValidationError, PDTFModelError
 from src.utils.exporter import SolutionExporter
 from src.utils.logger import ExecutionLogger
 from src.utils.parser import Parser
@@ -41,7 +41,7 @@ def main() -> None:
 
     logger: ExecutionLogger = ExecutionLogger()
     logger.start()
-    logger.header("TCC Model CLI")
+    logger.header("Atridis CLI")
     logger.log(f"Data Directory     : {args.input_dir}")
     logger.log(
         f"Excluded Categories: {', '.join(args.exclude_categories) or 'none'}"
@@ -66,7 +66,7 @@ def main() -> None:
         data = Data(loader)
         logger.log("Data loaded successfully.")
 
-        model = TCCModel(data, logger)
+        model = PDTFModel(data, logger)
         model.build()
         logger.log("Model built successfully.")
 
@@ -110,7 +110,7 @@ def main() -> None:
 
     # An infeasible model or a timed-out stage is a normal outcome of a CLI run,
     # so it is reported rather than raised as a traceback.
-    except TCCModelError as e:
+    except PDTFModelError as e:
         logger.header("Solve Failed")
         logger.log(str(e), level="ERROR")
         for error in e.errors:

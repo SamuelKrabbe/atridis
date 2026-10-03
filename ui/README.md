@@ -1,4 +1,4 @@
-# TCC — Frontend
+# Atridis — Frontend
 
 React 19 + TypeScript + Chakra UI 3, built with Vite. Single page, tab-switched, no router.
 

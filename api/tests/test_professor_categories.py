@@ -13,7 +13,7 @@ from pandas._libs.parsers import STR_NA_VALUES
 from src.api_deps import split_categories
 from src.config import DEFAULTS
 from src.data.constants import Constants
-from src.model import TCCModel
+from src.model import PDTFModel
 from src.utils.exceptions import DataValidationError
 from src.utils.logger import ExecutionLogger
 from src.utils.problems import Code, ErrorTarget, Problem, Sheet
@@ -36,7 +36,7 @@ def objective_aliases(
         eligibility={str(row[1]): ["DA"] for row in profs},
         excluded_categories=excluded_categories,
     )
-    model = TCCModel(data, ExecutionLogger())
+    model = PDTFModel(data, ExecutionLogger())
     model.build()
     return {data.id_to_prof[prof_id] for prof_id in model.P_otm}
 

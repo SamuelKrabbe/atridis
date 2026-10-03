@@ -1,4 +1,4 @@
-# TCC
+# Atridis
 
 Optimization system for classes assignment using the CP-SAT solver from Google OR-Tools.
 
@@ -78,13 +78,13 @@ the API container.
 ### Pipeline
 
 ```text
-DataLoader ──▶ Data ──▶ TCCModel ──┬──▶ Reporter    output tables
- CSV in        derived   CP-SAT     │
- validated     params    4 stages   ├──▶ Checker     validates an external solution
- sheets        V1–V5                └──▶ Evaluator   scores an external solution
+DataLoader ──▶ Data ──▶ PDTFModel ──┬──▶ Reporter    output tables
+ CSV in        derived   CP-SAT      │
+ validated     params    4 stages    ├──▶ Checker     validates an external solution
+ sheets        V1–V5                 └──▶ Evaluator   scores an external solution
 ```
 
-`TCCModel` solves in four lexicographic stages: satisfaction, satisfaction balance,
+`PDTFModel` solves in four lexicographic stages: satisfaction, satisfaction balance,
 fragmentation, fragmentation balance. Each stage optimizes its objective, then fixes that
 optimum as a bound on every stage after it, relaxed by that stage's **relaxation factor** —
 a strict lock usually leaves the lower-priority objectives no room to move at all. A
@@ -220,7 +220,7 @@ opening another page does not end the run. Once the lease lapses the solve abort
 gives up its semaphore slot: a run with no time limit would otherwise keep it until it proved
 optimality, and two abandoned ones would take the API's last slot for good.
 
-Skip and abort are cooperative. `TCCModel` runs each stage in a worker thread and polls the
+Skip and abort are cooperative. `PDTFModel` runs each stage in a worker thread and polls the
 control key while it waits, so a command lands mid-search instead of at the next stage
 boundary. A skip is consumed by the one stage it applies to; an abort is remembered for the
 rest of the run, and is honoured while the job is still queued, so a run need not wait for a
@@ -283,7 +283,7 @@ Different direction entirely. Layers 1–4 validate *input* on the way to produc
 `SolutionChecker` takes a solution produced somewhere else — typically the coordination's own
 spreadsheet, uploaded for comparison — and recomputes R1–R7 against it arithmetically.
 
-This means R1–R7 have **two independent implementations**: CP-SAT constraints in `TCCModel`,
+This means R1–R7 have **two independent implementations**: CP-SAT constraints in `PDTFModel`,
 and plain Python in `SolutionChecker`. They must agree. The checker also catches things the
 model structurally cannot produce and therefore never needs to check — an unassigned class
 (R1), an ineligible pair (R2), a violated preassignment, a duplicated row, an unknown alias.
@@ -366,7 +366,7 @@ R2 points at both the class and the eligibility cell whose tick is missing.
 
 ### Errors over HTTP
 
-All exceptions inherit `TCCModelError`, carry a tag and may carry problems. Each also carries
+All exceptions inherit `PDTFModelError`, carry a tag and may carry problems. Each also carries
 two texts: `message`, in English, is what `str()` tags and the logs and CLI print;
 `user_message`, in pt-BR, is the only one that reaches the client. `app.py` maps them onto one
 body — `{"detail": {"message": <user_message>, "errors": [<problem>, ...]}}`, where each problem
@@ -438,7 +438,7 @@ case, with no code change**:
 * `tests/test_csv_uploads.py` — `read_uploaded_csv`, which every endpoint reads its uploads
   through. A solution arrives under a filename rather than a `Sheet` id, and building the
   error target from it unconditionally turned every unreadable solution into a bare 500.
-* `tests/test_solver_control.py` — the skip/abort loop in `TCCModel`, driven by scripted
+* `tests/test_solver_control.py` — the skip/abort loop in `PDTFModel`, driven by scripted
   controls. Stopping a stage mid-search is the only way to make "skip" deterministic.
 * `tests/test_solve_progress.py` — what `RedisSolveControl` publishes and how it consumes a
   command, against a dict-backed stub. Neither needs a Redis server.

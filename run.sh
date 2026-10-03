@@ -28,7 +28,7 @@ SELECTED_RUNTIME=""
 
 # Compose derives it from the directory name; the label filters below and the
 # compose files have to agree on it.
-PROJECT_NAME="${COMPOSE_PROJECT_NAME:-tcc}"
+PROJECT_NAME="${COMPOSE_PROJECT_NAME:-atridis}"
 
 # Host ports the compose file publishes, checked before starting. Follows the
 # compose file in use, like UI_PORT.

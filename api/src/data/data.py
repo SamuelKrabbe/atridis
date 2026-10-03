@@ -250,7 +250,7 @@ class Data:
         #   3. p stated a preference        -> that preference, at least 2
         #   4. p preferred a sibling class  -> 2 (already willing to teach it)
         #   5. otherwise                    -> E_pd (1 if eligible, else 0)
-        # Weight 0 means "cannot be assigned": TCCModel never creates x_cp for
+        # Weight 0 means "cannot be assigned": PDTFModel never creates x_cp for
         # such pairs, which is how R2 is enforced.
         for prof_id in loader.profs.index:
             for class_id in loader.classes.index:

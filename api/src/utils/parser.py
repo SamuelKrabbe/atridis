@@ -45,7 +45,7 @@ class Parser:
             SystemExit: The input directory does not exist, reported as a
                 usage error.
         """
-        parser = argparse.ArgumentParser(description="TCC Model CLI")
+        parser = argparse.ArgumentParser(description="Atridis CLI")
         parser.add_argument(
             "-i", "--input-dir",
             type=Path,

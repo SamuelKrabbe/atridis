@@ -7,7 +7,7 @@ from ortools.sat.python.cp_model import FEASIBLE, OPTIMAL, CpSolverStatus
 
 from src.data import Data
 from src.model.checker import SolutionChecker, parse_solution_row
-from src.model.model import TCCModel
+from src.model.model import PDTFModel
 from src.model.reporter import SolutionReporter
 from src.utils.exceptions import DataValidationError, ModelInfeasibleError
 from src.utils.logger import ExecutionLogger
@@ -29,7 +29,7 @@ class SolutionEvaluator:
         self.data: Data = data
         self.logger: ExecutionLogger = logger
         self.final_status: str = "Ainda não avaliada"
-        self.last_eval_model: TCCModel | None = None
+        self.last_eval_model: PDTFModel | None = None
 
     def evaluate_solution(self, solution: pd.DataFrame) -> dict[str, Any]:
         """Checks the solution against R1-R7, fixes every x_cp, then solves.
@@ -54,7 +54,7 @@ class SolutionEvaluator:
         start_time = time.perf_counter()
         self.logger.header("Evaluating External Solution")
 
-        eval_model = TCCModel(self.data, self.logger)
+        eval_model = PDTFModel(self.data, self.logger)
         eval_model.build()
 
         violations: list[Problem] = SolutionChecker(self.data).check(solution)
