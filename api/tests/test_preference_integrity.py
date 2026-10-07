@@ -59,4 +59,4 @@ def test_unknown_discipline_is_reported_once_not_twice() -> None:
 
     errors: list[str] = excinfo.value.errors
     assert any("abreviação de disciplina 'DB'" in e for e in errors)
-    assert not any("which the Classes spreadsheet does not offer" in e for e in errors)
+    assert not any("que a planilha de turmas não oferece" in e for e in errors)

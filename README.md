@@ -57,7 +57,7 @@ None. The runner script auto-detects Docker/Podman. If only one is installed it'
 │   │   ├── api_deps.py       uploads to a validated Data, shared by the endpoints
 │   │   ├── config.py         data defaults, and the per-stage SolveSettings
 │   │   └── solve_progress.py Redis side of a running solve
-│   ├── scripts/              one-off export of the Drive spreadsheets into data/
+│   ├── scripts/              Drive export into data/default; test dataset generator
 │   ├── data/tests/           input datasets used as test fixtures
 │   ├── tests/                pytest suite
 │   ├── app.py                HTTP layer
@@ -393,15 +393,23 @@ cd api && pytest
 Two styles, for two different jobs, plus one guard on this README.
 
 **Fixture-driven** — `tests/test_datasets.py`. Every directory under `api/data/tests/` is a
-complete input dataset (five CSVs). The directory name prefix declares the expected outcome,
-and the test is parametrized over whatever directories exist — **adding a dataset adds a test
-case, with no code change**:
+complete input dataset (five CSVs). The directory name, `<kind>_<code>[_detail]`, declares the
+expected outcome, and the test is parametrized over whatever directories exist — **adding a
+dataset adds a test case, with no code change**:
 
-* `invalid_V*` — must fail logical validation
-* `malformed_*` — must fail structural or referential validation
+* `invalid_V*` — must fail logical validation with that code and no other
+* `malformed_S*` — must fail structural or referential validation with that code and no other
 * `infeasible_R*` — passes V1–V5 *on purpose*; the contradiction is only provable by CP-SAT,
-  so `solve()` has to run before it raises
+  so `solve()` has to run before it raises, and the rules it names must include that code
 * anything else — must load and build cleanly
+
+`api/data/default` must load and build as well. The `infeasible_*` datasets and the
+`malformed_*` ones for S1, S3, S4 and S5 are `data/default` with one change each, written by
+`python -m scripts.build_test_datasets` (from `api/`). Rerun it after importing new data; each
+change checks the value it replaces and stops if the import moved it. The `invalid_*` datasets
+and `malformed_S6_preference_unknown_class` are small hand-written instances. The Drive sync
+never writes to `data/tests`. S2, S7, S8 and S9 have no dataset; the unit tests below cover
+them.
 
 **Unit tests**, built on small in-memory datasets with no CSV involved:
 

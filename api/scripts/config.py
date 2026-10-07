@@ -17,8 +17,9 @@ DATA_OUTPUT = PROJECT_ROOT / "data"
 INSTANCE_FOLDER = "default"
 
 # Subfolders of the Drive root the sync will read, and the data/ directories
-# they are written to
+# they are written to. data/tests is not one: its fixtures are built in the
+# repo, by scripts/build_test_datasets.py or by hand, and a sync would
+# overwrite them.
 ALLOWED_FOLDERS = (
     INSTANCE_FOLDER,
-    "tests",
 )

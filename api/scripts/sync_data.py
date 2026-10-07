@@ -159,7 +159,7 @@ def sync_spreadsheet(
     A worksheet of INSTANCE_FOLDER lands flat in data/<folder> as
     "<spreadsheet> - <sheet>.csv", which is the shape DataLoader.from_csvs globs
     and matches by keyword. Any other folder gets one directory per
-    spreadsheet, the layout the fixtures in data/tests use.
+    spreadsheet.
 
     A failing worksheet is reported rather than raised, so the rest of the
     spreadsheet still exports.
