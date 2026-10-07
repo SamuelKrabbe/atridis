@@ -55,7 +55,9 @@ class SolverDefaults:
     # minimum load anyway.
     excluded_categories: tuple[str, ...] = ("S", "V", "E")
     # Only the ratio matters: each stage takes a share of the time left, and
-    # the balance objectives, proved in under a second, donate theirs forward.
+    # what it leaves unused passes forward, never back. Objectives 1 and 3 sum
+    # over every professor and get most of it; the balance objectives get
+    # little, since time left over after the last stage is lost.
     max_time_obj1: float = 50.0
     max_time_obj2: float = 10.0
     max_time_obj3: float = 50.0
