@@ -4,36 +4,48 @@
     "status": "COMPARED",
     "log": [
       "--------------------------------------------------",
-      "Benchmarking 2 Solutions",
+      "Benchmarking 3 Solutions",
       "--------------------------------------------------",
       "[   0.00s] [INFO ] Running evaluation pipeline for solution: 'Execução 3'...",
       "--------------------------------------------------",
       "Evaluating External Solution",
       "--------------------------------------------------",
-      "[   0.27s] [INFO ] Propagating constraints and calculating objective values...",
+      "[   0.26s] [INFO ] Propagating constraints and calculating objective values...",
       "--------------------------------------------------",
       "Evaluation Complete",
       "--------------------------------------------------",
-      "[   0.29s] [INFO ] Global Satisfaction (Obj 1)   : 467.39",
-      "[   0.29s] [INFO ] Satisfaction Balance (Obj 2)  : 4.8",
-      "[   0.29s] [INFO ] Global Fragmentation (Obj 3)  : 142",
-      "[   0.29s] [INFO ] Fragmentation Balance (Obj 4) : 5",
+      "[   0.28s] [INFO ] Global Satisfaction (Obj 1)   : 461.49",
+      "[   0.28s] [INFO ] Satisfaction Balance (Obj 2)  : 3.33",
+      "[   0.28s] [INFO ] Global Fragmentation (Obj 3)  : 140",
+      "[   0.28s] [INFO ] Fragmentation Balance (Obj 4) : 5",
       "[   0.29s] [INFO ] Running evaluation pipeline for solution: 'Execução 4'...",
       "--------------------------------------------------",
       "Evaluating External Solution",
       "--------------------------------------------------",
-      "[   0.56s] [INFO ] Propagating constraints and calculating objective values...",
+      "[   0.54s] [INFO ] Propagating constraints and calculating objective values...",
       "--------------------------------------------------",
       "Evaluation Complete",
       "--------------------------------------------------",
-      "[   0.58s] [INFO ] Global Satisfaction (Obj 1)   : 464.14",
-      "[   0.58s] [INFO ] Satisfaction Balance (Obj 2)  : 5.5",
-      "[   0.58s] [INFO ] Global Fragmentation (Obj 3)  : 134",
-      "[   0.58s] [INFO ] Fragmentation Balance (Obj 4) : 5",
+      "[   0.56s] [INFO ] Global Satisfaction (Obj 1)   : 460.91",
+      "[   0.56s] [INFO ] Satisfaction Balance (Obj 2)  : 4.33",
+      "[   0.56s] [INFO ] Global Fragmentation (Obj 3)  : 149",
+      "[   0.56s] [INFO ] Fragmentation Balance (Obj 4) : 5",
+      "[   0.56s] [INFO ] Running evaluation pipeline for solution: 'Execução 5'...",
+      "--------------------------------------------------",
+      "Evaluating External Solution",
+      "--------------------------------------------------",
+      "[   0.82s] [INFO ] Propagating constraints and calculating objective values...",
+      "--------------------------------------------------",
+      "Evaluation Complete",
+      "--------------------------------------------------",
+      "[   0.84s] [INFO ] Global Satisfaction (Obj 1)   : 467.39",
+      "[   0.84s] [INFO ] Satisfaction Balance (Obj 2)  : 4.8",
+      "[   0.84s] [INFO ] Global Fragmentation (Obj 3)  : 142",
+      "[   0.84s] [INFO ] Fragmentation Balance (Obj 4) : 5",
       "--------------------------------------------------",
       "Comparison Complete",
       "--------------------------------------------------",
-      "[   0.59s] [INFO ] Successfully benchmarked 2 solutions."
+      "[   0.85s] [INFO ] Successfully benchmarked 3 solutions."
     ],
     "excluded_categories": [
       "E",
@@ -44,17 +56,25 @@
       {
         "Solução": "Execução 3",
         "Status": "EVALUATED",
-        "Satisfação global (Obj 1)": 467.39,
-        "Equilíbrio da satisfação (Obj 2)": 4.8,
-        "Fragmentação global (Obj 3)": 142,
+        "Satisfação global (Obj 1)": 461.49,
+        "Equilíbrio da satisfação (Obj 2)": 3.33,
+        "Fragmentação global (Obj 3)": 140,
         "Equilíbrio da fragmentação (Obj 4)": 5
       },
       {
         "Solução": "Execução 4",
         "Status": "EVALUATED",
-        "Satisfação global (Obj 1)": 464.14,
-        "Equilíbrio da satisfação (Obj 2)": 5.5,
-        "Fragmentação global (Obj 3)": 134,
+        "Satisfação global (Obj 1)": 460.91,
+        "Equilíbrio da satisfação (Obj 2)": 4.33,
+        "Fragmentação global (Obj 3)": 149,
+        "Equilíbrio da fragmentação (Obj 4)": 5
+      },
+      {
+        "Solução": "Execução 5",
+        "Status": "EVALUATED",
+        "Satisfação global (Obj 1)": 467.39,
+        "Equilíbrio da satisfação (Obj 2)": 4.8,
+        "Fragmentação global (Obj 3)": 142,
         "Equilíbrio da fragmentação (Obj 4)": 5
       }
     ],
@@ -63,15 +83,20 @@
         "Professor": "PROF01",
         "Categoria": "Q",
         "Carga média [Execução 3]": 8,
-        "Peso [Execução 3]": 6.75,
-        "Disciplinas [Execução 3]": 4,
+        "Peso [Execução 3]": 8.33,
+        "Disciplinas [Execução 3]": 3,
         "Excedente [Execução 3]": 0,
-        "Desbalanceamento [Execução 3]": 0,
+        "Desbalanceamento [Execução 3]": 4,
         "Carga média [Execução 4]": 8,
-        "Peso [Execução 4]": 7,
-        "Disciplinas [Execução 4]": 2,
+        "Peso [Execução 4]": 5.75,
+        "Disciplinas [Execução 4]": 4,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 6.75,
+        "Disciplinas [Execução 5]": 4,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF02",
@@ -85,21 +110,31 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 2,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 10,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 2,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 4
       },
       {
         "Professor": "PROF03",
         "Categoria": "Q",
         "Carga média [Execução 3]": 10,
-        "Peso [Execução 3]": 7,
-        "Disciplinas [Execução 3]": 2,
+        "Peso [Execução 3]": 8.4,
+        "Disciplinas [Execução 3]": 3,
         "Excedente [Execução 3]": 0,
-        "Desbalanceamento [Execução 3]": 0,
+        "Desbalanceamento [Execução 3]": 4,
         "Carga média [Execução 4]": 10,
-        "Peso [Execução 4]": 9,
-        "Disciplinas [Execução 4]": 2,
+        "Peso [Execução 4]": 9.5,
+        "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 10,
+        "Peso [Execução 5]": 7,
+        "Disciplinas [Execução 5]": 2,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF04",
@@ -113,7 +148,12 @@
         "Peso [Execução 4]": 6.4,
         "Disciplinas [Execução 4]": 5,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 6.4,
+        "Disciplinas [Execução 5]": 5,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 4
       },
       {
         "Professor": "PROF05",
@@ -127,7 +167,12 @@
         "Peso [Execução 4]": null,
         "Disciplinas [Execução 4]": null,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 0,
+        "Peso [Execução 5]": null,
+        "Disciplinas [Execução 5]": null,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF06",
@@ -141,35 +186,50 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 2,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 4,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 2,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 4
       },
       {
         "Professor": "PROF07",
         "Categoria": "Q",
         "Carga média [Execução 3]": 10,
-        "Peso [Execução 3]": 9.5,
+        "Peso [Execução 3]": 7.25,
         "Disciplinas [Execução 3]": 3,
         "Excedente [Execução 3]": 0,
         "Desbalanceamento [Execução 3]": 0,
         "Carga média [Execução 4]": 10,
         "Peso [Execução 4]": 9.5,
-        "Disciplinas [Execução 4]": 2,
+        "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 10,
+        "Peso [Execução 5]": 9.5,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF08",
         "Categoria": "Q",
         "Carga média [Execução 3]": 10,
-        "Peso [Execução 3]": 7,
-        "Disciplinas [Execução 3]": 4,
+        "Peso [Execução 3]": 6.8,
+        "Disciplinas [Execução 3]": 3,
         "Excedente [Execução 3]": 0,
         "Desbalanceamento [Execução 3]": 4,
         "Carga média [Execução 4]": 10,
-        "Peso [Execução 4]": 7.4,
-        "Disciplinas [Execução 4]": 3,
+        "Peso [Execução 4]": 8.6,
+        "Disciplinas [Execução 4]": 4,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 10,
+        "Peso [Execução 5]": 7,
+        "Disciplinas [Execução 5]": 4,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 4
       },
       {
         "Professor": "PROF09",
@@ -183,35 +243,50 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 2,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 4,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 2,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF10",
         "Categoria": "Q",
         "Carga média [Execução 3]": 10,
         "Peso [Execução 3]": 10,
-        "Disciplinas [Execução 3]": 5,
+        "Disciplinas [Execução 3]": 4,
         "Excedente [Execução 3]": 0,
         "Desbalanceamento [Execução 3]": 4,
         "Carga média [Execução 4]": 10,
-        "Peso [Execução 4]": 8.4,
-        "Disciplinas [Execução 4]": 4,
+        "Peso [Execução 4]": 10,
+        "Disciplinas [Execução 4]": 5,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 10,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 5,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 4
       },
       {
         "Professor": "PROF11",
         "Categoria": "Q",
         "Carga média [Execução 3]": 10,
-        "Peso [Execução 3]": 8.8,
-        "Disciplinas [Execução 3]": 3,
+        "Peso [Execução 3]": 8.4,
+        "Disciplinas [Execução 3]": 4,
         "Excedente [Execução 3]": 0,
         "Desbalanceamento [Execução 3]": 4,
         "Carga média [Execução 4]": 10,
-        "Peso [Execução 4]": 6.8,
+        "Peso [Execução 4]": 9.25,
         "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 10,
+        "Peso [Execução 5]": 8.8,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 4
       },
       {
         "Professor": "PROF12",
@@ -225,7 +300,12 @@
         "Peso [Execução 4]": null,
         "Disciplinas [Execução 4]": null,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 0,
+        "Peso [Execução 5]": null,
+        "Disciplinas [Execução 5]": null,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF13",
@@ -234,12 +314,17 @@
         "Peso [Execução 3]": 10,
         "Disciplinas [Execução 3]": 4,
         "Excedente [Execução 3]": 0,
-        "Desbalanceamento [Execução 3]": 0,
+        "Desbalanceamento [Execução 3]": 4,
         "Carga média [Execução 4]": 10,
-        "Peso [Execução 4]": 10,
-        "Disciplinas [Execução 4]": 4,
+        "Peso [Execução 4]": 7.75,
+        "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 10,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 4,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF14",
@@ -253,7 +338,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 2,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 4,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 2,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF15",
@@ -267,7 +357,12 @@
         "Peso [Execução 4]": 9.33,
         "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF16",
@@ -281,7 +376,12 @@
         "Peso [Execução 4]": 5.5,
         "Disciplinas [Execução 4]": 2,
         "Excedente [Execução 4]": 1,
-        "Desbalanceamento [Execução 4]": 9
+        "Desbalanceamento [Execução 4]": 9,
+        "Carga média [Execução 5]": 4.5,
+        "Peso [Execução 5]": 5.5,
+        "Disciplinas [Execução 5]": 2,
+        "Excedente [Execução 5]": 1,
+        "Desbalanceamento [Execução 5]": 9
       },
       {
         "Professor": "PROF17",
@@ -295,21 +395,31 @@
         "Peso [Execução 4]": null,
         "Disciplinas [Execução 4]": null,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 0,
+        "Peso [Execução 5]": null,
+        "Disciplinas [Execução 5]": null,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF18",
         "Categoria": "Q",
         "Carga média [Execução 3]": 8,
-        "Peso [Execução 3]": 8.5,
-        "Disciplinas [Execução 3]": 2,
+        "Peso [Execução 3]": 6.5,
+        "Disciplinas [Execução 3]": 3,
         "Excedente [Execução 3]": 0,
         "Desbalanceamento [Execução 3]": 0,
         "Carga média [Execução 4]": 8,
-        "Peso [Execução 4]": 8.5,
+        "Peso [Execução 4]": 4.66,
         "Disciplinas [Execução 4]": 2,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 8.5,
+        "Disciplinas [Execução 5]": 2,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF19",
@@ -321,9 +431,14 @@
         "Desbalanceamento [Execução 3]": 0,
         "Carga média [Execução 4]": 10,
         "Peso [Execução 4]": 10,
-        "Disciplinas [Execução 4]": 3,
+        "Disciplinas [Execução 4]": 2,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 10,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 2,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF20",
@@ -334,10 +449,15 @@
         "Excedente [Execução 3]": 0,
         "Desbalanceamento [Execução 3]": 0,
         "Carga média [Execução 4]": 8,
-        "Peso [Execução 4]": 8.5,
+        "Peso [Execução 4]": 8,
         "Disciplinas [Execução 4]": 2,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 6.25,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF21",
@@ -351,35 +471,50 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 2,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 2,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 4
       },
       {
         "Professor": "PROF22",
         "Categoria": "Q",
         "Carga média [Execução 3]": 8,
-        "Peso [Execução 3]": 5,
-        "Disciplinas [Execução 3]": 3,
+        "Peso [Execução 3]": 5.33,
+        "Disciplinas [Execução 3]": 2,
         "Excedente [Execução 3]": 0,
         "Desbalanceamento [Execução 3]": 4,
         "Carga média [Execução 4]": 8,
-        "Peso [Execução 4]": 7.25,
+        "Peso [Execução 4]": 9.5,
         "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 5,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 4
       },
       {
         "Professor": "PROF23",
         "Categoria": "Q",
         "Carga média [Execução 3]": 10,
-        "Peso [Execução 3]": 8.66,
+        "Peso [Execução 3]": 9.14,
         "Disciplinas [Execução 3]": 3,
         "Excedente [Execução 3]": 0,
-        "Desbalanceamento [Execução 3]": 2,
+        "Desbalanceamento [Execução 3]": 4,
         "Carga média [Execução 4]": 10,
-        "Peso [Execução 4]": 9,
-        "Disciplinas [Execução 4]": 2,
+        "Peso [Execução 4]": 9.57,
+        "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 10,
+        "Peso [Execução 5]": 8.66,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 2
       },
       {
         "Professor": "PROF24",
@@ -390,10 +525,15 @@
         "Excedente [Execução 3]": 0,
         "Desbalanceamento [Execução 3]": 0,
         "Carga média [Execução 4]": 8,
-        "Peso [Execução 4]": 5.8,
-        "Disciplinas [Execução 4]": 4,
+        "Peso [Execução 4]": 5.6,
+        "Disciplinas [Execução 4]": 5,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 5.8,
+        "Disciplinas [Execução 5]": 4,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF25",
@@ -407,7 +547,12 @@
         "Peso [Execução 4]": 9.33,
         "Disciplinas [Execução 4]": 2,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 4,
+        "Peso [Execução 5]": 9.33,
+        "Disciplinas [Execução 5]": 2,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 4
       },
       {
         "Professor": "PROF26",
@@ -421,7 +566,12 @@
         "Peso [Execução 4]": null,
         "Disciplinas [Execução 4]": null,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 0,
+        "Peso [Execução 5]": null,
+        "Disciplinas [Execução 5]": null,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF27",
@@ -435,7 +585,12 @@
         "Peso [Execução 4]": null,
         "Disciplinas [Execução 4]": null,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 0,
+        "Peso [Execução 5]": null,
+        "Disciplinas [Execução 5]": null,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF28",
@@ -449,7 +604,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 2,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 2
+        "Desbalanceamento [Execução 4]": 2,
+        "Carga média [Execução 5]": 5,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 2,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 2
       },
       {
         "Professor": "PROF29",
@@ -460,10 +620,15 @@
         "Excedente [Execução 3]": 0,
         "Desbalanceamento [Execução 3]": 4,
         "Carga média [Execução 4]": 10,
-        "Peso [Execução 4]": 8.2,
-        "Disciplinas [Execução 4]": 4,
+        "Peso [Execução 4]": 5,
+        "Disciplinas [Execução 4]": 5,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 10,
+        "Peso [Execução 5]": 8.4,
+        "Disciplinas [Execução 5]": 4,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 4
       },
       {
         "Professor": "PROF30",
@@ -477,21 +642,31 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 10,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF31",
         "Categoria": "Q",
         "Carga média [Execução 3]": 8,
-        "Peso [Execução 3]": 4.8,
+        "Peso [Execução 3]": 3.33,
         "Disciplinas [Execução 3]": 5,
         "Excedente [Execução 3]": 0,
-        "Desbalanceamento [Execução 3]": 0,
+        "Desbalanceamento [Execução 3]": 4,
         "Carga média [Execução 4]": 8,
         "Peso [Execução 4]": 7,
-        "Disciplinas [Execução 4]": 3,
+        "Disciplinas [Execução 4]": 4,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 4.8,
+        "Disciplinas [Execução 5]": 5,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF32",
@@ -505,7 +680,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 1,
         "Excedente [Execução 4]": 2,
-        "Desbalanceamento [Execução 4]": 2
+        "Desbalanceamento [Execução 4]": 2,
+        "Carga média [Execução 5]": 1,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 1,
+        "Excedente [Execução 5]": 2,
+        "Desbalanceamento [Execução 5]": 2
       },
       {
         "Professor": "PROF33",
@@ -519,7 +699,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 1,
         "Excedente [Execução 4]": 2,
-        "Desbalanceamento [Execução 4]": 2
+        "Desbalanceamento [Execução 4]": 2,
+        "Carga média [Execução 5]": 1,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 1,
+        "Excedente [Execução 5]": 2,
+        "Desbalanceamento [Execução 5]": 2
       },
       {
         "Professor": "PROF34",
@@ -530,10 +715,15 @@
         "Excedente [Execução 3]": 0,
         "Desbalanceamento [Execução 3]": 4,
         "Carga média [Execução 4]": 10,
-        "Peso [Execução 4]": 8.2,
+        "Peso [Execução 4]": 4.33,
         "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 10,
+        "Peso [Execução 5]": 8.4,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 4
       },
       {
         "Professor": "PROF35",
@@ -547,13 +737,18 @@
         "Peso [Execução 4]": null,
         "Disciplinas [Execução 4]": null,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 0,
+        "Peso [Execução 5]": null,
+        "Disciplinas [Execução 5]": null,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF36",
         "Categoria": "Q",
         "Carga média [Execução 3]": 9,
-        "Peso [Execução 3]": 9,
+        "Peso [Execução 3]": 9.25,
         "Disciplinas [Execução 3]": 2,
         "Excedente [Execução 3]": 2,
         "Desbalanceamento [Execução 3]": 0,
@@ -561,7 +756,12 @@
         "Peso [Execução 4]": 7.5,
         "Disciplinas [Execução 4]": 2,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 9,
+        "Peso [Execução 5]": 9,
+        "Disciplinas [Execução 5]": 2,
+        "Excedente [Execução 5]": 2,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF37",
@@ -575,21 +775,31 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 2,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 8
+        "Desbalanceamento [Execução 4]": 8,
+        "Carga média [Execução 5]": 4,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 2,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 8
       },
       {
         "Professor": "PROF38",
         "Categoria": "Q",
         "Carga média [Execução 3]": 10,
-        "Peso [Execução 3]": 7.16,
+        "Peso [Execução 3]": 6.8,
         "Disciplinas [Execução 3]": 3,
         "Excedente [Execução 3]": 0,
         "Desbalanceamento [Execução 3]": 0,
         "Carga média [Execução 4]": 10,
-        "Peso [Execução 4]": 7.16,
-        "Disciplinas [Execução 4]": 3,
+        "Peso [Execução 4]": 5.83,
+        "Disciplinas [Execução 4]": 4,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 10,
+        "Peso [Execução 5]": 7.16,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF39",
@@ -600,10 +810,15 @@
         "Excedente [Execução 3]": 0,
         "Desbalanceamento [Execução 3]": 4,
         "Carga média [Execução 4]": 8,
-        "Peso [Execução 4]": 8.66,
-        "Disciplinas [Execução 4]": 2,
+        "Peso [Execução 4]": 8,
+        "Disciplinas [Execução 4]": 4,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 9.33,
+        "Disciplinas [Execução 5]": 2,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 4
       },
       {
         "Professor": "PROF40",
@@ -617,7 +832,12 @@
         "Peso [Execução 4]": 8.5,
         "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 8.5,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF41",
@@ -631,7 +851,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 1,
         "Excedente [Execução 4]": 4,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 2,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 1,
+        "Excedente [Execução 5]": 4,
+        "Desbalanceamento [Execução 5]": 4
       },
       {
         "Professor": "PROF42",
@@ -645,7 +870,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 1,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 2,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 1,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 4
       },
       {
         "Professor": "PROF43",
@@ -659,7 +889,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF44",
@@ -671,9 +906,14 @@
         "Desbalanceamento [Execução 3]": 0,
         "Carga média [Execução 4]": 4,
         "Peso [Execução 4]": 10,
-        "Disciplinas [Execução 4]": 1,
+        "Disciplinas [Execução 4]": 2,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 4,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 2,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF45",
@@ -687,7 +927,12 @@
         "Peso [Execução 4]": 9,
         "Disciplinas [Execução 4]": 2,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 8
+        "Desbalanceamento [Execução 4]": 8,
+        "Carga média [Execução 5]": 4,
+        "Peso [Execução 5]": 8,
+        "Disciplinas [Execução 5]": 1,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 8
       },
       {
         "Professor": "PROF46",
@@ -701,13 +946,18 @@
         "Peso [Execução 4]": 8.4,
         "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 8.4,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 4
       },
       {
         "Professor": "PROF47",
         "Categoria": "Q",
         "Carga média [Execução 3]": 8,
-        "Peso [Execução 3]": 8.25,
+        "Peso [Execução 3]": 8.75,
         "Disciplinas [Execução 3]": 3,
         "Excedente [Execução 3]": 0,
         "Desbalanceamento [Execução 3]": 0,
@@ -715,49 +965,69 @@
         "Peso [Execução 4]": 8.25,
         "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 8.25,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF48",
         "Categoria": "Q",
         "Carga média [Execução 3]": 8,
-        "Peso [Execução 3]": 10,
+        "Peso [Execução 3]": 8.75,
         "Disciplinas [Execução 3]": 4,
         "Excedente [Execução 3]": 0,
         "Desbalanceamento [Execução 3]": 0,
-        "Carga média [Execução 4]": 9,
-        "Peso [Execução 4]": 7.75,
-        "Disciplinas [Execução 4]": 3,
-        "Excedente [Execução 4]": 2,
-        "Desbalanceamento [Execução 4]": 2
+        "Carga média [Execução 4]": 8,
+        "Peso [Execução 4]": 10,
+        "Disciplinas [Execução 4]": 4,
+        "Excedente [Execução 4]": 0,
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 4,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF49",
         "Categoria": "Q",
         "Carga média [Execução 3]": 8,
-        "Peso [Execução 3]": 10,
+        "Peso [Execução 3]": 8,
         "Disciplinas [Execução 3]": 3,
         "Excedente [Execução 3]": 0,
         "Desbalanceamento [Execução 3]": 0,
-        "Carga média [Execução 4]": 8,
-        "Peso [Execução 4]": 6.4,
+        "Carga média [Execução 4]": 9,
+        "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 4,
-        "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 4
+        "Excedente [Execução 4]": 2,
+        "Desbalanceamento [Execução 4]": 2,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF50",
         "Categoria": "Q",
         "Carga média [Execução 3]": 8,
-        "Peso [Execução 3]": 10,
+        "Peso [Execução 3]": 8.75,
         "Disciplinas [Execução 3]": 3,
         "Excedente [Execução 3]": 0,
         "Desbalanceamento [Execução 3]": 0,
         "Carga média [Execução 4]": 8,
-        "Peso [Execução 4]": 8.75,
+        "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF51",
@@ -771,7 +1041,12 @@
         "Peso [Execução 4]": 5.5,
         "Disciplinas [Execução 4]": 4,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 5.5,
+        "Disciplinas [Execução 5]": 4,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF52",
@@ -785,7 +1060,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 1,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 2,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 1,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 4
       },
       {
         "Professor": "PROF53",
@@ -799,7 +1079,12 @@
         "Peso [Execução 4]": 8.5,
         "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 8.5,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF54",
@@ -813,7 +1098,12 @@
         "Peso [Execução 4]": null,
         "Disciplinas [Execução 4]": null,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 0,
+        "Peso [Execução 5]": null,
+        "Disciplinas [Execução 5]": null,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF55",
@@ -827,21 +1117,31 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 2,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 4,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 2,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF56",
         "Categoria": "Q",
         "Carga média [Execução 3]": 9,
         "Peso [Execução 3]": 10,
-        "Disciplinas [Execução 3]": 3,
+        "Disciplinas [Execução 3]": 2,
         "Excedente [Execução 3]": 0,
-        "Desbalanceamento [Execução 3]": 2,
+        "Desbalanceamento [Execução 3]": 0,
         "Carga média [Execução 4]": 9,
-        "Peso [Execução 4]": 10,
-        "Disciplinas [Execução 4]": 3,
+        "Peso [Execução 4]": 8.2,
+        "Disciplinas [Execução 4]": 4,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 2
+        "Desbalanceamento [Execução 4]": 2,
+        "Carga média [Execução 5]": 9,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 2
       },
       {
         "Professor": "PROF57",
@@ -855,21 +1155,31 @@
         "Peso [Execução 4]": null,
         "Disciplinas [Execução 4]": null,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 0,
+        "Peso [Execução 5]": null,
+        "Disciplinas [Execução 5]": null,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF58",
         "Categoria": "Q",
         "Carga média [Execução 3]": 8,
-        "Peso [Execução 3]": 8.66,
+        "Peso [Execução 3]": 9.4,
         "Disciplinas [Execução 3]": 4,
         "Excedente [Execução 3]": 0,
         "Desbalanceamento [Execução 3]": 0,
         "Carga média [Execução 4]": 8,
-        "Peso [Execução 4]": 8.66,
+        "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 4,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 8.66,
+        "Disciplinas [Execução 5]": 4,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF59",
@@ -880,10 +1190,15 @@
         "Excedente [Execução 3]": 0,
         "Desbalanceamento [Execução 3]": 0,
         "Carga média [Execução 4]": 8,
-        "Peso [Execução 4]": 10,
-        "Disciplinas [Execução 4]": 2,
+        "Peso [Execução 4]": 8.66,
+        "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 2,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF60",
@@ -897,7 +1212,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 1,
         "Excedente [Execução 4]": 4,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 6,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 1,
+        "Excedente [Execução 5]": 4,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "PROF61",
@@ -911,7 +1231,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 0,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 8,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 0,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "SUBST1",
@@ -925,7 +1250,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 5,
         "Excedente [Execução 4]": 2,
-        "Desbalanceamento [Execução 4]": 2
+        "Desbalanceamento [Execução 4]": 2,
+        "Carga média [Execução 5]": 15,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 5,
+        "Excedente [Execução 5]": 2,
+        "Desbalanceamento [Execução 5]": 2
       },
       {
         "Professor": "SUBST2",
@@ -939,7 +1269,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 2,
         "Excedente [Execução 4]": 4,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 16,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 2,
+        "Excedente [Execução 5]": 4,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "SUBST3",
@@ -953,7 +1288,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 4,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 16,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 4,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "SUBST4",
@@ -967,7 +1307,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 3,
         "Excedente [Execução 4]": 2,
-        "Desbalanceamento [Execução 4]": 2
+        "Desbalanceamento [Execução 4]": 2,
+        "Carga média [Execução 5]": 15,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 3,
+        "Excedente [Execução 5]": 2,
+        "Desbalanceamento [Execução 5]": 2
       },
       {
         "Professor": "VOLUNT1",
@@ -981,7 +1326,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 1,
         "Excedente [Execução 4]": 8,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 4,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 1,
+        "Excedente [Execução 5]": 8,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "VOLUNT2",
@@ -995,7 +1345,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 1,
         "Excedente [Execução 4]": 12,
-        "Desbalanceamento [Execução 4]": 0
+        "Desbalanceamento [Execução 4]": 0,
+        "Carga média [Execução 5]": 6,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 1,
+        "Excedente [Execução 5]": 12,
+        "Desbalanceamento [Execução 5]": 0
       },
       {
         "Professor": "EXTERNO1",
@@ -1009,7 +1364,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 1,
         "Excedente [Execução 4]": 2,
-        "Desbalanceamento [Execução 4]": 2
+        "Desbalanceamento [Execução 4]": 2,
+        "Carga média [Execução 5]": 1,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 1,
+        "Excedente [Execução 5]": 2,
+        "Desbalanceamento [Execução 5]": 2
       },
       {
         "Professor": "EXTERNO2",
@@ -1023,7 +1383,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 1,
         "Excedente [Execução 4]": 2,
-        "Desbalanceamento [Execução 4]": 2
+        "Desbalanceamento [Execução 4]": 2,
+        "Carga média [Execução 5]": 1,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 1,
+        "Excedente [Execução 5]": 2,
+        "Desbalanceamento [Execução 5]": 2
       },
       {
         "Professor": "EXTERNO3",
@@ -1037,7 +1402,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 1,
         "Excedente [Execução 4]": 2,
-        "Desbalanceamento [Execução 4]": 2
+        "Desbalanceamento [Execução 4]": 2,
+        "Carga média [Execução 5]": 1,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 1,
+        "Excedente [Execução 5]": 2,
+        "Desbalanceamento [Execução 5]": 2
       },
       {
         "Professor": "EXTERNO4",
@@ -1051,7 +1421,12 @@
         "Peso [Execução 4]": 10,
         "Disciplinas [Execução 4]": 1,
         "Excedente [Execução 4]": 4,
-        "Desbalanceamento [Execução 4]": 4
+        "Desbalanceamento [Execução 4]": 4,
+        "Carga média [Execução 5]": 2,
+        "Peso [Execução 5]": 10,
+        "Disciplinas [Execução 5]": 1,
+        "Excedente [Execução 5]": 4,
+        "Desbalanceamento [Execução 5]": 4
       }
     ]
   }

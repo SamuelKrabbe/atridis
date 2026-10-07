@@ -13,15 +13,15 @@ tables in pt-BR are in `tabelas.md`, and one row per run is in `runs.csv`.
 
 ## Which run is which
 
-The outline numbers its executions per section, so the run ids here differ
+The text numbers its executions across the whole chapter (Execuções 1–2 in 5.2, 3–6 in 5.3), so the run ids here differ
 from the names in the text.
 
 | Run id | Budget | Monografia name |
 |---|---|---|
 | A1 | 2 min | 5.2 Execução 1 |
 | A2 | 15 min | 5.2 Execução 2 |
-| S01, S02, S03 | 2 min | 5.3 Execuções 1, 2 and 3 |
-| L1 | 15 min | 5.3 Execução 4 |
+| S01, S02, S03 | 2 min | 5.3 Execuções 3, 4 and 5 |
+| L1 | 15 min | 5.3 Execução 6 |
 
 ## Figure map
 
@@ -31,8 +31,8 @@ from the names in the text.
 | 5.2 Execução 2 (setup and stages) | `runs/A2/figura-execucao.png` | `run_long.png` |
 | 5.2 DPD + manual × Execuções 1 and 2, table | `comparisons/5.2/tabela.png` | `manual_table.png` |
 | 5.2 the same, histograms | `comparisons/5.2/histogramas.png` | `manual_histograms.png` |
-| 5.3 Execuções 1–3 side by side | `comparisons/5.3a-repeticoes/tabela.png` | `repeated_table.png` |
-| 5.3 best of Execuções 1–3 × Execução 4 | `comparisons/5.3b-repeticoes-x-longa/tabela.png` | `repeated_vs_long_table.png` |
+| 5.3 Execuções 3–5 side by side | `comparisons/5.3a-repeticoes-v2/tabela.png` | `repeated_table.png` |
+| 5.3 best of Execuções 3–5 × Execução 6 | `comparisons/5.3b-repeticoes-x-longa-v2/tabela.png` | `repeated_vs_long_table.png` |
 
 Comparison labels carry no duration ("Execução 2", not "Execução 2 (15 min)"):
 the histogram legend cuts names over 18 characters in the middle, which made
