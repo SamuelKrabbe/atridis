@@ -8,10 +8,10 @@ import {
 } from 'react';
 import {
   Box, VStack, HStack, Heading, Text, Button,
-  Spinner, Separator, Icon, Badge,
+  Spinner, Separator, Icon, Badge, type TableCellProps,
 } from '@chakra-ui/react';
 import {
-  GitCompare, Upload, FileSpreadsheet, Trash2, BarChart2, Users, Download, FileJson
+  GitCompare, Upload, FileSpreadsheet, Trash2, BarChart2, Users, Download, FileJson, Check
 } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { useRunOutcome } from '@/hooks/useRunOutcome';
@@ -31,7 +31,7 @@ import { ProblemBanner } from '@/components/ProblemBanner';
 import type { PendingJump } from '@/components/ProblemList';
 import type { ErrorLocation } from '@/utils/errorLocation';
 import type { ComparisonResponse, GlobalComparisonRecord } from '@/types/solver';
-import { formatFixed } from '@/utils/numberFormat';
+import { formatCell, formatFixed } from '@/utils/numberFormat';
 
 // Read down the transposed table, one row each
 const GLOBAL_METRICS = [
@@ -49,6 +49,35 @@ const METRIC_SENSE: Partial<Record<keyof GlobalComparisonRecord, string>> = {
   "Fragmentação global (Obj 3)": "minimizar",
   "Equilíbrio da fragmentação (Obj 4)": "minimizar",
 };
+
+type Sense = 'max' | 'min';
+
+// Carga média is left out: neither more nor less load is better for everyone.
+const PROFESSOR_METRIC_SENSE: Record<string, Sense> = {
+  Peso: 'max',
+  Disciplinas: 'min',
+  Excedente: 'min',
+  Desbalanceamento: 'min',
+};
+
+// A literal yellow: the theme's own is amber and washes out to beige behind text.
+const WORST_VALUE_BG: TableCellProps['bg'] = { _light: '#fef08a', _dark: '#713f12' };
+
+// Values arrive as numbers or as CSV strings; a failed solution's null is not compared.
+function numeric(raw: unknown): number | null {
+  if (raw === null || raw === undefined || raw === '') return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
+}
+
+/** Best and worst of the values compared, or null when fewer than two can be */
+function extremes(values: unknown[], sense: Sense): { best: number; worst: number } | null {
+  const numbers = values.map(numeric).filter((v): v is number => v !== null);
+  if (numbers.length < 2) return null;
+  const highest = Math.max(...numbers);
+  const lowest = Math.min(...numbers);
+  return sense === 'max' ? { best: highest, worst: lowest } : { best: lowest, worst: highest };
+}
 
 // Spares the round trip; /compare enforces the same bound in
 // SolutionEvaluator.MAX_COMPARED_SOLUTIONS.
@@ -223,6 +252,22 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     });
   }, [result]);
 
+  // Ties all count as best, so a row where every solution agrees is ticked throughout.
+  const bestByMetric: Map<string, number> = useMemo(() => {
+    const map = new Map<string, number>();
+    globalRows.forEach(row => {
+      const metric = String(row['Métrica']);
+      const sense = METRIC_SENSE[metric as keyof GlobalComparisonRecord];
+      if (!sense) return;
+      const values = Object.keys(row)
+        .filter(key => key.startsWith(SOLUTION_KEY_PREFIX))
+        .map(key => row[key]);
+      const found = extremes(values, sense === 'maximizar' ? 'max' : 'min');
+      if (found) map.set(metric, found.best);
+    });
+    return map;
+  }, [globalRows]);
+
   const globalColumns: ResultColumn[] = useMemo(
     () => [
       { key: 'Métrica', label: 'Métrica' },
@@ -267,6 +312,21 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
         : { key, label: metric, group: solution };
     });
   }, [result]);
+
+  const worstProfessorCellBg = (
+    row: Record<string, unknown>, column: ResultColumn
+  ): TableCellProps['bg'] => {
+    const { metric, solution } = splitProfessorColumn(column.key);
+    const sense = PROFESSOR_METRIC_SENSE[metric];
+    if (solution === null || !sense) return undefined;
+    const found = extremes(
+      solutionNames.map(name => row[`${metric} [${name}]`]),
+      sense,
+    );
+    // When every solution agrees there is no worse one to point at.
+    if (!found || found.best === found.worst) return undefined;
+    return numeric(row[column.key]) === found.worst ? WORST_VALUE_BG : undefined;
+  };
 
   const handleProfessorsDownload = (downloadFormat: 'csv' | 'json'): void => {
     if (!result?.professors_comparison.length) return;
@@ -398,6 +458,10 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                 <Icon as={BarChart2} boxSize={5} color="green.500" />
                 <VStack align="start" gap={0}>
                   <Text fontWeight="600" fontSize="sm">Comparação dos resultados globais</Text>
+                  <HStack gap={1} fontSize="xs" color="fg.muted">
+                    <Icon as={Check} boxSize={3.5} color="green.600" strokeWidth={3} />
+                    <Text>melhor valor de cada objetivo</Text>
+                  </HStack>
                 </VStack>
               </HStack>
               <Badge colorPalette="green" variant="subtle" size="sm" fontFamily="mono">
@@ -423,6 +487,22 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                   }
                   const value = row[column.key];
                   if (value === null || value === undefined) return '—';
+                  const best = bestByMetric.get(String(row['Métrica']));
+                  if (best !== undefined) {
+                    if (numeric(value) !== best) return undefined;
+                    return (
+                      <HStack gap={1.5}>
+                        <Text>{formatCell(value)}</Text>
+                        <Icon
+                          as={Check}
+                          boxSize={4}
+                          color="green.600"
+                          strokeWidth={3}
+                          aria-label="Melhor valor"
+                        />
+                      </HStack>
+                    );
+                  }
                   if (row['Métrica'] !== 'Status') return undefined;
                   const failed = String(value).includes('FAILED');
                   return (
@@ -469,6 +549,10 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                     <Icon as={Users} boxSize={5} color="blue.500" />
                     <VStack align="start" gap={0}>
                       <Text fontWeight="600" fontSize="sm">Comparação dos resultados por professor</Text>
+                      <HStack gap={1.5} fontSize="xs" color="fg.muted">
+                        <Box w={3} h={3} borderRadius="sm" bg={WORST_VALUE_BG} />
+                        <Text>pior valor de cada professor entre as soluções</Text>
+                      </HStack>
                     </VStack>
                   </HStack>
                   <HStack gap={2}>
@@ -498,6 +582,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                   <ReportTable
                     rows={result.professors_comparison}
                     columns={professorColumns}
+                    cellBg={worstProfessorCellBg}
                     maxHeight="550px"
                   />
                 </Box>
