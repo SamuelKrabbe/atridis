@@ -8,7 +8,7 @@ import {
 } from 'react';
 import {
   Box, VStack, HStack, Heading, Text, Button,
-  Spinner, Separator, Icon, Badge, type TableCellProps,
+  Spinner, Separator, Icon, Badge, type BoxProps,
 } from '@chakra-ui/react';
 import {
   GitCompare, Upload, FileSpreadsheet, Trash2, BarChart2, Users, Download, FileJson, Check
@@ -61,7 +61,7 @@ const PROFESSOR_METRIC_SENSE: Record<string, Sense> = {
 };
 
 // A literal yellow: the theme's own is amber and washes out to beige behind text.
-const WORST_VALUE_BG: TableCellProps['bg'] = { _light: '#fef08a', _dark: '#713f12' };
+const WORST_VALUE_BG: BoxProps['bg'] = { _light: '#fef08a', _dark: '#713f12' };
 
 // Values arrive as numbers or as CSV strings; a failed solution's null is not compared.
 function numeric(raw: unknown): number | null {
@@ -313,19 +313,19 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     });
   }, [result]);
 
-  const worstProfessorCellBg = (
+  const isWorstProfessorValue = (
     row: Record<string, unknown>, column: ResultColumn
-  ): TableCellProps['bg'] => {
+  ): boolean => {
     const { metric, solution } = splitProfessorColumn(column.key);
     const sense = PROFESSOR_METRIC_SENSE[metric];
-    if (solution === null || !sense) return undefined;
+    if (solution === null || !sense) return false;
     const found = extremes(
       solutionNames.map(name => row[`${metric} [${name}]`]),
       sense,
     );
     // When every solution agrees there is no worse one to point at.
-    if (!found || found.best === found.worst) return undefined;
-    return numeric(row[column.key]) === found.worst ? WORST_VALUE_BG : undefined;
+    if (!found || found.best === found.worst) return false;
+    return numeric(row[column.key]) === found.worst;
   };
 
   const handleProfessorsDownload = (downloadFormat: 'csv' | 'json'): void => {
@@ -582,7 +582,18 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                   <ReportTable
                     rows={result.professors_comparison}
                     columns={professorColumns}
-                    cellBg={worstProfessorCellBg}
+                    cellRender={(row, column) => (isWorstProfessorValue(row, column) ? (
+                      <Box
+                        as="span"
+                        display="inline-block"
+                        px={2}
+                        py={0.5}
+                        borderRadius="md"
+                        bg={WORST_VALUE_BG}
+                      >
+                        {formatCell(row[column.key])}
+                      </Box>
+                    ) : undefined)}
                     maxHeight="550px"
                   />
                 </Box>

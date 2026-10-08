@@ -1,6 +1,5 @@
 import {
   Badge, Box, HStack, Icon, IconButton, Input, InputGroup, Table, Text,
-  type TableCellProps,
 } from '@chakra-ui/react';
 import { Search, X } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -70,14 +69,10 @@ interface ReportTableProps {
   columns: ResultColumn[];
   /** Overrides one cell's content. Returning undefined falls back to the plain value. */
   cellRender?: (row: Record<string, unknown>, column: ResultColumn) => ReactNode | undefined;
-  /** One cell's background, such as a highlight. Undefined keeps the row's own. */
-  cellBg?: (row: Record<string, unknown>, column: ResultColumn) => TableCellProps['bg'];
   maxHeight?: string;
 }
 
-export function ReportTable({
-  rows, columns, cellRender, cellBg, maxHeight = '420px',
-}: ReportTableProps) {
+export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: ReportTableProps) {
   const [search, setSearch] = useState<string>('');
 
   // Matched against the raw values: a cell rendered as a badge has no text.
@@ -209,7 +204,6 @@ export function ReportTable({
                       borderLeft={boundaries.has(c.key) ? GROUP_BORDER : undefined}
                       borderLeftColor={GROUP_BORDER_COLOR}
                       whiteSpace="nowrap"
-                      bg={cellBg?.(row, c)}
                     >
                       {custom ?? formatCell(row[c.key])}
                     </Table.Cell>
