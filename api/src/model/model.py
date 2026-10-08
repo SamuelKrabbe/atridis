@@ -43,10 +43,10 @@ def format_objective(key: str, value: float) -> float | int:
         value: The value already divided by its scale
 
     Returns:
-        An int for objectives 3 and 4, which count disciplines; the value
-        rounded to 2 decimals otherwise
+        An int for objective 4, which counts one professor's disciplines; the
+        value rounded to 2 decimals otherwise
     """
-    return int(value) if key in ("3", "4") else round(value, 2)
+    return int(value) if key == "4" else round(value, 2)
 
 
 def relative_gap(abs_gap: float | None, bound: float | None) -> float | None:
@@ -102,8 +102,9 @@ class Stage:
     Attributes:
         key: Objective number, "1" to "4"
         label: Human name, e.g. "Satisfação global"
-        scale: Divisor undoing SCALE for reporting. 1 where the objective
-            already counts whole disciplines.
+        scale: Divisor turning the model's integer expression into the
+            reported value: SCALE * |P_otm| for mean(W_p), SCALE for W_min,
+            |P_otm| for mean(N_p), 1 for N_max.
         sense: "max" or "min"
         expr: Builds the objective's expression over the model's variables.
             Called again after the run to re-read the final value.
@@ -152,10 +153,10 @@ class PDTFModel:
 
     Solves the 4 objectives lexicographically:
 
-      1. max sum(W_p)  global satisfaction
-      2. max W_min     satisfaction balance
-      3. min sum(N_p)  global fragmentation
-      4. min N_max     fragmentation balance
+      1. max mean(W_p)  global satisfaction
+      2. max W_min      satisfaction balance
+      3. min mean(N_p)  global fragmentation
+      4. min N_max      fragmentation balance
 
     Each stage fixes its own stage value as a constraint on the stages after
     it, relaxed by its relaxation factor, so a lower-priority objective cannot
@@ -293,12 +294,17 @@ class PDTFModel:
         model: CpModel = self.model
         relax_obj1: float = settings.stages[0].relaxation
         relax_obj2: float = settings.stages[1].relaxation
-        # Objective 3 counts disciplines, so its slack must land on an integer.
+        # Posted on the raw sum, so the slack counts disciplines over all of
+        # P_otm and must land on an integer.
         relax_obj3: int = int(settings.stages[2].relaxation)
+        # The means are optimized as sums: |P_otm| is fixed, so dividing only
+        # when reporting keeps the optimum and the model integer.
+        professor_count: int = len(self.P_otm)
 
         return [
-            Stage(  # max sum(W_p)
-                key="1", label="Satisfação global", sense="max", scale=self.SCALE,
+            Stage(  # max mean(W_p)
+                key="1", label="Satisfação global", sense="max",
+                scale=self.SCALE * professor_count,
                 budget=settings.stages[0].budget,
                 expr=lambda: LinearExpr.sum(
                     [self.W_p[prof_id] for prof_id in self.P_otm]
@@ -311,8 +317,9 @@ class PDTFModel:
                 expr=lambda: self.W_min,
                 bound=lambda expr, val: model.add(expr >= int(val * relax_obj2)),
             ),
-            Stage(  # min sum(N_p)
-                key="3", label="Fragmentação global", sense="min", scale=1,
+            Stage(  # min mean(N_p)
+                key="3", label="Fragmentação global", sense="min",
+                scale=professor_count,
                 budget=settings.stages[2].budget,
                 expr=lambda: LinearExpr.sum(
                     [self.N_p[prof_id] for prof_id in self.P_otm]

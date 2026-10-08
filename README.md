@@ -91,6 +91,11 @@ a strict lock usually leaves the lower-priority objectives no room to move at al
 lower-priority objective can therefore never undo a higher-priority one by more than its
 relaxation allows.
 
+Objectives 1 and 3 are means over the professors the objectives range over (`P_otm`). The
+model optimizes the sums, which share the optimum since `P_otm` is fixed, and divides only
+when reporting. The objective-3 relaxation is posted on that sum, so it counts disciplines
+over all of `P_otm`, not per professor.
+
 Each stage also carries its own time budget and hands whatever it does not spend to the
 stages after it, so a run is bounded by the sum of the four rather than by each one.
 

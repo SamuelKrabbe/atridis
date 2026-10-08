@@ -7,7 +7,7 @@ from ortools.sat.python.cp_model import FEASIBLE, OPTIMAL, CpSolverStatus
 
 from src.data import Data
 from src.model.checker import SolutionChecker, parse_solution_row
-from src.model.model import PDTFModel
+from src.model.model import PDTFModel, format_objective
 from src.model.reporter import SolutionReporter
 from src.utils.exceptions import DataValidationError, ModelInfeasibleError
 from src.utils.logger import ExecutionLogger
@@ -103,17 +103,22 @@ class SolutionEvaluator:
         eval_model.solved_successfully = True
         solver = eval_model.solver
 
-        obj1_val: float = (
-            sum(solver.value(eval_model.W_p[p]) for p in eval_model.P_otm) / eval_model.SCALE
-        )
+        professor_count: int = len(eval_model.P_otm)
+        obj1_val: float = sum(
+            solver.value(eval_model.W_p[p]) for p in eval_model.P_otm
+        ) / (eval_model.SCALE * professor_count)
         obj2_val: float = solver.value(eval_model.W_min) / eval_model.SCALE
-        obj3_val: int = sum(solver.value(eval_model.N_p[p]) for p in eval_model.P_otm)
+        obj3_val: float = sum(
+            solver.value(eval_model.N_p[p]) for p in eval_model.P_otm
+        ) / professor_count
         obj4_val: int = solver.value(eval_model.N_max)
 
         metrics: dict[str, Any] = {
             "relax_obj1": 0.0, "relax_obj2": 0.0, "relax_obj3": 0,
-            "result_obj_1": round(obj1_val, 2), "result_obj_2": round(obj2_val, 2),
-            "result_obj_3": obj3_val, "result_obj_4": obj4_val,
+            "result_obj_1": format_objective("1", obj1_val),
+            "result_obj_2": format_objective("2", obj2_val),
+            "result_obj_3": format_objective("3", obj3_val),
+            "result_obj_4": format_objective("4", obj4_val),
             "final_status": self.final_status,
             "total_execution_time": round(time.perf_counter() - start_time, 2),
             "solver_total_time": round(solver.wall_time, 2)
