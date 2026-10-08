@@ -60,8 +60,13 @@ const PROFESSOR_METRIC_SENSE: Record<string, Sense> = {
   Desbalanceamento: 'min',
 };
 
-// A literal yellow: the theme's own is amber and washes out to beige behind text.
-const WORST_VALUE_BG: BoxProps['bg'] = { _light: '#fef08a', _dark: '#713f12' };
+// One hue for fill, outline and text keeps the value readable in both themes.
+// A literal yellow: the theme's own is amber and washes out to beige.
+const WORST_VALUE_STYLE: BoxProps = {
+  bg: { _light: '#fff1b8', _dark: 'rgba(250, 204, 21, 0.14)' },
+  borderColor: { _light: '#f2cc4b', _dark: 'rgba(250, 204, 21, 0.4)' },
+  color: { _light: '#5c4600', _dark: '#fde68a' },
+};
 
 // Values arrive as numbers or as CSV strings; a failed solution's null is not compared.
 function numeric(raw: unknown): number | null {
@@ -95,6 +100,30 @@ if (typeof window !== 'undefined') {
       if (key.startsWith('comp_')) sessionStorage.removeItem(key);
     });
   }
+}
+
+// The negative margin keeps a marked row as tall as the others, and the
+// minimum width makes every mark in a column the same size.
+function WorstValue({ children }: { children: ReactNode }): JSX.Element {
+  return (
+    <Box
+      as="span"
+      display="inline-block"
+      minW="3.5em"
+      px={1.5}
+      py="1px"
+      my="-3px"
+      borderWidth="1px"
+      borderRadius="6px"
+      textAlign="center"
+      fontWeight="600"
+      fontVariantNumeric="tabular-nums"
+      title="Pior valor entre as soluções"
+      {...WORST_VALUE_STYLE}
+    >
+      {children}
+    </Box>
+  );
 }
 
 function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
@@ -550,7 +579,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                     <VStack align="start" gap={0}>
                       <Text fontWeight="600" fontSize="sm">Comparação dos resultados por professor</Text>
                       <HStack gap={1.5} fontSize="xs" color="fg.muted">
-                        <Box w={3} h={3} borderRadius="sm" bg={WORST_VALUE_BG} />
+                        <Box w={3} h={3} borderWidth="1px" borderRadius="3px" {...WORST_VALUE_STYLE} />
                         <Text>pior valor de cada professor entre as soluções</Text>
                       </HStack>
                     </VStack>
@@ -583,16 +612,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                     rows={result.professors_comparison}
                     columns={professorColumns}
                     cellRender={(row, column) => (isWorstProfessorValue(row, column) ? (
-                      <Box
-                        as="span"
-                        display="inline-block"
-                        px={2}
-                        py={0.5}
-                        borderRadius="md"
-                        bg={WORST_VALUE_BG}
-                      >
-                        {formatCell(row[column.key])}
-                      </Box>
+                      <WorstValue>{formatCell(row[column.key])}</WorstValue>
                     ) : undefined)}
                     maxHeight="550px"
                   />
