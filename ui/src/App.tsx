@@ -2,15 +2,15 @@ import { useEffect, useMemo, useState, useTransition, type JSX } from 'react';
 import { Box, HStack, VStack, Text, Heading, Separator, Icon, chakra } from '@chakra-ui/react';
 import {
   Users, BookOpen, CalendarDays, Star, Grid3X3,
-  Settings2, ChartCandlestick, Scale, Info
+  Settings2, ChartCandlestick, Scale
 } from 'lucide-react';
 import '@/index.css';
 import { DataProvider } from '@/DataContext';
 import { watchSolve } from '@/api/client';
+import { AboutDialog } from '@/components/AboutDialog';
 import { BulkImportModal } from '@/components/BulkImportModal';
 import { CategorySettingsDialog } from '@/components/CategorySettingsDialog';
 import { ThemeMenu } from '@/components/ui/color-mode';
-import { Tooltip } from '@/components/ui/tooltip';
 import type { GotoRequest } from '@/components/DataTable';
 import type { EligibilityGotoRequest } from '@/pages/EligibilityPage';
 import type { DataTabId, ErrorLocation } from '@/utils/errorLocation';
@@ -162,14 +162,9 @@ function Inner(): JSX.Element {
             />
           </Box>
           <VStack align="start" gap={0}>
-            <HStack gap={1.5}>
-              <Heading size="sm" fontWeight="700" letterSpacing="-0.01em">
-                Atridis
-              </Heading>
-              <Tooltip content="Atridis (Atribuição de Disciplinas)" contentProps={{ fontSize: 'xs' }}>
-                <Icon as={Info} boxSize={3} color="fg.muted" cursor="help" />
-              </Tooltip>
-            </HStack>
+            <Heading size="sm" fontWeight="700" letterSpacing="-0.01em">
+              Atridis
+            </Heading>
             <Text fontSize="10px" fontFamily="mono" color="fg.muted" textTransform="uppercase">
               UFMS · Sistema de Atribuição de Disciplinas
             </Text>
@@ -177,6 +172,8 @@ function Inner(): JSX.Element {
         </HStack>
 
         <HStack gap={4}>
+          <AboutDialog />
+
           <CategorySettingsDialog />
 
           <ThemeMenu />
