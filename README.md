@@ -463,6 +463,9 @@ them.
 * `tests/test_professor_report.py` — the per-professor table: its blanks, since `N_p` and `W_p`
   are not computed for every professor and a zero there would read as a result, and the category
   each row carries, which the distribution charts filter by.
+* `tests/test_ui_defaults.py` — `ui/src/defaults.json` against `SolverDefaults`. The UI
+  cannot import `config.py`, so it repeats the values, and a drift would make the same run
+  differ between the CLI and the UI.
 * `tests/builders.py` — the row and `Data` factories the unit tests import. Deliberately *not*
   named `conftest.py`: it defines no pytest fixtures, and the tests import from it explicitly.
 

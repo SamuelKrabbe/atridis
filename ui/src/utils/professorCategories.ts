@@ -1,5 +1,6 @@
 import Papa from 'papaparse';
 import type { Professor } from '@/types';
+import { DEFAULTS } from '@/utils/defaults';
 
 /** One professor category, as the settings dialog defines it */
 export interface CategoryDefinition {
@@ -12,12 +13,7 @@ export interface CategoryDefinition {
 }
 
 /** The categories a browser starts with before anything is saved */
-export const DEFAULT_CATEGORIES: CategoryDefinition[] = [
-  { code: 'Q', name: 'Quadro', excludedByDefault: false },
-  { code: 'S', name: 'Substituto', excludedByDefault: true },
-  { code: 'V', name: 'Voluntário', excludedByDefault: true },
-  { code: 'E', name: 'Externo', excludedByDefault: true },
-];
+export const DEFAULT_CATEGORIES: CategoryDefinition[] = DEFAULTS.categories;
 
 /** Mirrors the API's Constants.RESERVED_CATEGORY_CODES. */
 export const RESERVED_CATEGORY_CODES: ReadonlySet<string> = new Set([
@@ -36,6 +32,18 @@ export function normalizeCategory(value: unknown): string {
 /** The codes a fresh Solver Setup leaves out of the objectives */
 export function defaultExcludedCategories(definitions: CategoryDefinition[]): string[] {
   return definitions.filter(d => d.excludedByDefault).map(d => d.code);
+}
+
+/** True when both hold the same codes, in any order */
+export function sameCodeSet(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every(code => b.includes(code));
+}
+
+/** True when both define the same categories, in the same order */
+export function sameCategories(a: CategoryDefinition[], b: CategoryDefinition[]): boolean {
+  return a.length === b.length && a.every((d, i) => (
+    d.code === b[i].code && d.name === b[i].name && d.excludedByDefault === b[i].excludedByDefault
+  ));
 }
 
 /** The category's name, or its code when no definition names it */

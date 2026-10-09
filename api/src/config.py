@@ -45,7 +45,11 @@ class SolveSettings:
 
 @dataclass(frozen=True)
 class SolverDefaults:
-    """Single source of truth for the solver and data defaults"""
+    """The solver and data defaults the CLI, the API and the tests share
+
+    ui/src/defaults.json repeats them for the UI, and tests/test_ui_defaults.py
+    fails when the two drift apart.
+    """
     max_TO: float = 4.0
     max_DELTA: float = 4.0
     max_DR: int = 2
@@ -54,21 +58,19 @@ class SolverDefaults:
     # and externals. Only substitutes need it, since the other two have no
     # minimum load anyway.
     excluded_categories: tuple[str, ...] = ("S", "V", "E")
-    # Only the ratio matters: each stage takes a share of the time left, and
-    # what it leaves unused passes forward, never back. Objectives 1 and 3 sum
-    # over every professor and get most of it; the balance objectives get
-    # little, since time left over after the last stage is lost.
-    max_time_obj1: float = 50.0
-    max_time_obj2: float = 10.0
-    max_time_obj3: float = 50.0
-    max_time_obj4: float = 10.0
+    # Six minutes in all: the 2026 runs gained little beyond it. Objectives 1
+    # and 3 span every professor and get most of it; time the last stage leaves
+    # unused is lost, so the balance stages get little.
+    max_time_obj1: float = 150.0
+    max_time_obj2: float = 30.0
+    max_time_obj3: float = 150.0
+    max_time_obj4: float = 30.0
     solver_debug_mode: bool = False
     no_time_limit: bool = False
-    relax_obj1: float = 0.99
-    # Objective 2 maximizes W_min: a fraction like objective 1's, not a
-    # >1 multiplier.
-    relax_obj2: float = 0.95
-    relax_obj3: int = 2
+    # No slack: each stage keeps exactly what the stages before it reached.
+    relax_obj1: float = 1.0
+    relax_obj2: float = 1.0
+    relax_obj3: int = 0
 
 DEFAULTS = SolverDefaults()
 

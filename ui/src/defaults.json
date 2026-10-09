@@ -1,0 +1,15 @@
+{
+  "maxTeachingOverload": 4,
+  "maxImbalance": 4,
+  "maxDisciplineRepetition": 2,
+  "maxPdsRepetition": 2,
+  "stageTimes": [150, 30, 150, 30],
+  "relaxation": [1, 1, 0],
+  "noTimeLimit": false,
+  "categories": [
+    { "code": "Q", "name": "Quadro", "excludedByDefault": false },
+    { "code": "S", "name": "Substituto", "excludedByDefault": true },
+    { "code": "V", "name": "Voluntário", "excludedByDefault": true },
+    { "code": "E", "name": "Externo", "excludedByDefault": true }
+  ]
+}

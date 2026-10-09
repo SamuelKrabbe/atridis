@@ -1,17 +1,16 @@
 import {
+  Fragment,
   useState,
   useEffect,
   useMemo,
   type ReactNode,
   type JSX,
-  type KeyboardEvent,
-  type ClipboardEvent,
 } from 'react';
 import {
   Box, VStack, HStack, Heading, Text, Button,
-  Separator, NumberInput, Icon, Checkbox, Select, Portal, createListCollection,
+  Separator, Icon, Checkbox, Select, Portal, createListCollection,
 } from '@chakra-ui/react';
-import { Play } from 'lucide-react';
+import { Play, RotateCcw, Settings } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { useRunOutcome } from '@/hooks/useRunOutcome';
@@ -21,8 +20,12 @@ import { ResultPanel } from '@/components/results/ResultPanel';
 import { SolveProgressBar } from '@/components/SolveProgress';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { toaster } from '@/components/ui/toaster-instance';
+import { FIELD_WIDTH, NumberField, type NumberFieldProps } from '@/components/NumberField';
 import { asProblems, describeException } from '@/utils/apiError';
-import { categoryLabel, categoryOptions } from '@/utils/professorCategories';
+import {
+  categoryLabel, categoryOptions, defaultExcludedCategories, sameCodeSet,
+} from '@/utils/professorCategories';
+import type { SettingsTab } from '@/components/SettingsDialog';
 import { ProblemBanner } from '@/components/ProblemBanner';
 import type { PendingJump } from '@/components/ProblemList';
 import type { ErrorLocation } from '@/utils/errorLocation';
@@ -31,10 +34,11 @@ import type {
   SolveProgress,
   SolveJobStatusResponse
 } from '@/types/solver';
+import { formatFixed } from '@/utils/numberFormat';
+import { DEFAULTS } from '@/utils/defaults';
 import {
-  formatDecimal, formatFixed, normalizePastedNumber, NUMBER_FORMAT_OPTIONS,
-  NUMBER_LOCALE,
-} from '@/utils/numberFormat';
+  STAGES, formatDuration, isStageTimes, sameStageTimes, totalTime, withStageTime,
+} from '@/utils/stages';
 
 function ClassLabel({ children, mb = 2 }: { children: ReactNode; mb?: number }): JSX.Element {
   return (
@@ -56,71 +60,6 @@ function Panel({ children }: { children: ReactNode }): JSX.Element {
     <Box bg="bg.subtle" border="1px solid" borderColor="border" borderRadius="md" px={4} mb={6}>
       {children}
     </Box>
-  );
-}
-
-const FIELD_WIDTH = '140px';
-
-type NumberFieldProps = {
-  value: number;
-  onChange: (value: number) => void;
-  min?: number;
-  max?: number;
-  step?: number;
-  disabled?: boolean;
-  formatHint?: (value: number) => string;
-};
-
-// pt-BR reads a point as a thousands separator: "0.95" would become 95 and be
-// clamped silently. Inserted as text so the field's own input handling runs.
-function insertText(text: string): void {
-  document.execCommand('insertText', false, text);
-}
-
-function typePointAsComma(e: KeyboardEvent<HTMLInputElement>): void {
-  if (e.key !== '.') return;
-  e.preventDefault();
-  insertText(',');
-}
-
-function pasteAsNumber(e: ClipboardEvent<HTMLInputElement>): void {
-  e.preventDefault();
-  insertText(normalizePastedNumber(e.clipboardData.getData('text')));
-}
-
-function NumberField({
-  value,
-  onChange,
-  min,
-  max,
-  step = 1,
-  disabled = false,
-  formatHint,
-}: NumberFieldProps): JSX.Element {
-  return (
-    <VStack align="end" gap={1} width={FIELD_WIDTH}>
-      <NumberInput.Root
-        // An emptied field holds NaN, which would print into the input as "NaN".
-        value={Number.isNaN(value) ? '' : formatDecimal(value)}
-        onValueChange={(e) => onChange(e.valueAsNumber)}
-        locale={NUMBER_LOCALE}
-        formatOptions={NUMBER_FORMAT_OPTIONS}
-        min={min}
-        max={max}
-        step={step}
-        disabled={disabled}
-        width="100%"
-      >
-        <NumberInput.Input onKeyDown={typePointAsComma} onPaste={pasteAsNumber} />
-        <NumberInput.Control>
-          <NumberInput.IncrementTrigger />
-          <NumberInput.DecrementTrigger />
-        </NumberInput.Control>
-      </NumberInput.Root>
-      {formatHint && (
-        <Text fontSize="xs" color="fg.muted">{formatHint(value)}</Text>
-      )}
-    </VStack>
   );
 }
 
@@ -249,14 +188,52 @@ function StageRow({
   );
 }
 
+type DefaultsBarProps = {
+  /** What the panel's defaults are, or what its values add up to */
+  children: ReactNode;
+  /** The panel already holds its defaults, or holds nothing they apply to. */
+  restoreDisabled: boolean;
+  onRestore: () => void;
+  onEdit: () => void;
+};
+
+/** The foot of a panel whose starting values come from the settings dialog */
+function DefaultsBar({
+  children, restoreDisabled, onRestore, onEdit,
+}: DefaultsBarProps): JSX.Element {
+  return (
+    <HStack justify="space-between" align="center" py={3} gap={4} flexWrap="wrap">
+      <Text fontSize="xs" color="fg.muted">{children}</Text>
+      <HStack gap={2}>
+        <Button size="xs" variant="ghost" disabled={restoreDisabled} onClick={onRestore}>
+          <RotateCcw /> Restaurar padrão
+        </Button>
+        <Button size="xs" variant="ghost" onClick={onEdit}>
+          <Settings /> Alterar padrão
+        </Button>
+      </HStack>
+    </HStack>
+  );
+}
+
+function stageTimesTotal(times: number[], unlimited: boolean): string {
+  if (unlimited) return 'sem limite';
+  return isStageTimes(times) ? formatDuration(totalTime(times)) : '—';
+}
+
+const CATEGORY_LIST = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
+
 interface SolverSetupPageProps {
   onGoTo: (location: ErrorLocation) => void;
   pendingJump: PendingJump;
+  /** Opens the settings dialog on the given tab */
+  onEditDefaults: (tab: SettingsTab) => void;
 }
 
 export function SolverSetupPage({
   onGoTo,
   pendingJump,
+  onEditDefaults,
 }: SolverSetupPageProps): JSX.Element {
   const dataset = useData();
   const {
@@ -266,12 +243,15 @@ export function SolverSetupPage({
     maxPdsRepetition, setMaxPdsRepetition,
     professors,
     excludedCategories, setExcludedCategories, categories,
+    stageTimes, setStageTimes, defaultStageTimes,
   } = dataset;
 
   const categoryCodes: string[] = useMemo(
     () => categoryOptions(categories, professors, excludedCategories),
     [categories, professors, excludedCategories]
   );
+  const defaultExcluded: string[] = defaultExcludedCategories(categories);
+  const timesAtDefault: boolean = sameStageTimes(stageTimes, defaultStageTimes);
 
   const {
     result, error, problems, anchor, scrollToAnchor, reset, succeed, fail, failWith,
@@ -303,30 +283,38 @@ export function SolverSetupPage({
 
   const [showLogs, setShowLogs] = usePersistentState<boolean>('solver_show_logs', false);
 
-  // Budgets, not caps: a stage that ends early hands its leftover on, so only
-  // the ratio matters.
-  const [obj1MaxTime, setObj1MaxTime] = usePersistentState<number>('solver_obj1_time', 50);
-  const [obj2MaxTime, setObj2MaxTime] = usePersistentState<number>('solver_obj2_time', 10);
-  const [obj3MaxTime, setObj3MaxTime] = usePersistentState<number>('solver_obj3_time', 50);
-  const [obj4MaxTime, setObj4MaxTime] = usePersistentState<number>('solver_obj4_time', 10);
-
   const [obj1Relaxation, setObj1Relaxation] = usePersistentState<number>(
     'solver_obj1_relaxation',
-    1.0
+    DEFAULTS.relaxation[0]
   );
   const [obj2Relaxation, setObj2Relaxation] = usePersistentState<number>(
     'solver_obj2_relaxation',
-    1.0
+    DEFAULTS.relaxation[1]
   );
   const [obj3Relaxation, setObj3Relaxation] = usePersistentState<number>(
     'solver_obj3_relaxation',
-    0
+    DEFAULTS.relaxation[2]
   );
 
   const [noTimeLimit, setNoTimeLimit] = usePersistentState<boolean>(
     'solver_no_time_limit',
-    false
+    DEFAULTS.noTimeLimit
   );
+
+  const slackHint = (v: number): string => `${formatFixed((1 - v) * 100, 1)}% de folga`;
+  // Indexed as STAGES; null for the last stage, which has nothing after it to relax for.
+  const relaxations: (NumberFieldProps | null)[] = [
+    {
+      value: obj1Relaxation, onChange: setObj1Relaxation,
+      min: 0, max: 1, step: 0.01, formatHint: slackHint,
+    },
+    {
+      value: obj2Relaxation, onChange: setObj2Relaxation,
+      min: 0, max: 1, step: 0.01, formatHint: slackHint,
+    },
+    { value: obj3Relaxation, onChange: setObj3Relaxation, min: 0, step: 1 },
+    null,
+  ];
 
   useEffect(() => {
     if (!activeJobId) return;
@@ -430,12 +418,7 @@ export function SolverSetupPage({
     try {
       const submitted = await submitSolve(
         dataset,
-        [
-          { time: obj1MaxTime, relaxation: obj1Relaxation },
-          { time: obj2MaxTime, relaxation: obj2Relaxation },
-          { time: obj3MaxTime, relaxation: obj3Relaxation },
-          { time: obj4MaxTime, relaxation: 0 },
-        ],
+        stageTimes.map((time, index) => ({ time, relaxation: relaxations[index]?.value ?? 0 })),
         noTimeLimit,
       );
       // Loading stays on: the poll below owns it until the job ends.
@@ -464,6 +447,19 @@ export function SolverSetupPage({
             onChange={setExcludedCategories}
           />
         </HStack>
+        <Separator />
+        <DefaultsBar
+          restoreDisabled={sameCodeSet(excludedCategories, defaultExcluded)}
+          onRestore={() => setExcludedCategories(defaultExcluded)}
+          onEdit={() => onEditDefaults('categories')}
+        >
+          Excluídas por padrão:{' '}
+          <Text as="span" fontWeight="600" color="fg">
+            {defaultExcluded.length > 0
+              ? CATEGORY_LIST.format(defaultExcluded.map(code => categoryLabel(categories, code)))
+              : 'nenhuma'}
+          </Text>
+        </DefaultsBar>
       </Panel>
 
       <ClassLabel>Limites das restrições</ClassLabel>
@@ -523,60 +519,31 @@ export function SolverSetupPage({
         </HStack>
       </HStack>
       <Panel>
-        <StageRow
-          label="Objetivo 1 (satisfação global)"
-          sense="maximizar"
-          time={obj1MaxTime}
-          onTimeChange={setObj1MaxTime}
-          timeDisabled={noTimeLimit}
-          relaxation={{
-            value: obj1Relaxation,
-            onChange: setObj1Relaxation,
-            min: 0,
-            max: 1,
-            step: 0.01,
-            formatHint: (v: number) => `${formatFixed((1 - v) * 100, 1)}% de folga`,
-          }}
-        />
+        {STAGES.map((stage, index) => (
+          <Fragment key={stage.label}>
+            {index > 0 && <Separator />}
+            <StageRow
+              label={stage.label}
+              sense={stage.sense}
+              time={stageTimes[index]}
+              onTimeChange={(time) => setStageTimes(times => withStageTime(times, index, time))}
+              timeDisabled={noTimeLimit}
+              relaxation={relaxations[index]}
+            />
+          </Fragment>
+        ))}
         <Separator />
-        <StageRow
-          label="Objetivo 2 (equilíbrio da satisfação)"
-          sense="maximizar"
-          time={obj2MaxTime}
-          onTimeChange={setObj2MaxTime}
-          timeDisabled={noTimeLimit}
-          relaxation={{
-            value: obj2Relaxation,
-            onChange: setObj2Relaxation,
-            min: 0,
-            max: 1,
-            step: 0.01,
-            formatHint: (v: number) => `${formatFixed((1 - v) * 100, 1)}% de folga`,
-          }}
-        />
-        <Separator />
-        <StageRow
-          label="Objetivo 3 (fragmentação global)"
-          sense="minimizar"
-          time={obj3MaxTime}
-          onTimeChange={setObj3MaxTime}
-          timeDisabled={noTimeLimit}
-          relaxation={{
-            value: obj3Relaxation,
-            onChange: setObj3Relaxation,
-            min: 0,
-            step: 1,
-          }}
-        />
-        <Separator />
-        <StageRow
-          label="Objetivo 4 (equilíbrio da fragmentação)"
-          sense="minimizar"
-          time={obj4MaxTime}
-          onTimeChange={setObj4MaxTime}
-          timeDisabled={noTimeLimit}
-          relaxation={null}
-        />
+        <DefaultsBar
+          restoreDisabled={noTimeLimit || timesAtDefault}
+          onRestore={() => setStageTimes(defaultStageTimes)}
+          onEdit={() => onEditDefaults('stageTimes')}
+        >
+          Tempo total:{' '}
+          <Text as="span" fontWeight="600" color="fg">
+            {stageTimesTotal(stageTimes, noTimeLimit)}
+          </Text>
+          {!noTimeLimit && timesAtDefault && ' · padrão'}
+        </DefaultsBar>
       </Panel>
 
       {readiness.show && <DataReadinessNotice issues={readiness.issues} action="a otimização" />}

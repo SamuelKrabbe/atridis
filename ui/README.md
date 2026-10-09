@@ -48,10 +48,23 @@ screen, while `SolveProgress` interpolates the bar between polls and gives each 
 band of its own. The same component carries the skip and abort buttons, which go through
 `commandSolve`; see [Solving](../README.md#solving) for what the API does with them.
 
-The job id lives in `sessionStorage`, so switching to another tab and back rejoins a solve
-still running rather than losing it — App.tsx unmounts the page on every switch. A reload is
-the opposite gesture: each of the three pages drops its own storage keys on one, so a reload
-means start over and the run on the server is abandoned.
+The job id lives in `sessionStorage`, so switching to another tab and back, or reloading,
+rejoins a solve still running rather than losing it — App.tsx unmounts the page on every
+switch. Evaluation and Comparison drop their own storage keys on a reload instead, since the
+files they were given do not survive one.
+
+## Defaults
+
+`src/defaults.json` holds what a fresh browser starts with: the constraint bounds, the stage
+budgets and relaxation factors, and the professor categories. It repeats `SolverDefaults`
+from `api/src/config.py`, which the UI cannot import, and `api/tests/test_ui_defaults.py`
+fails when the two drift apart, so the CLI and the UI run alike.
+
+Everything a run is set up with lives in `sessionStorage`, one copy per browser tab. The
+settings dialog (`SettingsDialog`) is the exception: the categories and the stage budgets
+saved there go to `localStorage` and become what every new tab starts with. A saved budget
+equal to the system's is stored as none, so a later change to the system default still
+reaches that browser.
 
 ## Development
 

@@ -9,7 +9,7 @@ import { DataProvider } from '@/DataContext';
 import { watchSolve } from '@/api/client';
 import { AboutDialog } from '@/components/AboutDialog';
 import { BulkImportModal } from '@/components/BulkImportModal';
-import { CategorySettingsDialog } from '@/components/CategorySettingsDialog';
+import { SettingsDialog, type SettingsTab } from '@/components/SettingsDialog';
 import { ThemeMenu } from '@/components/ui/color-mode';
 import type { GotoRequest } from '@/components/DataTable';
 import type { EligibilityGotoRequest } from '@/pages/EligibilityPage';
@@ -72,6 +72,7 @@ function useSolveLease(): void {
 
 function Inner(): JSX.Element {
   const [active, setActive] = useState<TabId>('solverSetup');
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
   const [healthStatus, setHealthStatus] = useState<'connecting' | 'on' | 'off'>('connecting');
   // A fresh object every time, so re-clicking the same row jumps again.
   const [jump, setJump] = useState<JumpRequest | null>(null);
@@ -174,7 +175,7 @@ function Inner(): JSX.Element {
         <HStack gap={4}>
           <AboutDialog />
 
-          <CategorySettingsDialog />
+          <SettingsDialog openTab={settingsTab} onOpenTabChange={setSettingsTab} />
 
           <ThemeMenu />
 
@@ -281,6 +282,7 @@ function Inner(): JSX.Element {
             <SolverSetupPage
               onGoTo={requestJump}
               pendingJump={jumping && requested ? requested.location : null}
+              onEditDefaults={setSettingsTab}
             />
           )}
           {active === 'evaluation'  && (

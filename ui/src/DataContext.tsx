@@ -6,6 +6,8 @@ import { toaster } from '@/components/ui/toaster-instance';
 import {
   DEFAULT_CATEGORIES, defaultExcludedCategories, type CategoryDefinition,
 } from '@/utils/professorCategories';
+import { DEFAULTS } from '@/utils/defaults';
+import { isStageTimes, type StageTimes } from '@/utils/stages';
 
 export interface DataContextValue {
   professors: Professor[];
@@ -32,6 +34,14 @@ export interface DataContextValue {
   /** Names and default exclusions of the category codes, from the settings dialog */
   categories: CategoryDefinition[];
   setCategories: React.Dispatch<React.SetStateAction<CategoryDefinition[]>>;
+  /** This tab's budget for each stage, in seconds; NaN while a field is empty */
+  stageTimes: StageTimes;
+  setStageTimes: React.Dispatch<React.SetStateAction<StageTimes>>;
+  /** The budgets saved in the settings dialog, or null to follow the system's */
+  savedStageTimes: StageTimes | null;
+  setSavedStageTimes: React.Dispatch<React.SetStateAction<StageTimes | null>>;
+  /** What a new tab starts with: the saved budgets, else the system's */
+  defaultStageTimes: StageTimes;
 }
 
 const defaultProfessors: Professor[] = [];
@@ -75,18 +85,22 @@ export function DataProvider({ children }: { children: ReactNode }) {
     'data_eligibility', defaultEligibility, warnStorageFull
   );
 
-  // Not `solver_`-prefixed: SolverSetupPage wipes that prefix on reload, and would take
-  // these bounds with it.
   const [maxTeachingOverload, setMaxTeachingOverload] = usePersistentState<number>(
     'data_max_to',
-    4
+    DEFAULTS.maxTeachingOverload
   );
-  const [maxImbalance, setMaxImbalance] = usePersistentState<number>('data_max_delta', 4);
+  const [maxImbalance, setMaxImbalance] = usePersistentState<number>(
+    'data_max_delta',
+    DEFAULTS.maxImbalance
+  );
   const [maxDisciplineRepetition, setMaxDisciplineRepetition] = usePersistentState<number>(
     'data_max_dr',
-    2
+    DEFAULTS.maxDisciplineRepetition
   );
-  const [maxPdsRepetition, setMaxPdsRepetition] = usePersistentState<number>('data_max_pds', 2);
+  const [maxPdsRepetition, setMaxPdsRepetition] = usePersistentState<number>(
+    'data_max_pds',
+    DEFAULTS.maxPdsRepetition
+  );
   // localStorage: the definitions outlive the tab, unlike the data they describe.
   // Key versioned to drop the English names saved before the pt-BR translation.
   const [categories, setCategories] = usePersistentState<CategoryDefinition[]>(
@@ -98,6 +112,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [excludedCategories, setExcludedCategories] = usePersistentState<string[]>(
     'data_excluded_categories',
     defaultExcludedCategories(categories)
+  );
+
+  // Null follows the system's budgets, so a later change to them reaches every
+  // browser that never saved its own.
+  const [storedStageTimes, setSavedStageTimes] = usePersistentState<StageTimes | null>(
+    'settings_stage_times',
+    null,
+    undefined,
+    'local'
+  );
+  // Anything can write localStorage, so a malformed value counts as none.
+  const savedStageTimes: StageTimes | null =
+    isStageTimes(storedStageTimes) ? storedStageTimes : null;
+  const defaultStageTimes: StageTimes = savedStageTimes ?? DEFAULTS.stageTimes;
+  const [stageTimes, setStageTimes] = usePersistentState<StageTimes>(
+    'solver_stage_times',
+    defaultStageTimes
   );
 
   return (
@@ -113,6 +144,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       maxPdsRepetition, setMaxPdsRepetition,
       excludedCategories, setExcludedCategories,
       categories, setCategories,
+      stageTimes, setStageTimes,
+      savedStageTimes, setSavedStageTimes,
+      defaultStageTimes,
     }}>
       {children}
     </DataContext.Provider>
