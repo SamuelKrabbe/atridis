@@ -52,6 +52,13 @@ reported means keep only 2 decimals and would show false ties.
 | 5.2 the same, histograms | `comparisons/5.2/histogramas.png` | `results/manual_histograms.png` |
 | 5.3 best run of each duration | `comparisons/5.3-melhores/tabela.png` | `results/repeated_vs_long_table.png` |
 
+On 2026-10-09 the UI stopped ticking a row where every solution ties, so
+`comparisons/5.2`, `comparisons/5.3-melhores` and `cap4/global_comparison.png`
+were retaken from the same inputs. The values did not change, only the ticks.
+`cap4/global_comparison.png` was compared against the same
+`solution_FEASIBLE_2026_10_08_18_28_28.csv`, so it still matches the other
+chapter 4 figures.
+
 `cap4/category_settings.png` and `cap4/solver_setup.png` show no objective
 values, so the monografia keeps its earlier versions. The old Fig. 13
 (`repeated_table.png`) is gone. 5.3 now shows a LaTeX table
