@@ -1,0 +1,17 @@
+{
+  "runId": "M03",
+  "jobId": "80708e00-6d9f-4cd9-9d08-02e88aa01fe3",
+  "budgets": [
+    150,
+    30,
+    150,
+    30
+  ],
+  "relaxation": [
+    1,
+    1,
+    0
+  ],
+  "wallSeconds": 362.237,
+  "startedAt": "2026-10-09T03:51:51.308Z"
+}
