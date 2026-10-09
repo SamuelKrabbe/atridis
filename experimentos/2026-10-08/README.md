@@ -37,9 +37,10 @@ All 47 runs completed on the first attempt. Commits after `2c7c8c3` touch only
 | S01–S15, M01–M15, L01–L15 | 5.3, the 15 repetitions per duration, summarized in a table |
 | S11, M15, L04 | 5.3, the best run of each duration (Fig. 14) |
 
-"Best" is lexicographic on the four objectives. `analyze.py` ranks on
-unrounded means recomputed from each run's per-professor rows, because the
-reported means keep only 2 decimals and would show false ties.
+"Best" is lexicographic on the four objectives, ranked on the reported
+2-decimal means, as the UI and the monografia show them. Runs that round alike
+tie, like M15 and L04 at 8.98. `analyze.py` recomputes the means from each
+run's per-professor rows only to cross-check the report.
 
 ## Figure map
 
@@ -101,10 +102,11 @@ objective 2 optimal.
 - Most of the gain comes between 2 and 6 minutes. A one-sided permutation test
   gives p = 0.0001 for 6 > 2 min and p = 0.17 for 15 > 6 min.
 - No 2-minute run reached 8.90. Five 6-minute runs and eight 15-minute runs did.
-- With equal machine time, one 6-minute run beats the best of three 2-minute
-  runs in 72.4 % of combinations. One 15-minute run beats the best of seven
-  2-minute runs in 69.1 %. The best of two 6-minute runs beats one 15-minute
-  run in 54.9 %.
+- With similar machine time, one 6-minute run beats the best of three 2-minute
+  runs in 71.6 % of the 6,825 pairings (every 3-run group against every 6-minute
+  run). One 15-minute run beats the best of seven 2-minute runs in 67.4 % of
+  96,525. The best of two 6-minute runs beats one 15-minute run in 54.9 % of
+  1,575, with 0.8 % ties.
 - Objectives 2–4 do not follow the trend. S07 and S08 are the only runs with
   objective 4 = 4, and they did so at a lower objective 1.
 - All 47 runs beat DPD + manual on objectives 1 and 2. Only 9 beat it on

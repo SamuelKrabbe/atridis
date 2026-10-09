@@ -132,6 +132,6 @@ Todas as combinações de n execuções curtas contra cada execução longa.
 
 | Longa | Curtas | Longa vence | Curtas vencem | Empate |
 |---|---|---|---|---|
-| 1 × 6 minutos | melhor de 3 × 2 minutos | 72,4 % | 27,6 % | 0 % |
-| 1 × 15 minutos | melhor de 7 × 2 minutos | 69,1 % | 30,9 % | 0 % |
-| 1 × 15 minutos | melhor de 2 × 6 minutos | 45,1 % | 54,9 % | 0 % |
+| 1 × 6 minutos | melhor de 3 × 2 minutos | 71,6 % | 28,4 % | 0 % |
+| 1 × 15 minutos | melhor de 7 × 2 minutos | 67,4 % | 32,6 % | 0 % |
+| 1 × 15 minutos | melhor de 2 × 6 minutos | 44,3 % | 54,9 % | 0,8 % |

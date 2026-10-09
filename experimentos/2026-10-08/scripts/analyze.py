@@ -63,9 +63,9 @@ def load_run(run_dir: Path) -> dict | None:
         run[f"status{k}"] = glob[f"Status obj {k} ({name})"]
         run[f"time{k}"] = float(times[f"Tempo de execução obj {k} [s]"])
         run[f"solutions{k}"] = (data.get("stage_solutions") or {}).get(str(k))
-    # The reported means keep 2 decimals, which can tie runs whose sums differ.
-    # Ranking reads the per-professor values instead: W_p is set exactly on
-    # P_atrib, and P_otm drops the excluded categories from it.
+    # Runs are ranked on the reported 2-decimal means, as the UI and the
+    # monografia show them; the per-professor values only cross-check them.
+    # W_p is set exactly on P_atrib, and P_otm drops the excluded categories.
     excluded = set(data.get("excluded_categories") or [])
     profs = csv.DictReader(io.StringIO(data["reports"]["professors_results"]))
     optimized = [
@@ -87,11 +87,6 @@ def lex_key(values: list[float]) -> tuple[float, ...]:
 
 def finals(run: dict) -> list[float]:
     return [run[f"final{k}"] for k in range(1, 5)]
-
-
-def exact(run: dict) -> list[float]:
-    """The final values with objectives 1 and 3 unrounded, for ranking only"""
-    return [run["exact1"], run["final2"], run["exact3"], run["final4"]]
 
 
 def num(value: float, places: int = 2) -> str:
@@ -159,7 +154,7 @@ def describe(runs: list[dict], k: int) -> list[str]:
 
 def lex_better(a: dict, b: dict) -> int:
     """1 when a beats b in lexicographic order, -1 when b beats a, 0 on a tie"""
-    ka, kb = lex_key(exact(a)), lex_key(exact(b))
+    ka, kb = lex_key(finals(a)), lex_key(finals(b))
     return (ka > kb) - (ka < kb)
 
 
@@ -245,8 +240,8 @@ def main() -> None:
     rows = []
     best_ids = {}
     for prefix, group in groups.items():
-        best = max(group, key=lambda r: lex_key(exact(r)))
-        worst = min(group, key=lambda r: lex_key(exact(r)))
+        best = max(group, key=lambda r: lex_key(finals(r)))
+        worst = min(group, key=lambda r: lex_key(finals(r)))
         best_ids[prefix] = best["id"]
         rows.append([labels[prefix], f"melhor {best['id']}"] + [num(v) for v in finals(best)])
         rows.append([labels[prefix], f"pior {worst['id']}"] + [num(v) for v in finals(worst)])
@@ -272,7 +267,7 @@ def main() -> None:
             continue
         wins = losses = ties = 0
         for subset in combinations(shorts, n):
-            best = max(subset, key=lambda r: lex_key(exact(r)))
+            best = max(subset, key=lambda r: lex_key(finals(r)))
             for long_run in longs:
                 outcome = lex_better(long_run, best)
                 wins += outcome == 1
