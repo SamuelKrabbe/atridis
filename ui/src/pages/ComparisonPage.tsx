@@ -103,7 +103,9 @@ if (typeof window !== 'undefined') {
 }
 
 // The negative margin keeps a marked row as tall as the others, and the
-// minimum width makes every mark in a column the same size.
+// minimum width makes every mark in a column the same size. IBM Plex Mono's
+// digits sit about 0.07em above the middle of its line box, so the uneven
+// padding moves them back to the centre without changing the height.
 function WorstValue({ children }: { children: ReactNode }): JSX.Element {
   return (
     <Box
@@ -111,7 +113,8 @@ function WorstValue({ children }: { children: ReactNode }): JSX.Element {
       display="inline-block"
       minW="3.5em"
       px={1.5}
-      py="1px"
+      pt="calc(1px + 0.07em)"
+      pb="calc(1px - 0.07em)"
       my="-3px"
       borderWidth="1px"
       borderRadius="6px"
@@ -281,7 +284,8 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     });
   }, [result]);
 
-  // Ties all count as best, so a row where every solution agrees is ticked throughout.
+  // Solutions tied for best are all ticked, but a row where every solution
+  // agrees has no better one to point at and gets no tick.
   const bestByMetric: Map<string, number> = useMemo(() => {
     const map = new Map<string, number>();
     globalRows.forEach(row => {
@@ -292,7 +296,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
         .filter(key => key.startsWith(SOLUTION_KEY_PREFIX))
         .map(key => row[key]);
       const found = extremes(values, sense === 'maximizar' ? 'max' : 'min');
-      if (found) map.set(metric, found.best);
+      if (found && found.best !== found.worst) map.set(metric, found.best);
     });
     return map;
   }, [globalRows]);
@@ -578,10 +582,16 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                     <Icon as={Users} boxSize={5} color="blue.500" />
                     <VStack align="start" gap={0}>
                       <Text fontWeight="600" fontSize="sm">Comparação dos resultados por professor</Text>
-                      <HStack gap={1.5} fontSize="xs" color="fg.muted">
-                        <Box w={3} h={3} borderWidth="1px" borderRadius="3px" {...WORST_VALUE_STYLE} />
-                        <Text>pior valor de cada professor entre as soluções</Text>
-                      </HStack>
+                      {/* Inline and middle-aligned, so the swatch centres on the
+                          lowercase letters rather than on the line box. */}
+                      <Text fontSize="xs" color="fg.muted">
+                        <Box
+                          as="span" display="inline-block" verticalAlign="middle"
+                          w="10px" h="10px" mr={1.5} borderWidth="1px" borderRadius="3px"
+                          {...WORST_VALUE_STYLE}
+                        />
+                        pior valor de cada professor entre as soluções
+                      </Text>
                     </VStack>
                   </HStack>
                   <HStack gap={2}>
