@@ -6,12 +6,28 @@ import pandas as pd
 from ortools.sat.python.cp_model import FEASIBLE, OPTIMAL, CpSolverStatus
 
 from src.data import Data
-from src.model.checker import SolutionChecker, parse_solution_row
+from src.model.checker import SolutionChecker, parse_solution_row, unresolved_row_problem
 from src.model.model import PDTFModel, format_objective
 from src.model.reporter import SolutionReporter
-from src.utils.exceptions import DataValidationError, ModelInfeasibleError
+from src.utils.exceptions import DataValidationError, ModelInfeasibleError, PDTFModelError
 from src.utils.logger import ExecutionLogger
 from src.utils.problems import Code, Problem
+
+
+def failure_reason(exc: PDTFModelError) -> str:
+    """The one line of a comparison row that says why a solution failed.
+
+    The response carries no problem list per solution, so the first problem
+    is quoted and the rest are counted.
+    """
+    if not exc.problems:
+        return exc.user_message
+    problem: Problem = exc.problems[0]
+    first: str = " ".join(part for part in (problem.problem, problem.where, problem.fix) if part)
+    rest: int = len(exc.problems) - 1
+    if rest == 0:
+        return f"{exc.user_message} {first}"
+    return f"{exc.user_message} {first} E mais {rest} problema(s)."
 
 
 class SolutionEvaluator:
@@ -67,17 +83,16 @@ class SolutionEvaluator:
                 ),
             )
 
+        # The checker has rejected every row that does not resolve (A1), so a
+        # failure here is a checker gap. It is still reported as the file's
+        # problem: the user can fix the file, not the checker.
         active_assignments: set[tuple[int, int]] = set()
         for idx, row in solution.iterrows():
             try:
                 class_id, prof_id = parse_solution_row(self.data, row)
                 active_assignments.add((class_id, prof_id))
-            except (KeyError, ValueError, IndexError) as e:
-                raise DataValidationError([Problem(
-                    code=Code.A1,
-                    problem=f"A linha {idx} da solução contém uma referência que não se "
-                            f"resolve ({e}).",
-                )])
+            except (KeyError, ValueError, IndexError) as exc:
+                raise DataValidationError([unresolved_row_problem(idx, exc)]) from exc
 
         for (class_id, prof_id), var in eval_model.x_cp.items():
             if (class_id, prof_id) in active_assignments:
@@ -156,8 +171,9 @@ class SolutionEvaluator:
         Returns:
             "global_comparison", one row per solution, and
             "professors_comparison", one row per professor. A solution that
-            fails a hard rule is marked FAILED and left out of the
-            per-professor table, so one bad file does not sink the benchmark.
+            fails a hard rule is marked FAILED, with the reason under "Motivo",
+            and left out of the per-professor table, so one bad file does not
+            sink the benchmark.
 
         Raises:
             DataValidationError: Fewer than two solutions, or more than
@@ -190,7 +206,7 @@ class SolutionEvaluator:
                 assert eval_model is not None
 
                 global_records.append({
-                    "Solução": name, "Status": "EVALUATED",
+                    "Solução": name, "Status": "EVALUATED", "Motivo": None,
                     "Satisfação global (Obj 1)": metrics.get("result_obj_1"),
                     "Equilíbrio da satisfação (Obj 2)": metrics.get("result_obj_2"),
                     "Fragmentação global (Obj 3)": metrics.get("result_obj_3"),
@@ -215,10 +231,22 @@ class SolutionEvaluator:
                 ]
                 prof_dfs.append(df_profs_subset)
 
-            except Exception as e:
-                self.logger.log(f"Failed to evaluate solution '{name}': {str(e)}", level="ERROR")
+            # Only a domain failure is the file's fault; anything else is a
+            # bug and must surface as one.
+            except PDTFModelError as exc:
+                self.logger.log(
+                    f"Failed to evaluate solution '{name}': {exc}"
+                    + "".join(
+                        f"\n  - [{problem.code.value}] "
+                        + ", ".join(
+                            f"{target.sheet.value}:{target.line}" for target in problem.targets
+                        )
+                        for problem in exc.problems
+                    ),
+                    level="ERROR",
+                )
                 global_records.append({
-                    "Solução": name, "Status": "FAILED",
+                    "Solução": name, "Status": "FAILED", "Motivo": failure_reason(exc),
                     "Satisfação global (Obj 1)": None, "Equilíbrio da satisfação (Obj 2)": None,
                     "Fragmentação global (Obj 3)": None, "Equilíbrio da fragmentação (Obj 4)": None,
                 })

@@ -50,8 +50,8 @@ class SolverDefaults:
     ui/src/defaults.json repeats them for the UI, and tests/test_ui_defaults.py
     fails when the two drift apart.
     """
-    max_TO: float = 4.0
-    max_DELTA: float = 4.0
+    max_TO: int = 4
+    max_DELTA: int = 4
     max_DR: int = 2
     max_PDS: int = 2
     # Professor categories the objectives leave out: substitutes, volunteers

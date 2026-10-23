@@ -13,11 +13,21 @@ from typing import Any
 import pandas as pd
 import redis
 import uvicorn
-from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import (
+    BackgroundTasks,
+    Depends,
+    FastAPI,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+)
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from src.api_deps import build_data, read_uploaded_csv
+from src.api_deps import build_data, read_solution_csv, read_upload
 from src.config import DEFAULTS, SolveSettings, build_solve_settings
 from src.data import Data
 from src.model import PDTFModel, SolutionEvaluator, SolutionReporter, SolveControl
@@ -47,19 +57,110 @@ logging.basicConfig(
 )
 log: logging.Logger = logging.getLogger("atridis_api")
 
-origins: list[str] = os.getenv("ALLOWED_ORIGINS", "").split(",")
+# Empty when unset: behind nginx the UI is same-origin and needs no CORS at all.
+origins: list[str] = [
+    origin.strip() for origin in os.getenv("ALLOWED_ORIGINS", "").split(",") if origin.strip()
+]
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379")
 
-redis_client = redis.from_url(REDIS_URL, decode_responses=True)
+# Every handler talks to Redis synchronously on the event loop, so a stalled
+# server must fail fast rather than freeze every request behind it.
+redis_client = redis.from_url(
+    REDIS_URL, decode_responses=True, socket_timeout=2.0, socket_connect_timeout=2.0
+)
 
 # A solve pins a CPU for its whole time budget, so only two run at once.
-solver_semaphore = threading.Semaphore(2)
+SOLVER_SLOTS = 2
+solver_semaphore = threading.Semaphore(SOLVER_SLOTS)
+
+# A job waiting for a slot holds a thread of the pool Starlette runs sync work
+# on, so the queue is capped and anything past it is refused with a 429.
+MAX_QUEUED_JOBS = 4
+
+
+class JobAdmission:
+    """Counts the jobs admitted but not yet finished, up to a cap.
+
+    Not a semaphore: a release with nothing admitted is a no-op, so a job run
+    outside /solve (the tests do) needs no matching acquire.
+    """
+
+    def __init__(self, capacity: int) -> None:
+        self._capacity: int = capacity
+        self._admitted: int = 0
+        self._lock: threading.Lock = threading.Lock()
+
+    def try_acquire(self) -> bool:
+        with self._lock:
+            if self._admitted >= self._capacity:
+                return False
+            self._admitted += 1
+            return True
+
+    def release(self) -> None:
+        with self._lock:
+            if self._admitted == 0:
+                log.warning("Job admission released with none admitted.")
+                return
+            self._admitted -= 1
+
+    @property
+    def admitted(self) -> int:
+        with self._lock:
+            return self._admitted
+
+
+job_admission = JobAdmission(SOLVER_SLOTS + MAX_QUEUED_JOBS)
 
 # How long a finished job stays readable in Redis before expiring (1 hour)
 JOB_TTL_SECONDS = 3600
 
 JOB_NOT_FOUND = "Execução não encontrada: ela não existe ou expirou."
 NOT_STARTED = "A execução foi interrompida antes de começar."
+API_RESTARTED = (
+    "A API foi reiniciada enquanto esta execução estava em andamento. Execute novamente."
+)
+TOO_MANY_JOBS = (
+    f"A API já tem {SOLVER_SLOTS + MAX_QUEUED_JOBS} execuções em andamento ou na fila. "
+    "Aguarde alguma terminar e tente novamente."
+)
+
+
+def fail_stale_jobs() -> int:
+    """Marks every job left PENDING or RUNNING by a previous process as FAILED.
+
+    Redis persists the records, so a crash or restart would otherwise leave the
+    UI polling a job no process is running until its TTL runs out. Assumes a
+    single API process over this Redis: with several, one starting would fail
+    the others' live jobs.
+
+    Returns:
+        How many records were marked
+    """
+    marked: int = 0
+    for key in redis_client.scan_iter(match="job:*"):
+        # Progress, control and watch keys carry a second colon.
+        if key.count(":") != 1:
+            continue
+        raw: Any = redis_client.get(key)
+        if raw is None:
+            continue
+        try:
+            record: dict[str, Any] = json.loads(raw)
+        except json.JSONDecodeError:
+            log.warning(f"Skipping job record {key}: not JSON.")
+            continue
+        if record.get("status") not in ("PENDING", "RUNNING"):
+            continue
+        job_id: str = key.split(":", 1)[1]
+        redis_client.setex(key, JOB_TTL_SECONDS, json.dumps({
+            "status": "FAILED", "data": None, "error": API_RESTARTED, "problems": [],
+        }))
+        clear_progress(redis_client, job_id)
+        redis_client.delete(control_key(job_id))
+        redis_client.delete(watch_key(job_id))
+        marked += 1
+    return marked
 
 
 @asynccontextmanager
@@ -74,6 +175,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         log.info(f"Connected to Redis successfully at {REDIS_URL}")
     except Exception as e:
         log.error(f"Failed to connect to Redis at {REDIS_URL}: {e}")
+    else:
+        try:
+            stale: int = fail_stale_jobs()
+        except Exception:
+            log.exception("Could not sweep the job records left by a previous process")
+        else:
+            if stale:
+                log.warning(f"Marked {stale} job(s) left by a previous process as FAILED.")
 
     log.info(f"{app.title} v{app.version} starting. Allowed origins: {origins}")
     yield
@@ -148,6 +257,29 @@ async def solver_time_limit_error_handler(
     log.warning(f"Solver timed out: {exc}")
     return error_response(408, exc.user_message, exc)
 
+# FastAPI's own 422, for a query parameter or upload field that failed its
+# declared type or range. Its message is English, so only the field names are
+# passed on; they are the payload keys the UI already knows.
+@app.exception_handler(RequestValidationError)
+async def request_validation_error_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    fields: list[str] = []
+    for error in exc.errors():
+        name: str = str(error["loc"][-1]) if error.get("loc") else "?"
+        if name not in fields:
+            fields.append(name)
+    return JSONResponse(
+        status_code=422,
+        content={"detail": {
+            "message": (
+                "A requisição tem parâmetros inválidos ou ausentes: "
+                f"{', '.join(fields)}."
+            ),
+            "errors": [],
+        }},
+    )
+
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     log.exception(f"Unexpected error handling {request.method} {request.url.path}")
@@ -193,6 +325,30 @@ def compare_solutions_thread(
     evaluator: SolutionEvaluator = SolutionEvaluator(data, logger)
     return evaluator.compare_solutions(solutions_dict)
 
+def json_records(df: pd.DataFrame) -> list[dict[str, Any]]:
+    """One dict per row, with every blank as None.
+
+    pandas stores a blank as NaN, which JSON has no spelling for: the
+    response would fail to encode and the client would see a 500.
+    """
+    return df.astype(object).where(df.notna(), None).to_dict(orient="records")
+
+
+def acquire_solver_slot(control: SolveControl) -> bool:
+    """Waits for a solver slot, giving up if the job is aborted meanwhile.
+
+    A plain acquire() would ignore an abort, and a lapsed watch lease, until a
+    slot freed, and then take the slot for a client that is gone. A skip sent
+    meanwhile is consumed and dropped: there is no stage to skip yet.
+
+    Returns:
+        True holding a slot, which the caller releases; False when the wait
+        ended in an abort, holding nothing
+    """
+    while not solver_semaphore.acquire(timeout=PDTFModel.CONTROL_POLL_SECONDS):
+        if control.command() == "ABORT":
+            return False
+    return True
 
 
 def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
@@ -200,7 +356,9 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
 
     Records PENDING -> RUNNING -> COMPLETED/FAILED in Redis, which the UI polls
     through /solve/status/{job_id}, since a solve outlives a normal HTTP
-    request. Never raises: a failure is written to the job record instead.
+    request. A failure of the solve is written to the job record, never
+    raised; only a Redis failure while recording the outcome or cleaning up
+    propagates, after the admission the /solve handler took is returned.
 
     Args:
         job_id: Redis key suffix the client polls with
@@ -208,12 +366,6 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
         settings: Budget and relaxation factor per stage, plus the debug flag
     """
     key = job_key(job_id)
-    redis_client.setex(
-        key,
-        JOB_TTL_SECONDS,
-        json.dumps({"status": "RUNNING", "data": None, "error": None, "problems": []}),
-    )
-
     logger: ExecutionLogger = ExecutionLogger()
     logger.start()
 
@@ -222,14 +374,24 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
     try:
         # The job reports RUNNING before it holds a slot, so a queued solve can
         # be aborted without waiting for its turn just to stop.
-        if control.command() == "ABORT":
+        redis_client.setex(
+            key,
+            JOB_TTL_SECONDS,
+            json.dumps({"status": "RUNNING", "data": None, "error": None, "problems": []}),
+        )
+        if not acquire_solver_slot(control):
             raise ModelStateError("Run aborted before it started.", user_message=NOT_STARTED)
 
-        with solver_semaphore:
+        try:
+            # An abort can land between the last poll and the acquire. Checked
+            # inside the try: the control can raise, and the slot must still go.
             if control.command() == "ABORT":
-                raise ModelStateError("Run aborted before it started.", user_message=NOT_STARTED)
-
+                raise ModelStateError(
+                    "Run aborted before it started.", user_message=NOT_STARTED
+                )
             model, reporter = solve_model_thread(data, logger, settings, control)
+        finally:
+            solver_semaphore.release()
 
         payload: dict[str, Any] = {
             "status": "COMPLETED",
@@ -273,6 +435,9 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
         redis_client.setex(key, JOB_TTL_SECONDS, json.dumps(payload))
 
     finally:
+        # The admission goes first: Redis can be the very thing that failed,
+        # and six jobs ending that way would leave /solve answering 429.
+        job_admission.release()
         # However the job ended, the bar is over: leaving the record behind
         # would have the status endpoint merge a stale one into a finished job.
         clear_progress(redis_client, job_id)
@@ -285,23 +450,41 @@ async def root() -> dict[str, str]:
     """Names the API and what it does."""
     return {"message": f"Welcome to {app.title}", "description": f"{app.description}"}
 
+# Sync on purpose: the ping blocks for up to the socket timeout while Redis is
+# down, and a def handler runs on the threadpool instead of the event loop.
 @app.get("/health")
-async def health() -> dict[str, str]:
-    """Answers ok while the process is up, without touching Redis."""
+def health() -> dict[str, str]:
+    """Answers ok while the process is up and Redis answers.
+
+    Raises:
+        HTTPException: 503, Redis is unreachable, so no solve could be queued
+            or polled. The UI shows the API as unavailable.
+    """
+    try:
+        redis_client.ping()
+    except redis.RedisError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="A API está no ar, mas não alcança o Redis, onde as execuções são guardadas.",
+        ) from exc
     return {"status": "ok"}
 
 @app.post("/solve", status_code=202)
 async def solve(
     background_tasks: BackgroundTasks,
     data: Data = Depends(build_data),
-    max_time_obj1: float = DEFAULTS.max_time_obj1,
-    max_time_obj2: float = DEFAULTS.max_time_obj2,
-    max_time_obj3: float = DEFAULTS.max_time_obj3,
-    max_time_obj4: float = DEFAULTS.max_time_obj4,
+    # Budgets are seconds the stage may spend; inf and nan are not JSON and
+    # would break every later poll of the progress record.
+    max_time_obj1: float = Query(DEFAULTS.max_time_obj1, gt=0, allow_inf_nan=False),
+    max_time_obj2: float = Query(DEFAULTS.max_time_obj2, gt=0, allow_inf_nan=False),
+    max_time_obj3: float = Query(DEFAULTS.max_time_obj3, gt=0, allow_inf_nan=False),
+    max_time_obj4: float = Query(DEFAULTS.max_time_obj4, gt=0, allow_inf_nan=False),
     solver_debug_mode: bool = DEFAULTS.solver_debug_mode,
-    relax_obj1: float = DEFAULTS.relax_obj1,
-    relax_obj2: float = DEFAULTS.relax_obj2,
-    relax_obj3: int = DEFAULTS.relax_obj3,
+    # Fractions of a maximized optimum later stages must keep: above 1 they
+    # demand more than the optimum and the next stage is INFEASIBLE.
+    relax_obj1: float = Query(DEFAULTS.relax_obj1, ge=0, le=1, allow_inf_nan=False),
+    relax_obj2: float = Query(DEFAULTS.relax_obj2, ge=0, le=1, allow_inf_nan=False),
+    relax_obj3: int = Query(DEFAULTS.relax_obj3, ge=0),
     no_time_limit: bool = DEFAULTS.no_time_limit,
 ) -> dict[str, Any]:
     """Queues a solve and returns immediately.
@@ -313,6 +496,10 @@ async def solve(
     Returns:
         The job id and a PENDING status, with HTTP 202. Poll
         /solve/status/{job_id} for the result.
+
+    Raises:
+        HTTPException: 429, the solver slots and the queue behind them are
+            all taken.
     """
     settings: SolveSettings = build_solve_settings(
         max_time_obj1=max_time_obj1,
@@ -326,6 +513,9 @@ async def solve(
         no_time_limit=no_time_limit,
     )
 
+    if not job_admission.try_acquire():
+        raise HTTPException(status_code=429, detail=TOO_MANY_JOBS)
+
     job_id = str(uuid.uuid4())
     log.info(
         f"/solve request received -> Queued job {job_id} "
@@ -333,12 +523,17 @@ async def solve(
         f"solver_debug_mode={settings.debug})"
     )
 
-    redis_client.setex(
-        job_key(job_id),
-        JOB_TTL_SECONDS,
-        json.dumps({"status": "PENDING", "data": None, "error": None, "problems": []}),
-    )
-    renew_watch(redis_client, job_id)
+    try:
+        redis_client.setex(
+            job_key(job_id),
+            JOB_TTL_SECONDS,
+            json.dumps({"status": "PENDING", "data": None, "error": None, "problems": []}),
+        )
+        renew_watch(redis_client, job_id)
+    except Exception:
+        # The job will never run, so its admission must not be held.
+        job_admission.release()
+        raise
 
     background_tasks.add_task(run_solver_job, job_id, data, settings)
 
@@ -440,10 +635,9 @@ async def evaluate(
     """
     log.info("/evaluate request received.")
 
-    sol_bytes: bytes = await solution.read()
-    solution_df: pd.DataFrame = read_uploaded_csv(
-        sol_bytes, solution.filename or "solution"
-    )
+    filename: str = solution.filename or "solução"
+    sol_bytes: bytes = await read_upload(solution, f"'{filename}'")
+    solution_df: pd.DataFrame = read_solution_csv(sol_bytes, filename)
 
     logger: ExecutionLogger = ExecutionLogger()
     logger.start()
@@ -475,8 +669,8 @@ async def compare(
         The global and per-professor comparison tables, plus the run log
 
     Raises:
-        HTTPException: 400, fewer than two files were uploaded, or more than
-            SolutionEvaluator.MAX_COMPARED_SOLUTIONS.
+        HTTPException: 400, fewer than two files were uploaded, more than
+            SolutionEvaluator.MAX_COMPARED_SOLUTIONS, or two share a name.
     """
     log.info(f"/compare request received. Evaluating {len(solutions)} solution files.")
 
@@ -497,10 +691,20 @@ async def compare(
 
     solutions_dict: dict[str, pd.DataFrame] = {}
     for sol_file in solutions:
-        filename: str = sol_file.filename or "Unnamed_Solution"
+        filename: str = sol_file.filename or "solução"
         label: str = os.path.splitext(filename)[0]
-        file_bytes: bytes = await sol_file.read()
-        solutions_dict[label] = read_uploaded_csv(file_bytes, filename)
+        # The label is the column header of the comparison, so two files that
+        # differ only in extension would silently overwrite each other.
+        if label in solutions_dict:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Dois arquivos de solução se chamam '{label}'. A comparação identifica "
+                    "as soluções pelo nome do arquivo sem a extensão, então renomeie um deles."
+                ),
+            )
+        file_bytes: bytes = await read_upload(sol_file, f"'{filename}'")
+        solutions_dict[label] = read_solution_csv(file_bytes, filename)
 
     logger: ExecutionLogger = ExecutionLogger()
     logger.start()
@@ -513,12 +717,8 @@ async def compare(
         "status": "COMPARED",
         "log": logger.lines(),
         "excluded_categories": sorted(data.excluded_categories),
-        "global_comparison": comparison_dfs["global_comparison"].to_dict(
-            orient="records"
-        ),
-        "professors_comparison": comparison_dfs["professors_comparison"].to_dict(
-            orient="records"
-        ),
+        "global_comparison": json_records(comparison_dfs["global_comparison"]),
+        "professors_comparison": json_records(comparison_dfs["professors_comparison"]),
     }
 
 if __name__ == "__main__":

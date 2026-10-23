@@ -164,3 +164,54 @@ def test_PDS_disciplines_are_exempt_from_R7() -> None:
     )
 
     assert Code.R7 not in codes(data, [(1, "PDS1", 1, "A"), (1, "PDS1", 2, "A")])
+
+
+def test_an_unrecognized_row_names_its_csv_line_and_the_alias() -> None:
+    data: Data = two_classes_data()
+
+    problems: list[Problem] = check(data, [(1, "DA", 1, "A"), (1, "DA", 2, "NOBODY")])
+
+    # Header on line 1, so the second data row is line 3.
+    assert "linha 3" in problems[0].problem
+    assert "'NOBODY'" in problems[0].problem
+    assert "KeyError" not in problems[0].problem
+
+
+def test_R2_names_an_inactive_semester_when_that_is_the_cause() -> None:
+    data: Data = make_data(
+        profs=[professor("A", active=(0, 1)), professor("B")],
+        discs=[discipline("DA")],
+        classes=[klass("DA")],
+        eligibility={"A": ["DA"], "B": ["DA"]},
+    )
+
+    problems: list[Problem] = check(data, [(1, "DA", 1, "A")])
+    r2: Problem = next(p for p in problems if p.code is Code.R2)
+
+    assert "inativo" in r2.problem
+    assert "não é elegível" not in r2.problem
+    assert [t.sheet for t in r2.targets] == [Sheet.CLASSES, Sheet.PROFESSORS]
+
+
+def test_a_preassigned_class_given_away_is_PRE_alone_not_R2_too() -> None:
+    data: Data = make_data(
+        profs=[professor("A"), professor("B")],
+        discs=[discipline("DA")],
+        classes=[klass("DA", preassigned="B")],
+        eligibility={"A": ["DA"], "B": ["DA"]},
+    )
+
+    found: set[Code] = codes(data, [(1, "DA", 1, "A")])
+
+    assert Code.PRE in found
+    assert Code.R2 not in found
+
+
+def test_a_blank_professor_cell_is_named_as_blank_not_as_nan() -> None:
+    data: Data = two_classes_data()
+
+    problems: list[Problem] = check(data, [(1, "DA", 1, None), (1, "DA", 2, "B")])
+    a1: Problem = next(p for p in problems if p.code is Code.A1)
+
+    assert "vazia" in a1.problem
+    assert "'nan'" not in a1.problem

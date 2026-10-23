@@ -1,4 +1,6 @@
 """Rule-by-rule audit of an assignment produced outside the solver"""
+from typing import Any
+
 import pandas as pd
 
 from src.data import Data
@@ -34,6 +36,34 @@ def parse_solution_row(data: Data, row: pd.Series) -> tuple[int, int]:
     class_id: int = data.class_to_id[(class_num, disc_id, semester)]
     return class_id, prof_id
 
+def unresolved_row_problem(idx: Any, exc: Exception) -> Problem:
+    """Describes a solution row parse_solution_row() could not resolve.
+
+    Args:
+        idx: The row's frame index, converted to the CSV line the user sees
+        exc: What parse_solution_row() raised. A KeyError over a single alias
+            names it; the exception's own text is English and is not shown.
+
+    Returns:
+        An A1 problem naming the line and, where known, the alias
+    """
+    unknown: str = ""
+    if isinstance(exc, KeyError) and exc.args and isinstance(exc.args[0], str):
+        # A blank cell reaches the lookup as the string "nan".
+        if exc.args[0] == "nan":
+            unknown = " Uma de suas células está vazia."
+        else:
+            unknown = f" A abreviação '{exc.args[0]}' não é definida nos dados de entrada."
+    return Problem(
+        code=Code.A1,
+        problem=(
+            f"A linha {Data.csv_line(idx)} da solução se refere a um semestre, disciplina, "
+            f"turma ou professor que os dados de entrada não definem.{unknown}"
+        ),
+        fix="Corrija a linha para usar as abreviações das planilhas de entrada.",
+    )
+
+
 class SolutionChecker:
     """Checks a finished assignment against R1-R7 without CP-SAT.
 
@@ -63,12 +93,8 @@ class SolutionChecker:
         for idx, row in solution.iterrows():
             try:
                 class_id, prof_id = parse_solution_row(data, row)
-            except (KeyError, ValueError, IndexError) as e:
-                problems.append(Problem(
-                    code=Code.A1,
-                    problem=f"A linha {idx} da solução contém uma referência que não se "
-                            f"resolve ({e}).",
-                ))
+            except (KeyError, ValueError, IndexError) as exc:
+                problems.append(unresolved_row_problem(idx, exc))
                 continue
 
             if class_id in assignment:
@@ -77,7 +103,7 @@ class SolutionChecker:
                     code=Code.A2,
                     problem=f"A turma '{class_num}' ({data.id_to_disc[disc_id]}, semestre "
                             f"{semester}) aparece mais de uma vez na solução; a repetição "
-                            f"está na linha {idx}.",
+                            f"está na linha {Data.csv_line(idx)}.",
                     targets=(data.class_target(class_id),),
                 ))
                 continue
@@ -95,23 +121,35 @@ class SolutionChecker:
                     targets=(data.class_target(class_id),),
                 ))
 
-        # (R2) the pair must carry a positive weight.
+        # (R2) the pair must carry a positive weight. A zero has three causes
+        # (Data._build_params); the preassigned one is PRE's below, the other
+        # two point the user somewhere else each.
         for class_id, prof_id in assignment.items():
             if data.W_cp.get((class_id, prof_id), 0) <= Constants.WEIGHT_ZERO:
+                if class_id in data.preassigned:
+                    continue
                 class_num, disc_id, semester = data.id_to_class[class_id]
                 prof_alias: str = data.id_to_prof[prof_id]
                 disc_alias: str = data.id_to_disc[disc_id]
-                cell: ErrorTarget | None = data.eligibility_target(prof_alias, disc_alias)
-                problems.append(Problem(
-                    code=Code.R2,
-                    problem=f"O professor '{prof_alias}' não é elegível para a turma "
-                            f"'{class_num}' ({disc_alias}, semestre {semester}).",
-                    targets=(
+                which: str = (
+                    f"a turma '{class_num}' ({disc_alias}, semestre {semester})"
+                )
+                targets: tuple[ErrorTarget, ...]
+                if not data.A_ps.get((prof_id, semester), 0):
+                    reason: str = (
+                        f"O professor '{prof_alias}' recebeu {which}, mas está marcado como "
+                        f"inativo no semestre {semester}."
+                    )
+                    targets = (data.class_target(class_id), data.prof_target(prof_id))
+                else:
+                    reason = f"O professor '{prof_alias}' não é elegível para {which}."
+                    cell: ErrorTarget | None = data.eligibility_target(prof_alias, disc_alias)
+                    targets = (
                         (data.class_target(class_id), cell)
                         if cell is not None
                         else (data.class_target(class_id),)
-                    ),
-                ))
+                    )
+                problems.append(Problem(code=Code.R2, problem=reason, targets=targets))
 
         # Preassignments reach the model only through W_cp, so an outside
         # solution has to be checked against the Classes sheet directly.

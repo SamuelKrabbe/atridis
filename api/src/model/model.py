@@ -268,14 +268,22 @@ class PDTFModel:
         worker.start()
 
         command: str | None = None
-        while worker.is_alive():
-            worker.join(self.CONTROL_POLL_SECONDS)
-            if command is None:
-                command = control.command()
-            if command is not None:
+        try:
+            while worker.is_alive():
+                worker.join(self.CONTROL_POLL_SECONDS)
+                if command is None:
+                    command = control.command()
+                if command is not None:
+                    self.solver.stop_search()
+                else:
+                    control.heartbeat(time.perf_counter() - self.start_time)
+        finally:
+            # The control can raise (Redis gone, say) while the search is still
+            # running; left alone, the worker would burn a CPU for the rest of
+            # its budget after this stage has already reported a failure.
+            while worker.is_alive():
                 self.solver.stop_search()
-            else:
-                control.heartbeat(time.perf_counter() - self.start_time)
+                worker.join(self.CONTROL_POLL_SECONDS)
 
         if failure:
             raise failure[0]

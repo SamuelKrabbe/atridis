@@ -29,8 +29,10 @@ src/
 ```
 
 `/solve` answers `202` with a `job_id`; the result is polled from
-`/solve/status/{job_id}`, and `/solve/{job_id}/skip` and `/abort` steer the run. `/evaluate`
-and `/compare` are synchronous.
+`/solve/status/{job_id}`, and `/solve/{job_id}/skip` and `/abort` steer the run. Two runs
+execute at once and four more may wait; a fuller queue is a `429`. `/evaluate` and
+`/compare` are synchronous. The whole lifecycle, the Redis keys and the startup sweep are
+in [Solving](../README.md#solving).
 
 ## Development
 

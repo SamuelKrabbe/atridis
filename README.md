@@ -27,7 +27,7 @@ The problem consists of assigning classes to professors while respecting institu
 | R2 | A class only goes to a professor with `W_cp > 0` — eligible, preferring, or preassigned |
 | R3 | Each professor meets their own minimum annual teaching load |
 | R4 | Overload above that minimum stays within the professor's cap |
-| R5 | Imbalance between the two semesters stays within the professor's cap |
+| R5 | Imbalance between the two semesters stays within the professor's cap, for a professor active in both |
 | R6 | Cap on PDS1/PDS2 classes per professor per semester |
 | R7 | Cap on repeated classes of the same discipline per professor per year — PDS disciplines exempt, R6 already caps them |
 
@@ -143,7 +143,9 @@ authority; a term missing here is looked up there before a new one is invented.
 | teaching overload | carga horária excedente | report shows `(TO_p)`, bound `(TO_max)` |
 | imbalance | desbalanceamento | report shows `(Δ_p)`, bound `(Δ_max)`; `Δ` is U+0394 |
 | distinct disciplines | disciplinas diferentes | report shows `(N_p)` |
-| assignment weight | peso anual médio | report shows `(W_p)`; per class, `(W_cp)` |
+| assignment weight, per class | peso da atribuição | `(W_cp)` |
+| average assignment weight | peso anual médio | report shows `(W_p)` |
+| preassignment | pré-atribuição | the class's `Professor pré-atribuído` cell |
 | objective 1 | satisfação global | stage label, `model.py` |
 | objective 2 | equilíbrio da satisfação | |
 | objective 3 | fragmentação global | |
@@ -175,7 +177,7 @@ it at 1366px before calling it done.
 ./run.sh help        # every command
 ```
 
-Each step shows one progress line; the build and server output goes to `atridis-run.log` in
+Each step shows one progress line; the build and server output goes to `atridis-run-<uid>.log` in
 the temp directory, and a failed step prints the log's last lines. `-v` streams it all to
 the terminal instead.
 
@@ -190,14 +192,18 @@ http://localhost:8080        # ./run.sh dev up
 ```
 
 The API container publishes no host port. Nginx serves the frontend and reverse-proxies
-`/api/` to it, so the browser only ever talks to one origin.
+`/api/` to it, so the browser only ever talks to one origin. The same `ui/nginx.conf` caps
+uploads at 10 MB and sends the usual hardening headers (`X-Frame-Options`, a
+`Content-Security-Policy` that allows only the app's own origin plus Google Fonts, and so
+on). The dev compose file publishes Redis for inspection, bound to `127.0.0.1` only.
 
 ## Solving
 
 A solve runs for as long as its budget allows, so `/solve` does not answer with a result. It
 validates the uploaded sheets, queues the run and returns `202` with a `job_id`. CP-SAT
 blocks, so the run happens off the event loop, behind a semaphore that admits two at a time —
-each one pins a CPU for its whole budget.
+each one pins a CPU for its whole budget. Up to four more wait behind them; past that
+`/solve` answers `429` rather than queue a run nobody would wait for.
 
 | Endpoint | Does |
 | -------- | ---- |
@@ -208,6 +214,7 @@ each one pins a CPU for its whole budget.
 | `POST /solve/{job_id}/watch` | Renews the lease that keeps the run alive |
 | `POST /evaluate` | Scores one uploaded solution. Answers in-request |
 | `POST /compare` | Benchmarks two or more uploaded solutions. Answers in-request |
+| `GET /health` | `200` when the API reaches Redis, `503` when it does not |
 
 Redis holds four keys per job: the record (`job:{id}`), the live progress
 (`job:{id}:progress`) and the pending command (`job:{id}:control`), each on a one-hour TTL,
@@ -231,6 +238,12 @@ boundary. A skip is consumed by the one stage it applies to; an abort is remembe
 rest of the run, and is honoured while the job is still queued, so a run need not wait for a
 slot just to stop. Both keep the best solution found so far — a command landing before any
 solution exists at all is the case that fails the job, there being nothing to keep.
+
+The job records outlive the process that made them. At startup the API marks every record
+still `PENDING` or `RUNNING` as `FAILED`, saying the API restarted, so a client polling a run
+that died with the process gets an answer instead of a progress bar that never moves. The
+sweep assumes a single API process — a second one starting would fail the first one's live
+runs — which `api/Dockerfile` pins with `--workers 1`.
 
 `SolveControl` (`api/src/model/control.py`) is a `Protocol`, which is what keeps Redis out of
 the model: the API passes the publishing implementation, and the CLI takes the default,
@@ -264,7 +277,7 @@ that is *provably* unsolvable:
 | V1 | Total minimum teaching load of all professors exceeds total contact hours offered — under-demanded |
 | V2 | Total contact hours exceed total professor capacity (min load + max overload) — over-demanded |
 | V3 | Some class has no professor at all with `W_cp > 0` |
-| V4 | A professor's minimum annual load exceeds the hours of every class they could teach |
+| V4 | A professor's minimum annual load exceeds the hours of every class they could teach, or they have a minimum load in a semester they are inactive in |
 | V5 | Same as V4 per semester, after allowing for their maximum imbalance |
 
 V3 has two messages for the same failure. A class preassigned to a professor who is inactive
@@ -295,9 +308,8 @@ model structurally cannot produce and therefore never needs to check — an unas
 Because the assignment is already fixed, it lists every violation at once with the offending
 value, instead of the single `INFEASIBLE` a solver returns.
 
-R6 and R7 are absent from the checker on purpose: they are bounds the lexicographic stages
-raise and lower during the solve, so neither has a fixed threshold in the input to check a
-finished solution against.
+R6 is checked against the default PDS cap and R7 against each professor's own DR cap, the
+same bounds the model posts.
 
 **Not validation:** `SolutionEvaluator` scores an external solution on the same four
 objectives the solver optimizes, by fixing every `x_cp` to the given assignment and solving
@@ -342,7 +354,7 @@ Professors and Disciplines lists, which need not match the eligibility CSV's own
 | S1 | wrong column count or order |
 | S2 | duplicate eligibility column header |
 | S3 | required cell empty |
-| S4 | value is not the required type, or a professor category spelled like an empty cell (`NA`, `NULL`, `None`…) or holding a comma |
+| S4 | value is not the required type, or is outside the range the model's variables assume (a discipline of 0 hours, a preference above 10, an active flag other than 0 or 1, a negative or fractional hour cap), or a professor category spelled like an empty cell (`NA`, `NULL`, `None`…) or holding a comma |
 | S5 | two rows share an identity |
 | S6 | a reference points at something undefined |
 | S7 | eligibility cell outside `{blank, 0, 1}` |
@@ -388,6 +400,17 @@ responsible for, and the frontend then shows `message` alone.
 
 A solve runs in a background job, so its failure never passes through a handler: `run_solver_job`
 writes the `user_message` and the same serialized problems into the job's Redis payload instead.
+
+A few refusals happen before any exception of ours is raised, and use the same body with an
+empty `errors`:
+
+| Status | When |
+| ------ | ---- |
+| 400 | `/compare` given fewer than two files, more than four, or two whose names differ only in extension |
+| 413 | one upload above 10 MB; nginx caps the whole request at the same figure |
+| 422 | a query parameter outside its declared range — a budget of 0, a relaxation factor above 1, `inf`. FastAPI's own message is English, so the handler names only the fields |
+| 429 | the solve queue is full |
+| 503 | `/health` cannot reach Redis |
 
 ## Tests
 
@@ -448,11 +471,25 @@ them.
   carry a fix, how targets render into a location clause, and that a structural failure lands
   in the right place — an empty cell at its own row, a wrong column count at the sheet and no
   row, a bad eligibility cell at line *and* column.
-* `tests/test_csv_uploads.py` — `read_uploaded_csv`, which every endpoint reads its uploads
-  through. A solution arrives under a filename rather than a `Sheet` id, and building the
-  error target from it unconditionally turned every unreadable solution into a bare 500.
+* `tests/test_csv_uploads.py` — `read_sheet_csv` and `read_solution_csv`, which every
+  endpoint reads its uploads through. A sheet failure is `S8` with a tab to jump to; a
+  solution failure is `A1` naming the file, since a filename is user input and
+  `Sheet(filename)` raises. Also the per-file 10 MB cap, refused before the upload is read,
+  and the pandas messages that must not leak.
+* `tests/test_value_ranges.py` — the numeric ranges the model's variable domains assume: the
+  model divides by the smallest eligible class's hours, bounds `W_p` by 10, reads the hour
+  caps as integers and sums the minimum loads over both semesters, active or not. Each has to
+  fail at the cell, as S4 or V4, not inside the model.
 * `tests/test_solver_control.py` — the skip/abort loop in `PDTFModel`, driven by scripted
-  controls. Stopping a stage mid-search is the only way to make "skip" deterministic.
+  controls. Stopping a stage mid-search is the only way to make "skip" deterministic. Also
+  that a control which raises (Redis gone) ends the search instead of orphaning it.
+* `tests/test_solve_queue.py` — the job lifecycle around the two slots: a queued job that is
+  aborted or unwatched gives up its place, the admission counter that backs the `429` and is
+  returned even when Redis fails during cleanup, and the startup sweep that fails the records
+  a dead process left behind.
+* `tests/test_comparison.py` — what `/compare` reports about one bad file among good ones:
+  its row says why it failed, a blank encodes as `null` rather than `NaN`, two files that
+  differ only in extension are refused, and a bug in the evaluator is not filed as FAILED.
 * `tests/test_solve_progress.py` — what `RedisSolveControl` publishes and how it consumes a
   command, against a dict-backed stub. Neither needs a Redis server.
 * `tests/test_solve_job_failures.py` — a background job answers through its record, not

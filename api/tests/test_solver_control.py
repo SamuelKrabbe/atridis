@@ -4,6 +4,8 @@ The model runs each objective in a worker thread so a command can stop it
 mid-search. These tests drive that loop with scripted controls instead of a
 real Redis, which is also the only way to make "skip" deterministic.
 """
+import threading
+import time
 from typing import Any
 
 import pytest
@@ -242,3 +244,46 @@ def test_a_skip_before_anything_is_solved_is_a_timeout() -> None:
         solve(model, ScriptedControl("SKIP", from_stage=0))
 
     assert "skipped" in str(excinfo.value).lower()
+
+
+class FailingControl(RecordingControl):
+    """Raises on the first poll of the search, as one over a lost Redis would.
+
+    The first incumbent holds the worker for a second, so the search is still
+    running when the poll raises: the instance alone solves in milliseconds.
+    """
+
+    HOLD_SECONDS: float = 1.0
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.held: bool = False
+        self.polls: int = 0
+
+    def solution_found(self, count: int, values: StageValues) -> None:
+        super().solution_found(count, values)
+        if not self.held:
+            self.held = True
+            time.sleep(self.HOLD_SECONDS)
+
+    def command(self) -> str | None:
+        # The first call is the pending-command check before the worker starts.
+        self.polls += 1
+        if self.polls > 1:
+            raise ConnectionError("redis down")
+        return None
+
+
+def test_a_control_that_raises_does_not_leave_the_search_running() -> None:
+    """The worker thread must end with the stage, not with its budget."""
+    model = build_model()
+    before: set[str] = {thread.name for thread in threading.enumerate()}
+
+    with pytest.raises(ConnectionError):
+        solve(model, FailingControl(), no_time_limit=True)
+
+    orphans: list[threading.Thread] = [
+        thread for thread in threading.enumerate()
+        if thread.name not in before and thread.is_alive()
+    ]
+    assert orphans == []

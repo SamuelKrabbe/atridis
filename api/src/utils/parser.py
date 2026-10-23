@@ -103,13 +103,13 @@ class Parser:
         )
         parser.add_argument(
             "-TO", "--max-TO",
-            type=float,
+            type=int,
             default=self.default_max_TO,
             help=f"Default max annual teaching overload (default: {self.default_max_TO})"
         )
         parser.add_argument(
             "-D", "--max-DELTA",
-            type=float,
+            type=int,
             default=self.default_max_DELTA,
             help=f"Default max imbalance (default: {self.default_max_DELTA})"
         )

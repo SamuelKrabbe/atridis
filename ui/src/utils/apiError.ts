@@ -69,9 +69,10 @@ export async function readApiError(res: Response): Promise<ApiFailure> {
   }
 
   if (Array.isArray(detail)) {
+    const fields = detail.map(err => String(err.loc?.at(-1) ?? '?'));
     return {
       kind: 'validation',
-      problems: asProblems(detail.map(err => `${err.loc.join(' -> ')}: ${err.msg}`)),
+      problems: asProblems([`Parâmetros inválidos: ${fields.join(', ')}`]),
     };
   }
 

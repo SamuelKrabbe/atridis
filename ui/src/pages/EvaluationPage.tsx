@@ -189,7 +189,7 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
       )}
 
       <ProblemBanner
-        title={`Found ${problems?.length ?? 0} constraint violation(s) or error(s)`}
+        title={`${problems?.length ?? 0} violação(ões) de restrição ou erro(s) encontrado(s)`}
         error={error}
         problems={problems}
         onGoTo={onGoTo}

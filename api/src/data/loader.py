@@ -11,8 +11,8 @@ from src.data.validator import DataValidator
 
 class IDataLoader(Protocol):
     """The attributes Data reads off a loader"""
-    default_max_TO: float
-    default_max_DELTA: float
+    default_max_TO: int
+    default_max_DELTA: int
     default_max_DR: int
     default_max_PDS: int
     excluded_categories: frozenset[str]
@@ -40,8 +40,8 @@ class DataLoader:
 
     def __init__(
         self,
-        default_max_TO: float,
-        default_max_DELTA: float,
+        default_max_TO: int,
+        default_max_DELTA: int,
         default_max_DR: int,
         default_max_PDS: int,
         excluded_categories: Iterable[str],
@@ -53,8 +53,8 @@ class DataLoader:
         semesters: list[int] | None = None,
         viable_solution: pd.DataFrame | None = None,
     ) -> None:
-        self.default_max_TO: float = default_max_TO
-        self.default_max_DELTA: float = default_max_DELTA
+        self.default_max_TO: int = default_max_TO
+        self.default_max_DELTA: int = default_max_DELTA
         self.default_max_DR: int = default_max_DR
         self.default_max_PDS: int = default_max_PDS
         self.excluded_categories: frozenset[str] = frozenset(
@@ -85,8 +85,8 @@ class DataLoader:
     def from_csvs(
         cls,
         data_dir: Path,
-        default_max_TO: float,
-        default_max_DELTA: float,
+        default_max_TO: int,
+        default_max_DELTA: int,
         default_max_DR: int,
         default_max_PDS: int,
         excluded_categories: Iterable[str],
@@ -173,8 +173,8 @@ class DataLoader:
 
     def _clean_data(
         self,
-        default_max_TO: float,
-        default_max_DELTA: float,
+        default_max_TO: int,
+        default_max_DELTA: int,
         default_max_DR: int
     ) -> None:
         """Fills blank cells and normalizes the professor categories.

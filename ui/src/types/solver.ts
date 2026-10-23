@@ -115,6 +115,8 @@ export type RowPrimitiveValue = string | number | boolean | null;
 export type GlobalComparisonRecord = {
   "Solução": string;
   "Status": string;
+  /** Why a FAILED solution failed, in pt-BR. Null for an evaluated one. */
+  "Motivo": string | null;
   "Satisfação global (Obj 1)": number | null;
   "Equilíbrio da satisfação (Obj 2)": number | null;
   "Fragmentação global (Obj 3)": number | null;
@@ -145,7 +147,7 @@ export interface EvaluationResponse {
 }
 
 export interface PydanticValidationError {
-  loc: (string | number)[];
+  loc?: (string | number)[];
   msg: string;
   type: string;
 }

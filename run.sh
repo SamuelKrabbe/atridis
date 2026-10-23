@@ -26,9 +26,10 @@ COMPOSE_CMD=""
 COMPOSE_FILES=""
 SELECTED_RUNTIME=""
 
-# Compose derives it from the directory name; the label filters below and the
-# compose files have to agree on it.
+# Compose would otherwise take the checkout's directory name, which the label
+# filters below and `clean`'s image names could not match.
 PROJECT_NAME="${COMPOSE_PROJECT_NAME:-atridis}"
+export COMPOSE_PROJECT_NAME="$PROJECT_NAME"
 
 # Host ports the compose file publishes, checked before starting. Follows the
 # compose file in use, like UI_PORT.
@@ -53,9 +54,15 @@ BROWSER_DELAY="${BROWSER_DELAY:-5}"
 
 VERBOSE=0
 # Build and container output, rewritten on every up; -v sends it to the
-# terminal instead
-RUN_LOG="${TMPDIR:-/tmp}/atridis-run.log"
+# terminal instead. Per user, since another user's log in a shared /tmp can be
+# neither truncated nor appended to.
+RUN_LOG="${TMPDIR:-/tmp}/atridis-run-${UID}.log"
 PROGRESS_PID=""
+
+# Docker Hub stalls or drops a token or manifest request now and then. These are
+# the messages a retry clears, unlike a Dockerfile or code error.
+TRANSIENT_REGISTRY_ERRORS='DeadlineExceeded|context deadline exceeded|i/o timeout|TLS handshake timeout|connection reset by peer|Client\.Timeout exceeded|503 Service Unavailable'
+REGISTRY_RETRIES=2
 
 info()    { echo -e "${BLUE}${BOLD}❯${RESET} $*"; }
 success() { echo -e "${GREEN}${BOLD}✓${RESET} $*"; }
@@ -116,7 +123,10 @@ install_docker() {
   case "$pm" in
     apt)
       sudo apt-get update && sudo apt-get install -y docker.io || return 1
-      command -v docker-compose &>/dev/null || sudo apt-get install -y docker-compose-plugin \
+      # Ubuntu's own archive ships Compose v2 as docker-compose-v2;
+      # docker-compose-plugin exists only in Docker's apt repository
+      command -v docker-compose &>/dev/null || sudo apt-get install -y docker-compose-v2 \
+        || sudo apt-get install -y docker-compose-plugin \
         || sudo apt-get install -y docker-compose
       ;;
     dnf)
@@ -496,6 +506,24 @@ run_step() {
   return "$rc"
 }
 
+# A run_step that tries again when its only fault was the registry. Telling
+# that needs the attempt's output in the log, so a verbose run gets one try.
+run_registry_step() {
+  local attempt=0 mark
+  while true; do
+    mark=$(wc -c <"$RUN_LOG")
+    run_step "$@" && return 0
+    (( ! VERBOSE && attempt < REGISTRY_RETRIES )) || return 1
+    # Process substitution, not a pipe: grep -q quitting early would SIGPIPE
+    # tail and pipefail would turn a match into a failure
+    grep -qE "$TRANSIENT_REGISTRY_ERRORS" < <(tail -c "+$(( mark + 1 ))" "$RUN_LOG") \
+      || return 1
+    attempt=$(( attempt + 1 ))
+    warn "The image registry did not answer in time. Retrying (${attempt}/${REGISTRY_RETRIES})..."
+    sleep 5
+  done
+}
+
 # A quiet step that fails has printed nothing, so its log is the only account
 # of what went wrong
 show_log_tail() {
@@ -534,13 +562,14 @@ run() {
   local up_opts=("--remove-orphans" "--force-recreate")
 
   (( VERBOSE )) || dim "Build and server output goes to ${RUN_LOG} (-v shows it here)."
-  run_step "Building images" "Images built" $COMPOSE_CMD $COMPOSE_FILES build \
+  run_registry_step "Building images" "Images built" $COMPOSE_CMD $COMPOSE_FILES build \
     || { show_log_tail; return 1; }
 
   # The watch starts after the build so its timeout covers only the container
   # start, not a cold image build that can take minutes
   if (( detach )); then
-    run_step "Starting containers" "Containers started" \
+    # redis is pulled here, not built, so a first start meets the registry too
+    run_registry_step "Starting containers" "Containers started" \
       $COMPOSE_CMD $COMPOSE_FILES up "${up_opts[@]}" -d || { show_log_tail; return 1; }
     start_ready_watch "${RUNNER} down stops it · ${RUNNER} logs follows the server output"
     return

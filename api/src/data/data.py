@@ -458,11 +458,34 @@ class Data:
             prof_alias = self.id_to_prof[prof_id]
             prof_target: ErrorTarget = self.prof_target(prof_id)
 
+            # (V4) a minimum load in a semester the professor is inactive in
+            # has no class to be met by. ATL_min_p still counts it, so left
+            # alone it would be silently pushed onto the other semester.
+            load_in_inactive_semester: bool = False
+            for semester in self.semesters:
+                min_STL_inactive: int = self.STL_min_ps[prof_id, semester]
+                if min_STL_inactive > 0 and not self.A_ps.get((prof_id, semester), 0):
+                    load_in_inactive_semester = True
+                    problems.append(Problem(
+                        code=Code.V4,
+                        problem=(
+                            f"O professor '{prof_alias}' tem carga horária mínima de "
+                            f"{min_STL_inactive} h no semestre {semester}, em que está "
+                            f"marcado como inativo."
+                        ),
+                        fix=(
+                            f"Zere a carga horária mínima do semestre {semester} ou marque "
+                            f"o professor como ativo nele."
+                        ),
+                        targets=(prof_target,),
+                    ))
+
             # (V4) each professor's eligible classes (W_cp > 0) must cover
-            # their own ATL_min.
+            # their own ATL_min. ATL_min_p still counts the inactive semester,
+            # so this would restate the problem above.
             total_possible_ATL = weighted_H(list(loader.classes.index), prof_id)
             min_ATL: int = self.ATL_min_p[prof_id]
-            if min_ATL > total_possible_ATL:
+            if min_ATL > total_possible_ATL and not load_in_inactive_semester:
                 problems.append(Problem(
                     code=Code.V4,
                     problem=(

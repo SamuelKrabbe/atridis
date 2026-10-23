@@ -53,6 +53,15 @@ rejoins a solve still running rather than losing it — App.tsx unmounts the pag
 switch. Evaluation and Comparison drop their own storage keys on a reload instead, since the
 files they were given do not survive one.
 
+## Comparison
+
+`ComparisonPage` names each solution after its file, minus the extension, and the API
+refuses two that share a name. The global table is transposed, one metric per row, read
+down `GLOBAL_METRICS`; a solution that broke a hard rule shows `FAILED` and, in the `Motivo`
+row, why, and is left out of the per-professor table. That table's columns arrive as
+`<Métrica> [<solução>]` and are split back by `splitProfessorColumn`, which matches on the
+known metric names so a solution name holding a bracket survives.
+
 ## Defaults
 
 `src/defaults.json` holds what a fresh browser starts with: the constraint bounds, the stage

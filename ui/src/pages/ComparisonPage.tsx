@@ -36,6 +36,7 @@ import { formatCell, formatFixed } from '@/utils/numberFormat';
 // Read down the transposed table, one row each
 const GLOBAL_METRICS = [
   "Status",
+  "Motivo",
   "Satisfação global (Obj 1)",
   "Equilíbrio da satisfação (Obj 2)",
   "Fragmentação global (Obj 3)",
@@ -151,13 +152,17 @@ function solutionLabel(file: File): string {
 }
 
 // The API names professor-comparison columns "<Metric> [<solution name>]" (evaluator.py).
+// A solution name may itself hold a "[", so the split keys on the metric.
+const PROFESSOR_METRICS = [...Object.values(METRIC_COLUMNS).map(c => c.compared), 'Desbalanceamento'];
+const PROFESSOR_COLUMN = new RegExp(
+  `^(${PROFESSOR_METRICS.map(m => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')}) \\[(.*)\\]$`,
+  's',
+);
+
 function splitProfessorColumn(key: string): { metric: string; solution: string | null } {
-  const openIdx = key.lastIndexOf('[');
-  if (openIdx === -1 || !key.endsWith(']')) return { metric: key, solution: null };
-  return {
-    metric: key.slice(0, openIdx).trim(),
-    solution: key.slice(openIdx + 1, -1),
-  };
+  const match = PROFESSOR_COLUMN.exec(key);
+  if (!match) return { metric: key, solution: null };
+  return { metric: match[1], solution: match[2] };
 }
 
 interface ComparisonPageProps {
@@ -213,7 +218,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
       }
       if (overCap > 0) {
         toaster.create({
-          title: `At most ${MAX_SOLUTIONS} solutions`,
+          title: `No máximo ${MAX_SOLUTIONS} soluções`,
           description: `${overCap} arquivo(s) não foram adicionados. Remova um da lista para abrir espaço.`,
           type: "warning",
           duration: 5000,
@@ -236,7 +241,8 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
 
     if (solutionFiles.length < 2) {
       fail(new Error(
-        `Only ${solutionFiles.length} solution file(s) selected. A comparison needs at least 2.`
+        `Apenas ${solutionFiles.length} arquivo(s) de solução selecionado(s). `
+        + 'A comparação precisa de ao menos 2.'
       ));
       return;
     }
@@ -520,6 +526,10 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                   }
                   const value = row[column.key];
                   if (value === null || value === undefined) return '—';
+                  // The one prose cell: a nowrap cell would push it off-screen.
+                  if (row['Métrica'] === 'Motivo') {
+                    return <Text whiteSpace="normal" minW="320px" maxW="560px">{String(value)}</Text>;
+                  }
                   const best = bestByMetric.get(String(row['Métrica']));
                   if (best !== undefined) {
                     if (numeric(value) !== best) return undefined;

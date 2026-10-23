@@ -106,6 +106,7 @@ class DataValidator:
             raise DataValidationError(self.problems)
 
         self._validate_data_schema()
+        self._validate_value_ranges()
         self._validate_categories()
         self._validate_table_row_uniqueness()
         self._validate_referential_integrity()
@@ -177,10 +178,12 @@ class DataValidator:
                 Sheet.PROFESSORS,
                 self.loader.profs,
                 [Constants.PROF_NAME, Constants.PROF_ALIAS, Constants.PROF_CATEGORY],
-                [Constants.PROF_MAX_DR]
+                # The caps are hours and counts, which Data reads as int: a
+                # 4.5 would silently become 4.
+                [Constants.PROF_MAX_DR, Constants.PROF_MAX_TO, Constants.PROF_MAX_DELTA]
                 + [f"{Constants.PROF_ACTIVE} {sem}" for sem in self.loader.semesters]
                 + [f"{Constants.PROF_MIN_TL} {sem}" for sem in self.loader.semesters],
-                [Constants.PROF_MAX_TO, Constants.PROF_MAX_DELTA]
+                []
             ),
             (
                 Sheet.DISCIPLINES,
@@ -256,6 +259,85 @@ class DataValidator:
                             fix="Substitua-o por um número.",
                             targets=(target,),
                         ))
+
+    def _validate_value_ranges(self) -> None:
+        """Reports (S4) a numeric cell outside the range the model can take.
+
+        The model's variable domains assume these ranges: a discipline of 0
+        hours divides by zero when the class cap is derived, and a preference
+        above WEIGHT_MAX overflows the W_p domain and shows up as a bare
+        INFEASIBLE with nothing to point at. Cells that are not whole numbers
+        were already reported by _validate_data_schema() and are skipped.
+        """
+        def as_number(val: Any) -> float | None:
+            if is_blank(val):
+                return None
+            try:
+                return float(val)
+            except (TypeError, ValueError):
+                return None
+
+        semesters: list[int] = self.loader.semesters
+        # (sheet, frame, column, lowest allowed, highest allowed or None, fix)
+        range_rules: list[tuple[Sheet, pd.DataFrame, str, int, int | None, str]] = [
+            (
+                Sheet.DISCIPLINES, self.loader.discs, Constants.DISC_H, 1, None,
+                "Informe a carga horária semanal da disciplina, de ao menos 1 hora.",
+            ),
+            # 0 states no preference, as a blank does.
+            (
+                Sheet.PREFERENCES, self.loader.prefs, Constants.PREF_VALUE,
+                0, Constants.WEIGHT_MAX,
+                f"Use uma preferência de 0 (nenhuma) a {Constants.WEIGHT_MAX}, ou remova "
+                "a linha.",
+            ),
+            (
+                Sheet.PROFESSORS, self.loader.profs, Constants.PROF_MAX_TO, 0, None,
+                "Use zero ou um número positivo de horas, ou deixe a célula vazia para "
+                "aplicar o padrão.",
+            ),
+            (
+                Sheet.PROFESSORS, self.loader.profs, Constants.PROF_MAX_DELTA, 0, None,
+                "Use zero ou um número positivo de horas, ou deixe a célula vazia para "
+                "aplicar o padrão.",
+            ),
+            (
+                Sheet.PROFESSORS, self.loader.profs, Constants.PROF_MAX_DR, 0, None,
+                "Use zero ou um número positivo de turmas, ou deixe a célula vazia para "
+                "aplicar o padrão.",
+            ),
+        ]
+        for semester in semesters:
+            range_rules.append((
+                Sheet.PROFESSORS, self.loader.profs, f"{Constants.PROF_ACTIVE} {semester}",
+                0, 1, "Use 1 para um professor ativo no semestre e 0 para um inativo.",
+            ))
+            range_rules.append((
+                Sheet.PROFESSORS, self.loader.profs, f"{Constants.PROF_MIN_TL} {semester}",
+                0, None, "Use zero ou um número positivo de horas.",
+            ))
+
+        for sheet, df, col, lowest, highest, fix in range_rules:
+            for idx, val in enumerate(df[col]):
+                number: float | None = as_number(val)
+                # Every column here is an integer one, so a fraction (or inf)
+                # was already reported by the schema pass.
+                if number is None or not number.is_integer():
+                    continue
+                if number < lowest or (highest is not None and number > highest):
+                    allowed: str = (
+                        f"entre {lowest} e {highest}" if highest is not None
+                        else f"de no mínimo {lowest}"
+                    )
+                    self.problems.append(Problem(
+                        code=Code.S4,
+                        problem=(
+                            f"O valor '{val}' na coluna '{col}' está fora do intervalo "
+                            f"permitido ({allowed})."
+                        ),
+                        fix=fix,
+                        targets=(ErrorTarget(sheet=sheet, line=idx + 2),),
+                    ))
 
     def _validate_categories(self) -> None:
         """Reports (S4) a category code the API cannot carry intact.
