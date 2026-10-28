@@ -117,28 +117,40 @@ class SolutionReporter:
         return pd.DataFrame(report_data)
 
     def get_global_result_metrics_df(self) -> pd.DataFrame:
-        """Returns objective values, stage statuses and relaxation factors.
+        """Returns default limits, objective values, statuses and relaxations.
 
-        An unstaged run reports the four objective values alone.
+        An unstaged run reports the default limits and the four objective
+        values alone.
         """
         metrics = self.model.metrics
+        data: Data = self.model.data
         labels: dict[str, str] = {
             "1": "Satisfação global", "2": "Equilíbrio da satisfação",
             "3": "Fragmentação global", "4": "Equilíbrio da fragmentação"
         }
 
-        if not self.staged:
-            return pd.DataFrame({
-                "Métrica": [f"Valor final obj {key} ({label})"
-                            for key, label in labels.items()],
-                "Valor": [metrics.get(f"result_obj_{key}") for key in labels],
-            })
-
+        # A saved report must say which configuration produced it; a
+        # professor's own cell in the sheet still overrides these defaults.
         names: list[str] = [
+            "Carga horária excedente máxima (TO)", "Desbalanceamento máximo (Δ)",
+            "Repetição máxima de disciplina por ano (DR)",
+            "Repetição máxima de turmas de PDS por semestre (PDS)",
+        ]
+        values: list[Any] = [
+            data.TO_max_def, data.DELTA_max_def, data.DR_max_def, data.PDS_max_def
+        ]
+
+        if not self.staged:
+            for key, label in labels.items():
+                names.append(f"Valor final obj {key} ({label})")
+                values.append(metrics.get(f"result_obj_{key}"))
+            return pd.DataFrame({"Métrica": names, "Valor": values})
+
+        names += [
             "Fator de relaxação obj 1 [%]", "Fator de relaxação obj 2 [%]",
             "Fator de relaxação obj 3", "Status (geral)"
         ]
-        values: list[Any] = [
+        values += [
             metrics.get("relax_obj1"), metrics.get("relax_obj2"),
             metrics.get("relax_obj3"), metrics.get("final_status")
         ]

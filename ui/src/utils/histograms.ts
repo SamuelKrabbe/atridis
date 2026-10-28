@@ -49,7 +49,7 @@ export const METRICS: MetricSpec[] = [
     axisLabel: 'Disciplinas diferentes (N)',
     cap: null,
     continuous: false,
-    caption: 'Número de professores que lecionam cada quantidade de disciplinas distintas.',
+    caption: 'Número de professores que lecionam cada quantidade de disciplinas distintas, sem contar as turmas pré-atribuídas.',
   },
   {
     id: 'load',

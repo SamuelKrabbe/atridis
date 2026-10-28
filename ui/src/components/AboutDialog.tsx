@@ -12,10 +12,13 @@ const OBJECTIVES: { name: string; detail: string }[] = [
     detail: 'o quanto as turmas atribuídas atendem às preferências dos professores, em média',
   },
   { name: 'Equilíbrio da satisfação', detail: 'a satisfação do professor menos atendido' },
-  { name: 'Fragmentação global', detail: 'o número médio de disciplinas distintas por professor' },
+  {
+    name: 'Fragmentação global',
+    detail: 'o número médio de disciplinas distintas por professor, sem contar as turmas pré-atribuídas',
+  },
   {
     name: 'Equilíbrio da fragmentação',
-    detail: 'o maior número de disciplinas distintas atribuídas a um professor',
+    detail: 'o maior número de disciplinas distintas atribuídas a um professor, sem contar as turmas pré-atribuídas',
   },
 ];
 

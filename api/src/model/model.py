@@ -918,14 +918,19 @@ class PDTFModel:
             # Distinct disciplines assigned to p. A professor active
             # in no semester takes no class, so there is nothing to count.
             if any(data.A_ps[prof_id, semester] for semester in data.semesters):
-                # y_pd = 1 exactly when p teaches at least one class of d.
+                # y_pd = 1 exactly when p teaches a class of d that was not
+                # preassigned. Preassigned classes are fixed, so counting them
+                # would let one professor's floor set N_max and stop objective 4
+                # from improving everyone else.
                 for disc_id in data.discs.index:
                     self.y_pd[prof_id, disc_id] = model.new_bool_var(
                         f"y_pd[{prof_id}, {disc_id}]"
                     )
                     disc_classes: list[IntVar] = [
                         self.x_cp[class_id, prof_id] for class_id in data.classes.index
-                        if data.d_c[class_id] == disc_id and (class_id, prof_id) in self.x_cp
+                        if data.d_c[class_id] == disc_id
+                        and class_id not in data.preassigned
+                        and (class_id, prof_id) in self.x_cp
                     ]
                     if disc_classes:
                         model.add_max_equality(self.y_pd[prof_id, disc_id], disc_classes)

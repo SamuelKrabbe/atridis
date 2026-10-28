@@ -35,9 +35,10 @@ R1–R7 are hard bounds fixed by the input. `W_min` and `N_max`, the extremes st
 move, are variable definitions rather than rules: `add_min_equality` and `add_max_equality`
 pin them in every stage, including the three that do not optimize them.
 
-`y_pd` — "professor `p` teaches at least one class of discipline `d`", which feeds
-fragmentation — is a variable definition, not a rule. It is declared and constrained
-together in `_build_variables`.
+`y_pd` — "professor `p` teaches at least one class of discipline `d` that was not
+preassigned", which feeds fragmentation — is a variable definition, not a rule. It is
+declared and constrained together in `_build_variables`. Preassigned classes are left out
+because they are fixed: counting them would let one professor's floor set `N_max`.
 
 ## Requirements
 
@@ -499,7 +500,10 @@ them.
   gap divides by the bound, so a zero or negative one needs its own answer.
 * `tests/test_professor_report.py` — the per-professor table: its blanks, since `N_p` and `W_p`
   are not computed for every professor and a zero there would read as a result, and the category
-  each row carries, which the distribution charts filter by.
+  each row carries, which the distribution charts filter by. Also the global results table,
+  which opens with the four default limits so a saved report names its configuration.
+* `tests/test_discipline_count.py` — `N_p` leaves preassigned classes out, so a professor whose
+  fixed classes already span several disciplines does not set `N_max` for everyone.
 * `tests/test_ui_defaults.py` — `ui/src/defaults.json` against `SolverDefaults`. The UI
   cannot import `config.py`, so it repeats the values, and a drift would make the same run
   differ between the CLI and the UI.

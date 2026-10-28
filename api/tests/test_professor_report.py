@@ -89,10 +89,13 @@ def test_a_professor_active_in_neither_semester_reports_neither_value() -> None:
 
 
 def test_a_professor_held_by_a_preassignment_alone_reports_both() -> None:
-    """The preassigned class is forced, so the average divides by one."""
+    """The preassigned class is forced, so the average divides by one.
+
+    N_p leaves preassigned classes out, so it counts nothing here.
+    """
     row = report().loc["PRE"]
 
-    assert row[N_COLUMN] == 1
+    assert row[N_COLUMN] == 0
     assert row[W_COLUMN] == 10
 
 
@@ -116,3 +119,17 @@ def test_the_discipline_count_stays_whole_beside_a_blank() -> None:
 
     assert ",1," in csv
     assert ",1.0," not in csv
+
+
+def test_the_global_results_open_with_the_default_limits() -> None:
+    """A saved report has to say which configuration produced it."""
+    table = SolutionReporter(solved_model()).get_global_result_metrics_df()
+    names: list[str] = list(table["Métrica"])
+
+    assert names[:5] == [
+        "Carga horária excedente máxima (TO)", "Desbalanceamento máximo (Δ)",
+        "Repetição máxima de disciplina por ano (DR)",
+        "Repetição máxima de turmas de PDS por semestre (PDS)",
+        "Fator de relaxação obj 1 [%]",
+    ]
+    assert list(table["Valor"][:4]) == [100, 8, 2, 2]
