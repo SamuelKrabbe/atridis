@@ -10,7 +10,10 @@ import { ObjectiveLadder } from '@/components/results/ObjectiveLadder';
 import { DistributionChartsPanel } from '@/components/results/DistributionChartsPanel';
 import type { ChartSource } from '@/components/results/DistributionCharts';
 import { METRIC_COLUMNS } from '@/utils/histograms';
-import { toRows } from '@/utils/solverResult';
+import { ExportAllMenu } from '@/components/results/ExportAllMenu';
+import {
+  SHEET_FORMATS, sheetEntry, toCSVString, toJSONString, toRows, type SheetFormat,
+} from '@/utils/solverResult';
 import { statusLabel } from '@/utils/statusLabels';
 import { useMemo, type JSX } from 'react';
 
@@ -46,6 +49,12 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
     }],
     [result.reports.professors_results]
   );
+
+  const collectSheets = async (format: SheetFormat) => RESULT_TABS.map(t => {
+    const content = t.key === 'solution' ? result.solution.content : result.reports[t.key];
+    const text = format === 'csv' ? toCSVString(content) : toJSONString(content);
+    return sheetEntry(text, `${t.key}_${result.status}`, format);
+  });
 
   return (
     <Card.Root 
@@ -144,20 +153,27 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
 
           {isSuccess ? (
             <Tabs.Root defaultValue="solution" variant="enclosed" size="sm">
-              <Tabs.List bg="bg.subtle" p={1} borderRadius="md" border="1px solid" borderColor="border">
-                {RESULT_TABS.map(t => (
-                  <Tabs.Trigger 
-                    key={t.key} 
-                    value={t.key}
-                    px={3}
-                    py={1.5}
-                    fontWeight="600"
-                    _selected={{ bg: "bg.panel", boxShadow: "sm", color: "blue.600" }}
-                  >
-                    {t.label}
-                  </Tabs.Trigger>
-                ))}
-              </Tabs.List>
+              <HStack justify="space-between" align="center" gap={3} flexWrap="wrap">
+                <Tabs.List bg="bg.subtle" p={1} borderRadius="md" border="1px solid" borderColor="border">
+                  {RESULT_TABS.map(t => (
+                    <Tabs.Trigger 
+                      key={t.key} 
+                      value={t.key}
+                      px={3}
+                      py={1.5}
+                      fontWeight="600"
+                      _selected={{ bg: "bg.panel", boxShadow: "sm", color: "blue.600" }}
+                    >
+                      {t.label}
+                    </Tabs.Trigger>
+                  ))}
+                </Tabs.List>
+                <ExportAllMenu
+                  formats={SHEET_FORMATS}
+                  archiveName={`resultados_${result.status}`}
+                  collect={collectSheets}
+                />
+              </HStack>
               {RESULT_TABS.map(t => (
                 <Tabs.Content key={t.key} value={t.key} pt={4}>
                   <ResultView

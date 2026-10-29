@@ -8,7 +8,7 @@ from ortools.sat.python.cp_model import FEASIBLE, OPTIMAL, CpSolverStatus
 from src.data import Data
 from src.model.checker import SolutionChecker, parse_solution_row, unresolved_row_problem
 from src.model.model import PDTFModel, format_objective
-from src.model.reporter import SolutionReporter
+from src.model.reporter import PDS_COLUMN, PREASSIGNED_DISCS_COLUMN, SolutionReporter
 from src.utils.exceptions import DataValidationError, ModelInfeasibleError, PDTFModelError
 from src.utils.logger import ExecutionLogger
 from src.utils.problems import Code, Problem
@@ -110,9 +110,13 @@ class SolutionEvaluator:
                 "violates constraints."
             )
             self.logger.log(msg, level="ERROR")
+            # The checker found nothing, so a rule it does not recompute is
+            # what failed; naming no rule beats blaming the wrong one.
             raise ModelInfeasibleError(msg, user_message=(
-                f"A avaliação falhou com status {self.final_status}: a solução viola "
-                "restrições."
+                f"A solução passou na verificação regra a regra (R1–R7 e pré-atribuições), "
+                f"mas o modelo não a aceitou (status {self.final_status}). Isso indica uma "
+                "divergência entre o verificador e o modelo, não um erro no arquivo: "
+                "guarde a solução e os dados de entrada e informe o problema."
             ))
 
         eval_model.solved_successfully = True
@@ -221,12 +225,14 @@ class SolutionEvaluator:
                 df_profs_subset: pd.DataFrame | pd.Series = df_profs[[
                     "Professor", "Categoria", "Carga horária atribuída — média",
                     "Peso anual médio (W_p)", "Disciplinas diferentes (N_p)",
+                    PREASSIGNED_DISCS_COLUMN, PDS_COLUMN,
                     "Carga horária excedente (TO_p)", "Desbalanceamento (Δ_p)"
                 ]].copy()
 
                 df_profs_subset.columns = [
                     "Professor", "Categoria", f"Carga média [{name}]", f"Peso [{name}]",
-                    f"Disciplinas [{name}]", f"Excedente [{name}]",
+                    f"Disciplinas [{name}]", f"Pré-atribuídas [{name}]", f"PDS [{name}]",
+                    f"Excedente [{name}]",
                     f"Desbalanceamento [{name}]"
                 ]
                 prof_dfs.append(df_profs_subset)

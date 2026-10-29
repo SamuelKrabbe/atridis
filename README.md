@@ -38,7 +38,9 @@ pin them in every stage, including the three that do not optimize them.
 `y_pd` — "professor `p` teaches at least one class of discipline `d` that was not
 preassigned", which feeds fragmentation — is a variable definition, not a rule. It is
 declared and constrained together in `_build_variables`. Preassigned classes are left out
-because they are fixed: counting them would let one professor's floor set `N_max`.
+because they are fixed: counting them would let one professor's floor set `N_max`. `N_p`
+sums `y_pd` over the disciplines other than PDS1/PDS2, as the formulation defines it; R6
+caps those instead.
 
 ## Requirements
 
@@ -143,7 +145,9 @@ authority; a term missing here is looked up there before a new one is invented.
 | annual average load | carga horária atribuída — média | annual figure divided by 2 |
 | teaching overload | carga horária excedente | report shows `(TO_p)`, bound `(TO_max)` |
 | imbalance | desbalanceamento | report shows `(Δ_p)`, bound `(Δ_max)`; `Δ` is U+0394 |
-| distinct disciplines | disciplinas diferentes | report shows `(N_p)` |
+| distinct disciplines | disciplinas diferentes | report shows `(N_p)`; preassigned classes and PDS left out |
+| preassigned disciplines | disciplinas pré-atribuídas | report shows `(pre_p)`: non-PDS ones reached only through a preassignment |
+| teaches PDS | leciona PDS | report shows `(PDS_p)`, 1 or 0; `N + PRE + PDS`, as the UI shows it, counts each discipline once |
 | assignment weight, per class | peso da atribuição | `(W_cp)` |
 | average assignment weight | peso anual médio | report shows `(W_p)` |
 | preassignment | pré-atribuição | the class's `Professor pré-atribuído` cell |
@@ -296,6 +300,14 @@ V1–V5 are not required for correctness — CP-SAT would reject the same input.
 message quality. A V4 failure names the professor and the two numbers that conflict; the
 solver's alternative is a bare `INFEASIBLE`.
 
+When a stage does end `INFEASIBLE`, `_diagnose_infeasibility` rebuilds R1/R2 with one
+assumption literal per R3–R7 bound and reads the unsat core. Each bound in it becomes a problem
+on the professor's row, with a fix naming the cell (or the default in *Limites das
+restrições*) that relaxes it. The headline depends on how the diagnosis ended: a core asks to
+relax one of the listed bounds; bounds that hold on their own point at the relaxation factors
+of the earlier stages; a diagnosis that ends with nothing to blame, out of its 10 s or
+otherwise, lists what to check by hand.
+
 **5. Finished-solution checking** — `SolutionChecker`
 
 Different direction entirely. Layers 1–4 validate *input* on the way to producing a solution.
@@ -445,7 +457,7 @@ them.
 * `tests/test_weight_matrix.py` — `W_cp`, the assignment-weight matrix. Its value is decided
   by the first rule that applies: inactive professor → 0; preassigned → 10 to that professor
   and 0 to everyone else; stated preference → that value, floored at 2; preference for a
-  sibling class of the same discipline and semester → 2; otherwise eligibility (1 or 0). A
+  sibling class of the same discipline, in either semester → 2; otherwise eligibility (1 or 0). A
   wrong weight never throws — the solver returns `OPTIMAL` for the wrong objective and the
   mistake surfaces as a schedule that merely looks plausible. Hence one test per rung.
 * `tests/test_solution_checker.py` — one test per rule, each breaking exactly that rule, plus
@@ -503,7 +515,12 @@ them.
   each row carries, which the distribution charts filter by. Also the global results table,
   which opens with the four default limits so a saved report names its configuration.
 * `tests/test_discipline_count.py` — `N_p` leaves preassigned classes out, so a professor whose
-  fixed classes already span several disciplines does not set `N_max` for everyone.
+  fixed classes already span several disciplines does not set `N_max` for everyone, and leaves
+  PDS classes out, as the formulation defines it. The per-professor table adds both
+  back as `pre_p` and `PDS_p`, tested in `test_professor_report.py`.
+* `tests/test_infeasibility_messages.py` — what an `INFEASIBLE` stage tells the user: the
+  bounds in the unsat core, each with the edit that relaxes it, and a headline that differs
+  when the diagnosis finds no core.
 * `tests/test_ui_defaults.py` — `ui/src/defaults.json` against `SolverDefaults`. The UI
   cannot import `config.py`, so it repeats the values, and a drift would make the same run
   differ between the CLI and the UI.

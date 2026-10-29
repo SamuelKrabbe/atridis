@@ -1,4 +1,5 @@
 """Output tables built from a solved model"""
+from collections import defaultdict
 from typing import Any
 
 import pandas as pd
@@ -8,6 +9,9 @@ from src.data import Data
 from src.data.constants import Constants
 from src.model.model import PDTFModel
 from src.utils.exceptions import ModelStateError
+
+PREASSIGNED_DISCS_COLUMN: str = "Disciplinas pré-atribuídas (pre_p)"
+PDS_COLUMN: str = "Leciona PDS (PDS_p)"
 
 
 class SolutionReporter:
@@ -186,12 +190,23 @@ class SolutionReporter:
     def get_profs_results_df(self) -> pd.DataFrame:
         """Returns one row per professor: bounds beside what they were given.
 
-        N_p and W_p are blank for a professor the model built neither variable
-        for.
+        N_p leaves out preassigned classes and PDS, so two columns add them
+        back: pre_p, the non-PDS disciplines the professor holds only through a
+        preassigned class, and PDS_p, 1 when they teach any PDS class. N_p +
+        pre_p + PDS_p counts each distinct discipline once, PDS1 and PDS2 as
+        one. N_p and W_p are blank for a professor the model built neither
+        variable for.
         """
         data: Data = self.model.data
         solver: CpSolver = self.model.solver
         results: list[dict[str, Any]] = []
+
+        PDS_ids: frozenset[int] = data.PDS_disc_ids
+        # PDS_p covers PDS whether preassigned or not, so pre_p skips it.
+        preassigned_discs: dict[int, set[int]] = defaultdict(set)
+        for class_id, prof_id in data.preassigned.items():
+            if data.d_c[class_id] not in PDS_ids:
+                preassigned_discs[prof_id].add(data.d_c[class_id])
 
         for prof_id in data.profs.index:
             prof_alias: str = data.id_to_prof[prof_id]
@@ -211,6 +226,19 @@ class SolutionReporter:
             W_p: float | None = (
                 solver.value(m.W_p[prof_id]) / m.SCALE if prof_id in m.W_p else None
             )
+            # A preassigned discipline the professor also teaches in a free
+            # class is already in N_p; counting it again would show one
+            # discipline as two.
+            counted: set[int] = {
+                disc_id for disc_id in data.discs.index
+                if (prof_id, disc_id) in m.y_pd and solver.value(m.y_pd[prof_id, disc_id])
+            }
+            pre_p: int = len(preassigned_discs[prof_id] - counted)
+            PDS_p: int = int(any(
+                solver.value(m.x_cp[class_id, prof_id])
+                for class_id in data.classes.index
+                if data.d_c[class_id] in PDS_ids and (class_id, prof_id) in m.x_cp
+            ))
 
             results.append({
                 "Professor": prof_alias,
@@ -224,6 +252,8 @@ class SolutionReporter:
                 "Carga horária atribuída — média": round(assigned_total_ATL / 2.0, 2),
                 "Peso anual médio (W_p)": W_p,
                 "Disciplinas diferentes (N_p)": N_p,
+                PREASSIGNED_DISCS_COLUMN: pre_p,
+                PDS_COLUMN: PDS_p,
                 "Carga horária excedente (TO_p)": TO_p,
                 "Desbalanceamento (Δ_p)": DELTA_p
             })

@@ -3,7 +3,8 @@ import { Download, FileJson, Layers } from 'lucide-react';
 import type { Content } from '@/types/solver';
 import { toRows, toCSVString, toJSONString, timestamp, downloadText } from '@/utils/solverResult';
 import { ReportTable } from '@/components/results/ReportTable';
-import { resolveColumns } from '@/components/results/columnLayouts';
+import { resolveColumns, withPreAndPds } from '@/components/results/columnLayouts';
+import { METRIC_COLUMNS } from '@/utils/histograms';
 import type { JSX } from 'react';
 
 interface ResultViewProps {
@@ -59,7 +60,17 @@ export function ResultView({ content, filenameBase, status }: ResultViewProps): 
         </HStack>
       </HStack>
 
-      <ReportTable rows={rows} columns={columns} />
+      <ReportTable
+        rows={rows}
+        columns={columns}
+        cellRender={(row, column) => (
+          column.key === METRIC_COLUMNS.disciplines.single
+            ? withPreAndPds(
+              row, column.key, METRIC_COLUMNS.preassigned.single, METRIC_COLUMNS.pds.single,
+            )
+            : undefined
+        )}
+      />
     </VStack>
   );
 }

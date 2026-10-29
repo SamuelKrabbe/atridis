@@ -169,7 +169,7 @@ class PDTFModel:
         stage_statuses: CP-SAT status per objective, keyed "1".."4"
         stage_solutions: Solutions each objective visited, keyed the same way
         metrics: Times, statuses and objective values, keyed for the reporter
-        x_cp, y_pd, STL_ps, ATL_p, TO_p, DELTA_p, N_p, y_p_PDS, W_p: Decision
+        x_cp, y_pd, STL_ps, ATL_p, TO_p, DELTA_p, N_p, W_p: Decision
             variables, keyed by id. Empty until build().
         P_otm: Professors the four objectives range over
     """
@@ -210,7 +210,6 @@ class PDTFModel:
         self.TO_p: dict[Any, IntVar] = {}
         self.DELTA_p: dict[Any, IntVar] = {}
         self.N_p: dict[Any, IntVar] = {}
-        self.y_p_PDS: dict[Any, IntVar] = {}
         self.W_p: dict[Any, IntVar] = {}
         self.P_otm: list[Any] = []
         self.W_min: IntVar = cast(IntVar, None)
@@ -407,17 +406,17 @@ class PDTFModel:
             ))
 
         if status == INFEASIBLE:
-            violations: list[Problem] = self._diagnose_infeasibility()
+            diagnosis, violations = self._diagnose_infeasibility()
             msg = f"Stage {stage.key} failed: Model is INFEASIBLE."
             # The bounds ride along as problems; the log has no structure
             # for them.
             self.logger.log(
                 msg + "".join(f"\n  - {v.message}" for v in violations), level="ERROR"
             )
-            raise ModelInfeasibleError(msg, problems=violations, user_message=(
-                f"A etapa {stage.key} provou que o modelo é inviável: as restrições não "
-                "podem ser satisfeitas ao mesmo tempo."
-            ))
+            raise ModelInfeasibleError(
+                msg, problems=violations,
+                user_message=self._infeasible_message(stage, diagnosis, violations),
+            )
 
         if status == UNKNOWN:
             # The 408 tells the user to raise a budget that is not in force.
@@ -682,7 +681,42 @@ class PDTFModel:
         for _, variable in self.x_cp.items():
             self.model.add_hint(variable, self.solver.value(variable))
 
-    def _diagnose_infeasibility(self) -> list[Problem]:
+    @staticmethod
+    def _infeasible_message(
+        stage: Stage, diagnosis: CpSolverStatus, violations: list[Problem]
+    ) -> str:
+        """The headline for an INFEASIBLE stage, saying where to look.
+
+        Args:
+            stage: The stage that proved the model infeasible
+            diagnosis: How _diagnose_infeasibility() ended
+            violations: The bounds it blamed, possibly none
+        """
+        head: str = f"A etapa {stage.key} ({stage.label}) provou que o modelo é inviável."
+        if violations:
+            return (
+                f"{head} Os limites abaixo não podem ser atendidos ao mesmo tempo: relaxe "
+                "ao menos um deles e execute de novo. Outro conflito pode aparecer depois "
+                "deste."
+            )
+        # The bounds alone admit a solution, so what is left is the value an
+        # earlier stage pinned.
+        if diagnosis in (OPTIMAL, FEASIBLE):
+            return (
+                f"{head} Os limites por professor podem ser atendidos, mas não junto com "
+                "os valores que as etapas anteriores fixaram. Aumente o fator de relaxação "
+                "das etapas anteriores e execute de novo."
+            )
+        # Out of time, or infeasible with nothing to blame, which V3 should
+        # have ruled out: either way there is no bound to name.
+        return (
+            f"{head} O diagnóstico não conseguiu apontar quais limites estão em conflito. "
+            "Confira se a carga horária mínima de cada professor cabe nas turmas para as "
+            "quais ele é elegível, os limites TO, Δ, DR e PDS em Limites das restrições e "
+            "na planilha Professores, e as turmas pré-atribuídas."
+        )
+
+    def _diagnose_infeasibility(self) -> tuple[CpSolverStatus, list[Problem]]:
         """Names the per-professor bounds that make the model INFEASIBLE.
 
         CP-SAT reports only "INFEASIBLE", never the guilty constraint. A
@@ -690,9 +724,11 @@ class PDTFModel:
         an unsat core over those literals.
 
         Returns:
-            One problem per bound in the core (R3, R4, R5, R6 or R7), each
-            targeting a professor's row. Empty when the conflict cannot be
-            reproduced here or the 10s diagnostic budget ran out.
+            The diagnostic solve's status, and one problem per bound in the
+            core (R3, R4, R5, R6 or R7), each targeting a professor's row. The
+            list is empty when the bounds admit a solution, when R1/R2 alone
+            are infeasible, or when the 10s diagnostic budget ran out; the
+            status tells those apart.
         """
         data: Data = self.data
         diag_model = CpModel()
@@ -713,10 +749,20 @@ class PDTFModel:
         literals: list[IntVar] = []
         findings: dict[int, Problem] = {}
 
-        def register(literal: IntVar, code: Code, problem: str, prof_id: int) -> None:
+        def register(
+            literal: IntVar, code: Code, problem: str, fix: str, prof_id: int
+        ) -> None:
             literals.append(literal)
             findings[literal.index] = Problem(
-                code=code, problem=problem, targets=(data.prof_target(prof_id),)
+                code=code, problem=problem, fix=fix, targets=(data.prof_target(prof_id),)
+            )
+
+        # A professor's own cell overrides the default, so either may be the
+        # bound in force.
+        def raise_limit(column: str, symbol: str) -> str:
+            return (
+                f"Aumente a coluna '{column}' deste professor na planilha Professores, ou o "
+                f"limite padrão {symbol} em Limites das restrições se a célula estiver vazia."
             )
 
         for prof_id in data.profs.index:
@@ -732,6 +778,9 @@ class PDTFModel:
                 r3_lit, Code.R3,
                 f"Professor '{prof_name}': não alcança a carga horária mínima anual "
                 f"(ATL_min={data.ATL_min_p[prof_id]}).",
+                f"Reduza as colunas '{Constants.PROF_MIN_TL} 1' e '{Constants.PROF_MIN_TL} 2' "
+                "deste professor, ou torne-o elegível para mais disciplinas na planilha "
+                "Elegibilidade.",
                 prof_id
             )
 
@@ -743,6 +792,7 @@ class PDTFModel:
                 r4_lit, Code.R4,
                 f"Professor '{prof_name}': não respeita o limite de carga horária excedente "
                 f"(TO_max={data.TO_max_p[prof_id]}).",
+                raise_limit(Constants.PROF_MAX_TO, "TO"),
                 prof_id
             )
 
@@ -757,7 +807,13 @@ class PDTFModel:
                     for class_id in data.classes.index
                     if data.s_c[class_id] == 2 and (class_id, prof_id) in x
                 )
-                delta_ub = sum(data.H_d[d] for d in data.discs.index)
+                # Over p's classes, as the main model bounds DELTA_p: a sum over
+                # disciplines falls short once one has several classes, and a
+                # domain too small is a constraint no assumption can switch off.
+                delta_ub = sum(
+                    data.H_d[data.d_c[class_id]]
+                    for class_id in data.classes.index if (class_id, prof_id) in x
+                )
                 delta: IntVar = diag_model.new_int_var(0, delta_ub, f"delta[{prof_id}]")
                 diag_model.add_abs_equality(delta, stl_1 - stl_2)
                 r5_lit: IntVar = diag_model.new_bool_var(f"r5[{prof_id}]")
@@ -766,6 +822,7 @@ class PDTFModel:
                     r5_lit, Code.R5,
                     f"Professor '{prof_name}': não respeita o limite de desbalanceamento "
                     f"entre semestres (DELTA_max={data.DELTA_max_p[prof_id]}).",
+                    raise_limit(Constants.PROF_MAX_DELTA, "Δ"),
                     prof_id
                 )
 
@@ -781,6 +838,8 @@ class PDTFModel:
                     r6_lit, Code.R6,
                     f"Professor '{prof_name}', semestre {semester}: não respeita o limite de "
                     f"{'/'.join(Constants.PDS_DISC_ALIASES)} ({data.PDS_max_def}).",
+                    "Aumente o limite PDS em Limites das restrições, ou torne outros "
+                    "professores elegíveis para essas disciplinas.",
                     prof_id
                 )
 
@@ -797,6 +856,7 @@ class PDTFModel:
                     r7_lit, Code.R7,
                     f"Professor '{prof_name}': não respeita o limite de repetição de turmas "
                     f"de '{data.id_to_disc[disc_id]}' ({data.DR_max_p[prof_id]}).",
+                    raise_limit(Constants.PROF_MAX_DR, "DR"),
                     prof_id
                 )
 
@@ -804,14 +864,17 @@ class PDTFModel:
 
         diag_solver = CpSolver()
         diag_solver.parameters.max_time_in_seconds = 10.0
-        if diag_solver.solve(diag_model) != INFEASIBLE:
+        diagnosis: CpSolverStatus = diag_solver.solve(diag_model)
+        if diagnosis != INFEASIBLE:
             # Either the conflict is in something not reproduced here (a
             # relaxation constraint from an earlier stage, say), or 10s ran out.
             # Blaming the wrong rule is worse.
-            return []
+            return diagnosis, []
 
         core = diag_solver.sufficient_assumptions_for_infeasibility()
-        return [findings[lit_index] for lit_index in sorted(core) if lit_index in findings]
+        return diagnosis, [
+            findings[lit_index] for lit_index in sorted(core) if lit_index in findings
+        ]
 
     def _build_variables(self) -> None:
         """Declares x_cp, y_pd and the variables derived from them.
@@ -828,9 +891,8 @@ class PDTFModel:
         model: CpModel = self.model
 
         PDS_ids: frozenset[int] = data.PDS_disc_ids
-        # N_p counts all PDS disciplines as one, so the ceiling drops by the
-        # extra ones.
-        N_p_upper_bound: int = len(data.discs) - max(0, len(PDS_ids) - 1)
+        # N_p leaves the PDS disciplines out, so the ceiling drops by them.
+        N_p_upper_bound: int = len(data.discs) - len(PDS_ids)
 
         # W_p divides by the class count, so it needs a professor sure to take
         # a class: a minimum load forces one by R3, a preassignment by R1.
@@ -937,27 +999,15 @@ class PDTFModel:
                     else:
                         model.add(self.y_pd[prof_id, disc_id] == 0)
 
-                # All PDS disciplines share one indicator, so together they add
-                # at most 1.
-                self.y_p_PDS[prof_id] = model.new_bool_var(f"y_p_PDS[{prof_id}]")
-                if PDS_ids:
-                    model.add_max_equality(
-                        self.y_p_PDS[prof_id],
-                        [self.y_pd[prof_id, disc_id] for disc_id in PDS_ids]
-                    )
-                else:
-                    model.add(self.y_p_PDS[prof_id] == 0)
-
+                # PDS disciplines are left out of the count, as the formulation
+                # defines N_p; the per-professor report adds them back as PDS_p.
                 self.N_p[prof_id] = model.new_int_var(0, N_p_upper_bound, f"N_p[{prof_id}]")
                 model.add(
                     self.N_p[prof_id]
-                    == LinearExpr.sum(
-                        [
-                            self.y_pd[prof_id, disc_id] for disc_id in data.discs.index
-                            if disc_id not in PDS_ids
-                        ]
-                        + [self.y_p_PDS[prof_id]]
-                    )
+                    == LinearExpr.sum([
+                        self.y_pd[prof_id, disc_id] for disc_id in data.discs.index
+                        if disc_id not in PDS_ids
+                    ])
                 )
 
             # W_p = sum(W_cp * x_cp) / sum(x_cp), scaled to survive integer

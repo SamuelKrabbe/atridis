@@ -95,7 +95,7 @@ def test_preference_applies_even_when_the_professor_is_not_eligible() -> None:
     assert weight(data, "DA", "A") == 7
 
 
-def test_sibling_class_of_same_discipline_and_semester_gets_the_nudge() -> None:
+def test_sibling_class_of_same_discipline_gets_the_nudge() -> None:
     """Preferring turma 1 signals willingness to teach the discipline, so
     turma 2 is opened.
     """
@@ -111,9 +111,23 @@ def test_sibling_class_of_same_discipline_and_semester_gets_the_nudge() -> None:
     assert weight(data, "DA", "A", number=2) == Constants.WEIGHT_MIN_PREF
 
 
-def test_nudge_does_not_cross_semesters() -> None:
+def test_nudge_crosses_semesters() -> None:
+    """The formulation's rule takes a sibling class in any semester."""
     data: Data = make_data(
         profs=[professor("A"), professor("B")],
+        discs=[discipline("DA")],
+        classes=[klass("DA", semester=1), klass("DA", semester=2)],
+        prefs=[preference("A", "DA", semester=1, value=9)],
+        eligibility={"B": ["DA"]},
+    )
+
+    assert weight(data, "DA", "A", semester=2) == Constants.WEIGHT_MIN_PREF
+
+
+def test_nudge_does_not_reach_a_semester_the_professor_is_inactive_in() -> None:
+    """Rule 1 still comes first."""
+    data: Data = make_data(
+        profs=[professor("A", active=(1, 0)), professor("B")],
         discs=[discipline("DA")],
         classes=[klass("DA", semester=1), klass("DA", semester=2)],
         prefs=[preference("A", "DA", semester=1, value=9)],

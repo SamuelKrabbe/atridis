@@ -1,0 +1,67 @@
+import { useState, type JSX } from 'react';
+import { Button, Icon, Menu, Portal } from '@chakra-ui/react';
+import { ChevronDown, PackageOpen } from 'lucide-react';
+import { toaster } from '@/components/ui/toaster-instance';
+import { downloadBlob } from '@/utils/chartExport';
+import { timestamp } from '@/utils/solverResult';
+import { buildZip, type ZipEntry } from '@/utils/zip';
+
+interface ExportAllMenuProps<F extends string> {
+  formats: { value: F; label: string }[];
+  /** Names the zip, before the format and the timestamp */
+  archiveName: string;
+  /** Every file of one format. Throws when one cannot be produced. */
+  collect: (format: F) => Promise<ZipEntry[]>;
+  disabled?: boolean;
+}
+
+/** One zip of every chart or sheet on the panel, in the format picked */
+export function ExportAllMenu<F extends string>({
+  formats,
+  archiveName,
+  collect,
+  disabled = false,
+}: ExportAllMenuProps<F>): JSX.Element {
+  const [busy, setBusy] = useState<boolean>(false);
+
+  const handleSelect = async (format: F): Promise<void> => {
+    setBusy(true);
+    try {
+      const entries = await collect(format);
+      const zip = await buildZip(entries);
+      downloadBlob(zip, `${archiveName}_${format}_${timestamp()}.zip`);
+    } catch (e: unknown) {
+      toaster.create({
+        title: 'Não foi possível exportar tudo',
+        description: e instanceof Error ? e.message : String(e),
+        type: 'error',
+        duration: 6000,
+        closable: true,
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Menu.Root onSelect={(details) => void handleSelect(details.value as F)}>
+      <Menu.Trigger asChild>
+        <Button size="xs" variant="outline" colorPalette="gray" disabled={disabled} loading={busy}>
+          <Icon as={PackageOpen} boxSize={3} /> Exportar tudo
+          <Icon as={ChevronDown} boxSize={3} />
+        </Button>
+      </Menu.Trigger>
+      <Portal>
+        <Menu.Positioner>
+          <Menu.Content minW="10rem">
+            {formats.map(format => (
+              <Menu.Item key={format.value} value={format.value} fontSize="xs">
+                {format.label}
+              </Menu.Item>
+            ))}
+          </Menu.Content>
+        </Menu.Positioner>
+      </Portal>
+    </Menu.Root>
+  );
+}

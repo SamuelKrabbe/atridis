@@ -9,7 +9,10 @@ import { ResultView } from '@/components/results/ResultView';
 import { DistributionChartsPanel } from '@/components/results/DistributionChartsPanel';
 import type { ChartSource } from '@/components/results/DistributionCharts';
 import { METRIC_COLUMNS } from '@/utils/histograms';
-import { toRows } from '@/utils/solverResult';
+import { ExportAllMenu } from '@/components/results/ExportAllMenu';
+import {
+  SHEET_FORMATS, sheetEntry, toCSVString, toJSONString, toRows, type SheetFormat,
+} from '@/utils/solverResult';
 import { statusLabel } from '@/utils/statusLabels';
 import { useMemo, type JSX } from 'react';
 
@@ -44,6 +47,12 @@ export function EvaluationResultPanel({
     }]),
     [professorsReport]
   );
+
+  const collectSheets = async (format: SheetFormat) => availableReports.map(t => {
+    const content = result.reports[t.key];
+    const text = format === 'csv' ? toCSVString(content) : toJSONString(content);
+    return sheetEntry(text, `${t.key}_${result.status}`, format);
+  });
 
   return (
     <Card.Root 
@@ -103,7 +112,7 @@ export function EvaluationResultPanel({
               <HStack gap={1.5} px={1} color="fg.muted" align="center">
                 <Icon as={Terminal} boxSize={3.5} />
                 <Text fontSize="10px" fontFamily="mono" textTransform="uppercase" letterSpacing="wider" flex={1}>
-                  Raw Evaluation Output Stream
+                  Saída bruta da avaliação
                 </Text>
               </HStack>
               <Box
@@ -132,20 +141,27 @@ export function EvaluationResultPanel({
 
           {availableReports.length > 0 ? (
             <Tabs.Root defaultValue="global_results" variant="enclosed" size="sm">
-              <Tabs.List bg="bg.subtle" p={1} borderRadius="md" border="1px solid" borderColor="border">
-                {availableReports.map((t) => (
-                  <Tabs.Trigger 
-                    key={t.key} 
-                    value={t.key}
-                    px={3}
-                    py={1.5}
-                    fontWeight="600"
-                    _selected={{ bg: "bg.panel", boxShadow: "sm", color: "blue.600" }}
-                  >
-                    {t.label}
-                  </Tabs.Trigger>
-                ))}
-              </Tabs.List>
+              <HStack justify="space-between" align="center" gap={3} flexWrap="wrap">
+                <Tabs.List bg="bg.subtle" p={1} borderRadius="md" border="1px solid" borderColor="border">
+                  {availableReports.map((t) => (
+                    <Tabs.Trigger 
+                      key={t.key} 
+                      value={t.key}
+                      px={3}
+                      py={1.5}
+                      fontWeight="600"
+                      _selected={{ bg: "bg.panel", boxShadow: "sm", color: "blue.600" }}
+                    >
+                      {t.label}
+                    </Tabs.Trigger>
+                  ))}
+                </Tabs.List>
+                <ExportAllMenu
+                  formats={SHEET_FORMATS}
+                  archiveName={`avaliacao_${result.status}`}
+                  collect={collectSheets}
+                />
+              </HStack>
               {availableReports.map((t) => (
                 <Tabs.Content key={t.key} value={t.key} pt={4}>
                   <ResultView
@@ -160,7 +176,7 @@ export function EvaluationResultPanel({
           ) : (
             <Box py={6} textAlign="center" bg="bg.subtle" borderRadius="md" border="1px dashed" borderColor="border">
               <Text fontSize="sm" color="fg.muted">
-                No evaluation report matrices returned from server. Inspect log streams for warnings.
+                Nenhuma tabela de resultados disponível. Consulte os registros.
               </Text>
             </Box>
           )}

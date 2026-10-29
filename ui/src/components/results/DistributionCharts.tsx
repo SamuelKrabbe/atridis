@@ -1,10 +1,14 @@
-import { useMemo, type JSX } from 'react';
+import { useMemo, useRef, type JSX } from 'react';
 import {
   Box, HStack, Text, Icon, Checkbox, SimpleGrid,
 } from '@chakra-ui/react';
 import { BarChart3 } from 'lucide-react';
 import { usePersistentState } from '@/hooks/usePersistentState';
-import { HistogramChart } from '@/components/results/HistogramChart';
+import {
+  HistogramChart, type ChartExporter, type ChartFormat,
+} from '@/components/results/HistogramChart';
+import { ExportAllMenu } from '@/components/results/ExportAllMenu';
+import type { ZipEntry } from '@/utils/zip';
 import {
   METRICS, buildBins, collectValues, lastEdge, toChartRows,
   type ProfessorRow, type Series,
@@ -16,6 +20,11 @@ const ALIAS_COLUMN = 'Professor';
 
 /** Column of the professor rows holding the category the run compared */
 const CATEGORY_COLUMN = 'Categoria';
+
+const CHART_FORMATS: { value: ChartFormat; label: string }[] = [
+  { value: 'png', label: 'PNG' },
+  { value: 'svg', label: 'SVG' },
+];
 
 export interface ChartSource {
   /** Legend entry. A single source is unlabelled, so any name will do. */
@@ -81,11 +90,14 @@ export function DistributionCharts({
       METRICS.map(metric => {
         const series: Series[] = sources.map(source => ({
           name: source.name,
-          values: collectValues(
+          ...collectValues(
             source.rows,
             source.columnFor(metric.id),
             ALIAS_COLUMN,
-            skipped
+            skipped,
+            metric.addsPreAndPds
+              ? [source.columnFor('preassigned'), source.columnFor('pds')]
+              : []
           ),
         }));
         const bins = buildBins(series, metric.cap);
@@ -97,6 +109,21 @@ export function DistributionCharts({
       }),
     [sources, skipped]
   );
+
+  const exporters = useRef<Record<string, ChartExporter | null>>({});
+
+  // In METRICS order, so the archive lists the charts as the panel does.
+  const collectCharts = async (format: ChartFormat): Promise<ZipEntry[]> => {
+    const entries: ZipEntry[] = [];
+    for (const { metric, rows } of charts) {
+      const exporter = exporters.current[metric.id];
+      if (!exporter || !rows.length) continue;
+      const { filename, blob } = await exporter.render(format);
+      entries.push({ name: filename, data: blob });
+    }
+    if (!entries.length) throw new Error('Nenhum gráfico tem dados para exportar.');
+    return entries;
+  };
 
   if (!sources.length) return null;
 
@@ -126,19 +153,27 @@ export function DistributionCharts({
           </Text>
         </HStack>
 
-        {excluded.length > 0 && (
-          <Checkbox.Root
-            size="sm"
-            checked={showExcluded}
-            onCheckedChange={(details) => setShowExcluded(details.checked === true)}
-          >
-            <Checkbox.HiddenInput />
-            <Checkbox.Control />
-            <Checkbox.Label fontSize="xs" color="fg.muted" fontWeight="500">
-              Mostrar categorias excluídas
-            </Checkbox.Label>
-          </Checkbox.Root>
-        )}
+        <HStack gap={4} flexWrap="wrap">
+          {excluded.length > 0 && (
+            <Checkbox.Root
+              size="sm"
+              checked={showExcluded}
+              onCheckedChange={(details) => setShowExcluded(details.checked === true)}
+            >
+              <Checkbox.HiddenInput />
+              <Checkbox.Control />
+              <Checkbox.Label fontSize="xs" color="fg.muted" fontWeight="500">
+                Mostrar categorias excluídas
+              </Checkbox.Label>
+            </Checkbox.Root>
+          )}
+          <ExportAllMenu
+            formats={CHART_FORMATS}
+            archiveName="histogramas"
+            collect={collectCharts}
+            disabled={charts.every(chart => !chart.rows.length)}
+          />
+        </HStack>
       </HStack>
 
       <SimpleGrid columns={{ base: 1, xl: 2 }} gap={4} p={4}>
@@ -152,6 +187,8 @@ export function DistributionCharts({
             seriesNames={seriesNames}
             lastEdge={edge}
             continuous={metric.continuous}
+            stacked={metric.addsPreAndPds}
+            exportRef={(handle: ChartExporter | null) => { exporters.current[metric.id] = handle; }}
           />
         ))}
       </SimpleGrid>

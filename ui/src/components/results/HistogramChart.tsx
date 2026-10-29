@@ -1,4 +1,4 @@
-import { useRef, useState, type JSX } from 'react';
+import { useImperativeHandle, useRef, useState, type JSX, type Ref } from 'react';
 import { Box, HStack, VStack, Text, Button, Icon } from '@chakra-ui/react';
 import { Download } from 'lucide-react';
 import {
@@ -6,25 +6,35 @@ import {
 } from 'recharts';
 import { useColorMode } from '@/hooks/useColorMode';
 import { FLAVORS } from '@/theme/flavors';
-import { seriesColor } from '@/theme/chartColors';
-import { seriesKey, shortenSeriesName } from '@/utils/histograms';
-import { downloadChartPNG, downloadChartSVG } from '@/utils/chartExport';
+import { markedColor, seriesColor } from '@/theme/chartColors';
+import { markedKey, seriesKey, shortenSeriesName } from '@/utils/histograms';
+import {
+  chartPNGBlob, chartSVGBlob, downloadBlob, type ChartLegendEntry,
+} from '@/utils/chartExport';
 import { toaster } from '@/components/ui/toaster-instance';
 import { timestamp } from '@/utils/solverResult';
 
 interface TooltipPayloadEntry {
-  name?: string | number;
-  value?: string | number;
-  color?: string;
-  /** The whole row, which carries the bin's spelled-out interval */
-  payload?: { range?: string };
+  /** The whole row: the bin's spelled-out interval and every series' counts */
+  payload?: Record<string, string | number>;
 }
 
+function professors(count: number): string {
+  return `${count} professor${count === 1 ? '' : 'es'}`;
+}
+
+/**
+ * Read from the row rather than from the payload entries, which come one per
+ * bar: a stacked series would otherwise list its two halves as two series.
+ */
 function ChartTooltip({
   active,
   payload,
   axisLabel,
   continuous,
+  seriesNames,
+  colors,
+  stacked,
   surface,
   border,
   ink,
@@ -34,12 +44,16 @@ function ChartTooltip({
   payload?: TooltipPayloadEntry[];
   axisLabel: string;
   continuous: boolean;
+  seriesNames: string[];
+  colors: string[];
+  stacked: boolean;
   surface: string;
   border: string;
   ink: string;
   inkMuted: string;
 }): JSX.Element | null {
-  if (!active || !payload?.length) return null;
+  const row = payload?.[0]?.payload;
+  if (!active || !row) return null;
 
   return (
     <Box
@@ -52,17 +66,24 @@ function ChartTooltip({
       boxShadow="md"
     >
       <Text fontSize="xs" color={inkMuted} fontFamily="mono" mb={1}>
-        {axisLabel} {continuous ? '' : '= '}{payload[0].payload?.range}
+        {axisLabel} {continuous ? '' : '= '}{row.range}
       </Text>
-      {payload.map((entry, idx) => (
-        <HStack key={idx} gap={2} align="center">
-          <Box w="8px" h="8px" borderRadius="2px" bg={entry.color} flexShrink={0} />
-          <Text fontSize="xs" color={ink}>
-            {payload.length > 1 ? `${entry.name}: ` : ''}
-            <strong>{entry.value}</strong> professor{entry.value === 1 ? '' : 'es'}
-          </Text>
-        </HStack>
-      ))}
+      {seriesNames.map((name, idx) => {
+        const marked = Number(row[markedKey(idx)] ?? 0);
+        const total = Number(row[seriesKey(idx)] ?? 0) + marked;
+        return (
+          <HStack key={seriesKey(idx)} gap={2} align="center">
+            <Box w="8px" h="8px" borderRadius="2px" bg={colors[idx]} flexShrink={0} />
+            <Text fontSize="xs" color={ink}>
+              {seriesNames.length > 1 ? `${name}: ` : ''}
+              <strong>{professors(total)}</strong>
+              {stacked && total > 0 && (
+                <Text as="span" color={inkMuted}> ({marked} com PRE ou PDS)</Text>
+              )}
+            </Text>
+          </HStack>
+        );
+      })}
     </Box>
   );
 }
@@ -136,6 +157,14 @@ function EdgeTick({
   );
 }
 
+export type ChartFormat = 'png' | 'svg';
+
+/** Lets the panel collect every chart into one download */
+export interface ChartExporter {
+  /** Throws when the chart has nothing drawn or the browser cannot render it. */
+  render: (format: ChartFormat) => Promise<{ filename: string; blob: Blob }>;
+}
+
 interface HistogramChartProps {
   title: string;
   caption: string;
@@ -147,11 +176,15 @@ interface HistogramChartProps {
   lastEdge: string | null;
   /** Ticks the axis at the bin edges and lets the bars fill their bin. */
   continuous: boolean;
+  /** Splits each bar into the professors with neither a PRE nor a PDS term and the rest. */
+  stacked: boolean;
+  exportRef?: Ref<ChartExporter>;
 }
 
 /** "Carga horária" -> "carga_horaria", so the saved file names itself. */
 function slug(title: string): string {
-  return title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  return title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 }
 
 export function HistogramChart({
@@ -162,6 +195,8 @@ export function HistogramChart({
   seriesNames,
   lastEdge,
   continuous,
+  stacked,
+  exportRef,
 }: HistogramChartProps): JSX.Element {
   const { flavor, resolved } = useColorMode();
   const palette = FLAVORS[flavor].palette;
@@ -173,37 +208,63 @@ export function HistogramChart({
   const grid = palette.surface1;
   const surface = palette.base;
 
-  const [savingFormat, setSavingFormat] = useState<'png' | 'svg' | null>(null);
+  const [savingFormat, setSavingFormat] = useState<ChartFormat | null>(null);
 
   // The legend is one unwrapped row above the plot, so past two solutions the
   // names have to give way or they run over the y axis.
   const legendChars = seriesNames.length > 2 ? 18 : 32;
 
-  const handleExport = async (format: 'png' | 'svg'): Promise<void> => {
-    const svg = findPlotSurface(containerRef.current);
-    if (!svg) return;
+  const colors = seriesNames.map((_, idx) => seriesColor(resolved, idx));
+  const markedColors = seriesNames.map((_, idx) =>
+    markedColor(resolved, idx, seriesNames.length, surface)
+  );
 
-    const name = `histogram_${slug(title)}_${timestamp()}`;
+  // A lone series names its two halves; several name themselves, and the
+  // faded tone is explained once rather than per series.
+  const legendEntries: ChartLegendEntry[] = seriesNames.length === 1
+    ? (stacked
+      ? [
+        { name: 'Sem PRE nem PDS', color: colors[0] },
+        { name: 'Com PRE ou PDS', color: markedColors[0] },
+      ]
+      : [])
+    : [
+      ...seriesNames.map((seriesName, idx) => ({
+        name: shortenSeriesName(seriesName, legendChars),
+        color: colors[idx],
+      })),
+      ...(stacked ? [{ name: 'tom suave: com PRE ou PDS', color: markedColors[0] }] : []),
+    ];
+
+  const render = async (format: ChartFormat): Promise<{ filename: string; blob: Blob }> => {
+    const svg = findPlotSurface(containerRef.current);
+    if (!svg) throw new Error(`O gráfico "${title}" não tem nada desenhado para exportar.`);
+
     const exportCaption = {
       title: `${title} — ${axisLabel}`,
       color: ink,
       mutedColor: inkMuted,
-      legend: seriesNames.map((seriesName, idx) => ({
-        name: shortenSeriesName(seriesName, legendChars),
-        color: seriesColor(resolved, idx),
-      })),
+      legend: legendEntries,
     };
+    const blob = format === 'svg'
+      ? chartSVGBlob(svg, surface, exportCaption)
+      : await chartPNGBlob(svg, surface, exportCaption);
+    return { filename: `histogram_${slug(title)}.${format}`, blob };
+  };
+
+  useImperativeHandle(exportRef, () => ({ render }));
+
+  const handleExport = async (format: ChartFormat): Promise<void> => {
+    if (!findPlotSurface(containerRef.current)) return;
+
     setExporting(true);
     setSavingFormat(format);
     try {
-      if (format === 'svg') {
-        downloadChartSVG(svg, name, surface, exportCaption);
-      } else {
-        await downloadChartPNG(svg, name, surface, exportCaption);
-      }
+      const { blob } = await render(format);
+      downloadBlob(blob, `histogram_${slug(title)}_${timestamp()}.${format}`);
     } catch (e: unknown) {
       toaster.create({
-        title: `Could not save the ${format.toUpperCase()}`,
+        title: `Não foi possível salvar o ${format.toUpperCase()}`,
         description: e instanceof Error ? e.message : String(e),
         type: 'error',
         duration: 6000,
@@ -248,6 +309,9 @@ export function HistogramChart({
         <ChartTooltip
           axisLabel={axisLabel}
           continuous={continuous}
+          seriesNames={seriesNames}
+          colors={colors}
+          stacked={stacked}
           surface={surface}
           border={grid}
           ink={ink}
@@ -257,7 +321,7 @@ export function HistogramChart({
     />
   );
 
-  const legend = seriesNames.length > 1 ? (
+  const legend = legendEntries.length > 1 ? (
     <Legend
       verticalAlign="top"
       align="right"
@@ -267,11 +331,16 @@ export function HistogramChart({
       // Recharts lists its own entries in the reverse of the bar order.
       content={() => (
         <HStack gap={3} justify="flex-end" pr={1} wrap="nowrap" overflow="hidden">
-          {seriesNames.map((seriesName, idx) => (
-            <HStack key={seriesKey(idx)} gap={1.5} flexShrink={0}>
-              <Box boxSize="9px" bg={seriesColor(resolved, idx)} flexShrink={0} />
-              <Text fontSize="11px" color={inkMuted} whiteSpace="nowrap" title={seriesName}>
-                {shortenSeriesName(seriesName, legendChars)}
+          {legendEntries.map((entry, idx) => (
+            <HStack key={idx} gap={1.5} flexShrink={0}>
+              <Box boxSize="9px" bg={entry.color} flexShrink={0} />
+              <Text
+                fontSize="11px"
+                color={inkMuted}
+                whiteSpace="nowrap"
+                title={seriesNames.length > 1 ? seriesNames[idx] ?? entry.name : entry.name}
+              >
+                {entry.name}
               </Text>
             </HStack>
           ))}
@@ -347,16 +416,29 @@ export function HistogramChart({
               {yAxis}
               {tooltip}
               {legend}
-              {seriesNames.map((name, idx) => (
+              {/* A stacked bar rounds only its top half, which may be empty. */}
+              {seriesNames.flatMap((name, idx) => [
                 <Bar
-                  key={name}
+                  key={seriesKey(idx)}
                   dataKey={seriesKey(idx)}
                   name={name}
-                  fill={seriesColor(resolved, idx)}
-                  radius={[4, 4, 0, 0]}
+                  stackId={seriesKey(idx)}
+                  fill={colors[idx]}
+                  radius={stacked ? 0 : [4, 4, 0, 0]}
                   maxBarSize={continuous ? undefined : 38}
-                />
-              ))}
+                />,
+                ...(stacked ? [
+                  <Bar
+                    key={markedKey(idx)}
+                    dataKey={markedKey(idx)}
+                    name={`${name} (com PRE ou PDS)`}
+                    stackId={seriesKey(idx)}
+                    fill={markedColors[idx]}
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={continuous ? undefined : 38}
+                  />,
+                ] : []),
+              ])}
             </BarChart>
           </ResponsiveContainer>
         )}

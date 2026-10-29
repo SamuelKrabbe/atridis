@@ -19,14 +19,17 @@ import { useDatasetReadiness } from '@/hooks/useDatasetReadiness';
 import { compareSolutions } from '@/api/client';
 import { statusLabel } from '@/utils/statusLabels';
 import { toCSV } from '@/utils/csv';
-import { downloadText, timestamp } from '@/utils/solverResult';
+import {
+  SHEET_FORMATS, downloadText, sheetEntry, timestamp, type SheetFormat,
+} from '@/utils/solverResult';
+import { ExportAllMenu } from '@/components/results/ExportAllMenu';
 import { toaster } from '@/components/ui/toaster-instance';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { ReportTable, type ResultColumn } from '@/components/results/ReportTable';
 import { DistributionChartsPanel } from '@/components/results/DistributionChartsPanel';
 import type { ChartSource } from '@/components/results/DistributionCharts';
 import { METRIC_COLUMNS } from '@/utils/histograms';
-import { HIDDEN_COLUMNS } from '@/components/results/columnLayouts';
+import { HIDDEN_COLUMNS, withPreAndPds } from '@/components/results/columnLayouts';
 import { ProblemBanner } from '@/components/ProblemBanner';
 import type { PendingJump } from '@/components/ProblemList';
 import type { ErrorLocation } from '@/utils/errorLocation';
@@ -344,7 +347,12 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     const keys = result?.professors_comparison[0]
       ? Object.keys(result.professors_comparison[0])
       : [];
-    return keys.filter(key => !HIDDEN_COLUMNS.has(key)).map(key => {
+    // A solution's PRE and PDS terms are shown inside its discipline cell.
+    const inCell = new Set([METRIC_COLUMNS.preassigned.compared, METRIC_COLUMNS.pds.compared]);
+    const shown = keys.filter(key =>
+      !HIDDEN_COLUMNS.has(key) && !inCell.has(splitProfessorColumn(key).metric)
+    );
+    return shown.map(key => {
       const { metric, solution } = splitProfessorColumn(key);
       return solution === null
         ? { key, label: metric }
@@ -358,13 +366,18 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     const { metric, solution } = splitProfessorColumn(column.key);
     const sense = PROFESSOR_METRIC_SENSE[metric];
     if (solution === null || !sense) return false;
-    const found = extremes(
-      solutionNames.map(name => row[`${metric} [${name}]`]),
-      sense,
-    );
+    // The discipline cell shows N + PRE + PDS, so that total is what is compared.
+    const valueOf = (name: string): unknown => {
+      const value = row[`${metric} [${name}]`];
+      if (metric !== METRIC_COLUMNS.disciplines.compared || numeric(value) === null) return value;
+      return (numeric(value) ?? 0)
+        + (numeric(row[`${METRIC_COLUMNS.preassigned.compared} [${name}]`]) ?? 0)
+        + (numeric(row[`${METRIC_COLUMNS.pds.compared} [${name}]`]) ?? 0);
+    };
+    const found = extremes(solutionNames.map(valueOf), sense);
     // When every solution agrees there is no worse one to point at.
     if (!found || found.best === found.worst) return false;
-    return numeric(row[column.key]) === found.worst;
+    return numeric(valueOf(solution)) === found.worst;
   };
 
   const handleProfessorsDownload = (downloadFormat: 'csv' | 'json'): void => {
@@ -375,6 +388,19 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     const mime = downloadFormat === 'csv' ? 'text/csv;charset=utf-8;' : 'application/json;charset=utf-8;';
     const filename = `professors_comparison_${timestamp()}.${downloadFormat}`;
     downloadText(text, filename, mime);
+  };
+
+  const collectSheets = async (format: SheetFormat) => {
+    if (!result) return [];
+    const tables = [
+      { name: 'global_comparison', rows: result.global_comparison },
+      { name: 'professors_comparison', rows: result.professors_comparison },
+    ].filter(table => table.rows.length > 0);
+    return tables.map(table => sheetEntry(
+      format === 'csv' ? toCSV<unknown>(table.rows) : JSON.stringify(table.rows, null, 2),
+      table.name,
+      format,
+    ));
   };
 
   return (
@@ -503,9 +529,16 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                   </HStack>
                 </VStack>
               </HStack>
-              <Badge colorPalette="green" variant="subtle" size="sm" fontFamily="mono">
-                {result.global_comparison.length} soluções
-              </Badge>
+              <HStack gap={2}>
+                <Badge colorPalette="green" variant="subtle" size="sm" fontFamily="mono">
+                  {result.global_comparison.length} soluções
+                </Badge>
+                <ExportAllMenu
+                  formats={SHEET_FORMATS}
+                  archiveName="comparacao"
+                  collect={collectSheets}
+                />
+              </HStack>
             </HStack>
 
             <Box p={4}>
@@ -631,9 +664,19 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                   <ReportTable
                     rows={result.professors_comparison}
                     columns={professorColumns}
-                    cellRender={(row, column) => (isWorstProfessorValue(row, column) ? (
-                      <WorstValue>{formatCell(row[column.key])}</WorstValue>
-                    ) : undefined)}
+                    cellRender={(row, column) => {
+                      const { metric, solution } = splitProfessorColumn(column.key);
+                      const disciplines = metric === METRIC_COLUMNS.disciplines.compared
+                        ? withPreAndPds(
+                          row, column.key,
+                          `${METRIC_COLUMNS.preassigned.compared} [${solution}]`,
+                          `${METRIC_COLUMNS.pds.compared} [${solution}]`,
+                        )
+                        : undefined;
+                      return isWorstProfessorValue(row, column) ? (
+                        <WorstValue>{disciplines ?? formatCell(row[column.key])}</WorstValue>
+                      ) : disciplines;
+                    }}
                     maxHeight="550px"
                   />
                 </Box>

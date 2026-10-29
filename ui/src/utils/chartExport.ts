@@ -115,7 +115,8 @@ function serialize(
 }
 
 /** Matches downloadText() in utils/solverResult.ts, including the revoke order. */
-function triggerDownload(url: string, filename: string): void {
+export function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
@@ -125,31 +126,28 @@ function triggerDownload(url: string, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-/** Saves the chart as SVG, with the title and legend redrawn into it as for the PNG. */
-export function downloadChartSVG(
+/** The chart as SVG, with the title and legend redrawn into it as for the PNG. */
+export function chartSVGBlob(
   svg: SVGSVGElement,
-  filename: string,
   background: string,
   caption: ChartCaption,
-): void {
+): Blob {
   const { width, height } = svg.getBoundingClientRect();
   const source = serialize(svg, background, caption, width, height);
-  const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
-  triggerDownload(URL.createObjectURL(blob), `${filename}.svg`);
+  return new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
 }
 
 /**
- * Rasterizes the chart and saves it.
+ * The chart rasterized to PNG.
  *
  * Throws rather than swallowing: a download that silently produces nothing
  * looks like a broken button.
  */
-export async function downloadChartPNG(
+export async function chartPNGBlob(
   svg: SVGSVGElement,
-  filename: string,
   background: string,
   caption: ChartCaption,
-): Promise<void> {
+): Promise<Blob> {
   const box = svg.getBoundingClientRect();
   const width = box.width;
   const height = box.height + bandHeight(caption);
@@ -175,6 +173,5 @@ export async function downloadChartPNG(
 
   const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('O navegador não produziu dados de imagem.');
-
-  triggerDownload(URL.createObjectURL(blob), `${filename}.png`);
+  return blob;
 }

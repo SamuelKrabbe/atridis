@@ -238,11 +238,13 @@ class Data:
             for class_id in loader.classes.index
         }
 
-        # (discipline alias, semester) -> sibling classes, for rule 4 below
-        class_id_groups: dict[tuple[str, int], list] = defaultdict(list)
+        # discipline alias -> sibling classes, for rule 4 below. Either
+        # semester: a preference for the discipline in one signals willingness
+        # to teach it in the other.
+        class_id_groups: dict[str, list] = defaultdict(list)
         for class_id in loader.classes.index:
-            disc_name, semester = class_metadata[class_id]
-            class_id_groups[(disc_name, semester)].append(class_id)
+            disc_name, _ = class_metadata[class_id]
+            class_id_groups[disc_name].append(class_id)
 
         # First rule that applies decides the weight:
         #   1. p inactive that semester     -> 0 (hard gate)
@@ -272,7 +274,7 @@ class Data:
                     weight = max(pref, Constants.WEIGHT_MIN_PREF)
 
                 else:
-                    classes_ids = class_id_groups[(disc_name, semester)]
+                    classes_ids = class_id_groups[disc_name]
 
                     prefer_other_class = any(
                         self.prof_pref.get((prof_id, _class_id), 0) > 0

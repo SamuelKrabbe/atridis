@@ -141,7 +141,7 @@ export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: 
                 <Table.ColumnHeader
                   key={`${g.label}-${idx}`}
                   colSpan={g.span}
-                  textAlign={g.span > 1 ? 'center' : 'left'}
+                  textAlign="center"
                   position="sticky"
                   top={0}
                   bg="bg.subtle"
@@ -165,7 +165,7 @@ export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: 
                 {columns.map(c => (
                   <Table.ColumnHeader
                     key={c.key}
-                    textAlign={c.group ? 'center' : 'left'}
+                    textAlign="center"
                     position="sticky"
                     top={HEADER_ROW_HEIGHT}
                     bg="bg.subtle"
@@ -217,7 +217,7 @@ export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: 
 
       {search && display.length === 0 && (
         <Text fontSize="xs" color="fg.muted" mt={2}>
-          No row matches &ldquo;{search}&rdquo;.
+          Nenhuma linha contém &ldquo;{search}&rdquo;.
         </Text>
       )}
     </Box>

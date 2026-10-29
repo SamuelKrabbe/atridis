@@ -69,7 +69,7 @@ class Constants:
     WEIGHT_ZERO: int = 0
 
     # Disciplines that are one course split across the two semesters: R6 caps
-    # them per semester, R7 skips them, and N_p counts them as one discipline.
+    # them per semester, R7 skips them, and N_p leaves them out.
     PDS_DISC_ALIASES: tuple[str, ...] = ("PDS1", "PDS2")
 
     # Raw input columns, in source CSV order. They drive both the rename in

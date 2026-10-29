@@ -8,6 +8,7 @@ rather than print a zero.
 import pandas as pd
 
 from src.config import build_solve_settings
+from src.data import Data
 from src.model import PDTFModel, SolutionEvaluator, SolutionReporter
 from src.utils.logger import ExecutionLogger
 from tests.builders import discipline, klass, make_data, preference, professor
@@ -133,3 +134,80 @@ def test_the_global_results_open_with_the_default_limits() -> None:
         "Fator de relaxação obj 1 [%]",
     ]
     assert list(table["Valor"][:4]) == [100, 8, 2, 2]
+
+
+PRE_COLUMN = "Disciplinas pré-atribuídas (pre_p)"
+PDS_COLUMN = "Leciona PDS (PDS_p)"
+
+
+def solve(data: Data) -> pd.DataFrame:
+    """The per-professor table of `data` once solved, indexed by alias"""
+    model = PDTFModel(data, ExecutionLogger())
+    model.build()
+    model.solve(build_solve_settings(
+        max_time_obj1=5.0, max_time_obj2=1.0, max_time_obj3=5.0, max_time_obj4=1.0,
+        solver_debug_mode=False,
+        relax_obj1=1.0, relax_obj2=1.0, relax_obj3=0,
+        no_time_limit=False,
+    ))
+    return SolutionReporter(model).get_profs_results_df().set_index("Professor")
+
+
+def test_a_preassigned_discipline_is_reported_beside_the_count_that_leaves_it_out() -> None:
+    table = report()
+
+    assert table.loc["PRE", PRE_COLUMN] == 1
+    assert table.loc["A", PRE_COLUMN] == 0
+
+
+def test_the_comparison_lists_the_added_disciplines_per_solution() -> None:
+    """Which of them N_p already counts depends on the solution."""
+    model = solved_model()
+    solution = SolutionReporter(model).get_assignments_df()
+
+    table = SolutionEvaluator(model.data, ExecutionLogger()).compare_solutions(
+        {"first": solution, "second": solution}
+    )["professors_comparison"].set_index("Professor")
+
+    assert table.loc["PRE", "Pré-atribuídas [first]"] == 1
+    assert table.loc["PRE", "Pré-atribuídas [second]"] == 1
+    assert table.loc["PRE", "PDS [first]"] == 0
+
+
+def test_a_preassigned_discipline_also_taught_freely_is_counted_once() -> None:
+    """PRE holds a DA class and is the only one who may take the other."""
+    data = make_data(
+        profs=[professor("PRE", min_load=(0, 0)), professor("A", min_load=(0, 0))],
+        discs=[discipline("DA", hours=4), discipline("DB", hours=4)],
+        classes=[
+            klass("DA", semester=1, number=1, preassigned="PRE"),
+            klass("DA", semester=2, number=1),
+            klass("DB", semester=1, number=1),
+        ],
+        eligibility={"PRE": ["DA"], "A": ["DB"]},
+    )
+    row = solve(data).loc["PRE"]
+
+    assert row[N_COLUMN] == 1
+    assert row[PRE_COLUMN] == 0
+
+
+def test_pds_is_counted_by_its_own_column_whether_preassigned_or_not() -> None:
+    """N_p and pre_p leave PDS out, so PDS_p alone adds it back, once."""
+    data = make_data(
+        profs=[professor("PRE", min_load=(0, 0)), professor("A", min_load=(0, 0))],
+        discs=[discipline(alias, hours=4) for alias in ("PDS1", "PDS2", "DA")],
+        classes=[
+            klass("PDS1", semester=1, number=1, preassigned="PRE"),
+            klass("PDS2", semester=2, number=1, preassigned="PRE"),
+            klass("DA", semester=1, number=1, preassigned="PRE"),
+            klass("DA", semester=2, number=1),
+        ],
+        eligibility={"A": ["DA"]},
+    )
+
+    table = solve(data)
+
+    assert table.loc["PRE", PRE_COLUMN] == 1
+    assert table.loc["PRE", PDS_COLUMN] == 1
+    assert table.loc["A", PDS_COLUMN] == 0

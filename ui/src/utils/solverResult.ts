@@ -47,3 +47,18 @@ export function downloadText(content: string, filename: string, mime: string) {
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+
+export type SheetFormat = 'csv' | 'json';
+
+export const SHEET_FORMATS: { value: SheetFormat; label: string }[] = [
+  { value: 'csv', label: 'CSV' },
+  { value: 'json', label: 'JSON' },
+];
+
+/** One report as a file inside an export-all archive, BOM included as downloadText() adds it */
+export function sheetEntry(
+  text: string, filenameBase: string, format: SheetFormat,
+): { name: string; data: Blob } {
+  const mime = format === 'csv' ? 'text/csv;charset=utf-8;' : 'application/json;charset=utf-8;';
+  return { name: `${filenameBase}.${format}`, data: new Blob(['﻿' + text], { type: mime }) };
+}
