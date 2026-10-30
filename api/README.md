@@ -25,14 +25,16 @@ src/
 ├── utils/            exceptions, logging, problems, export, CLI parser
 ├── api_deps.py       uploads to a validated Data, shared by the endpoints
 ├── config.py         data defaults and the per-stage SolveSettings
+├── edit.py           what the solution editor reads, and the pins it sends
 └── solve_progress.py Redis side of a running solve
 ```
 
 `/solve` answers `202` with a `job_id`; the result is polled from
 `/solve/status/{job_id}`, and `/solve/{job_id}/skip` and `/abort` steer the run. Two runs
-execute at once and four more may wait; a fuller queue is a `429`. `/evaluate` and
-`/compare` are synchronous. The whole lifecycle, the Redis keys and the startup sweep are
-in [Solving](../README.md#solving).
+execute at once and four more may wait; a fuller queue is a `429`. `/evaluate`,
+`/compare` and `/edit/context` are synchronous. The whole lifecycle, the Redis keys and the
+startup sweep are in [Solving](../README.md#solving); the pins `/solve` takes as `fixed`, in
+[Editing a solution](../README.md#editing-a-solution).
 
 ## Development
 

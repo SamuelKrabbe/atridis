@@ -38,6 +38,7 @@ class Code(StrEnum):
     S1-S9  the input sheets         A1-A3  an unreadable or unscorable solution
     V1-V5  the derived parameters   PRE    a solution breaking a preassignment
     R*     a hard bound R1-R7      GEN    a failure with no rule behind it
+                                    FIX    a class pinned in the solution editor
     """
     S1 = "S1"
     S2 = "S2"
@@ -65,6 +66,7 @@ class Code(StrEnum):
     R6 = "R6"
     R7 = "R7"
     PRE = "PRE"
+    FIX = "FIX"
 
     @property
     def family(self) -> Family:
@@ -72,8 +74,8 @@ class Code(StrEnum):
         return Family.AUDIT if self in _AUDIT_CODES else Family.INPUT
 
 _AUDIT_CODES: frozenset[Code] = frozenset(
-    {Code.A1, Code.A2, Code.A3, Code.GEN, Code.PRE, Code.R1, Code.R2, Code.R3, Code.R4,
-     Code.R5, Code.R6, Code.R7}
+    {Code.A1, Code.A2, Code.A3, Code.GEN, Code.PRE, Code.FIX, Code.R1, Code.R2, Code.R3,
+     Code.R4, Code.R5, Code.R6, Code.R7}
 )
 
 @dataclass(frozen=True)

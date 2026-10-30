@@ -116,7 +116,7 @@ report column names, and the headers of every exported CSV or JSON.
 
 English: identifiers, comments, docstrings, log lines, CLI `--help`, API payload keys and
 query parameters, and every enum *value* the code routes on — `Code` (`S1`-`S9`, `V1`-`V5`,
-`R1`-`R7`, `A1`-`A3`, `PRE`, `GEN`), `Sheet` (its values are UI tab ids), `ErrorTarget`
+`R1`-`R7`, `A1`-`A3`, `PRE`, `FIX`, `GEN`), `Sheet` (its values are UI tab ids), `ErrorTarget`
 fields, and the CP-SAT statuses `OPTIMAL`, `FEASIBLE`, `INFEASIBLE`, `UNKNOWN`,
 `MODEL_INVALID`.
 
@@ -212,13 +212,14 @@ each one pins a CPU for its whole budget. Up to four more wait behind them; past
 
 | Endpoint | Does |
 | -------- | ---- |
-| `POST /solve` | Queues a run. `202` with a `job_id` |
+| `POST /solve` | Queues a run. `202` with a `job_id`. An optional `fixed` file pins classes (see below) |
 | `GET /solve/status/{job_id}` | The job record: status, live progress, and the result once it is `COMPLETED` |
 | `POST /solve/{job_id}/skip` | Ends the stage now running, keeping its best solution |
 | `POST /solve/{job_id}/abort` | Ends the whole run, keeping whatever solution it has |
 | `POST /solve/{job_id}/watch` | Renews the lease that keeps the run alive |
 | `POST /evaluate` | Scores one uploaded solution. Answers in-request |
 | `POST /compare` | Benchmarks two or more uploaded solutions. Answers in-request |
+| `POST /edit/context` | What the solution editor needs from the uploaded sheets. Answers in-request |
 | `GET /health` | `200` when the API reaches Redis, `503` when it does not |
 
 Redis holds four keys per job: the record (`job:{id}`), the live progress
@@ -254,6 +255,34 @@ runs — which `api/Dockerfile` pins with `--workers 1`.
 the model: the API passes the publishing implementation, and the CLI takes the default,
 `NullControl`, which discards everything and never commands. The tests pass scripted ones,
 which is the only way to make a skip land at a chosen moment.
+
+### Editing a solution
+
+The solution editor moves classes between professors and re-solves around the ones the user
+pinned. It never asks the API to score a move: `POST /edit/context` (`api/src/edit.py`) sends
+everything needed to recompute R3–R7 and the four objectives in the browser. That is each
+professor's resolved bounds, whether they are in `P_otm` (`in_objectives`), and each class's
+shift, PDS flag, preassignment and positive `W_cp` (`weights`; a pair left out has weight 0).
+It also sends `scale`, the factor by which `W_p` is truncated. The figures have to match the
+model's, so the browser reads them here and never derives them from the sheets.
+
+A re-solve sends the pins as `fixed`, a multipart file alongside the five sheets, in the
+solution CSV layout and read by position like any uploaded solution. A pin forces its `x_cp`
+to 1 and does nothing else. It is not a preassignment: `W_cp`, `y_pd`, `N_p` and `P_otm` are
+what they would be without it. The pinned class still counts in `N_p`, and pinning a class on
+a professor with no minimum load does not put them in the objectives. A request without
+`fixed` builds the same model as before the field existed.
+
+A pin that cannot hold on its own is refused with a `422` before the job is queued. The
+problems name the line of the `fixed` file but carry no target, since the file is no sheet.
+They are `A1` for an unreadable file, a blank or non-integer cell, or a discipline, professor
+or class that does not exist. `A2` is a class pinned twice. `PRE` is a preassigned class pinned
+to someone else. `R2` is a pair with `W_cp = 0`, with the professor's inactive semester or
+missing eligibility as the reason. Every bad line is reported at once.
+
+Pins that each hold but contradict the bounds together surface as a `FAILED` job. The
+infeasibility core then names each pin it needs as a `FIX` problem, targeting the class and
+the professor, next to the R3–R7 bounds it collides with. The CLI takes no pins.
 
 ## Validation
 
@@ -306,7 +335,9 @@ on the professor's row, with a fix naming the cell (or the default in *Limites d
 restrições*) that relaxes it. The headline depends on how the diagnosis ended: a core asks to
 relax one of the listed bounds; bounds that hold on their own point at the relaxation factors
 of the earlier stages; a diagnosis that ends with nothing to blame, out of its 10 s or
-otherwise, lists what to check by hand.
+otherwise, lists what to check by hand. Classes pinned in the solution editor get an
+assumption literal each too, so a core can name a pin (`FIX`) next to the bounds it
+contradicts, and its headline then asks to unpin a class or relax a bound.
 
 **5. Finished-solution checking** — `SolutionChecker`
 
@@ -379,11 +410,12 @@ Professors and Disciplines lists, which need not match the eligibility CSV's own
 
 | Code | Fails when |
 | ---- | ---------- |
-| A1 | an uploaded solution is unreadable — the file itself, or a row that does not resolve |
-| A2 | a class appears twice in an uploaded solution |
+| A1 | an uploaded solution or `fixed` file is unreadable — the file itself, or a row that does not resolve |
+| A2 | a class appears twice in an uploaded solution or `fixed` file |
 | A3 | fewer than two solutions were uploaded for a comparison |
-| PRE | an uploaded solution contradicts a preassignment |
-| R1–R7 | the hard bounds above, checked by `SolutionChecker` or named by the solver's infeasibility core |
+| PRE | an uploaded solution contradicts a preassignment, or a pin moves a preassigned class |
+| FIX | a class pinned in the solution editor is part of the infeasibility core |
+| R1–R7 | the hard bounds above, checked by `SolutionChecker` or named by the solver's infeasibility core; `R2` also refuses a pin on a pair with `W_cp = 0` |
 | GEN | a failure with no rule behind it, for a caller that reports prose of its own |
 
 ### Locating an error
@@ -521,6 +553,14 @@ them.
 * `tests/test_infeasibility_messages.py` — what an `INFEASIBLE` stage tells the user: the
   bounds in the unsat core, each with the edit that relaxes it, and a headline that differs
   when the diagnosis finds no core.
+* `tests/test_edit_context.py` — what `/edit/context` hands the solution editor. The
+  browser recomputes R3–R7 and the objectives from it, so each bound, weight and objective
+  membership has to be the model's own, and the shift is read by position because the loader
+  keeps the source header on that column.
+* `tests/test_fixed_classes.py` — the pins a re-solve sends as `fixed`. A pin is honoured
+  without becoming a preassignment: the class still counts in `N_p` and `P_otm` does not move.
+  Each bad pin is refused by line before anything is queued, an empty pin set builds the same
+  model, and pins the bounds cannot accommodate are named by the infeasibility core.
 * `tests/test_ui_defaults.py` — `ui/src/defaults.json` against `SolverDefaults`. The UI
   cannot import `config.py`, so it repeats the values, and a drift would make the same run
   differ between the CLI and the UI.

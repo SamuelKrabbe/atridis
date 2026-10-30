@@ -85,6 +85,9 @@ class Constants:
         CLASS_SEM, CLASS_DISC, CLASS_NUM, *CLASS_DESCRIPTIVE_LABELS, CLASS_PREASSIGNED
     )
     CLASS_PREASSIGNED_IDX: int = len(CLASS_COLUMN_LABELS) - 1
+    # DataLoader keeps the source header on the descriptive columns, so they
+    # can only be read by position.
+    CLASS_SHIFT_IDX: int = CLASS_COLUMN_LABELS.index(CLASS_DESCRIPTIVE_LABELS[0])
 
     PREF_COLUMN_LABELS: tuple[str, ...] = (
         PREF_PROF, PREF_SEM, PREF_DISC, PREF_CLASS_NUM, PREF_VALUE
