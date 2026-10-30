@@ -20,7 +20,7 @@ from starlette.datastructures import UploadFile
 import app as api
 from src.config import build_solve_settings
 from src.data import Data
-from src.edit import fixed_assignments
+from src.edit import edit_context, fixed_assignments
 from src.model import PDTFModel
 from src.solve_progress import job_key
 from src.utils.exceptions import DataValidationError, ModelInfeasibleError
@@ -243,6 +243,40 @@ def test_pins_that_starve_another_professor_are_blamed() -> None:
     assert pin.fix
     assert [(t.sheet, t.line) for t in pin.targets][1] == (Sheet.PROFESSORS, data.csv_line(A))
     assert pin.targets[0].sheet is Sheet.CLASSES
+
+
+def test_a_blamed_pin_is_the_editor_class_two_lines_above_its_target() -> None:
+    """The editor reads a FIX target's line - 2 as an index into /edit/context.
+
+    The classes are out of key order so a context sorted by key would fail.
+    """
+    data = make_data(
+        profs=[professor("A", min_load=(4, 0)), professor("B", min_load=(4, 0)),
+               professor("C")],
+        discs=[discipline("DA", hours=4), discipline("DB", hours=4)],
+        classes=[klass("DB", number=1), klass("DA", number=2), klass("DA", number=1)],
+        eligibility={"A": ["DA"], "B": ["DA"], "C": ["DB"]},
+    )
+    A: int = data.prof_to_id["A"]
+    model = PDTFModel(data, ExecutionLogger(), {
+        class_id(data, "DA", 2): A, class_id(data, "DA", 1): A,
+    })
+    model.build()
+
+    with pytest.raises(ModelInfeasibleError) as caught:
+        model.solve(SETTINGS)
+
+    context_classes: list[dict[str, Any]] = edit_context(data)["classes"]
+    assert list(data.classes.index) == list(range(len(context_classes)))
+    blamed: set[tuple[int, str, int]] = set()
+    for problem in caught.value.problems:
+        if problem.code is not Code.FIX:
+            continue
+        target = next(t for t in problem.targets if t.sheet is Sheet.CLASSES)
+        assert target.line is not None
+        named: dict[str, Any] = context_classes[target.line - 2]
+        blamed.add((named["semester"], named["discipline"], named["number"]))
+    assert blamed == {(1, "DA", 2), (1, "DA", 1)}
 
 
 @pytest.fixture

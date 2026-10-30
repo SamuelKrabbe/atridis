@@ -282,7 +282,9 @@ missing eligibility as the reason. Every bad line is reported at once.
 
 Pins that each hold but contradict the bounds together surface as a `FAILED` job. The
 infeasibility core then names each pin it needs as a `FIX` problem, targeting the class and
-the professor, next to the R3–R7 bounds it collides with. The CLI takes no pins.
+the professor, next to the R3–R7 bounds it collides with. The editor finds the class at
+position line − 2 in `/edit/context`, which lists classes in `Data` index order. The CLI takes
+no pins.
 
 ## Validation
 
@@ -567,7 +569,8 @@ them.
 * `tests/test_fixed_classes.py` — the pins a re-solve sends as `fixed`. A pin is honoured
   without becoming a preassignment: the class still counts in `N_p` and `P_otm` does not move.
   Each bad pin is refused by line before anything is queued, an empty pin set builds the same
-  model, and pins the bounds cannot accommodate are named by the infeasibility core.
+  model, and pins the bounds cannot accommodate are named by the infeasibility core, each
+  class target pointing at the editor's index for that class.
 * `tests/test_ui_defaults.py` — `ui/src/defaults.json` against `SolverDefaults`. The UI
   cannot import `config.py`, so it repeats the values, and a drift would make the same run
   differ between the CLI and the UI.

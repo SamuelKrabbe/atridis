@@ -34,7 +34,9 @@ def edit_context(data: Data) -> dict[str, Any]:
     Returns:
         The PDS cap, the W_p scale, the professors with their resolved bounds
         and objective membership, and the classes with the positive weights of
-        the professors who may take each one
+        the professors who may take each one. Classes are listed in
+        `data.classes` index order: the editor uses the position as the class
+        id, and maps a FIX problem's class target back to it as line - 2.
     """
     professors: list[dict[str, Any]] = [
         {
