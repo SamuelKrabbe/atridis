@@ -1,4 +1,4 @@
-import { useMemo, type JSX } from 'react';
+import { memo, useMemo, type JSX } from 'react';
 import { chakra } from '@chakra-ui/react';
 import { CandidateButton } from '@/components/edit/CandidateButton';
 import { Chg, IssueChip, Note, PanelHead, Sub, ToolButton } from '@/components/edit/primitives';
@@ -22,7 +22,7 @@ interface TakePanelProps {
 }
 
 /** The classes one professor could take over, the ones that break nothing first */
-export function TakePanel({
+export const TakePanel = memo(function TakePanel({
   model, alias, assign, stats, onClose, onPreview, onMove,
 }: TakePanelProps): JSX.Element {
   const professor = model.professorByAlias.get(alias)!;
@@ -80,4 +80,4 @@ export function TakePanel({
       {!items.length && <Note>Nenhuma turma livre para a qual este professor tenha peso.</Note>}
     </>
   );
-}
+});

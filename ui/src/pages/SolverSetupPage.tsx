@@ -13,6 +13,7 @@ import {
 import { Play, RotateCcw, Settings } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
+import { useStableCallback } from '@/hooks/useStableCallback';
 import { useRunOutcome } from '@/hooks/useRunOutcome';
 import { useDatasetReadiness } from '@/hooks/useDatasetReadiness';
 import {
@@ -21,7 +22,7 @@ import {
 import { useSolveJobPolling } from '@/hooks/useSolveJobPolling';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { SolutionEditor } from '@/components/edit/SolutionEditor';
-import { discardDraft, draftChangeCount } from '@/utils/edit/draft';
+import { discardDraft, draftSummary, type DraftSummary } from '@/utils/edit/draft';
 import {
   recallSnapshot, rememberSnapshot, type RunMeta, type SolveSnapshot,
 } from '@/utils/edit/snapshot';
@@ -278,7 +279,8 @@ export function SolverSetupPage({
   const [confirmingRun, setConfirmingRun] = useState<boolean>(false);
   // Read per render, not memoized: the editor writes the draft behind React's back,
   // and a page showing a result re-renders only when something worth recounting happens.
-  const editChanges: number = result ? draftChangeCount(runMeta?.jobId ?? null) : 0;
+  const draft: DraftSummary | null = result ? draftSummary(runMeta?.jobId ?? null) : null;
+  const editChanges: number = draft?.changed ?? 0;
 
   // The objective a command was issued against, so a skip stops reading as
   // pending the moment the solver has moved on. An abort holds until the job
@@ -401,15 +403,18 @@ export function SolverSetupPage({
   );
 
   const startRun = async (): Promise<void> => {
-    if (runMeta) discardDraft(runMeta.jobId);
     setLoading(true);
-    reset();
     setProgress(null);
 
     try {
       const payload: DatasetPayload = serializeDataset(dataset);
       const stages: StageParams[] = stageParams();
+      // A refused submit (queue full, network) must leave the result and its
+      // draft in place: nothing would be running to replace them.
       const submitted = await submitSolve(payload, stages, noTimeLimit);
+      if (runMeta) discardDraft(runMeta.jobId);
+      reset();
+      setEditorOpen(false);
       rememberSnapshot(submitted.job_id, { payload, stages, noTimeLimit });
       setRunMeta({
         jobId: submitted.job_id, fingerprint: payloadFingerprint(payload), stages, noTimeLimit,
@@ -438,14 +443,15 @@ export function SolverSetupPage({
     }
 
     // A new solve replaces the result its edits were made on.
-    if (draftChangeCount(runMeta?.jobId ?? null) > 0) {
+    if (draft) {
       setConfirmingRun(true);
       return;
     }
     await startRun();
   };
 
-  const openEditor = (): void => {
+  // Stable, like the logs toggle, so the memoized results panel skips the editor's open and close.
+  const openEditor = useStableCallback((): void => {
     if (!runMeta || !result) return;
     if (!recallSnapshot(runMeta.jobId)) {
       // After a reload the sent data is gone: only today's tables, if unchanged, can stand in.
@@ -465,7 +471,8 @@ export function SolverSetupPage({
       });
     }
     setEditorOpen(true);
-  };
+  });
+  const toggleLogs = useStableCallback((): void => setShowLogs(prev => !prev));
 
   const editSnapshot: SolveSnapshot | null = editorOpen && runMeta ? recallSnapshot(runMeta.jobId) : null;
 
@@ -615,7 +622,7 @@ export function SolverSetupPage({
         <ResultPanel
           result={result}
           showLogs={showLogs}
-          onToggleLogs={() => setShowLogs(prev => !prev)}
+          onToggleLogs={toggleLogs}
           onEdit={runMeta ? openEditor : undefined}
           editChanges={editChanges}
         />
@@ -640,9 +647,11 @@ export function SolverSetupPage({
           void startRun();
         }}
       >
-        A solução atual tem {countLabel(editChanges, 'alteração', 'alterações')} feitas na edição.
-        Executar o otimizador de novo substitui essa solução e descarta o rascunho. Exporte o CSV
-        antes se quiser guardá-las.
+        {editChanges > 0
+          ? <>A solução atual tem {countLabel(editChanges, 'alteração feita', 'alterações feitas')} na edição.</>
+          : 'A solução atual tem um rascunho de edição, com turmas fixadas ou passos desfeitos.'}
+        {' '}Executar o otimizador de novo substitui essa solução e descarta o rascunho.
+        {editChanges > 0 && ' Exporte o CSV antes se quiser guardá-las.'}
       </ConfirmDialog>
 
       {editorOpen && runMeta && editSnapshot && result && (

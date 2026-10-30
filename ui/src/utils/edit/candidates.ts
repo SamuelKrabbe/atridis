@@ -46,6 +46,7 @@ export interface GiverOutcome {
   fresh: Problem[];
 }
 
+/** What taking `cls` leaves its current holder with, and the breaches it opens */
 export function giverOutcome(
   model: EditModel, assignment: string[], stats: StatsByProfessor, cls: number,
 ): GiverOutcome {

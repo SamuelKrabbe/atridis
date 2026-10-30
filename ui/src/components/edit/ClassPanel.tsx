@@ -1,4 +1,4 @@
-import { useMemo, type JSX } from 'react';
+import { memo, useMemo, type JSX } from 'react';
 import { Box, chakra } from '@chakra-ui/react';
 import { Pin, Undo2 } from 'lucide-react';
 import { CandidateButton } from '@/components/edit/CandidateButton';
@@ -68,7 +68,7 @@ interface ClassPanelProps {
 }
 
 /** Who could take one class, with what each swap does to the two professors and to the problems */
-export function ClassPanel({
+export const ClassPanel = memo(function ClassPanel({
   model, cls, assign, stats, original, editing, pinned, onPin, onRevert, onClose, onPreview, onMove,
 }: ClassPanelProps): JSX.Element {
   const c = model.classes[cls];
@@ -168,4 +168,4 @@ export function ClassPanel({
       )}
     </>
   );
-}
+});

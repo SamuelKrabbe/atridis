@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import { memo, type JSX } from 'react';
 import { Box, IconButton, chakra } from '@chakra-ui/react';
 import { ArrowRight, Undo2 } from 'lucide-react';
 import {
@@ -28,7 +28,7 @@ const LINK_PROPS = {
 } as const;
 
 /** What the support panel shows when no class or take-over is open: the breaches, and the edits so far */
-export function OverviewPanel({
+export const OverviewPanel = memo(function OverviewPanel({
   model, stats, assign, original, editing, onFocus, onTake, onRevert, onRestoreAll,
 }: OverviewPanelProps): JSX.Element {
   const breaches = model.professors.flatMap(
@@ -108,4 +108,4 @@ export function OverviewPanel({
       )}
     </>
   );
-}
+});

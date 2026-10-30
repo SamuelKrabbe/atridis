@@ -56,6 +56,12 @@ export interface ProfStats {
   pre: number;
 }
 
+/**
+ * One professor's loads, W_p, N_p and R3–R7 breaches when holding `ids`.
+ *
+ * The twin of the Reporter and of `reference()` in
+ * api/tests/test_edit_formulas.py: change all three together.
+ */
 export function profStats(model: EditModel, p: ModelProfessor, ids: number[]): ProfStats {
   const load: Record<number, number> = {};
   const pdsBySemester: Record<number, number> = {};
@@ -150,11 +156,23 @@ export function groupByProfessor(model: EditModel, assignment: string[]): Map<st
 
 export type StatsByProfessor = ReadonlyMap<string, ProfStats>;
 
-export function allStats(model: EditModel, assignment: string[]): StatsByProfessor {
+/**
+ * Every professor's figures under an assignment. With `reuse`, a professor
+ * whose classes did not change keeps that map's object, so memoized rows and
+ * cards skip the re-render; on a weak machine re-rendering all 70 rows per
+ * hovered move is what makes the editor lag.
+ */
+export function allStats(
+  model: EditModel, assignment: string[], reuse?: StatsByProfessor,
+): StatsByProfessor {
   const held = groupByProfessor(model, assignment);
-  return new Map(
-    model.professors.map(p => [p.alias, profStats(model, p, held.get(p.alias) ?? [])]),
-  );
+  return new Map(model.professors.map(p => {
+    const ids = held.get(p.alias) ?? [];
+    const previous = reuse?.get(p.alias);
+    const same = previous && previous.ids.length === ids.length
+      && previous.ids.every((id, i) => id === ids[i]);
+    return [p.alias, same ? previous : profStats(model, p, ids)];
+  }));
 }
 
 /** The four global objectives, over the optimized professors */
@@ -178,7 +196,7 @@ export function objectives(model: EditModel, stats: StatsByProfessor): Objective
   const scaled: number[] = [];
   const counts: number[] = [];
   for (const p of model.professors) {
-    if (!p.optimized) continue;
+    if (!p.inObjectives) continue;
     const s = stats.get(p.alias)!;
     scaled.push(s.wScaled ?? 0);
     counts.push(s.N);

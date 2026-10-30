@@ -44,7 +44,7 @@ export function openingView(
   model: EditModel, stats: StatsByProfessor,
 ): { focus: string[]; selected: number | null } {
   const busiest = model.professors
-    .filter(p => p.optimized)
+    .filter(p => p.inObjectives)
     .sort((a, b) => stats.get(b.alias)!.ids.length - stats.get(a.alias)!.ids.length)[0];
   if (!busiest) return { focus: [], selected: null };
   const selected = stats.get(busiest.alias)!.ids.find(

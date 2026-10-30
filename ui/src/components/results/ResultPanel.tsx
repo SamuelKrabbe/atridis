@@ -16,7 +16,7 @@ import {
   SHEET_FORMATS, sheetEntry, toCSVString, toJSONString, toRows, type SheetFormat,
 } from '@/utils/solverResult';
 import { statusLabel } from '@/utils/statusLabels';
-import { useMemo, type JSX } from 'react';
+import { memo, useCallback, useMemo, type JSX } from 'react';
 
 const RESULT_TABS = [
   { key: 'solution', label: 'Solução' },
@@ -36,7 +36,7 @@ interface ResultPanelProps {
   editChanges?: number;
 }
 
-export function ResultPanel({
+export const ResultPanel = memo(function ResultPanel({
   result, showLogs, onToggleLogs, onEdit, editChanges = 0,
 }: ResultPanelProps): JSX.Element {
   const isOptimal = result.status === 'OPTIMAL';
@@ -57,11 +57,71 @@ export function ResultPanel({
     [result.reports.professors_results]
   );
 
-  const collectSheets = async (format: SheetFormat) => RESULT_TABS.map(t => {
+  const collectSheets = useCallback(async (format: SheetFormat) => RESULT_TABS.map(t => {
     const content = t.key === 'solution' ? result.solution.content : result.reports[t.key];
     const text = format === 'csv' ? toCSVString(content) : toJSONString(content);
     return sheetEntry(text, `${t.key}_${result.status}`, format);
-  });
+  }), [result]);
+
+  // Held across renders so toggling the log or recounting the edit draft does
+  // not re-render every report table, which takes most of a second on a slow machine.
+  const reports = useMemo(() => (
+    <>
+      {isSuccess && (
+        <ObjectiveLadder
+          globalResults={result.reports.global_results}
+          statuses={result.objective_statuses ?? {}}
+          solutions={result.stage_solutions}
+        />
+      )}
+
+      {isSuccess && <DistributionChartsPanel sources={chartSources}
+        excludedCategories={result.excluded_categories ?? null}
+        storageKey="solve_charts" />}
+
+      {isSuccess ? (
+        <Tabs.Root defaultValue="solution" variant="enclosed" size="sm">
+          <HStack justify="space-between" align="center" gap={3} flexWrap="wrap">
+            <Tabs.List bg="bg.subtle" p={1} borderRadius="md" border="1px solid" borderColor="border">
+              {RESULT_TABS.map(t => (
+                <Tabs.Trigger 
+                  key={t.key} 
+                  value={t.key}
+                  px={3}
+                  py={1.5}
+                  fontWeight="600"
+                  _selected={{ bg: "bg.panel", boxShadow: "sm", color: "blue.600" }}
+                >
+                  {t.label}
+                </Tabs.Trigger>
+              ))}
+            </Tabs.List>
+            <ExportAllMenu
+              formats={SHEET_FORMATS}
+              archiveName={`resultados_${result.status}`}
+              collect={collectSheets}
+            />
+          </HStack>
+          {RESULT_TABS.map(t => (
+            <Tabs.Content key={t.key} value={t.key} pt={4}>
+              <ResultView
+                content={t.key === 'solution' ? result.solution.content : result.reports[t.key]}
+                label={t.label}
+                filenameBase={t.key}
+                status={result.status}
+              />
+            </Tabs.Content>
+          ))}
+        </Tabs.Root>
+      ) : (
+        <Box py={6} textAlign="center" bg="bg.subtle" borderRadius="md" border="1px dashed" borderColor="border">
+          <Text fontSize="sm" color="fg.muted">
+            Nenhuma tabela de resultados disponível. Consulte o registro de execução.
+          </Text>
+        </Box>
+      )}
+    </>
+  ), [result, isSuccess, chartSources, collectSheets]);
 
   return (
     <Card.Root 
@@ -156,61 +216,9 @@ export function ResultPanel({
             </VStack>
           </Box>
 
-          {isSuccess && (
-            <ObjectiveLadder
-              globalResults={result.reports.global_results}
-              statuses={result.objective_statuses ?? {}}
-              solutions={result.stage_solutions}
-            />
-          )}
-
-          {isSuccess && <DistributionChartsPanel sources={chartSources}
-            excludedCategories={result.excluded_categories ?? null}
-            storageKey="solve_charts" />}
-
-          {isSuccess ? (
-            <Tabs.Root defaultValue="solution" variant="enclosed" size="sm">
-              <HStack justify="space-between" align="center" gap={3} flexWrap="wrap">
-                <Tabs.List bg="bg.subtle" p={1} borderRadius="md" border="1px solid" borderColor="border">
-                  {RESULT_TABS.map(t => (
-                    <Tabs.Trigger 
-                      key={t.key} 
-                      value={t.key}
-                      px={3}
-                      py={1.5}
-                      fontWeight="600"
-                      _selected={{ bg: "bg.panel", boxShadow: "sm", color: "blue.600" }}
-                    >
-                      {t.label}
-                    </Tabs.Trigger>
-                  ))}
-                </Tabs.List>
-                <ExportAllMenu
-                  formats={SHEET_FORMATS}
-                  archiveName={`resultados_${result.status}`}
-                  collect={collectSheets}
-                />
-              </HStack>
-              {RESULT_TABS.map(t => (
-                <Tabs.Content key={t.key} value={t.key} pt={4}>
-                  <ResultView
-                    content={t.key === 'solution' ? result.solution.content : result.reports[t.key]}
-                    label={t.label}
-                    filenameBase={t.key}
-                    status={result.status}
-                  />
-                </Tabs.Content>
-              ))}
-            </Tabs.Root>
-          ) : (
-            <Box py={6} textAlign="center" bg="bg.subtle" borderRadius="md" border="1px dashed" borderColor="border">
-              <Text fontSize="sm" color="fg.muted">
-                Nenhuma tabela de resultados disponível. Consulte o registro de execução.
-              </Text>
-            </Box>
-          )}
+          {reports}
         </VStack>
       </Card.Body>
     </Card.Root>
   );
-}
+});

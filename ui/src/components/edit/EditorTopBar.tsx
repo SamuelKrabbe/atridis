@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import { Box, Heading, IconButton, chakra } from '@chakra-ui/react';
-import { AlertTriangle, Check, Download, Redo2, RefreshCw, Undo2, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronRight, Download, Redo2, RefreshCw, Undo2, X } from 'lucide-react';
 import { ToolButton } from '@/components/edit/primitives';
 import { FOCUS_RING, FS } from '@/components/edit/style';
 import { countLabel, fmt } from '@/utils/edit/format';
@@ -144,10 +144,15 @@ export function EditorTopBar({
         <Box flex={1} />
         <chakra.button
           type="button" display="inline-flex" alignItems="center" gap="5px" fontWeight="600"
-          color={problems ? 'red.fg' : 'green.fg'} _focusVisible={FOCUS_RING} onClick={onProblems}
+          px="10px" py="4px" borderRadius="full" border="1px solid"
+          borderColor={problems ? 'red.muted' : 'green.muted'} bg={problems ? 'red.subtle' : 'green.subtle'}
+          color={problems ? 'red.fg' : 'green.fg'} transition="border-color 120ms ease, filter 120ms ease"
+          _hover={{ borderColor: problems ? 'red.solid' : 'green.solid', filter: 'brightness(0.97)' }}
+          _focusVisible={FOCUS_RING} title="Ver problemas e alterações" onClick={onProblems}
         >
           {problems ? <AlertTriangle size={15} aria-hidden /> : <Check size={15} aria-hidden />}
           {problems ? countLabel(problems, 'problema', 'problemas') : 'Sem problemas'}
+          <ChevronRight size={14} aria-hidden />
         </chakra.button>
       </Box>
     </Box>

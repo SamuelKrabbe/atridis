@@ -1,5 +1,5 @@
-import type { JSX } from 'react';
-import { Box, IconButton, Input, chakra } from '@chakra-ui/react';
+import { memo, useMemo, type JSX } from 'react';
+import { Box, Input, chakra } from '@chakra-ui/react';
 import { AlertTriangle, Plus, Search } from 'lucide-react';
 import { Note, Overline, Tag } from '@/components/edit/primitives';
 import { FOCUS_RING, FS, STACKED } from '@/components/edit/style';
@@ -27,19 +27,13 @@ function MiniBar({ professor, stats }: { professor: ModelProfessor; stats: ProfS
   const outside = stats.total < professor.annualMin || stats.total > professor.maxLoad;
   const range = `${professor.annualMin}${professor.max_overload ? `–${professor.maxLoad}` : ''}`;
   return (
-    <Box
-      position="relative" w="52px" h="6px" bg="bg.muted" borderRadius="3px"
-      title={`${stats.total} h de ${range} h`} aria-hidden
-    >
-      <Box
-        position="absolute" left={0} top={0} bottom={0} borderRadius="3px"
-        bg={outside ? 'red.solid' : 'fg.subtle'} style={{ width: `${(stats.total / scale) * 100}%` }}
+    <span className="mini" title={`${stats.total} h de ${range} h`} aria-hidden>
+      <span
+        className="fill" data-outside={outside || undefined}
+        style={{ width: `${(stats.total / scale) * 100}%` }}
       />
-      <Box
-        position="absolute" top="-2px" bottom="-2px" w="2px" bg="fg" opacity={0.55}
-        style={{ left: `${(professor.annualMin / scale) * 100}%` }}
-      />
-    </Box>
+      <span className="min" style={{ left: `${(professor.annualMin / scale) * 100}%` }} />
+    </span>
   );
 }
 
@@ -52,67 +46,83 @@ interface RowProps {
   onAdd: (alias: string) => void;
 }
 
-function Row({ professor, stats, open, changed, onFocus, onAdd }: RowProps): JSX.Element {
+// Plain elements styled by the list's one `css` block: resolving Chakra style
+// props for 70 rows on every render is what made the list lag on slow machines.
+const Row = memo(function Row({ professor, stats, open, changed, onFocus, onAdd }: RowProps): JSX.Element {
   const idle = idleAllYear(professor, stats);
   return (
-    <Box
-      position="relative" borderLeft="3px solid" borderLeftColor={open ? 'blue.solid' : 'transparent'}
-      bg={open ? 'blue.subtle' : undefined} _hover={{ bg: 'blue.subtle' }}
-      css={{
-        '@media (hover: hover)': {
-          '& .add': { opacity: 0 },
-          '&:hover .add, & .add:focus-visible': { opacity: 1 },
-        },
-      }}
-    >
-      <chakra.button
-        type="button" w="100%" textAlign="left" display="grid" alignItems="center" gap="8px"
-        gridTemplateColumns="14px 1fr auto auto 26px" py="6px" pl="9px" pr="8px" fontSize={FS.sm}
-        _focusVisible={FOCUS_RING} aria-current={open ? 'true' : undefined}
+    <div className="row" data-open={open || undefined}>
+      <button
+        type="button" className="main" aria-current={open ? 'true' : undefined}
         onClick={() => onFocus(professor.alias)}
       >
         <span>
           {stats.problems.length ? (
-            <chakra.span color="red.fg" display="inline-flex" title={`${stats.problems.length} problema(s)`}>
+            <span className="warn" title={`${stats.problems.length} problema(s)`}>
               <AlertTriangle size={13} aria-label="Com problema" />
-            </chakra.span>
+            </span>
           ) : changed ? (
-            <Box
-              as="span" display="inline-block" w="7px" h="7px" borderRadius="full" bg="blue.solid"
-              title="Alterado" aria-label="Alterado"
-            />
+            <span className="dot" title="Alterado" aria-label="Alterado" />
           ) : null}
         </span>
-        <chakra.span fontWeight="600">
+        <span className="alias">
           {professor.alias}
           {professor.excluded && <>{' '}<Tag>{professor.category}</Tag></>}
-        </chakra.span>
+        </span>
         {idle ? (
           <>
-            <chakra.span fontSize={FS.xs} color="fg.subtle" whiteSpace="nowrap">Inativo no ano</chakra.span>
+            <span className="meta idle">Inativo no ano</span>
             <span />
           </>
         ) : (
           <>
-            <chakra.span fontSize={FS.xs} color="fg.muted" whiteSpace="nowrap">
-              W {fmt(stats.W, ROUNDING.decimals)} · N {nTerms(stats)}
-            </chakra.span>
+            <span className="meta">W {fmt(stats.W, ROUNDING.decimals)} · N {nTerms(stats)}</span>
             <MiniBar professor={professor} stats={stats} />
           </>
         )}
         <span />
-      </chakra.button>
-      <IconButton
-        className="add" size="2xs" variant="ghost" position="absolute" right="8px" top="50%"
-        transform="translateY(-50%)" color="fg.subtle" _hover={{ color: 'blue.fg', bg: 'bg.panel' }}
-        title="Comparar lado a lado" aria-label={`Comparar ${professor.alias}`}
+      </button>
+      <button
+        type="button" className="add" title="Comparar lado a lado" aria-label={`Comparar ${professor.alias}`}
         onClick={() => onAdd(professor.alias)}
       >
-        <Plus />
-      </IconButton>
-    </Box>
+        <Plus size={14} aria-hidden />
+      </button>
+    </div>
   );
-}
+});
+
+const ROWS_CSS = {
+  '& .row': { position: 'relative', borderLeft: '3px solid transparent', transition: 'background-color 120ms ease' },
+  '& .row[data-open]': { borderLeftColor: 'blue.solid', bg: 'blue.subtle' },
+  '& .row:hover': { bg: 'blue.subtle' },
+  '& .main': {
+    width: '100%', textAlign: 'left', display: 'grid', alignItems: 'center', gap: '8px',
+    gridTemplateColumns: '14px 1fr auto auto 26px', py: '6px', pl: '9px', pr: '8px', fontSize: FS.sm,
+  },
+  '& .main:focus-visible, & .add:focus-visible': FOCUS_RING,
+  '& .warn': { color: 'red.fg', display: 'inline-flex' },
+  '& .dot': { display: 'inline-block', w: '7px', h: '7px', borderRadius: 'full', bg: 'blue.solid' },
+  '& .alias': { fontWeight: 600 },
+  '& .meta': { fontSize: FS.xs, color: 'fg.muted', whiteSpace: 'nowrap' },
+  '& .meta.idle': { color: 'fg.subtle' },
+  '& .mini': { position: 'relative', w: '52px', h: '6px', bg: 'bg.muted', borderRadius: '3px' },
+  '& .fill': { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: '3px', bg: 'fg.subtle' },
+  '& .fill[data-outside]': { bg: 'red.solid' },
+  '& .min': { position: 'absolute', top: '-2px', bottom: '-2px', w: '2px', bg: 'fg', opacity: 0.55 },
+  '& .add': {
+    position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', display: 'inline-flex',
+    p: '4px', borderRadius: '4px', color: 'fg.subtle', transition: 'opacity 120ms ease',
+  },
+  '& .add:hover': { color: 'blue.fg', bg: 'bg.panel' },
+  '@media (hover: hover)': {
+    '& .add': { opacity: 0 },
+    '& .row:hover .add, & .add:focus-visible': { opacity: 1 },
+  },
+  [STACKED]: {
+    maxHeight: '45vh', borderBottom: '1px solid var(--chakra-colors-border)',
+  },
+} as const;
 
 interface ProfessorListProps {
   model: EditModel;
@@ -132,11 +142,11 @@ interface ProfessorListProps {
 }
 
 /** Everyone in the instance, searchable by professor or class, and filterable by what needs attention */
-export function ProfessorList({
+export const ProfessorList = memo(function ProfessorList({
   model, stats, assign, original, editing, focus, filter, query, onFilter, onQuery, onFocus, onAdd,
   onPickClass,
 }: ProfessorListProps): JSX.Element {
-  const touched = touchedAliases(assign, original);
+  const touched = useMemo(() => touchedAliases(assign, original), [assign, original]);
   const counts: Record<ProfessorFilter, number> = {
     all: model.professors.length,
     open: focus.length,
@@ -155,12 +165,7 @@ export function ProfessorList({
   return (
     <Box
       as="nav" aria-label="Professores" bg="bg.subtle" minH={0} overflow="auto"
-      display="flex" flexDirection="column"
-      css={{
-        [STACKED]: {
-          maxHeight: '45vh', borderBottom: '1px solid var(--chakra-colors-border)',
-        },
-      }}
+      display="flex" flexDirection="column" css={ROWS_CSS}
     >
       <Box
         position="sticky" top={0} zIndex={1} bg="bg.subtle" p="12px" display="grid" gap="8px"
@@ -176,10 +181,11 @@ export function ProfessorList({
             aria-label="Buscar professor ou turma" onChange={event => onQuery(event.target.value)}
           />
         </Box>
-        <Box display="flex" gap="6px" flexWrap="wrap" role="group" aria-label="Filtro">
+        <Box display="flex" gap="5px" flexWrap="wrap" role="group" aria-label="Filtro">
           {FILTERS.map(({ value, label }) => (
             <chakra.button
-              key={value} type="button" fontSize={FS.xs} px="9px" py="3px" borderRadius="full"
+              key={value} type="button" fontSize={FS.xs} px="8px" py="3px" borderRadius="full" whiteSpace="nowrap"
+              transition="background-color 120ms ease, border-color 120ms ease" _hover={{ borderColor: 'blue.solid' }}
               border="1px solid" aria-pressed={filter === value}
               borderColor={filter === value ? 'blue.solid' : 'border'}
               bg={filter === value ? 'blue.subtle' : undefined}
@@ -224,4 +230,4 @@ export function ProfessorList({
       {!professors.length && <Note>Nenhum professor encontrado.</Note>}
     </Box>
   );
-}
+});

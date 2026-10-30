@@ -10,8 +10,11 @@ export interface ModelProfessor extends EditProfessor {
   annualMin: number;
   /** Annual minimum plus the overload allowance */
   maxLoad: number;
-  /** In P_otm, as the API says: the four objectives range over these professors only */
-  optimized: boolean;
+  /**
+   * In P_otm, the professors the four objectives range over: `in_objectives`
+   * from /edit/context, never re-derived here
+   */
+  inObjectives: boolean;
 }
 
 export interface ModelClass extends EditClass {
@@ -41,6 +44,7 @@ export function classKey(semester: number, discipline: string, number: number): 
   return `${semester}|${discipline}|${number}`;
 }
 
+/** The instance from /edit/context, indexed and with what the screens derive from it */
 export function buildModel(context: EditContext): EditModel {
   const professors: ModelProfessor[] = context.professors.map(p => {
     const annualMin = p.min_load.reduce((sum, hours) => sum + hours, 0);
@@ -48,7 +52,7 @@ export function buildModel(context: EditContext): EditModel {
       ...p,
       annualMin,
       maxLoad: annualMin + p.max_overload,
-      optimized: p.in_objectives,
+      inObjectives: p.in_objectives,
     };
   });
   const classes: ModelClass[] = context.classes.map((c, id) => ({

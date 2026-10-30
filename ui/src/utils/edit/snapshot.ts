@@ -32,10 +32,12 @@ export interface RunMeta {
 let remembered: { jobId: string; snapshot: SolveSnapshot } | null = null;
 let cachedContext: { fingerprint: string; context: EditContext } | null = null;
 
+/** Keeps what a run was sent, replacing any earlier run's */
 export function rememberSnapshot(jobId: string, snapshot: SolveSnapshot): void {
   remembered = { jobId, snapshot };
 }
 
+/** What `jobId` was sent, or null when it was not the latest run or the page reloaded */
 export function recallSnapshot(jobId: string): SolveSnapshot | null {
   return remembered?.jobId === jobId ? remembered.snapshot : null;
 }

@@ -103,7 +103,18 @@ export function useReoptimization(
       pinned.size ? solutionCsv(model, assign, pinned) : undefined,
     ).then(
       submitted => {
-        if (attempt.current !== mine) return;
+        if (attempt.current !== mine) {
+          // Cancelled while submitting: the job holds a solver slot until stopped.
+          void commandSolve(submitted.job_id, 'abort').catch((error: unknown) => {
+            console.error('Error aborting a cancelled reoptimization:', error);
+            toaster.create({
+              title: 'A reotimização cancelada pode levar até dois minutos para parar',
+              description: describeException(error),
+              type: 'warning', duration: 6000, closable: true,
+            });
+          });
+          return;
+        }
         setState(current => (current.phase === 'running'
           ? { ...current, jobId: submitted.job_id }
           : current));
@@ -138,8 +149,7 @@ export function useReoptimization(
 
   const cancel = useCallback((): void => {
     attempt.current++;
-    // Without an id the submit is still in flight: the lease, never renewed,
-    // lapses and the API aborts the run on its own.
+    // Without an id the submit is still in flight; start() aborts the job once it answers.
     if (state.phase === 'running' && state.jobId) {
       void sendCommand(state.jobId, 'abort', 'Não foi possível cancelar a reotimização');
     }

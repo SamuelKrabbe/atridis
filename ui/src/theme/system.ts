@@ -34,8 +34,29 @@ colors.semester = {
 };
 
 const customConfig = defineConfig({
+  // Chakra gives the pointer to its own Button only; hand-built buttons and
+  // clickable rows need it too, or nothing reads as clickable.
+  globalCss: {
+    'button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary, label[for]': {
+      cursor: 'pointer',
+    },
+    'button:disabled, [aria-disabled="true"]': { cursor: 'not-allowed' },
+  },
   theme: {
     semanticTokens: { colors },
+    // The solution editor's entrances: opacity and transform only, so they stay
+    // on the compositor on slow machines.
+    keyframes: {
+      'edit-fade-in': { from: { opacity: 0 }, to: { opacity: 1 } },
+      'edit-rise-in': {
+        from: { opacity: 0, transform: 'translateY(6px)' },
+        to: { opacity: 1, transform: 'translateY(0)' },
+      },
+      'edit-snackbar-in': {
+        from: { opacity: 0, transform: 'translate(-50%, 8px)' },
+        to: { opacity: 1, transform: 'translate(-50%, 0)' },
+      },
+    },
   },
 });
 

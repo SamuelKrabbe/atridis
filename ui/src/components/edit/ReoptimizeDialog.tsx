@@ -19,13 +19,17 @@ import {
 /** Rule code of a problem that blames the pinned classes for an infeasible run */
 const PIN_CONFLICT = 'FIX';
 
-/** The classes a pin-conflict problem names, through the Turmas rows it points at */
+/**
+ * The classes a pin-conflict problem names, through the Turmas rows it points
+ * at. A class target's line is its `Data` index + 2 (`Data.csv_line`), and
+ * /edit/context lists classes in that index order, so line − 2 is the
+ * `ModelClass.id`. api/tests/test_fixed_classes.py holds both ends to it.
+ */
 function conflictingPins(problems: ApiProblem[] | null, pins: ReadonlySet<number>): number[] {
   const found = new Set<number>();
   for (const problem of problems ?? []) {
     if (problem.code !== PIN_CONFLICT) continue;
     for (const target of problem.targets) {
-      // The sheet's header is line 1, so a class is on the line two above its index.
       if (target.sheet !== 'classes' || target.line === null) continue;
       const id = target.line - 2;
       if (pins.has(id)) found.add(id);

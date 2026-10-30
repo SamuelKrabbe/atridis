@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { fetchSolveStatus } from '@/api/client';
 import type { SolveJobStatusResponse } from '@/types/solver';
 
-/** One second, not three: an objective boundary landing mid-interval must not sit stale on screen. */
+/** Short enough that an objective boundary does not sit stale on screen */
 const POLL_MS = 1000;
 
 /**

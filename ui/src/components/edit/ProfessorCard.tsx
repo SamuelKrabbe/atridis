@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import { memo, type JSX } from 'react';
 import { Box, IconButton, Text, chakra } from '@chakra-ui/react';
 import { ArrowRight, Lock, Pin, X } from 'lucide-react';
 import { LoadBar } from '@/components/edit/LoadBar';
@@ -85,7 +85,7 @@ interface ProfessorCardProps {
 }
 
 /** One professor's load, figures and classes, with a way to see what else they could take */
-export function ProfessorCard({
+export const ProfessorCard = memo(function ProfessorCard({
   model, professor, stats, preview, editing, assign, original, selected, pins, onPick, onClose, onTake,
 }: ProfessorCardProps): JSX.Element {
   const idle = idleAllYear(professor, stats);
@@ -95,6 +95,7 @@ export function ProfessorCard({
     <Box
       as="article" data-card={professor.alias} bg="bg.panel" border="1px solid" borderColor="border"
       borderRadius="8px" p="14px" display="grid" gap="12px" alignContent="start"
+      animation="edit-rise-in 180ms ease-out"
     >
       <Box display="flex" alignItems="flex-start" gap="8px">
         <Box flex={1}>
@@ -186,4 +187,4 @@ export function ProfessorCard({
       )}
     </Box>
   );
-}
+});

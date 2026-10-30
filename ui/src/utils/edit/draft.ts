@@ -18,45 +18,61 @@ function key(jobId: string): string {
   return `edit_draft_${jobId}`;
 }
 
+function isClassIds(value: unknown, classCount: number): boolean {
+  return Array.isArray(value)
+    && value.every(id => Number.isInteger(id) && id >= 0 && id < classCount);
+}
+
+// `pinned` and `unpinned` may be absent: drafts saved before ops recorded
+// their pins still load, and their ops undo with no pin change.
 function isOp(value: unknown, classCount: number, aliases: ReadonlySet<string>): value is Op {
   if (typeof value !== 'object' || value === null) return false;
   const op = value as Partial<Op>;
   return typeof op.label === 'string' && Array.isArray(op.changes) && op.changes.every(
     c => Number.isInteger(c?.cls) && c.cls >= 0 && c.cls < classCount
       && aliases.has(c.from) && aliases.has(c.to),
-  );
+  )
+    && (op.pinned === undefined || isClassIds(op.pinned, classCount))
+    && (op.unpinned === undefined || isClassIds(op.unpinned, classCount));
+}
+
+/** What `readDraft` found */
+export interface DraftRead {
+  /** Null when there is no draft, or it was discarded */
+  draft: Draft | null;
+  /** A saved draft did not fit this instance and was deleted; the user should be told */
+  discarded: boolean;
 }
 
 /**
- * The saved draft, or null when there is none or it does not fit this
- * instance. A draft that cannot be read is discarded loudly rather than
- * trusted: a bad index would corrupt every figure on screen.
+ * The saved draft, if it fits this instance. A draft that cannot be read is
+ * discarded rather than trusted, since a bad index would corrupt every figure
+ * on screen, and `discarded` says so for the caller to tell the user.
  */
-export function loadDraft(
+export function readDraft(
   jobId: string, classCount: number, aliases: ReadonlySet<string>,
-): Draft | null {
+): DraftRead {
   let raw: string | null;
   try {
     raw = sessionStorage.getItem(key(jobId));
   } catch (error) {
     console.error('Error reading the solution draft:', error);
-    return null;
+    return { draft: null, discarded: false };
   }
-  if (raw === null) return null;
+  if (raw === null) return { draft: null, discarded: false };
   try {
     const draft = JSON.parse(raw) as Partial<Draft>;
     const valid = Array.isArray(draft.assign) && draft.assign.length === classCount
       && draft.assign.every(alias => aliases.has(alias))
       && Array.isArray(draft.past) && draft.past.every(op => isOp(op, classCount, aliases))
       && Array.isArray(draft.future) && draft.future.every(op => isOp(op, classCount, aliases))
-      && Array.isArray(draft.pins)
-      && draft.pins.every(id => Number.isInteger(id) && id >= 0 && id < classCount);
+      && isClassIds(draft.pins, classCount);
     if (!valid) throw new Error('The saved draft does not match the instance.');
-    return draft as Draft;
+    return { draft: draft as Draft, discarded: false };
   } catch (error) {
     console.error('Discarding an unreadable solution draft:', error);
     discardDraft(jobId);
-    return null;
+    return { draft: null, discarded: true };
   }
 }
 
@@ -86,6 +102,7 @@ export function saveDraft(jobId: string, history: History): boolean {
   }
 }
 
+/** Deletes the run's draft; a storage error is logged, not thrown */
 export function discardDraft(jobId: string): void {
   try {
     sessionStorage.removeItem(key(jobId));
@@ -94,15 +111,35 @@ export function discardDraft(jobId: string): void {
   }
 }
 
-/** Classes the saved draft moves off the original; 0 with no draft */
-export function draftChangeCount(jobId: string | null): number {
-  if (jobId === null) return 0;
+/** The saved draft as a page without the model can read it */
+export interface DraftSummary {
+  /** Classes off their original professor; 0 for a draft of pins or undone steps only */
+  changed: number;
+}
+
+/**
+ * The saved draft's summary, or null when there is no work to lose: no pin,
+ * and nothing to undo or redo.
+ */
+export function draftSummary(jobId: string | null): DraftSummary | null {
+  if (jobId === null) return null;
+  let raw: string | null;
   try {
-    const raw = sessionStorage.getItem(key(jobId));
-    const changed = raw === null ? 0 : (JSON.parse(raw) as Partial<Draft>).changed;
-    return typeof changed === 'number' ? changed : 0;
+    raw = sessionStorage.getItem(key(jobId));
   } catch (error) {
     console.error('Error reading the solution draft:', error);
-    return 0;
+    return null;
+  }
+  if (raw === null) return null;
+  try {
+    const draft = JSON.parse(raw) as Partial<Draft>;
+    const hasWork = [draft.past, draft.future, draft.pins].some(
+      list => Array.isArray(list) && list.length > 0,
+    );
+    if (!hasWork) return null;
+    return { changed: typeof draft.changed === 'number' ? draft.changed : 0 };
+  } catch (error) {
+    console.error('Error reading the solution draft:', error);
+    return null;
   }
 }

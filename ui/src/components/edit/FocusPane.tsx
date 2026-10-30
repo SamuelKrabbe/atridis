@@ -1,4 +1,4 @@
-import { useEffect, useRef, type JSX } from 'react';
+import { memo, useEffect, useRef, type JSX } from 'react';
 import { Box, Text } from '@chakra-ui/react';
 import { X } from 'lucide-react';
 import { ProfessorCard } from '@/components/edit/ProfessorCard';
@@ -33,11 +33,16 @@ interface FocusPaneProps {
 }
 
 /** The cards of the professors being worked on, side by side as far as the width allows */
-export function FocusPane({
+export const FocusPane = memo(function FocusPane({
   model, focus, stats, preview, editing, assign, original, selected, pins, scrollRequest,
   onPick, onClose, onCloseAll, onTake,
 }: FocusPaneProps): JSX.Element {
   const pane = useRef<HTMLDivElement>(null);
+  // A professor the hovered move leaves alone keeps the same object, and gets no preview, so its card skips the render.
+  const previewOf = (alias: string) => {
+    const next = preview?.get(alias);
+    return next && next !== stats.get(alias) ? next : null;
+  };
 
   // Past one row of cards, the one asked for can sit below the fold.
   useEffect(() => {
@@ -78,7 +83,7 @@ export function FocusPane({
             model={model}
             professor={model.professorByAlias.get(alias)!}
             stats={stats.get(alias)!}
-            preview={preview?.get(alias) ?? null}
+            preview={previewOf(alias)}
             editing={editing}
             assign={assign}
             original={original}
@@ -92,4 +97,4 @@ export function FocusPane({
       </Box>
     </Box>
   );
-}
+});

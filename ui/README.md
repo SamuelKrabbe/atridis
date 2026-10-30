@@ -16,7 +16,8 @@ src/
 ├── components/       shared widgets; results/ holds the report tables and charts, edit/ the solution editor
 ├── pages/            one per tab
 ├── hooks/            useData, usePersistentState, useColorMode, useRunOutcome, useDatasetReadiness,
-│                     useSolveJobPolling, useReoptimization, useElementWidth
+│                     useSolveJobPolling, useReoptimization, useElementWidth, useStableCallback,
+│                     and the editor's useEditorHistory, usePaneWidths, useEditorShortcuts, useSnackbar
 ├── theme/
 ├── types/
 ├── utils/
@@ -57,7 +58,8 @@ files they were given do not survive one.
 ## Solution editor
 
 "Editar solução", on a finished solve, opens `components/edit/SolutionEditor.tsx`. Start with
-its top-of-file comment: it maps every component and where each piece of state lives. What
+its top-of-file comment: it maps every component and where each piece of state lives. The
+state itself is in `EditorWorkspace.tsx` and the `useEditor*` hooks it calls. What
 the API side does (`POST /edit/context`, the `fixed` upload, the `FIX` problem) is in
 [Editing a solution](../README.md#editing-a-solution).
 
@@ -95,6 +97,19 @@ in `localStorage`.
 classes as the `fixed` CSV and polls through the same `useSolveJobPolling` the setup page
 uses. The result is a proposal (`ReoptimizeDialog`); accepting it applies every changed
 class as one undoable step.
+
+Speed matters here: the users include slower machines, and the editor redraws on every
+hovered candidate. Three habits keep it responsive, and a change that breaks one shows up as
+lag rather than as a failure. `allStats` reuses the object of every professor a change did
+not touch, and the panes and rows are `memo`ized on those objects, so a move re-renders only
+what it moved. Every handler a pane receives is stable (`useStableCallback`), since a new
+function each render defeats the `memo`. Long lists (`ProfessorList`'s rows) are plain
+elements styled by one `css` block, because resolving Chakra style props per row is the
+dominant cost. Info notices go to the editor's own `Snackbar`, one at a time; errors and
+warnings use the app's toaster.
+
+The UI has no test runner: the tripwire covers the formulas only, so the undo and pin logic
+in `history.ts` and the draft validation in `draft.ts` are guarded by review alone.
 
 ## Comparison
 
