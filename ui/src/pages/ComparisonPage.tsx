@@ -17,12 +17,12 @@ import { useData } from '@/hooks/useData';
 import { useRunOutcome } from '@/hooks/useRunOutcome';
 import { useDatasetReadiness } from '@/hooks/useDatasetReadiness';
 import { compareSolutions } from '@/api/client';
-import { statusLabel } from '@/utils/statusLabels';
 import { toCSV } from '@/utils/csv';
 import {
   SHEET_FORMATS, downloadText, sheetEntry, timestamp, type SheetFormat,
 } from '@/utils/solverResult';
 import { ExportAllMenu } from '@/components/results/ExportAllMenu';
+import { StatusBadge } from '@/components/results/StatusBadge';
 import { toaster } from '@/components/ui/toaster-instance';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { ReportTable, type ResultColumn } from '@/components/results/ReportTable';
@@ -582,15 +582,12 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                   if (row['Métrica'] !== 'Status') return undefined;
                   const failed = String(value).includes('FAILED');
                   return (
-                    <Badge
+                    <StatusBadge
+                      status={String(value)}
                       colorPalette={failed ? 'red' : 'green'}
                       variant="subtle"
                       size="sm"
-                      fontFamily="mono"
-                      textTransform="uppercase"
-                    >
-                      {statusLabel(String(value))}
-                    </Badge>
+                    />
                   );
                 }}
               />

@@ -57,26 +57,28 @@ export const FocusPane = memo(function FocusPane({
       ref={pane} as="section" aria-label="Professores em foco" minH={0} overflow="auto"
       css={{ [STACKED]: { overflow: 'visible' } }}
     >
+      {!focus.length && (
+        <Text py="62px" px="38px" textAlign="center" color="fg.muted">
+          Escolha um professor na lista, ou busque uma turma.<br />
+          Use + para comparar lado a lado.
+        </Text>
+      )}
+      {focus.length > 1 && (
+        <Box
+          display="flex" alignItems="center" justifyContent="space-between"
+          gap="8px" px="14px" pt="14px" fontSize={FONT_SIZE.sm} color="fg.muted"
+        >
+          <span>{focus.length} professores abertos</span>
+          <ToolButton onClick={onCloseAll}><X /> Fechar todos</ToolButton>
+        </Box>
+      )}
+      {/* Only cards in the grid: an item spanning every track keeps auto-fit
+          from collapsing the empty ones, and the cards stop filling the row. */}
       <Box
         p="14px" display="grid" gap="14px" alignContent="start"
         gridTemplateColumns="repeat(auto-fit, minmax(300px, 1fr))"
         css={{ [STACKED]: { gridTemplateColumns: '1fr' } }}
       >
-        {!focus.length && (
-          <Text gridColumn="1 / -1" py="48px" px="24px" textAlign="center" color="fg.muted">
-            Escolha um professor na lista, ou busque uma turma.<br />
-            Use + para comparar lado a lado.
-          </Text>
-        )}
-        {focus.length > 1 && (
-          <Box
-            gridColumn="1 / -1" display="flex" alignItems="center" justifyContent="space-between"
-            gap="8px" fontSize={FONT_SIZE.sm} color="fg.muted"
-          >
-            <span>{focus.length} professores abertos</span>
-            <ToolButton onClick={onCloseAll}><X /> Fechar todos</ToolButton>
-          </Box>
-        )}
         {focus.map(alias => (
           <ProfessorCard
             key={alias}

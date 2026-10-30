@@ -1,5 +1,5 @@
 import {
-  Card, VStack, HStack, Heading, Text, Badge, Button, Tabs, Box, Icon
+  Card, VStack, HStack, Heading, Text, Button, Tabs, Box, Icon
 } from '@chakra-ui/react';
 import {
   CheckCircle2, AlertTriangle, Check, CircleSlash, FileText, Pencil, Terminal
@@ -12,10 +12,10 @@ import { DistributionChartsPanel } from '@/components/results/DistributionCharts
 import type { ChartSource } from '@/components/results/DistributionCharts';
 import { METRIC_COLUMNS } from '@/utils/histograms';
 import { ExportAllMenu } from '@/components/results/ExportAllMenu';
+import { StatusBadge } from '@/components/results/StatusBadge';
 import {
   SHEET_FORMATS, sheetEntry, toCSVString, toJSONString, toRows, type SheetFormat,
 } from '@/utils/solverResult';
-import { statusLabel } from '@/utils/statusLabels';
 import { memo, useCallback, useMemo, type JSX } from 'react';
 
 const RESULT_TABS = [
@@ -146,9 +146,7 @@ export const ResultPanel = memo(function ResultPanel({
               <Heading size="md">
                 Resultado da otimização
               </Heading>
-              <Badge size="md" colorPalette={statusPalette} variant="solid" fontFamily="mono" textTransform="uppercase">
-                {statusLabel(result.status)}
-              </Badge>
+              <StatusBadge status={result.status} colorPalette={statusPalette} variant="solid" size="md" />
             </HStack>
 
             <HStack gap={2} flexWrap="wrap">
