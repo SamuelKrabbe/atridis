@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { commandSolve, submitSolve, validationProblems } from '@/api/client';
 import { useSolveJobPolling } from '@/hooks/useSolveJobPolling';
 import { toaster } from '@/components/ui/toaster-instance';
@@ -40,6 +40,18 @@ export interface ReoptimizationControls {
   dismiss: () => void;
 }
 
+/** Stops a run nobody waits for any more, which otherwise holds a solver slot until its lease lapses */
+function abandon(jobId: string): void {
+  commandSolve(jobId, 'abort').catch((error: unknown) => {
+    console.error('Error aborting an abandoned reoptimization:', error);
+    toaster.create({
+      title: 'A reotimização cancelada pode levar até dois minutos para parar',
+      description: describeException(error),
+      type: 'warning', duration: 6000, closable: true,
+    });
+  });
+}
+
 /**
  * Re-solves what the user did not pin, against the data the original solve used.
  *
@@ -55,6 +67,16 @@ export function useReoptimization(
   const jobId = state.phase === 'running' ? state.jobId : null;
   // Counts starts, so a submit answered after a cancel cannot revive the run.
   const attempt = useRef<number>(0);
+
+  const runningJob = useRef<string | null>(null);
+  useEffect(() => {
+    runningJob.current = jobId;
+  }, [jobId]);
+  // Closing the editor mid-run counts as a cancel.
+  useEffect(() => () => {
+    attempt.current++;
+    if (runningJob.current) abandon(runningJob.current);
+  }, []);
 
   const fail = useCallback((error: unknown): void => {
     const found = validationProblems(error);
@@ -104,15 +126,7 @@ export function useReoptimization(
     ).then(
       submitted => {
         if (attempt.current !== mine) {
-          // Cancelled while submitting: the job holds a solver slot until stopped.
-          void commandSolve(submitted.job_id, 'abort').catch((error: unknown) => {
-            console.error('Error aborting a cancelled reoptimization:', error);
-            toaster.create({
-              title: 'A reotimização cancelada pode levar até dois minutos para parar',
-              description: describeException(error),
-              type: 'warning', duration: 6000, closable: true,
-            });
-          });
+          abandon(submitted.job_id);
           return;
         }
         setState(current => (current.phase === 'running'
