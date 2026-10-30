@@ -2,8 +2,8 @@
 
 React 19 + TypeScript + Chakra UI 3, built with Vite. Single page, tab-switched, no router.
 
-See the [root README](../README.md) for the problem description, the solver pipeline, and how
-to run the whole stack with `./run.sh`.
+See the [root README](../README.md) for what the system does and how to run the whole stack,
+and [docs/](../docs/) for how the model and the API work.
 
 ## Layout
 
@@ -48,7 +48,7 @@ to send, and whether the notice about it should be on screen yet.
 `fetchSolveStatus` once a second — often enough that a stage boundary never sits stale on
 screen, while `SolveProgress` interpolates the bar between polls and gives each objective a
 band of its own. The same component carries the skip and abort buttons, which go through
-`commandSolve`; see [Solving](../README.md#solving) for what the API does with them.
+`commandSolve`; see [Solving](../docs/solving.md) for what the API does with them.
 
 The job id lives in `sessionStorage`, so switching to another tab and back, or reloading,
 rejoins a solve still running rather than losing it — App.tsx unmounts the page on every
@@ -61,7 +61,7 @@ files they were given do not survive one.
 its top-of-file comment: it maps every component and where each piece of state lives. The
 state itself is in `EditorWorkspace.tsx` and the `useEditor*` hooks it calls. What
 the API side does (`POST /edit/context`, the `fixed` upload, the `FIX` problem) is in
-[Editing a solution](../README.md#editing-a-solution).
+[Editing a solution](../docs/solving.md#editing-a-solution).
 
 The editor never asks the API to score a move. `utils/edit/` recomputes everything in the
 browser from the context and the current assignment: `stats.ts` the loads, `W_p`, the
@@ -102,8 +102,9 @@ Speed matters here: the users include slower machines, and the editor redraws on
 hovered candidate. Three habits keep it responsive, and a change that breaks one shows up as
 lag rather than as a failure. `allStats` reuses the object of every professor a change did
 not touch, and the panes and rows are `memo`ized on those objects, so a move re-renders only
-what it moved; a card or row handed the whole assignment would re-render on every move. Every handler a pane receives is stable (`useStableCallback`), since a new
-function each render defeats the `memo`. Long lists (`ProfessorList`'s rows) are plain
+what it moved; a card or row handed the whole assignment would re-render on every move.
+Every handler a pane receives is stable (`useStableCallback`), since a new function each
+render defeats the `memo`. Long lists (`ProfessorList`'s rows) are plain
 elements styled by one `css` block, because resolving Chakra style props per row is the
 dominant cost. Info notices go to the editor's own `Snackbar`, one at a time; errors and
 warnings use the app's toaster.

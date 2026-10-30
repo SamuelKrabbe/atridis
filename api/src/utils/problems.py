@@ -33,7 +33,7 @@ class Family(Enum):
     AUDIT = auto()
 
 class Code(StrEnum):
-    """Rule ids, stable across releases and quoted in the README
+    """Rule ids, stable across releases and quoted in docs/validation.md
 
     S1-S9  the input sheets         A1-A3  an unreadable or unscorable solution
     V1-V5  the derived parameters   PRE    a solution breaking a preassignment
