@@ -105,9 +105,12 @@ export const ClassPanel = memo(function ClassPanel({
         </Sub>
         {editing && (
           <Box display="flex" gap="8px" mt="6px" flexWrap="wrap">
-            <ToolButton onClick={() => onPin(cls)}>
-              <Pin /> {pinned ? 'Desafixar' : 'Fixar ao reotimizar'}
-            </ToolButton>
+            {/* W_cp already binds a preassigned class to its professor; a pin adds nothing. */}
+            {(!c.preassigned || pinned) && (
+              <ToolButton onClick={() => onPin(cls)}>
+                <Pin /> {pinned ? 'Desafixar' : 'Fixar ao reotimizar'}
+              </ToolButton>
+            )}
             {moved && (
               <ToolButton onClick={() => onRevert(cls)}>
                 <Undo2 /> Voltar para {original[cls]}

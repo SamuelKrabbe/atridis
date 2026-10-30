@@ -105,7 +105,7 @@ file is no sheet:
 
 | Code | Pin |
 | ---- | --- |
-| `A1` | unreadable file, a blank or non-integer cell, or a discipline, professor or class that does not exist |
+| `A1` | unreadable file, more rows than the instance has classes, a blank or non-integer cell, or a discipline, professor or class that does not exist |
 | `A2` | a class pinned twice |
 | `PRE` | a preassigned class pinned to someone else |
 | `R2` | a pair with `W_cp = 0`; the reason names the inactive semester or the missing eligibility |

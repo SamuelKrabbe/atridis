@@ -217,6 +217,17 @@ def test_a_file_with_too_few_columns_is_refused() -> None:
     assert [problem.code for problem in caught.value.problems] == [Code.A1]
 
 
+def test_a_file_with_more_rows_than_classes_is_refused_as_a_whole() -> None:
+    rows = [(1, "DA", 1, "A")] * 5
+
+    with pytest.raises(DataValidationError) as caught:
+        fixed_assignments(preferring_data(), pins(rows))
+
+    [problem] = caught.value.problems
+    assert problem.code is Code.A1
+    assert "5 linhas" in problem.problem and "4 turmas" in problem.problem
+
+
 def test_pins_that_starve_another_professor_are_blamed() -> None:
     """Both DA classes pinned on A leave B nothing to reach their minimum."""
     data = make_data(

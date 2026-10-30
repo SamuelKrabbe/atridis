@@ -25,8 +25,7 @@ def edit_context(data: Data) -> dict[str, Any]:
 
     The editor recomputes loads, R3-R7 and the four objectives itself as the
     user moves classes, so it needs every bound by professor and W_cp by class.
-    W_cp comes from here rather than from the client so the weight rules stay
-    in Data._build_params.
+    The weight rules live in Data._build_params; the editor only reads W_cp.
 
     Args:
         data: The validated instance
@@ -117,8 +116,9 @@ def fixed_assignments(data: Data, frame: pd.DataFrame) -> dict[int, int]:
         class id -> professor id, one entry per row
 
     Raises:
-        DataValidationError: A1 for a row that does not resolve to a class
-            and a professor of the instance, A2 for a class pinned twice, PRE
+        DataValidationError: A1 for a file with more rows than the instance
+            has classes or a row that does not resolve to a class and a
+            professor of the instance, A2 for a class pinned twice, PRE
             for a preassigned class pinned to another professor, R2 for a
             professor with W_cp = 0 for the class.
     """
@@ -130,6 +130,18 @@ def fixed_assignments(data: Data, frame: pd.DataFrame) -> dict[int, int]:
                 f"O arquivo {FIXED_SOURCE} tem {frame.shape[1]} coluna(s), mas precisa de "
                 f"{width}: {Constants.SOLUTION_SEM}, {Constants.SOLUTION_DISC}, "
                 f"{Constants.SOLUTION_CLASS_NUM} e {Constants.SOLUTION_PROF_ASSIGNED}."
+            ),
+            fix="Gere o arquivo novamente pelo editor de solução.",
+        )])
+    # Refused before the row loop: a 10 MB upload of extra rows would hold a
+    # worker for tens of seconds and answer with one problem per row.
+    class_count: int = len(data.class_to_id)
+    if len(frame) > class_count:
+        raise DataValidationError([Problem(
+            code=Code.A1,
+            problem=(
+                f"O arquivo {FIXED_SOURCE} tem {len(frame)} linhas, mas os dados de entrada "
+                f"oferecem só {class_count} turmas: há turmas repetidas ou inexistentes."
             ),
             fix="Gere o arquivo novamente pelo editor de solução.",
         )])

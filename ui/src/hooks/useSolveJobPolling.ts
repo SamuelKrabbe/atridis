@@ -6,7 +6,16 @@ import type { SolveJobStatusResponse } from '@/types/solver';
 const POLL_MS = 1000;
 
 /**
+ * Failed polls in a row before the run is given up on. A dropped request or a
+ * proxy restart must not end a healthy run; the watch lease outlasts this.
+ */
+const MAX_FAILED_POLLS = 5;
+
+/**
  * Reads a solve job every second until `jobId` goes null.
+ *
+ * `onError` runs only after `MAX_FAILED_POLLS` failures in a row, with the
+ * last error; a successful poll in between resets the count.
  *
  * Polling is also what keeps the run alive: the API aborts a job nobody has
  * asked about for two minutes. The caller ends the poll by clearing `jobId`
@@ -27,13 +36,21 @@ export function useSolveJobPolling(
   useEffect(() => {
     if (!jobId) return;
     let subscribed = true;
+    let failed = 0;
 
     const poll = async (): Promise<void> => {
       try {
         const status = await fetchSolveStatus(jobId);
+        failed = 0;
         if (subscribed) handlers.current.onStatus(status);
       } catch (error: unknown) {
-        if (subscribed) handlers.current.onError(error);
+        failed++;
+        if (failed >= MAX_FAILED_POLLS) {
+          console.error(`Giving up on solve job ${jobId} after ${failed} failed polls:`, error);
+          if (subscribed) handlers.current.onError(error);
+        } else {
+          console.warn(`Poll ${failed} of solve job ${jobId} failed; retrying:`, error);
+        }
       }
     };
 

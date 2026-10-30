@@ -532,7 +532,10 @@ async def solve(
     if fixed is not None:
         fixed_name: str = fixed.filename or "turmas fixadas"
         fixed_bytes: bytes = await read_upload(fixed, f"'{fixed_name}'")
-        fixed_classes = fixed_assignments(data, read_solution_csv(fixed_bytes, fixed_name))
+        fixed_frame: pd.DataFrame = await asyncio.to_thread(
+            read_solution_csv, fixed_bytes, fixed_name
+        )
+        fixed_classes = await asyncio.to_thread(fixed_assignments, data, fixed_frame)
 
     if not job_admission.try_acquire():
         raise HTTPException(status_code=429, detail=TOO_MANY_JOBS)
