@@ -1,0 +1,95 @@
+import { useEffect, useRef, type JSX } from 'react';
+import { Box, Text } from '@chakra-ui/react';
+import { X } from 'lucide-react';
+import { ProfessorCard } from '@/components/edit/ProfessorCard';
+import { ToolButton } from '@/components/edit/primitives';
+import { FS, STACKED } from '@/components/edit/style';
+import type { EditModel } from '@/utils/edit/model';
+import type { StatsByProfessor } from '@/utils/edit/stats';
+
+/** Asks the pane to bring a card into view; `n` makes a repeat of the same card a new request */
+export interface ScrollRequest {
+  alias: string;
+  n: number;
+}
+
+interface FocusPaneProps {
+  model: EditModel;
+  /** Aliases of the open cards, newest context first */
+  focus: string[];
+  stats: StatsByProfessor;
+  preview: StatsByProfessor | null;
+  /** The version is Editada */
+  editing: boolean;
+  assign: string[];
+  original: string[];
+  selected: number | null;
+  pins: ReadonlySet<number>;
+  scrollRequest: ScrollRequest | null;
+  onPick: (cls: number) => void;
+  onClose: (alias: string) => void;
+  onCloseAll: () => void;
+  onTake: (alias: string) => void;
+}
+
+/** The cards of the professors being worked on, side by side as far as the width allows */
+export function FocusPane({
+  model, focus, stats, preview, editing, assign, original, selected, pins, scrollRequest,
+  onPick, onClose, onCloseAll, onTake,
+}: FocusPaneProps): JSX.Element {
+  const pane = useRef<HTMLDivElement>(null);
+
+  // Past one row of cards, the one asked for can sit below the fold.
+  useEffect(() => {
+    if (!scrollRequest) return;
+    const card = pane.current?.querySelector(`[data-card="${CSS.escape(scrollRequest.alias)}"]`);
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    card?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+  }, [scrollRequest]);
+
+  return (
+    <Box
+      ref={pane} as="section" aria-label="Professores em foco" minH={0} overflow="auto"
+      css={{ [STACKED]: { overflow: 'visible' } }}
+    >
+      <Box
+        p="14px" display="grid" gap="14px" alignContent="start"
+        gridTemplateColumns="repeat(auto-fit, minmax(300px, 1fr))"
+        css={{ [STACKED]: { gridTemplateColumns: '1fr' } }}
+      >
+        {!focus.length && (
+          <Text gridColumn="1 / -1" py="48px" px="24px" textAlign="center" color="fg.muted">
+            Escolha um professor na lista, ou busque uma turma.<br />
+            Use + para comparar lado a lado.
+          </Text>
+        )}
+        {focus.length > 1 && (
+          <Box
+            gridColumn="1 / -1" display="flex" alignItems="center" justifyContent="space-between"
+            gap="8px" fontSize={FS.sm} color="fg.muted"
+          >
+            <span>{focus.length} professores abertos</span>
+            <ToolButton onClick={onCloseAll}><X /> Fechar todos</ToolButton>
+          </Box>
+        )}
+        {focus.map(alias => (
+          <ProfessorCard
+            key={alias}
+            model={model}
+            professor={model.professorByAlias.get(alias)!}
+            stats={stats.get(alias)!}
+            preview={preview?.get(alias) ?? null}
+            editing={editing}
+            assign={assign}
+            original={original}
+            selected={selected}
+            pins={pins}
+            onPick={onPick}
+            onClose={onClose}
+            onTake={onTake}
+          />
+        ))}
+      </Box>
+    </Box>
+  );
+}

@@ -2,8 +2,9 @@ import {
   Card, VStack, HStack, Heading, Text, Badge, Button, Tabs, Box, Icon
 } from '@chakra-ui/react';
 import {
-  CheckCircle2, AlertTriangle, Check, CircleSlash, FileText, Terminal
+  CheckCircle2, AlertTriangle, Check, CircleSlash, FileText, Pencil, Terminal
 } from 'lucide-react';
+import { countLabel } from '@/utils/edit/format';
 import type { SolverResponse } from '@/types/solver';
 import { ResultView } from '@/components/results/ResultView';
 import { ObjectiveLadder } from '@/components/results/ObjectiveLadder';
@@ -29,9 +30,15 @@ interface ResultPanelProps {
   result: SolverResponse;
   showLogs: boolean;
   onToggleLogs: () => void;
+  /** Opens the solution editor. Omit where the run cannot be edited. */
+  onEdit?: () => void;
+  /** Classes the saved edit draft has moved, so the button can offer to continue it */
+  editChanges?: number;
 }
 
-export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps): JSX.Element {
+export function ResultPanel({
+  result, showLogs, onToggleLogs, onEdit, editChanges = 0,
+}: ResultPanelProps): JSX.Element {
   const isOptimal = result.status === 'OPTIMAL';
   const isFeasible = result.status === 'FEASIBLE';
   // An aborted run stopped early but carries a real solution, so it gets the
@@ -84,23 +91,33 @@ export function ResultPanel({ result, showLogs, onToggleLogs }: ResultPanelProps
               </Badge>
             </HStack>
 
-            <Button
-              size="xs"
-              variant={showLogs ? 'solid' : 'outline'}
-              colorPalette={showLogs ? 'blue' : 'gray'}
-              onClick={onToggleLogs}
-              _active={{ transform: 'scale(0.97)' }}
-              transition="all 0.2s ease"
-            >
-              <Icon 
-                as={showLogs ? Check : FileText} 
-                boxSize={3.5}
-                style={{ 
-                  transition: 'transform 0.25s ease' 
-                }}
-              />
-              {showLogs ? 'Ocultar registro de execução' : 'Ver registro de execução'}
-            </Button>
+            <HStack gap={2} flexWrap="wrap">
+              {isSuccess && onEdit && (
+                <Button size="xs" colorPalette="blue" onClick={onEdit}>
+                  <Icon as={Pencil} boxSize={3.5} />
+                  {editChanges > 0
+                    ? `Continuar edição (${countLabel(editChanges, 'alteração', 'alterações')})`
+                    : 'Editar solução'}
+                </Button>
+              )}
+              <Button
+                size="xs"
+                variant={showLogs ? 'solid' : 'outline'}
+                colorPalette={showLogs ? 'blue' : 'gray'}
+                onClick={onToggleLogs}
+                _active={{ transform: 'scale(0.97)' }}
+                transition="all 0.2s ease"
+              >
+                <Icon 
+                  as={showLogs ? Check : FileText} 
+                  boxSize={3.5}
+                  style={{ 
+                    transition: 'transform 0.25s ease' 
+                  }}
+                />
+                {showLogs ? 'Ocultar registro de execução' : 'Ver registro de execução'}
+              </Button>
+            </HStack>
           </HStack>
 
           <Box

@@ -25,6 +25,14 @@ const darkTree = colorTree(FLAVORS.mocha);
 const colors: Record<string, ConditionalTree> = {};
 for (const key of Object.keys(lightTree)) colors[key] = zipConditional(lightTree[key], darkTree[key]);
 
+// The two semesters in the solution editor's load bars. Fixed hues rather than
+// flavor accents: they were picked to stay apart under every color-vision
+// deficiency, which a flavor's own blue and orange do not guarantee.
+colors.semester = {
+  s1: { value: { _light: '#1e66f5', _dark: '#5b8ff0' } },
+  s2: { value: { _light: '#e5590a', _dark: '#d9773a' } },
+};
+
 const customConfig = defineConfig({
   theme: {
     semanticTokens: { colors },
