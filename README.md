@@ -557,6 +557,13 @@ them.
   browser recomputes R3–R7 and the objectives from it, so each bound, weight and objective
   membership has to be the model's own, and the shift is read by position because the loader
   keeps the source header on that column.
+* `tests/test_edit_formulas.py` — a tripwire for the formulas the solution editor repeats in
+  TypeScript (`ui/src/utils/edit/`). A Python reference computes loads, `W_p`, the
+  `N + PRE + PDS` cell, R3–R7 and the four objectives from `edit_context()` and an assignment
+  alone, and must equal the reporter for the solver's own solution, the checker for every
+  single move and seeded chains of moves, and the evaluator for the legal ones. When it fails,
+  the model, reporter or checker changed: update the editor's twin and the reference together.
+  `ui/src/utils/edit/consistency.ts` is the browser-side counterpart.
 * `tests/test_fixed_classes.py` — the pins a re-solve sends as `fixed`. A pin is honoured
   without becoming a preassignment: the class still counts in `N_p` and `P_otm` does not move.
   Each bad pin is refused by line before anything is queued, an empty pin set builds the same
