@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import { Box, Heading, IconButton, chakra } from '@chakra-ui/react';
 import { AlertTriangle, Check, ChevronRight, Download, Redo2, RefreshCw, Undo2, X } from 'lucide-react';
 import { ToolButton } from '@/components/edit/primitives';
-import { FOCUS_RING, FS } from '@/components/edit/style';
+import { FOCUS_RING, FONT_SIZE } from '@/components/edit/style';
 import { countLabel, fmt } from '@/utils/edit/format';
 import { ROUNDING, differs, objectiveDelta, type Objectives } from '@/utils/edit/stats';
 
@@ -36,7 +36,7 @@ function Objective({
       <chakra.span color="fg.muted">{label}</chakra.span>
       <chakra.span fontWeight="650">{fmt(value, digits)}</chakra.span>
       {change && (
-        <chakra.span fontSize={FS.xs} fontWeight="600" color={change.improved ? 'green.fg' : 'red.fg'}>
+        <chakra.span fontSize={FONT_SIZE.xs} fontWeight="600" color={change.improved ? 'green.fg' : 'red.fg'}>
           {change.text}
         </chakra.span>
       )}
@@ -94,10 +94,10 @@ export function EditorTopBar({
         >
           <X />
         </IconButton>
-        <Heading as="h1" fontSize={FS.lg} fontWeight="650" letterSpacing="-0.01em">Editar solução</Heading>
+        <Heading as="h1" fontSize={FONT_SIZE.lg} fontWeight="650" letterSpacing="-0.01em">Editar solução</Heading>
         <Box
           display="inline-flex" border="1px solid" borderColor="border" borderRadius="6px"
-          overflow="hidden" fontSize={FS.sm} role="group" aria-label="Versão"
+          overflow="hidden" fontSize={FONT_SIZE.sm} role="group" aria-label="Versão"
         >
           {([['original', 'Original'], ['edit', `Editada${changes ? ` · ${changes}` : ''}`]] as const).map(
             ([value, label]) => (
@@ -136,7 +136,7 @@ export function EditorTopBar({
           <Download /> Exportar CSV
         </ToolButton>
       </Box>
-      <Box display="flex" alignItems="baseline" gap="22px" flexWrap="wrap" fontSize={FS.sm}>
+      <Box display="flex" alignItems="baseline" gap="22px" flexWrap="wrap" fontSize={FONT_SIZE.sm}>
         {objective('Satisfação', 'wMean', 'up', ROUNDING.decimals)}
         {objective('Equilíbrio da satisfação', 'wMin', 'up', ROUNDING.decimals)}
         {objective('Fragmentação', 'nMean', 'down', ROUNDING.decimals)}

@@ -2,7 +2,7 @@ import { memo, useMemo, type JSX } from 'react';
 import { Box, Input, chakra } from '@chakra-ui/react';
 import { AlertTriangle, Plus, Search } from 'lucide-react';
 import { Note, Overline, Tag } from '@/components/edit/primitives';
-import { FOCUS_RING, FS, STACKED } from '@/components/edit/style';
+import { FOCUS_RING, FONT_SIZE, STACKED } from '@/components/edit/style';
 import { fmt } from '@/utils/edit/format';
 import type { EditModel, ModelProfessor } from '@/utils/edit/model';
 import {
@@ -98,13 +98,13 @@ const ROWS_CSS = {
   '& .row:hover': { bg: 'blue.subtle' },
   '& .main': {
     width: '100%', textAlign: 'left', display: 'grid', alignItems: 'center', gap: '8px',
-    gridTemplateColumns: '14px 1fr auto auto 26px', py: '6px', pl: '9px', pr: '8px', fontSize: FS.sm,
+    gridTemplateColumns: '14px 1fr auto auto 26px', py: '6px', pl: '9px', pr: '8px', fontSize: FONT_SIZE.sm,
   },
   '& .main:focus-visible, & .add:focus-visible': FOCUS_RING,
   '& .warn': { color: 'red.fg', display: 'inline-flex' },
   '& .dot': { display: 'inline-block', w: '7px', h: '7px', borderRadius: 'full', bg: 'blue.solid' },
   '& .alias': { fontWeight: 600 },
-  '& .meta': { fontSize: FS.xs, color: 'fg.muted', whiteSpace: 'nowrap' },
+  '& .meta': { fontSize: FONT_SIZE.xs, color: 'fg.muted', whiteSpace: 'nowrap' },
   '& .meta.idle': { color: 'fg.subtle' },
   '& .mini': { position: 'relative', w: '52px', h: '6px', bg: 'bg.muted', borderRadius: '3px' },
   '& .fill': { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: '3px', bg: 'fg.subtle' },
@@ -176,7 +176,7 @@ export const ProfessorList = memo(function ProfessorList({
             <Search size={15} aria-hidden />
           </Box>
           <Input
-            type="search" size="sm" pl="30px" h="32px" fontSize={FS.sm} bg="bg.panel" color="fg"
+            type="search" size="sm" pl="30px" h="32px" fontSize={FONT_SIZE.sm} bg="bg.panel" color="fg"
             placeholder="Professor ou turma (ex.: BD 2)" value={query} autoComplete="off"
             aria-label="Buscar professor ou turma" onChange={event => onQuery(event.target.value)}
           />
@@ -184,7 +184,7 @@ export const ProfessorList = memo(function ProfessorList({
         <Box display="flex" gap="5px" flexWrap="wrap" role="group" aria-label="Filtro">
           {FILTERS.map(({ value, label }) => (
             <chakra.button
-              key={value} type="button" fontSize={FS.xs} px="8px" py="3px" borderRadius="full" whiteSpace="nowrap"
+              key={value} type="button" fontSize={FONT_SIZE.xs} px="8px" py="3px" borderRadius="full" whiteSpace="nowrap"
               transition="background-color 120ms ease, border-color 120ms ease" _hover={{ borderColor: 'blue.solid' }}
               border="1px solid" aria-pressed={filter === value}
               borderColor={filter === value ? 'blue.solid' : 'border'}
@@ -205,7 +205,7 @@ export const ProfessorList = memo(function ProfessorList({
           {classes.map(c => (
             <chakra.button
               key={c.id} type="button" display="flex" gap="8px" alignItems="center" px="12px"
-              py="6px" w="100%" textAlign="left" fontSize={FS.sm} _hover={{ bg: 'blue.subtle' }}
+              py="6px" w="100%" textAlign="left" fontSize={FONT_SIZE.sm} _hover={{ bg: 'blue.subtle' }}
               _focusVisible={FOCUS_RING} onClick={() => onPickClass(c.id)}
             >
               <b>{c.label}</b>

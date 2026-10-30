@@ -1,5 +1,5 @@
 /** The editor's type scale: denser than the rest of the app, which it shares a screen with */
-export const FS = { xs: '11px', sm: '12.5px', md: '14px', lg: '16px' } as const;
+export const FONT_SIZE = { xs: '11px', sm: '12.5px', md: '14px', lg: '16px' } as const;
 
 /** Width of the draggable gutters between the panes, in px */
 export const GUTTER = 9;

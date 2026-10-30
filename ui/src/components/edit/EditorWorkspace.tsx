@@ -120,7 +120,7 @@ export function EditorWorkspace({
   const reoptimization = useReoptimization(model, snapshot);
 
   const requestScroll = (alias: string): void => setScrollRequest(previous => ({
-    alias, n: (previous?.n ?? 0) + 1,
+    alias, serial: (previous?.serial ?? 0) + 1,
   }));
   const openFirst = (alias: string): void => setFocus(open => (
     open.includes(alias) ? open : [alias, ...open]

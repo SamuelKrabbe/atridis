@@ -3,7 +3,7 @@ import { Box, IconButton, Text, chakra } from '@chakra-ui/react';
 import { ArrowRight, Lock, Pin, X } from 'lucide-react';
 import { LoadBar } from '@/components/edit/LoadBar';
 import { IssueChips, Overline, Swatch, Tag, ToolButton } from '@/components/edit/primitives';
-import { FOCUS_RING, FS } from '@/components/edit/style';
+import { FOCUS_RING, FONT_SIZE } from '@/components/edit/style';
 import { ROUNDING, differs, idleAllYear, nTerms, type ProfStats } from '@/utils/edit/stats';
 import { fmt } from '@/utils/edit/format';
 import type { EditModel, ModelClass, ModelProfessor } from '@/utils/edit/model';
@@ -28,13 +28,13 @@ function ClassChip({ cls, professor, selected, pinned, changed, onPick }: ClassC
   if (cls.preassigned) {
     return (
       <chakra.span
-        display="inline-flex" alignItems="center" gap="6px" fontSize={FS.sm} px="9px" py="4px"
+        display="inline-flex" alignItems="center" gap="6px" fontSize={FONT_SIZE.sm} px="9px" py="4px"
         borderRadius="5px" border="1px dashed" borderColor="border" color="fg.muted"
         title="Pré-atribuída: não pode ser movida aqui"
       >
         <Lock size={12} aria-hidden />
         <chakra.span fontWeight="650">{cls.label}</chakra.span>
-        <chakra.span fontSize={FS.xs}>{cls.hours} h</chakra.span>
+        <chakra.span fontSize={FONT_SIZE.xs}>{cls.hours} h</chakra.span>
       </chakra.span>
     );
   }
@@ -42,7 +42,7 @@ function ClassChip({ cls, professor, selected, pinned, changed, onPick }: ClassC
   return (
     <chakra.button
       type="button"
-      display="inline-flex" alignItems="center" gap="6px" fontSize={FS.sm} px="9px" py="4px"
+      display="inline-flex" alignItems="center" gap="6px" fontSize={FONT_SIZE.sm} px="9px" py="4px"
       borderRadius="5px" border="1px solid" bg="bg.subtle"
       borderColor={selected ? 'blue.solid' : 'border'}
       boxShadow={selected ? '0 0 0 1px var(--chakra-colors-blue-solid)' : undefined}
@@ -53,9 +53,9 @@ function ClassChip({ cls, professor, selected, pinned, changed, onPick }: ClassC
       onClick={() => onPick(cls.id)}
     >
       <chakra.span fontWeight="650">{cls.label}</chakra.span>
-      <chakra.span fontSize={FS.xs} color="fg.muted">{cls.hours} h</chakra.span>
+      <chakra.span fontSize={FONT_SIZE.xs} color="fg.muted">{cls.hours} h</chakra.span>
       <chakra.span
-        fontSize={FS.xs} color={weight >= 2 ? 'fg' : 'fg.muted'} fontWeight={weight >= 2 ? '600' : undefined}
+        fontSize={FONT_SIZE.xs} color={weight >= 2 ? 'fg' : 'fg.muted'} fontWeight={weight >= 2 ? '600' : undefined}
       >
         peso {weight}
       </chakra.span>
@@ -99,8 +99,8 @@ export const ProfessorCard = memo(function ProfessorCard({
     >
       <Box display="flex" alignItems="flex-start" gap="8px">
         <Box flex={1}>
-          <Text as="h2" fontSize={FS.lg} fontWeight="650">{professor.alias}</Text>
-          <Text fontSize={FS.xs} color="fg.muted">
+          <Text as="h2" fontSize={FONT_SIZE.lg} fontWeight="650">{professor.alias}</Text>
+          <Text fontSize={FONT_SIZE.xs} color="fg.muted">
             {professor.name}
             {professor.excluded && (
               <> · <Tag>Fora dos objetivos ({professor.category})</Tag></>
@@ -116,25 +116,25 @@ export const ProfessorCard = memo(function ProfessorCard({
       </Box>
 
       {idle ? (
-        <Text fontSize={FS.sm} color="fg.muted">
+        <Text fontSize={FONT_SIZE.sm} color="fg.muted">
           Inativo no S{model.semesters[0]} e no S{model.semesters[1]}: não pode receber turmas neste ano.
         </Text>
       ) : (
         <>
-          <Box display="flex" flexWrap="wrap" columnGap="18px" rowGap="4px" fontSize={FS.sm}>
+          <Box display="flex" flexWrap="wrap" columnGap="18px" rowGap="4px" fontSize={FONT_SIZE.sm}>
             <span>
               <chakra.span color="fg.muted" mr="4px">W</chakra.span>
-              <chakra.b fontSize={FS.lg} fontWeight="650">{fmt(stats.W, DIGITS)}</chakra.b>
+              <chakra.b fontSize={FONT_SIZE.lg} fontWeight="650">{fmt(stats.W, DIGITS)}</chakra.b>
               {preview && differs(preview.W, stats.W, DIGITS) && <Preview>{fmt(preview.W, DIGITS)}</Preview>}
             </span>
             <span>
               <chakra.span color="fg.muted" mr="4px">N + PRE + PDS</chakra.span>
-              <chakra.b fontSize={FS.lg} fontWeight="650">{nTerms(stats)}</chakra.b>
+              <chakra.b fontSize={FONT_SIZE.lg} fontWeight="650">{nTerms(stats)}</chakra.b>
               {preview && nTerms(preview) !== nTerms(stats) && <Preview>{nTerms(preview)}</Preview>}
             </span>
             <span>
               <chakra.span color="fg.muted" mr="4px">Carga</chakra.span>
-              <chakra.b fontSize={FS.lg} fontWeight="650">{stats.total} h</chakra.b>
+              <chakra.b fontSize={FONT_SIZE.lg} fontWeight="650">{stats.total} h</chakra.b>
               {preview && preview.total !== stats.total && <Preview>{`${preview.total} h`}</Preview>}
             </span>
           </Box>
@@ -145,7 +145,7 @@ export const ProfessorCard = memo(function ProfessorCard({
               return (
                 <Box key={semester} display="grid" gap="6px">
                   <Overline>S{semester}</Overline>
-                  <Text fontSize={FS.sm} color="fg.muted">Inativo no S{semester}</Text>
+                  <Text fontSize={FONT_SIZE.sm} color="fg.muted">Inativo no S{semester}</Text>
                 </Box>
               );
             }
@@ -169,7 +169,7 @@ export const ProfessorCard = memo(function ProfessorCard({
                       onPick={onPick}
                     />
                   ))}
-                  {!held.length && <Text fontSize={FS.sm} color="fg.subtle">Nenhuma turma</Text>}
+                  {!held.length && <Text fontSize={FONT_SIZE.sm} color="fg.subtle">Nenhuma turma</Text>}
                 </Box>
               </Box>
             );

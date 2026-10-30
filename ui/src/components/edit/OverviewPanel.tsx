@@ -4,7 +4,7 @@ import { ArrowRight, Undo2 } from 'lucide-react';
 import {
   GroupLabel, Note, PanelHead, Sub, ToolButton,
 } from '@/components/edit/primitives';
-import { FS } from '@/components/edit/style';
+import { FONT_SIZE } from '@/components/edit/style';
 import { changedIds } from '@/utils/edit/history';
 import type { EditModel } from '@/utils/edit/model';
 import type { StatsByProfessor } from '@/utils/edit/stats';
@@ -46,11 +46,11 @@ export const OverviewPanel = memo(function OverviewPanel({
       {breaches.map(breach => (
         <Box
           key={`${breach.alias}-${breach.key}`} px="14px" py="9px" display="grid" gap="4px"
-          fontSize={FS.sm} borderBottom="1px solid" borderColor="border"
+          fontSize={FONT_SIZE.sm} borderBottom="1px solid" borderColor="border"
         >
           <Box display="flex" gap="7px" alignItems="baseline">
             <chakra.span
-              fontSize={FS.xs} px="7px" py="2px" borderRadius="4px" bg="red.subtle" color="red.fg"
+              fontSize={FONT_SIZE.xs} px="7px" py="2px" borderRadius="4px" bg="red.subtle" color="red.fg"
               fontWeight="600" fontFamily="mono"
             >
               {breach.code}
@@ -79,7 +79,7 @@ export const OverviewPanel = memo(function OverviewPanel({
             return (
               <Box
                 key={id} display="grid" gridTemplateColumns="1fr auto" alignItems="center" gap="8px"
-                px="14px" py="7px" fontSize={FS.sm} borderBottom="1px solid" borderColor="border"
+                px="14px" py="7px" fontSize={FONT_SIZE.sm} borderBottom="1px solid" borderColor="border"
               >
                 <span>
                   <b>{c.label}</b> <chakra.span color="fg.muted">S{c.semester}</chakra.span>

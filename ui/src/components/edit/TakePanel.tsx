@@ -1,8 +1,8 @@
 import { memo, useMemo, type JSX } from 'react';
 import { chakra } from '@chakra-ui/react';
 import { CandidateButton } from '@/components/edit/CandidateButton';
-import { Chg, IssueChip, Note, PanelHead, Sub, ToolButton } from '@/components/edit/primitives';
-import { FS } from '@/components/edit/style';
+import { IssueChip, NewFigure, Note, PanelHead, Sub, ToolButton } from '@/components/edit/primitives';
+import { FONT_SIZE } from '@/components/edit/style';
 import { takeItems } from '@/utils/edit/candidates';
 import { fmt } from '@/utils/edit/format';
 import type { Move } from '@/utils/edit/history';
@@ -47,17 +47,17 @@ export const TakePanel = memo(function TakePanel({
       {items.map(item => {
         const c = model.classes[item.cls];
         const facts = [
-          <>{alias}: {before.total} → <Chg>{item.taker.total} h</Chg></>,
-          <>W → <Chg>{fmt(item.taker.W, DIGITS)}</Chg></>,
+          <>{alias}: {before.total} → <NewFigure>{item.taker.total} h</NewFigure></>,
+          <>W → <NewFigure>{fmt(item.taker.W, DIGITS)}</NewFigure></>,
         ];
-        if (nTerms(item.taker) !== nTerms(before)) facts.push(<>N → <Chg>{nTerms(item.taker)}</Chg></>);
+        if (nTerms(item.taker) !== nTerms(before)) facts.push(<>N → <NewFigure>{nTerms(item.taker)}</NewFigure></>);
         return (
           <CandidateButton
             key={item.cls}
             head={
               <>
                 <chakra.span fontWeight="650">{c.label}</chakra.span>
-                <chakra.span fontSize={FS.xs} color="fg.muted">
+                <chakra.span fontSize={FONT_SIZE.xs} color="fg.muted">
                   S{c.semester} · {c.hours} h · peso {item.weight} · hoje com {item.holder}
                 </chakra.span>
               </>

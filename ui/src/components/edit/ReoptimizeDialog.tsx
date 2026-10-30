@@ -3,8 +3,8 @@ import { Box, Button, CloseButton, Dialog, Portal, Text, chakra } from '@chakra-
 import { Pin } from 'lucide-react';
 import { ProblemBanner } from '@/components/ProblemBanner';
 import { SolveProgressBar } from '@/components/SolveProgress';
-import { Chg, Note, Overline } from '@/components/edit/primitives';
-import { FS } from '@/components/edit/style';
+import { NewFigure, Note, Overline } from '@/components/edit/primitives';
+import { FONT_SIZE } from '@/components/edit/style';
 import type { Reoptimization, ReoptimizationControls } from '@/hooks/useReoptimization';
 import type { ApiProblem } from '@/types/solver';
 import type { ErrorLocation } from '@/utils/errorLocation';
@@ -76,7 +76,7 @@ function Proposal({
       <Dialog.Header>
         <Dialog.Title>Proposta de reotimização</Dialog.Title>
       </Dialog.Header>
-      <Dialog.Body display="grid" gap="14px" fontSize={FS.sm}>
+      <Dialog.Body display="grid" gap="14px" fontSize={FONT_SIZE.sm}>
         {aborted && (
           <Note>
             A execução foi interrompida: esta é a melhor solução que o otimizador tinha até então.
@@ -92,7 +92,7 @@ function Proposal({
                 <chakra.span ml="auto">{fmt(current.objectives[key], digits)} → </chakra.span>
                 <chakra.b>{fmt(next.objectives[key], digits)}</chakra.b>
                 <chakra.span
-                  w="44px" fontSize={FS.xs} fontWeight="600" color={delta?.improved ? 'green.fg' : 'red.fg'}
+                  w="44px" fontSize={FONT_SIZE.xs} fontWeight="600" color={delta?.improved ? 'green.fg' : 'red.fg'}
                 >
                   {delta?.text}
                 </chakra.span>
@@ -124,8 +124,8 @@ function Proposal({
                     <b>{c.label}</b>
                     <chakra.span color="fg.muted">S{c.semester}</chakra.span>
                     <span>{from} <chakra.span color="fg.subtle">→</chakra.span> <b>{to}</b></span>
-                    <chakra.span ml="auto" fontSize={FS.xs} color="fg.muted">
-                      peso {c.weights[from] ?? 0} → <Chg>{c.weights[to] ?? 0}</Chg>
+                    <chakra.span ml="auto" fontSize={FONT_SIZE.xs} color="fg.muted">
+                      peso {c.weights[from] ?? 0} → <NewFigure>{c.weights[to] ?? 0}</NewFigure>
                     </chakra.span>
                   </Box>
                 );
@@ -197,7 +197,7 @@ export function ReoptimizeDialog({
                   <Dialog.Title>Reotimizando o resto</Dialog.Title>
                 </Dialog.Header>
                 <Dialog.Body display="grid" gap="10px">
-                  <Text fontSize={FS.sm} color="fg.muted">
+                  <Text fontSize={FONT_SIZE.sm} color="fg.muted">
                     As {countLabel(pins.size, 'turma fixada fica', 'turmas fixadas ficam')} com o professor de
                     agora; o otimizador reatribui as demais.
                   </Text>
@@ -232,7 +232,7 @@ export function ReoptimizeDialog({
                       {conflicts.map(id => {
                         const c = model.classes[id];
                         return (
-                          <Box key={id} display="flex" gap="8px" alignItems="center" fontSize={FS.sm}>
+                          <Box key={id} display="flex" gap="8px" alignItems="center" fontSize={FONT_SIZE.sm}>
                             <Pin size={13} aria-hidden />
                             <b>{c.label}</b>
                             <chakra.span color="fg.muted">S{c.semester} · {assign[id]}</chakra.span>

@@ -1,7 +1,7 @@
 import { useEffect, useState, type JSX } from 'react';
 import { Box, chakra } from '@chakra-ui/react';
 import { X } from 'lucide-react';
-import { FOCUS_RING, FS } from '@/components/edit/style';
+import { FOCUS_RING, FONT_SIZE } from '@/components/edit/style';
 import type { ShownMessage } from '@/hooks/useSnackbar';
 
 const DURATION_MS = 6000;
@@ -30,7 +30,7 @@ function Notice({ message, onHide }: { message: ShownMessage; onHide: () => void
     <Box
       position="fixed" left="50%" bottom="calc(18px + env(safe-area-inset-bottom, 0px))" zIndex={20}
       maxW="calc(100% - 32px)" display="flex" alignItems="center" gap="16px"
-      bg="fg" color="bg.panel" borderRadius="8px" pl="14px" pr="6px" py="6px" fontSize={FS.sm}
+      bg="fg" color="bg.panel" borderRadius="8px" pl="14px" pr="6px" py="6px" fontSize={FONT_SIZE.sm}
       boxShadow="0 6px 24px rgba(0, 0, 0, 0.2)"
       transform="translateX(-50%)" animation="edit-snackbar-in 160ms ease-out"
       onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
@@ -39,7 +39,7 @@ function Notice({ message, onHide }: { message: ShownMessage; onHide: () => void
       <Box display="flex" alignItems="center" gap="4px" flexShrink={0}>
         {message.action && (
           <chakra.button
-            type="button" px="10px" py="5px" borderRadius="5px" fontSize={FS.xs} fontWeight="700"
+            type="button" px="10px" py="5px" borderRadius="5px" fontSize={FONT_SIZE.xs} fontWeight="700"
             textTransform="uppercase" letterSpacing="0.06em" color="inherit"
             _hover={{ bg: 'color-mix(in srgb, currentColor 14%, transparent)' }} _focusVisible={FOCUS_RING}
             onClick={() => {

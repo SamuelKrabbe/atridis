@@ -1,6 +1,6 @@
 import type { JSX, ReactNode } from 'react';
 import { chakra } from '@chakra-ui/react';
-import { FOCUS_RING, FS } from '@/components/edit/style';
+import { FOCUS_RING, FONT_SIZE } from '@/components/edit/style';
 import type { Move } from '@/utils/edit/history';
 
 interface CandidateButtonProps {
@@ -31,7 +31,7 @@ export function CandidateButton({
     <chakra.button
       type="button"
       display="grid" gap="3px" w="100%" textAlign="left" px="14px" py="8px"
-      borderLeft="3px solid transparent" fontSize={FS.sm} disabled={disabled}
+      borderLeft="3px solid transparent" fontSize={FONT_SIZE.sm} disabled={disabled}
       cursor={disabled ? 'default' : 'pointer'}
       css={{
         '& .apply': { opacity: 0 },
@@ -51,12 +51,12 @@ export function CandidateButton({
       <chakra.span display="flex" gap="8px" alignItems="baseline">
         {head}
         <chakra.span
-          className="apply" ml="auto" fontSize={FS.xs} color="blue.fg" fontWeight="600"
+          className="apply" ml="auto" fontSize={FONT_SIZE.xs} color="blue.fg" fontWeight="600"
         >
           {apply}
         </chakra.span>
       </chakra.span>
-      <chakra.span display="flex" gap="10px" flexWrap="wrap" fontSize={FS.xs} color="fg.muted">
+      <chakra.span display="flex" gap="10px" flexWrap="wrap" fontSize={FONT_SIZE.xs} color="fg.muted">
         {facts.map((fact, index) => <span key={index}>{fact}</span>)}
       </chakra.span>
       {issues}

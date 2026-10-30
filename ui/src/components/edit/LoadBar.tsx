@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import { Box, chakra } from '@chakra-ui/react';
-import { FS, semesterColor } from '@/components/edit/style';
+import { FONT_SIZE, semesterColor } from '@/components/edit/style';
 import { useElementWidth } from '@/hooks/useElementWidth';
 import type { ModelProfessor } from '@/utils/edit/model';
 import type { ProfStats } from '@/utils/edit/stats';
@@ -15,7 +15,7 @@ let measuring: CanvasRenderingContext2D | null | undefined;
 function textWidth(text: string): number {
   if (measuring === undefined) {
     measuring = document.createElement('canvas').getContext('2d');
-    if (measuring) measuring.font = `${FS.xs} "IBM Plex Sans", sans-serif`;
+    if (measuring) measuring.font = `${FONT_SIZE.xs} "IBM Plex Sans", sans-serif`;
   }
   // A canvas the browser refuses leaves a rough width: captions may then sit a
   // few px off their ticks, never lose their text.
@@ -117,7 +117,7 @@ export function LoadBar({ professor, stats, preview, semesters }: LoadBarProps):
           <Tick left={toPercent(maxLoad)} title={`Máximo (mínimo + TO): ${maxLoad} h`} />
         )}
       </Box>
-      <Box position="relative" h="14px" mt="-1px" fontSize={FS.xs} color="fg.muted">
+      <Box position="relative" h="14px" mt="-1px" fontSize={FONT_SIZE.xs} color="fg.muted">
         {labels.map(label => (
           <chakra.span
             key={label.text}

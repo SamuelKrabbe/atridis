@@ -3,9 +3,9 @@ import { Box, chakra } from '@chakra-ui/react';
 import { Pin, Undo2 } from 'lucide-react';
 import { CandidateButton } from '@/components/edit/CandidateButton';
 import {
-  Chg, GroupLabel, IssueChips, Note, PanelHead, Sub, Tag, ToolButton,
+  GroupLabel, IssueChips, NewFigure, Note, PanelHead, Sub, Tag, ToolButton,
 } from '@/components/edit/primitives';
-import { FS } from '@/components/edit/style';
+import { FONT_SIZE } from '@/components/edit/style';
 import { candidatesFor, giverOutcome, type Candidate } from '@/utils/edit/candidates';
 import { fmt } from '@/utils/edit/format';
 import type { Move } from '@/utils/edit/history';
@@ -25,19 +25,19 @@ function CandidateRow({
   onMove: (move: Move) => void;
 }): JSX.Element {
   const { alias, weight, before, after, fresh } = candidate;
-  const facts = [<>{before.total} → <Chg>{after.total} h</Chg></>];
+  const facts = [<>{before.total} → <NewFigure>{after.total} h</NewFigure></>];
   if (differs(before.W, after.W, DIGITS)) {
-    facts.push(<>W {fmt(before.W, DIGITS)} → <Chg>{fmt(after.W, DIGITS)}</Chg></>);
+    facts.push(<>W {fmt(before.W, DIGITS)} → <NewFigure>{fmt(after.W, DIGITS)}</NewFigure></>);
   }
   if (nTerms(before) !== nTerms(after)) {
-    facts.push(<>N {nTerms(before)} → <Chg>{nTerms(after)}</Chg></>);
+    facts.push(<>N {nTerms(before)} → <NewFigure>{nTerms(after)}</NewFigure></>);
   }
   return (
     <CandidateButton
       head={
         <>
           <chakra.span fontWeight="650">{alias}</chakra.span>
-          <chakra.span fontSize={FS.xs} color="fg.muted">peso {weight}</chakra.span>
+          <chakra.span fontSize={FONT_SIZE.xs} color="fg.muted">peso {weight}</chakra.span>
         </>
       }
       apply={`Passar para ${alias}`}
@@ -126,13 +126,13 @@ export const ClassPanel = memo(function ClassPanel({
       ) : (
         <>
           {!editing && (
-            <Box px="14px" py="8px" bg="yellow.subtle" fontSize={FS.sm} borderBottom="1px solid" borderColor="border">
+            <Box px="14px" py="8px" bg="yellow.subtle" fontSize={FONT_SIZE.sm} borderBottom="1px solid" borderColor="border">
               Vendo a original. Volte para Editada para alterar.
             </Box>
           )}
           {candidates.length ? (
             <>
-              <Box px="14px" pt="14px" fontSize={FS.md} fontWeight="600">Para quem passar {c.label}?</Box>
+              <Box px="14px" pt="14px" fontSize={FONT_SIZE.md} fontWeight="600">Para quem passar {c.label}?</Box>
               <GroupLabel label="Sem problemas novos" count={clean.length} />
               {clean.map(row)}
               {!clean.length && <Note>Nenhum candidato sem problemas novos.</Note>}
@@ -145,7 +145,7 @@ export const ClassPanel = memo(function ClassPanel({
               {giver && (
                 <Box
                   m="10px 14px 14px" p="10px 12px" borderRadius="6px" bg="bg.subtle" border="1px solid"
-                  borderColor="border" fontSize={FS.sm} display="grid" gap="4px"
+                  borderColor="border" fontSize={FONT_SIZE.sm} display="grid" gap="4px"
                 >
                   <b>{giver.alias} depois de ceder a turma</b>
                   <chakra.span color="fg.muted">

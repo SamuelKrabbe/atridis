@@ -1,13 +1,13 @@
 import type { JSX, ReactNode } from 'react';
 import { Box, Button, Text, chakra, type ButtonProps, type TextProps } from '@chakra-ui/react';
-import { FS, semesterColor } from '@/components/edit/style';
+import { FONT_SIZE, semesterColor } from '@/components/edit/style';
 import type { Problem } from '@/utils/edit/stats';
 
 /** A small uppercase caption over a group */
 export function Overline({ children, ...rest }: TextProps): JSX.Element {
   return (
     <Text
-      fontSize={FS.xs} textTransform="uppercase" letterSpacing="0.07em"
+      fontSize={FONT_SIZE.xs} textTransform="uppercase" letterSpacing="0.07em"
       color="fg.subtle" fontWeight="650" {...rest}
     >
       {children}
@@ -19,7 +19,7 @@ export function Overline({ children, ...rest }: TextProps): JSX.Element {
 export function Tag({ children }: { children: ReactNode }): JSX.Element {
   return (
     <Box
-      as="span" fontSize={FS.xs} px="6px" py="1px" borderRadius="4px" bg="bg.muted"
+      as="span" fontSize={FONT_SIZE.xs} px="6px" py="1px" borderRadius="4px" bg="bg.muted"
       color="fg.muted" whiteSpace="nowrap"
     >
       {children}
@@ -31,7 +31,7 @@ export function Tag({ children }: { children: ReactNode }): JSX.Element {
 export function IssueChip({ problem, who }: { problem: Problem; who?: string }): JSX.Element {
   return (
     <chakra.span
-      display="inline-flex" gap="5px" alignItems="center" fontSize={FS.xs} px="7px" py="2px"
+      display="inline-flex" gap="5px" alignItems="center" fontSize={FONT_SIZE.xs} px="7px" py="2px"
       borderRadius="4px" bg="red.subtle" color="red.fg" fontWeight="600"
     >
       <chakra.span fontFamily="mono">{problem.code}</chakra.span>
@@ -54,7 +54,7 @@ export function IssueChips({ problems, who }: { problems: Problem[]; who?: strin
 /** A paragraph of help or an empty state */
 export function Note({ children }: { children: ReactNode }): JSX.Element {
   return (
-    <Box p="14px" fontSize={FS.sm} color="fg.muted" lineHeight="1.5">
+    <Box p="14px" fontSize={FONT_SIZE.sm} color="fg.muted" lineHeight="1.5">
       {children}
     </Box>
   );
@@ -72,7 +72,7 @@ export function Swatch({ semester }: { semester: number }): JSX.Element {
 
 /** A small outlined action, the editor's `btn` */
 export function ToolButton(props: ButtonProps): JSX.Element {
-  return <Button size="sm" variant="outline" h="30px" px="11px" fontSize={FS.sm} {...props} />;
+  return <Button size="sm" variant="outline" h="30px" px="11px" fontSize={FONT_SIZE.sm} {...props} />;
 }
 
 /** The sticky head of the support panel */
@@ -82,7 +82,7 @@ export function PanelHead({ title, children }: { title: ReactNode; children?: Re
       position="sticky" top={0} zIndex={1} bg="bg.panel" p="14px" display="grid" gap="4px"
       borderBottom="1px solid" borderColor="border"
     >
-      <Text as="h3" fontSize={FS.lg} fontWeight="650" display="flex" gap="8px" alignItems="center">
+      <Text as="h3" fontSize={FONT_SIZE.lg} fontWeight="650" display="flex" gap="8px" alignItems="center">
         {title}
       </Text>
       {children}
@@ -92,7 +92,7 @@ export function PanelHead({ title, children }: { title: ReactNode; children?: Re
 
 /** A line under a panel's title */
 export function Sub({ children }: { children: ReactNode }): JSX.Element {
-  return <Text fontSize={FS.sm} color="fg.muted">{children}</Text>;
+  return <Text fontSize={FONT_SIZE.sm} color="fg.muted">{children}</Text>;
 }
 
 /** A group heading with the number of its items */
@@ -106,6 +106,6 @@ export function GroupLabel({ label, count }: { label: string; count: number }): 
 }
 
 /** The figure a row changes to, set apart from the one it changes from */
-export function Chg({ children }: { children: ReactNode }): JSX.Element {
+export function NewFigure({ children }: { children: ReactNode }): JSX.Element {
   return <chakra.span color="fg">{children}</chakra.span>;
 }
