@@ -102,7 +102,7 @@ Speed matters here: the users include slower machines, and the editor redraws on
 hovered candidate. Three habits keep it responsive, and a change that breaks one shows up as
 lag rather than as a failure. `allStats` reuses the object of every professor a change did
 not touch, and the panes and rows are `memo`ized on those objects, so a move re-renders only
-what it moved. Every handler a pane receives is stable (`useStableCallback`), since a new
+what it moved; a card or row handed the whole assignment would re-render on every move. Every handler a pane receives is stable (`useStableCallback`), since a new
 function each render defeats the `memo`. Long lists (`ProfessorList`'s rows) are plain
 elements styled by one `css` block, because resolving Chakra style props per row is the
 dominant cost. Info notices go to the editor's own `Snackbar`, one at a time; errors and

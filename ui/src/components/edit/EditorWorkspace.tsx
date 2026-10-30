@@ -77,10 +77,16 @@ export function EditorWorkspace({
   const editing = view === 'edit';
   const originalStats = useMemo(() => allStats(model, original), [model, original]);
   const originalObjectives = useMemo(() => objectives(model, originalStats), [model, originalStats]);
-  // Reusing the original's figures keeps every untouched professor's object, which is what lets their rows skip a render.
-  const editStats = useMemo(
-    () => allStats(model, history.assign, originalStats), [model, history.assign, originalStats],
-  );
+  // Each assignment's figures reuse the last one's, so only the professors a move touched get new
+  // objects and the memoized rows and cards of everyone else skip the render.
+  const [lastEdit, setLastEdit] = useState(() => ({
+    assign: history.assign, stats: allStats(model, history.assign, originalStats),
+  }));
+  let editStats = lastEdit.stats;
+  if (lastEdit.assign !== history.assign) {
+    editStats = allStats(model, history.assign, lastEdit.stats);
+    setLastEdit({ assign: history.assign, stats: editStats });
+  }
   const editObjectives = useMemo(() => objectives(model, editStats), [model, editStats]);
   const shownAssign = editing ? history.assign : original;
   const shownStats = editing ? editStats : originalStats;
@@ -126,7 +132,9 @@ export function EditorWorkspace({
     open.includes(alias) ? open : [alias, ...open]
   ));
 
+  // A candidate removed under the pointer fires no mouseleave, so whatever swaps the panel drops the preview.
   const toOverview = useStableCallback((): void => {
+    clearPreview();
     setPanel('overview');
     setSelected(null);
   });
@@ -145,6 +153,7 @@ export function EditorWorkspace({
   });
 
   const pickClass = useStableCallback((cls: number): void => {
+    clearPreview();
     setSelected(cls);
     setPanel('class');
     openFirst(shownAssign[cls]);
@@ -155,13 +164,17 @@ export function EditorWorkspace({
       return;
     }
     setFocus([alias]);
-    if (panel === 'take') setPanel('overview');
+    if (panel === 'take') {
+      clearPreview();
+      setPanel('overview');
+    }
   });
   const addProfessor = useStableCallback((alias: string): void => {
     if (!focus.includes(alias)) setFocus(open => [...open, alias]);
     requestScroll(alias);
   });
   const takeOver = useStableCallback((alias: string): void => {
+    clearPreview();
     setTakeFor(alias);
     setPanel('take');
     openFirst(alias);
@@ -202,7 +215,7 @@ export function EditorWorkspace({
   });
 
   useEditorShortcuts({
-    enabled: reoptimization.state.phase === 'idle',
+    enabled: reoptimization.state.phase === 'idle' && !confirmExport,
     undo: () => { if (editing) undo(); },
     redo: () => { if (editing) redo(); },
     escape: () => { if (panel !== 'overview') toOverview(); },
@@ -295,7 +308,7 @@ export function EditorWorkspace({
         />
         <FocusPane
           model={model} focus={focus} stats={shownStats} preview={preview?.stats ?? null}
-          editing={editing} assign={shownAssign} original={original} selected={selected} pins={pinned}
+          editing={editing} original={original} selected={selected} pins={pinned}
           scrollRequest={scrollRequest} onPick={pickClass}
           onClose={closeCard} onCloseAll={closeAllCards} onTake={takeOver}
         />

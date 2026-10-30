@@ -159,8 +159,8 @@ export type StatsByProfessor = ReadonlyMap<string, ProfStats>;
 /**
  * Every professor's figures under an assignment. With `reuse`, a professor
  * whose classes did not change keeps that map's object, so memoized rows and
- * cards skip the re-render; on a weak machine re-rendering all 70 rows per
- * hovered move is what makes the editor lag.
+ * cards skip the re-render; on a slow machine re-rendering every row per
+ * hovered move makes the editor lag.
  */
 export function allStats(
   model: EditModel, assignment: string[], reuse?: StatsByProfessor,

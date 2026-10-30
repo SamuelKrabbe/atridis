@@ -47,7 +47,7 @@ interface RowProps {
 }
 
 // Plain elements styled by the list's one `css` block: resolving Chakra style
-// props for 70 rows on every render is what made the list lag on slow machines.
+// props per row dominates the list's render on slow machines.
 const Row = memo(function Row({ professor, stats, open, changed, onFocus, onAdd }: RowProps): JSX.Element {
   const idle = idleAllYear(professor, stats);
   return (

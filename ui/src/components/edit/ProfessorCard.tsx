@@ -75,7 +75,6 @@ interface ProfessorCardProps {
   preview: ProfStats | null;
   /** The version is Editada, where chips show pins and changes and classes can be moved */
   editing: boolean;
-  assign: string[];
   original: string[];
   selected: number | null;
   pins: ReadonlySet<number>;
@@ -86,7 +85,7 @@ interface ProfessorCardProps {
 
 /** One professor's load, figures and classes, with a way to see what else they could take */
 export const ProfessorCard = memo(function ProfessorCard({
-  model, professor, stats, preview, editing, assign, original, selected, pins, onPick, onClose, onTake,
+  model, professor, stats, preview, editing, original, selected, pins, onPick, onClose, onTake,
 }: ProfessorCardProps): JSX.Element {
   const idle = idleAllYear(professor, stats);
   const changedPreview = preview && preview.total !== stats.total ? preview : null;
@@ -165,7 +164,7 @@ export const ProfessorCard = memo(function ProfessorCard({
                       professor={professor}
                       selected={selected === id}
                       pinned={editing && pins.has(id)}
-                      changed={editing && assign[id] !== original[id]}
+                      changed={editing && original[id] !== professor.alias}
                       onPick={onPick}
                     />
                   ))}

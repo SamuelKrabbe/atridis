@@ -6,7 +6,7 @@ import type { ShownMessage } from '@/hooks/useSnackbar';
 
 const DURATION_MS = 6000;
 
-/** Bottom-center notice in the inverted colors of the mockup's toast */
+/** Bottom-center notice in inverted, high-contrast colors */
 export function Snackbar({ message, onHide }: { message: ShownMessage | null; onHide: () => void }): JSX.Element {
   // The live region stays mounted, or screen readers miss what lands in it. Each
   // notice is keyed, so it starts unpaused with a fresh timer.
@@ -34,6 +34,7 @@ function Notice({ message, onHide }: { message: ShownMessage; onHide: () => void
       boxShadow="0 6px 24px rgba(0, 0, 0, 0.2)"
       transform="translateX(-50%)" animation="edit-snackbar-in 160ms ease-out"
       onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}
     >
       <chakra.span py="4px">{message.text}</chakra.span>
       <Box display="flex" alignItems="center" gap="4px" flexShrink={0}>

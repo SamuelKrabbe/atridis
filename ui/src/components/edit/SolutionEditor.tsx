@@ -72,7 +72,8 @@ function EditorFrame({ children }: { children: ReactNode }): JSX.Element {
       fontVariantNumeric="tabular-nums" animation="edit-fade-in 140ms ease-out"
       css={{
         '@media (prefers-reduced-motion: reduce)': {
-          '&, & *': { animation: 'none !important', transition: 'none !important' },
+          // The spinner keeps turning: a frozen one reads as a hung page.
+          '&, & *:not(.edit-spinner)': { animation: 'none !important', transition: 'none !important' },
         },
       }}
     >
@@ -86,7 +87,7 @@ function Opening({ onClose }: { onClose: () => void }): JSX.Element {
   return (
     <Box gridRow="1 / -1" display="grid" placeItems="center" p={6}>
       <Box display="grid" gap={4} justifyItems="center" textAlign="center">
-        <Spinner size="lg" color="blue.solid" borderWidth="3px" />
+        <Spinner className="edit-spinner" size="lg" color="blue.solid" borderWidth="3px" />
         <Text color="fg.muted">Abrindo o editor…</Text>
         <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
       </Box>

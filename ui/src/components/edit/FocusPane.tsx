@@ -22,7 +22,6 @@ interface FocusPaneProps {
   preview: StatsByProfessor | null;
   /** The version is Editada */
   editing: boolean;
-  assign: string[];
   original: string[];
   selected: number | null;
   pins: ReadonlySet<number>;
@@ -35,7 +34,7 @@ interface FocusPaneProps {
 
 /** The cards of the professors being worked on, side by side as far as the width allows */
 export const FocusPane = memo(function FocusPane({
-  model, focus, stats, preview, editing, assign, original, selected, pins, scrollRequest,
+  model, focus, stats, preview, editing, original, selected, pins, scrollRequest,
   onPick, onClose, onCloseAll, onTake,
 }: FocusPaneProps): JSX.Element {
   const pane = useRef<HTMLDivElement>(null);
@@ -86,7 +85,6 @@ export const FocusPane = memo(function FocusPane({
             stats={stats.get(alias)!}
             preview={previewOf(alias)}
             editing={editing}
-            assign={assign}
             original={original}
             selected={selected}
             pins={pins}
