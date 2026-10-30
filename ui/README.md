@@ -108,8 +108,9 @@ elements styled by one `css` block, because resolving Chakra style props per row
 dominant cost. Info notices go to the editor's own `Snackbar`, one at a time; errors and
 warnings use the app's toaster.
 
-The UI has no test runner: the tripwire covers the formulas only, so the undo and pin logic
-in `history.ts` and the draft validation in `draft.ts` are guarded by review alone.
+The tripwire covers the formulas only. The undo and pin logic in `history.ts` and the draft
+validation in `draft.ts` have Vitest tests beside them (`*.test.ts`), which run in Node with
+no DOM (`draft.test.ts` stubs `sessionStorage`), so keep React out of `utils/edit/`.
 
 ## Comparison
 
@@ -155,9 +156,10 @@ writes `stats.html` and opens a browser.
 | `npm run dev` | Vite dev server with HMR |
 | `npm run build` | `tsc -b` then a production build into `dist/` |
 | `npm run lint` | ESLint over the project |
+| `npm test` | Vitest, once, over every `*.test.ts` |
 | `npm run preview` | Serve the built `dist/` locally |
 
-`lint` and `build` both run in CI on pull requests and pushes to `main`.
+`lint`, `test` and `build` run in CI on pull requests and pushes to `main`.
 
 ## Production
 
