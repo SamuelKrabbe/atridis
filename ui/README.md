@@ -13,9 +13,10 @@ src/
 ├── DataContext.tsx   shared state across tabs
 ├── main.tsx          entry point
 ├── api/client.ts     every call to the API, and the shapes they take
-├── components/       shared widgets; results/ holds the report tables and charts
+├── components/       shared widgets; results/ holds the report tables and charts, edit/ the solution editor
 ├── pages/            one per tab
-├── hooks/            useData, usePersistentState, useColorMode, useRunOutcome, useDatasetReadiness
+├── hooks/            useData, usePersistentState, useColorMode, useRunOutcome, useDatasetReadiness,
+│                     useSolveJobPolling, useReoptimization, useElementWidth
 ├── theme/
 ├── types/
 ├── utils/
@@ -52,6 +53,48 @@ The job id lives in `sessionStorage`, so switching to another tab and back, or r
 rejoins a solve still running rather than losing it — App.tsx unmounts the page on every
 switch. Evaluation and Comparison drop their own storage keys on a reload instead, since the
 files they were given do not survive one.
+
+## Solution editor
+
+"Editar solução", on a finished solve, opens `components/edit/SolutionEditor.tsx`. Start with
+its top-of-file comment: it maps every component and where each piece of state lives. What
+the API side does (`POST /edit/context`, the `fixed` upload, the `FIX` problem) is in
+[Editing a solution](../README.md#editing-a-solution).
+
+The editor never asks the API to score a move. `utils/edit/` recomputes everything in the
+browser from the context and the current assignment: `stats.ts` the loads, `W_p`, the
+`N + PRE + PDS` cell, R3–R7 and the four objectives; `candidates.ts` who could take a class;
+`history.ts` the undo stack and the pins. These are plain functions with no React in them,
+so they are the place to read, and to change, a rule.
+
+Every rule therefore exists twice, once in the solver (`PDTFModel`, `SolutionReporter`,
+`SolutionChecker`) and once here, and two guards keep the copies equal:
+
+* `api/tests/test_edit_formulas.py` holds a Python transcription of `stats.ts` equal to the
+  reporter, the checker and the evaluator on hundreds of perturbed solutions. It fails in CI
+  when the solver's side changes.
+* `utils/edit/consistency.ts` runs on every editor opening: the browser's figures for the
+  untouched solution must equal the solve's own reports, or a red banner says the editor's
+  numbers cannot be trusted, and the mismatch goes to the console.
+
+So changing a rule, a bound or an objective is three edits in one commit: the solver, the
+TypeScript in `utils/edit/`, and `reference()` in the tripwire test. Rounding follows
+Python's `round` (`roundHalfEven` in `format.ts`); `Math.round` or `toFixed` alone disagree
+with the reports on a few values in a thousand.
+
+The editor edits the solution of one run against the data that run was sent, however the
+tables have changed since. At submit, `SolverSetupPage` keeps a `SolveSnapshot` of the
+payload in memory and writes `RunMeta` (job id, a fingerprint of the payload, the stage
+settings) to `sessionStorage` as `solver_run_meta`. After a reload the snapshot is gone, so
+the editor rebuilds it from the current tables and opens only if their fingerprint still
+matches. Other keys: the draft is `edit_draft_<jobId>` in `sessionStorage`, so leaving the
+editor keeps it and a new solve starts fresh; the pane widths are `atridis-editar-paineis`
+in `localStorage`.
+
+"Reotimizar o resto" (`hooks/useReoptimization.ts`) re-submits that snapshot with the pinned
+classes as the `fixed` CSV and polls through the same `useSolveJobPolling` the setup page
+uses. The result is a proposal (`ReoptimizeDialog`); accepting it applies every changed
+class as one undoable step.
 
 ## Comparison
 
