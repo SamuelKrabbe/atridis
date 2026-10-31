@@ -31,7 +31,7 @@ The API must run as a single process (`--workers 1` in `api/Dockerfile`); see
 ```bash
 cd api
 pip install -r requirements-dev.txt     # pulls in requirements.txt
-uvicorn app:app --reload --port 8000    # API; /solve needs Redis
+uvicorn app:app --reload --port 8000 --root-path /api    # API; /solve needs Redis
 python main.py                          # one-off CLI solve of data/default
 python main.py -i data/tests/invalid_V1 # ...of another directory of CSVs
 python main.py -e S V                   # exclude only these categories; bare -e excludes none

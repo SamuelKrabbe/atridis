@@ -63,13 +63,13 @@ export function PaneResizer({
           background: 'var(--chakra-colors-border)',
         },
         '&:hover::before, &:focus-visible::before': {
-          left: '3px', width: '3px', background: 'var(--chakra-colors-blue-solid)',
+          left: '3px', width: '3px', background: 'var(--chakra-colors-brand-solid)',
         },
         '&:focus-visible': { outline: 'none' },
         ...(dragging ? {
           '&::before': {
             content: '""', position: 'absolute', top: 0, bottom: 0, left: '3px', width: '3px',
-            background: 'var(--chakra-colors-blue-solid)',
+            background: 'var(--chakra-colors-brand-solid)',
           },
         } : {}),
       }}

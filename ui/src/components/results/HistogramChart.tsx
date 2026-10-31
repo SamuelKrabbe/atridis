@@ -5,7 +5,7 @@ import {
   Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { useColorMode } from '@/hooks/useColorMode';
-import { FLAVORS } from '@/theme/flavors';
+import { PALETTES } from '@/theme/palette';
 import { markedColor, seriesColor } from '@/theme/chartColors';
 import { markedKey, seriesKey, shortenSeriesName } from '@/utils/histograms';
 import {
@@ -198,15 +198,15 @@ export function HistogramChart({
   stacked,
   exportRef,
 }: HistogramChartProps): JSX.Element {
-  const { flavor, resolved } = useColorMode();
-  const palette = FLAVORS[flavor].palette;
+  const { resolved } = useColorMode();
+  const palette = PALETTES[resolved];
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [exporting, setExporting] = useState<boolean>(false);
 
-  const ink = palette.text;
-  const inkMuted = palette.subtext0;
-  const grid = palette.surface1;
-  const surface = palette.base;
+  const ink = palette.fg;
+  const inkMuted = palette.fgMuted;
+  const grid = palette.borderEmphasized;
+  const surface = palette.bg;
 
   const [savingFormat, setSavingFormat] = useState<ChartFormat | null>(null);
 

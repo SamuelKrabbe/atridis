@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useTransition, type JSX } from 'react';
 import { Box, Button, HStack, VStack, Text, Heading, Separator, Icon, chakra } from '@chakra-ui/react';
 import {
   Users, BookOpen, CalendarDays, Star, Grid3X3,
-  Settings2, ChartCandlestick, Scale
+  Settings2, ChartCandlestick, Scale, type LucideIcon,
 } from 'lucide-react';
 import '@/index.css';
 import { DataProvider } from '@/DataContext';
@@ -70,6 +70,32 @@ function useSolveLease(): void {
     const timer = window.setInterval(renew, SOLVE_LEASE_MS);
     return () => window.clearInterval(timer);
   }, []);
+}
+
+interface NavItemProps {
+  icon: LucideIcon;
+  label: string;
+  active: boolean;
+  onSelect: () => void;
+}
+
+/** A navigation drawer entry: one pill indicator, whichever section it sits in */
+function NavItem({ icon, label, active, onSelect }: NavItemProps): JSX.Element {
+  return (
+    <chakra.button
+      type="button" aria-current={active ? 'page' : undefined} onClick={onSelect}
+      display="flex" alignItems="center" gap={3} w="100%" textAlign="start"
+      px={4} h={10} borderRadius="full" whiteSpace="nowrap"
+      fontSize="sm" fontWeight={active ? '600' : '500'} transition="background 0.15s, color 0.15s"
+      color={active ? 'brand.600' : 'fg.muted'}
+      bg={active ? 'brand.subtle' : 'transparent'}
+      _hover={{ bg: active ? 'brand.subtle' : 'bg.muted', color: active ? 'brand.600' : 'fg' }}
+      _focusVisible={{ outline: '2px solid', outlineColor: 'brand.solid', outlineOffset: '-2px' }}
+    >
+      <Icon as={icon} boxSize={4} strokeWidth={active ? 2.5 : 2} />
+      {label}
+    </chakra.button>
+  );
 }
 
 function Inner(): JSX.Element {
@@ -164,7 +190,7 @@ function Inner(): JSX.Element {
             <Heading size="sm" fontWeight="700" letterSpacing="-0.01em">
               Atridis
             </Heading>
-            <Text fontSize="10px" fontFamily="mono" color="fg.muted" textTransform="uppercase">
+            <Text fontSize="10px" fontFamily="mono" color="fg.label" fontWeight="label" textTransform="uppercase">
               UFMS · Sistema de Atribuição de Disciplinas
             </Text>
           </VStack>
@@ -173,7 +199,7 @@ function Inner(): JSX.Element {
         <HStack gap={3}>
           {healthStatus === 'on' ? (
             <Tooltip content="Abrir a documentação da API" contentProps={{ fontSize: 'xs' }}>
-              <Button asChild size="sm" variant="ghost" borderRadius="full" gap={2}>
+              <Button asChild size="sm" variant="ghost" gap={2}>
                 <a
                   href="/api/docs" target="_blank" rel="noopener noreferrer"
                   aria-label={`${currentStatus.label}: abrir a documentação em nova aba`}
@@ -196,66 +222,40 @@ function Inner(): JSX.Element {
         </HStack>
       </Box>
 
-      <Box display="grid" gridTemplateColumns="240px minmax(0, 1fr)" minH={0}>
+      <Box display="grid" gridTemplateColumns="280px minmax(0, 1fr)" minH={0}>
         <Box
           as="nav" bg="bg.subtle" borderRight="1px solid" borderColor="border"
           p={4} display="flex" flexDir="column" gap={1.5} overflowY="auto"
         >
           <Text
             fontSize="10px" fontFamily="mono" textTransform="uppercase"
-            letterSpacing="widest" color="fg.muted" px={2} pt={1} pb={2}
+            letterSpacing="widest" color="fg.label" fontWeight="label" px={2} pt={1} pb={2}
           >
             Dados de entrada
           </Text>
 
-          {INPUT_TABS.map(tab => {
-            const IconComponent = tab.icon;
-            const isActive = active === tab.id;
-            
-            return (
-              <Box
-                key={tab.id} display="flex" alignItems="center" gap={3}
-                px={3} py={2} borderRadius="md" cursor="pointer"
-                fontSize="sm" fontWeight={isActive ? "600" : "500"} transition="all 0.15s"
-                color={isActive ? 'blue.600' : 'fg.muted'}
-                bg={isActive ? 'blue.subtle' : 'transparent'}
-                _hover={{ bg: isActive ? 'blue.subtle' : 'bg.muted', color: isActive ? 'blue.600' : 'fg' }}
-                onClick={() => { setJump(null); setActive(tab.id as TabId); }}
-              >
-                <Icon as={IconComponent} boxSize={4} strokeWidth={isActive ? 2.5 : 2} />
-                <Text flex={1}>{tab.label}</Text>
-              </Box>
-            );
-          })}
+          {INPUT_TABS.map(tab => (
+            <NavItem
+              key={tab.id} icon={tab.icon} label={tab.label} active={active === tab.id}
+              onSelect={() => { setJump(null); setActive(tab.id); }}
+            />
+          ))}
 
           <Separator my={4} />
 
           <Text
             fontSize="10px" fontFamily="mono" textTransform="uppercase"
-            letterSpacing="widest" color="fg.muted" px={2} pb={2}
+            letterSpacing="widest" color="fg.label" fontWeight="label" px={2} pb={2}
           >
             Otimização
           </Text>
 
-          {ENGINE_TABS.map(tab => {
-            const IconComponent = tab.icon;
-            const isActive = active === tab.id;
-            
-            return (
-              <Box
-                key={tab.id} display="flex" alignItems="center" gap={3}
-                px={3} py={2} borderRadius="md" cursor="pointer"
-                fontSize="sm" fontWeight={isActive ? "600" : "500"} transition="all 0.15s"
-                color={isActive ? 'purple.600' : 'fg.muted'}
-                bg={isActive ? 'purple.subtle' : 'transparent'}
-                _hover={{ bg: isActive ? 'purple.subtle' : 'bg.muted', color: isActive ? 'purple.600' : 'fg' }}
-                onClick={() => { setJump(null); setActive(tab.id as TabId); }}
-              >
-                <Icon as={IconComponent} boxSize={4} strokeWidth={isActive ? 2.5 : 2} />
-                <Text flex={1}>{tab.label}</Text>
-              </Box>
-            );
-          })}
+          {ENGINE_TABS.map(tab => (
+            <NavItem
+              key={tab.id} icon={tab.icon} label={tab.label} active={active === tab.id}
+              onSelect={() => { setJump(null); setActive(tab.id); }}
+            />
+          ))}
 
           {/* Attribution, not a third nav section: no overline, and one
               low-emphasis line rather than a list the eye reads as items */}

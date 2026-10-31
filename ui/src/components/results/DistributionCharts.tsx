@@ -148,7 +148,7 @@ export function DistributionCharts({
       >
         <HStack gap={2.5}>
           <Icon as={BarChart3} boxSize={4} color="fg.muted" />
-          <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wider" color="fg.muted">
+          <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wider" color="fg.label" fontWeight="label">
             Histogramas
           </Text>
         </HStack>

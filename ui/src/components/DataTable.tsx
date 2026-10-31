@@ -414,7 +414,7 @@ export function DataTable<T extends Record<string, unknown>>({
       border="1px solid"
       borderColor="border"
       borderTop="4px solid"
-      borderTopColor="blue.500"
+      borderTopColor="brand.500"
       borderRadius="lg"
       boxShadow="sm"
       overflow="hidden"
@@ -431,9 +431,9 @@ export function DataTable<T extends Record<string, unknown>>({
         gap={3}
       >
         <HStack gap={2.5}>
-          <Icon as={TableIcon} boxSize={5} color="blue.500" />
+          <Icon as={TableIcon} boxSize={5} color="brand.500" />
           <Text fontWeight="600" fontSize="sm">Dados carregados</Text>
-          <Badge colorPalette="blue" variant="subtle" size="sm" fontFamily="mono">
+          <Badge colorPalette="brand" variant="subtle" size="sm" fontFamily="mono">
             {filtered.length} / {data.length} registros
           </Badge>
         </HStack>
@@ -449,7 +449,7 @@ export function DataTable<T extends Record<string, unknown>>({
                 <Icon
                   as={CornerDownLeft}
                   boxSize={3.5}
-                  color={lineQuery ? 'blue.500' : 'fg.subtle'}
+                  color={lineQuery ? 'brand.500' : 'fg.subtle'}
                 />
               }
             >
@@ -502,7 +502,7 @@ export function DataTable<T extends Record<string, unknown>>({
             <Button
               size="sm"
               variant="outline"
-              colorPalette="blue"
+              colorPalette="brand"
               onClick={() => setShowForm((v) => !v)}
             >
               <Icon as={showForm ? X : Plus} boxSize={4} />
@@ -514,7 +514,7 @@ export function DataTable<T extends Record<string, unknown>>({
 
       {showForm && formFields && (
         <Box bg="bg.muted" p={5} borderBottom="1px solid" borderColor="border">
-          <Text fontWeight="600" fontSize="sm" mb={3} color="blue.600">
+          <Text fontWeight="600" fontSize="sm" mb={3} color="brand.600">
             Create New Repository Entry
           </Text>
           <Flex gap={4} flexWrap="wrap">
@@ -523,7 +523,7 @@ export function DataTable<T extends Record<string, unknown>>({
                 <Text
                   fontSize="xs"
                   fontFamily="mono"
-                  color="fg.muted"
+                  color="fg.label" fontWeight="label"
                   mb={1}
                   textTransform="uppercase"
                   letterSpacing="wide"
@@ -539,7 +539,7 @@ export function DataTable<T extends Record<string, unknown>>({
             ))}
           </Flex>
           <HStack mt={4} gap={2}>
-            <Button size="sm" colorPalette="blue" onClick={handleAdd}>
+            <Button size="sm" colorPalette="brand" onClick={handleAdd}>
               <Icon as={Plus} boxSize={4} /> Salvar registro
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setShowForm(false)}>
@@ -572,7 +572,7 @@ export function DataTable<T extends Record<string, unknown>>({
                 fontFamily="mono"
                 textTransform="uppercase"
                 letterSpacing="wide"
-                color="fg.muted"
+                color="fg.label"
                 h={HEADER_ROW_HEIGHT}
                 px={3}
                 position="sticky"
@@ -594,7 +594,7 @@ export function DataTable<T extends Record<string, unknown>>({
                   fontFamily="mono"
                   textTransform="uppercase"
                   letterSpacing="wide"
-                  color="fg.muted"
+                  color="fg.label"
                   whiteSpace="nowrap"
                   h={HEADER_ROW_HEIGHT}
                   px={idx === 0 ? 5 : 3}
@@ -637,7 +637,7 @@ export function DataTable<T extends Record<string, unknown>>({
                     fontFamily="mono"
                     textTransform="uppercase"
                     letterSpacing="wide"
-                    color="fg.muted"
+                    color="fg.label"
                     whiteSpace="nowrap"
                     h={HEADER_ROW_HEIGHT}
                     px={idx === 0 ? 5 : 3}
@@ -696,9 +696,9 @@ export function DataTable<T extends Record<string, unknown>>({
                   ref={virtualizer.measureElement}
                   data-index={virtualRow.index}
                   data-csv-line={csvLine}
-                  bg={isEditing ? 'blue.muted' : isHighlighted ? 'blue.subtle' : undefined}
+                  bg={isEditing ? 'brand.muted' : isHighlighted ? 'brand.subtle' : undefined}
                   _hover={{
-                    bg: isEditing ? 'blue.muted' : isHighlighted ? 'blue.subtle' : 'bg.subtle',
+                    bg: isEditing ? 'brand.muted' : isHighlighted ? 'brand.subtle' : 'bg.subtle',
                     '& .row-actions': { opacity: 1 },
                   }}
                   _focusWithin={{ '& .row-actions': { opacity: 1 } }}
@@ -710,7 +710,7 @@ export function DataTable<T extends Record<string, unknown>>({
                     textAlign="right"
                     fontFamily="mono"
                     fontSize="xs"
-                    color={isHighlighted ? 'blue.fg' : 'fg.subtle'}
+                    color={isHighlighted ? 'brand.fg' : 'fg.subtle'}
                     fontVariantNumeric="tabular-nums"
                   >
                     {csvLine}
@@ -788,8 +788,8 @@ export function DataTable<T extends Record<string, unknown>>({
                             <RowActionButton
                               label={`Editar o registro da linha ${csvLine} do CSV`}
                               icon={Pencil}
-                              hoverColor="blue.500"
-                              hoverBg="blue.subtle"
+                              hoverColor="brand.500"
+                              hoverBg="brand.subtle"
                               onClick={() => startEdit(index, row)}
                             />
                           )}

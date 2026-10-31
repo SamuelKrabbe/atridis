@@ -90,7 +90,7 @@ export const ResultPanel = memo(function ResultPanel({
                   px={3}
                   py={1.5}
                   fontWeight="600"
-                  _selected={{ bg: "bg.panel", boxShadow: "sm", color: "blue.600" }}
+                  _selected={{ bg: "bg.panel", boxShadow: "sm", color: "brand.600" }}
                 >
                   {t.label}
                 </Tabs.Trigger>
@@ -151,7 +151,7 @@ export const ResultPanel = memo(function ResultPanel({
 
             <HStack gap={2} flexWrap="wrap">
               {isSuccess && onEdit && (
-                <Button size="xs" colorPalette="blue" onClick={onEdit}>
+                <Button size="xs" colorPalette="brand" onClick={onEdit}>
                   <Icon as={Pencil} boxSize={3.5} />
                   {editChanges > 0
                     ? `Continuar edição (${countLabel(editChanges, 'alteração', 'alterações')})`
@@ -161,7 +161,7 @@ export const ResultPanel = memo(function ResultPanel({
               <Button
                 size="xs"
                 variant={showLogs ? 'solid' : 'outline'}
-                colorPalette={showLogs ? 'blue' : 'gray'}
+                colorPalette={showLogs ? 'brand' : 'gray'}
                 onClick={onToggleLogs}
                 _active={{ transform: 'scale(0.97)' }}
                 transition="all 0.2s ease"

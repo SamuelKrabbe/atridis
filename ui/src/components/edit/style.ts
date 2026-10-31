@@ -25,7 +25,7 @@ export const MOTION = {
 /** Focus ring of the editor's hand-built buttons, which Chakra's recipes do not cover */
 export const FOCUS_RING = {
   outline: '2px solid',
-  outlineColor: 'blue.focusRing',
+  outlineColor: 'brand.focusRing',
   outlineOffset: '1px',
   borderRadius: '4px',
 } as const;

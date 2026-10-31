@@ -89,7 +89,7 @@ function Opening({ onClose }: { onClose: () => void }): JSX.Element {
   return (
     <Box gridRow="1 / -1" display="grid" placeItems="center" p={6}>
       <Box display="grid" gap={4} justifyItems="center" textAlign="center">
-        <Spinner className="edit-spinner" size="lg" color="blue.solid" borderWidth="3px" />
+        <Spinner className="edit-spinner" size="lg" color="brand.solid" borderWidth="3px" />
         <Text color="fg.muted">Abrindo o editor…</Text>
         <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
       </Box>

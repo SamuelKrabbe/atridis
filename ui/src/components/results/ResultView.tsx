@@ -36,7 +36,7 @@ export function ResultView({ content, filenameBase, status }: ResultViewProps): 
         </HStack>
         
         <HStack gap={2}>
-          <Text fontSize="10px" fontFamily="mono" textTransform="uppercase" color="fg.muted" mr={1}>
+          <Text fontSize="10px" fontFamily="mono" textTransform="uppercase" color="fg.label" fontWeight="label" mr={1}>
             Exportar dados
           </Text>
           <Button 

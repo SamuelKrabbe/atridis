@@ -12,7 +12,7 @@ const DIGITS = ROUNDING.decimals;
 
 /** The figure a hover would move a metric to, when it would change what is shown */
 function Preview({ children }: { children: string }): JSX.Element {
-  return <chakra.span color="blue.fg" fontWeight="650"> → {children}</chakra.span>;
+  return <chakra.span color="brand.fg" fontWeight="650"> → {children}</chakra.span>;
 }
 
 interface ClassChipProps {
@@ -44,9 +44,9 @@ function ClassChip({ cls, professor, selected, pinned, changed, onPick }: ClassC
       type="button"
       display="inline-flex" alignItems="center" gap="6px" fontSize={FONT_SIZE.sm} px="9px" py="4px"
       borderRadius="5px" border="1px solid" bg="bg.subtle"
-      borderColor={selected ? 'blue.solid' : 'border'}
-      boxShadow={selected ? '0 0 0 1px var(--chakra-colors-blue-solid)' : undefined}
-      _hover={{ borderColor: 'blue.solid' }}
+      borderColor={selected ? 'brand.solid' : 'border'}
+      boxShadow={selected ? '0 0 0 1px var(--chakra-colors-brand-solid)' : undefined}
+      _hover={{ borderColor: 'brand.solid' }}
       _focusVisible={FOCUS_RING}
       title={`${cls.discipline_name} · peso da turma (W_cp) ${weight}`}
       aria-pressed={selected}
@@ -61,7 +61,7 @@ function ClassChip({ cls, professor, selected, pinned, changed, onPick }: ClassC
       </chakra.span>
       {pinned && <Pin size={12} aria-label="Fixada" />}
       {changed && (
-        <Box as="span" w="6px" h="6px" borderRadius="full" bg="blue.solid" title="Alterada" />
+        <Box as="span" w="6px" h="6px" borderRadius="full" bg="brand.solid" title="Alterada" />
       )}
     </chakra.button>
   );
@@ -153,7 +153,7 @@ export const ProfessorCard = memo(function ProfessorCard({
               <Box key={semester} display="grid" gap="6px">
                 <Overline>
                   <Swatch semester={semester} />S{semester} · {preview && preview.load[semester] !== stats.load[semester]
-                    ? <>{stats.load[semester]} <chakra.span color="blue.fg" textTransform="none">→ {preview.load[semester]}</chakra.span></>
+                    ? <>{stats.load[semester]} <chakra.span color="brand.fg" textTransform="none">→ {preview.load[semester]}</chakra.span></>
                     : stats.load[semester]} h
                 </Overline>
                 <Box display="flex" flexWrap="wrap" gap="6px">
@@ -177,7 +177,7 @@ export const ProfessorCard = memo(function ProfessorCard({
       )}
       {editing && !idle && (
         <ToolButton
-          variant="plain" size="xs" h="auto" px={0} justifyContent="flex-start" color="blue.fg"
+          variant="plain" size="xs" h="auto" px={0} justifyContent="flex-start" color="brand.fg"
           fontWeight="550" _hover={{ textDecoration: 'underline' }}
           onClick={() => onTake(professor.alias)}
         >

@@ -41,7 +41,7 @@ function Objective({
           {change.text}
         </chakra.span>
       )}
-      {moved && <chakra.span color="blue.fg" fontWeight="650">→ {fmt(preview, digits)}</chakra.span>}
+      {moved && <chakra.span color="brand.fg" fontWeight="650">→ {fmt(preview, digits)}</chakra.span>}
     </Box>
   );
 }
@@ -97,7 +97,7 @@ export function EditorTopBar({
               <chakra.button
                 key={value} type="button" px="11px" py="5px" aria-pressed={view === value}
                 color={view === value ? 'fg' : 'fg.muted'}
-                bg={view === value ? 'blue.subtle' : undefined}
+                bg={view === value ? 'brand.subtle' : undefined}
                 fontWeight={view === value ? '600' : undefined}
                 _focusVisible={FOCUS_RING} onClick={() => onView(value)}
               >
@@ -125,7 +125,7 @@ export function EditorTopBar({
         >
           <RefreshCw /> Reotimizar o resto{pins ? ` (${countLabel(pins, 'fixada', 'fixadas')})` : ''}
         </ToolButton>
-        <ToolButton colorPalette="blue" variant="solid" onClick={onExport}>
+        <ToolButton colorPalette="brand" variant="solid" onClick={onExport}>
           <Download /> Exportar CSV
         </ToolButton>
       </Box>

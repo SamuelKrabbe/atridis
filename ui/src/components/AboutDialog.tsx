@@ -50,7 +50,7 @@ function SectionLabel({ children }: { children: ReactNode }): JSX.Element {
   return (
     <Text
       fontSize="10px" fontFamily="mono" textTransform="uppercase"
-      letterSpacing="widest" color="fg.muted" mb={2.5}
+      letterSpacing="widest" color="fg.label" fontWeight="label" mb={2.5}
     >
       {children}
     </Text>
@@ -133,7 +133,7 @@ export function AboutDialog(): JSX.Element {
                   <Stack gap={3}>
                     {PEOPLE.map(person => (
                       <HStack key={person.name} gap={3}>
-                        <Avatar.Root size="sm" colorPalette="blue" variant="subtle">
+                        <Avatar.Root size="sm" colorPalette="brand" variant="subtle">
                           <Avatar.Fallback name={person.initialsOf} />
                         </Avatar.Root>
                         <Box minW={0}>
@@ -141,7 +141,7 @@ export function AboutDialog(): JSX.Element {
                           <Text fontSize="xs" color="fg.muted">
                             {person.role}
                             {' · '}
-                            <Link href={`mailto:${person.email}`} color="blue.600">
+                            <Link href={`mailto:${person.email}`} color="brand.600">
                               {person.email}
                             </Link>
                           </Text>

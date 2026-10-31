@@ -35,7 +35,7 @@ function fileIdentity(file: File): string {
 
 function ClassLabel({ children }: { children: ReactNode }) {
   return (
-    <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wide" color="fg.muted" mb={2}>
+    <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wide" color="fg.label" fontWeight="label" mb={2}>
       {children}
     </Text>
   );

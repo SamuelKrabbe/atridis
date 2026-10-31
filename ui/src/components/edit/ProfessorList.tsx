@@ -94,15 +94,15 @@ const Row = memo(function Row({ professor, stats, open, changed, onFocus, onAdd 
 
 const ROWS_CSS = {
   '& .row': { position: 'relative', borderLeft: '3px solid transparent', transition: 'background-color 120ms ease' },
-  '& .row[data-open]': { borderLeftColor: 'blue.solid', bg: 'blue.subtle' },
-  '& .row:hover': { bg: 'blue.subtle' },
+  '& .row[data-open]': { borderLeftColor: 'brand.solid', bg: 'brand.subtle' },
+  '& .row:hover': { bg: 'brand.subtle' },
   '& .main': {
     width: '100%', textAlign: 'left', display: 'grid', alignItems: 'center', gap: '8px',
     gridTemplateColumns: '14px 1fr auto auto 26px', py: '6px', pl: '9px', pr: '8px', fontSize: FONT_SIZE.sm,
   },
   '& .main:focus-visible, & .add:focus-visible': FOCUS_RING,
   '& .warn': { color: 'red.fg', display: 'inline-flex' },
-  '& .dot': { display: 'inline-block', w: '7px', h: '7px', borderRadius: 'full', bg: 'blue.solid' },
+  '& .dot': { display: 'inline-block', w: '7px', h: '7px', borderRadius: 'full', bg: 'brand.solid' },
   '& .alias': { fontWeight: 600 },
   '& .meta': { fontSize: FONT_SIZE.xs, color: 'fg.muted', whiteSpace: 'nowrap' },
   '& .meta.idle': { color: 'fg.subtle' },
@@ -114,7 +114,7 @@ const ROWS_CSS = {
     position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', display: 'inline-flex',
     p: '4px', borderRadius: '4px', color: 'fg.subtle', transition: 'opacity 120ms ease',
   },
-  '& .add:hover': { color: 'blue.fg', bg: 'bg.panel' },
+  '& .add:hover': { color: 'brand.fg', bg: 'bg.panel' },
   '@media (hover: hover)': {
     '& .add': { opacity: 0 },
     '& .row:hover .add, & .add:focus-visible': { opacity: 1 },
@@ -185,10 +185,10 @@ export const ProfessorList = memo(function ProfessorList({
           {FILTERS.map(({ value, label }) => (
             <chakra.button
               key={value} type="button" fontSize={FONT_SIZE.xs} px="8px" py="3px" borderRadius="full" whiteSpace="nowrap"
-              transition="background-color 120ms ease, border-color 120ms ease" _hover={{ borderColor: 'blue.solid' }}
+              transition="background-color 120ms ease, border-color 120ms ease" _hover={{ borderColor: 'brand.solid' }}
               border="1px solid" aria-pressed={filter === value}
-              borderColor={filter === value ? 'blue.solid' : 'border'}
-              bg={filter === value ? 'blue.subtle' : undefined}
+              borderColor={filter === value ? 'brand.solid' : 'border'}
+              bg={filter === value ? 'brand.subtle' : undefined}
               color={filter === value ? 'fg' : 'fg.muted'}
               fontWeight={filter === value ? '600' : undefined}
               _focusVisible={FOCUS_RING}
@@ -205,7 +205,7 @@ export const ProfessorList = memo(function ProfessorList({
           {classes.map(c => (
             <chakra.button
               key={c.id} type="button" display="flex" gap="8px" alignItems="center" px="12px"
-              py="6px" w="100%" textAlign="left" fontSize={FONT_SIZE.sm} _hover={{ bg: 'blue.subtle' }}
+              py="6px" w="100%" textAlign="left" fontSize={FONT_SIZE.sm} _hover={{ bg: 'brand.subtle' }}
               _focusVisible={FOCUS_RING} onClick={() => onPickClass(c.id)}
             >
               <b>{c.label}</b>

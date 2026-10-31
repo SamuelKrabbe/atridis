@@ -35,8 +35,8 @@ export function CandidateButton({
       css={{
         '& .apply': { opacity: 0 },
         '&:hover:not(:disabled), &:focus-visible': {
-          background: 'var(--chakra-colors-blue-subtle)',
-          borderLeftColor: 'var(--chakra-colors-blue-solid)',
+          background: 'var(--chakra-colors-brand-subtle)',
+          borderLeftColor: 'var(--chakra-colors-brand-solid)',
         },
         '&:hover:not(:disabled) .apply, &:focus-visible .apply': { opacity: 1 },
       }}
@@ -50,7 +50,7 @@ export function CandidateButton({
       <chakra.span display="flex" gap="8px" alignItems="baseline">
         {head}
         <chakra.span
-          className="apply" ml="auto" fontSize={FONT_SIZE.xs} color="blue.fg" fontWeight="600"
+          className="apply" ml="auto" fontSize={FONT_SIZE.xs} color="brand.fg" fontWeight="600"
         >
           {apply}
         </chakra.span>

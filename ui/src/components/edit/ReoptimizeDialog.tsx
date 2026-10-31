@@ -110,7 +110,7 @@ function Proposal({
         {changes.length ? (
           <>
             <Button variant="outline" onClick={onDiscard}>Descartar</Button>
-            <Button colorPalette="blue" onClick={() => onAccept(changes)}>Aceitar</Button>
+            <Button colorPalette="brand" onClick={() => onAccept(changes)}>Aceitar</Button>
           </>
         ) : (
           <Button variant="outline" onClick={onDiscard}>Fechar</Button>

@@ -83,7 +83,7 @@ export function EvaluationResultPanel({
             <Button
               size="xs"
               variant={showLogs ? 'solid' : 'outline'}
-              colorPalette={showLogs ? 'blue' : 'gray'}
+              colorPalette={showLogs ? 'brand' : 'gray'}
               onClick={onToggleLogs}
               _active={{ transform: 'scale(0.97)' }}
               transition="all 0.2s ease"
@@ -148,7 +148,7 @@ export function EvaluationResultPanel({
                       px={3}
                       py={1.5}
                       fontWeight="600"
-                      _selected={{ bg: "bg.panel", boxShadow: "sm", color: "blue.600" }}
+                      _selected={{ bg: "bg.panel", boxShadow: "sm", color: "brand.600" }}
                     >
                       {t.label}
                     </Tabs.Trigger>

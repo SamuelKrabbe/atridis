@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { chakra } from '@chakra-ui/react';
-import logoLight from '@/assets/logo.png';
-import logoDark from '@/assets/logo-dark.png';
+import logoLight from '@/assets/logo.svg';
+import logoDark from '@/assets/logo-dark.svg';
 
 interface LogoProps {
   /** Width and height, in px */
@@ -10,8 +10,7 @@ interface LogoProps {
 }
 
 /**
- * The Atridis mark, switched with the app's theme. Not `favicon.svg`: that
- * file follows the OS scheme rather than the theme menu, and weighs 2.6 MB.
+ * The Atridis mark, switched with the app's theme
  */
 export function Logo({ size, alt }: LogoProps): JSX.Element {
   // A bare number would read as a spacing token (40 → 10rem).

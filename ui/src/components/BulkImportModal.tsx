@@ -1,9 +1,9 @@
-import { useState, useRef, useEffect, type ChangeEvent, type JSX } from 'react';
+import { useState, useRef, useEffect, type ChangeEvent, type DragEvent, type JSX } from 'react';
 import {
-  Box, VStack, HStack, Text, Button, Icon, Badge, Dialog, Portal, Spinner
+  Box, VStack, HStack, Text, Button, Icon, Dialog, Portal, Spinner
 } from '@chakra-ui/react';
 import {
-  UploadCloud, CheckCircle2, AlertCircle, Layers
+  UploadCloud, CheckCircle2, Circle, Layers
 } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { readFileAsText, parseCSV, parseSheetCSV } from '@/utils/csv';
@@ -29,6 +29,7 @@ type ImportStatus = {
 export function BulkImportModal(): JSX.Element {
   const [open, setOpen] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
+  const [dragging, setDragging] = useState<boolean>(false);
   const [status, setStatus] = useState<ImportStatus>({
     professors: false,
     disciplines: false,
@@ -50,8 +51,7 @@ export function BulkImportModal(): JSX.Element {
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
 
-  const handleBatchUpload = async (e: ChangeEvent<HTMLInputElement>): Promise<void> => {
-    const files = e.target.files;
+  const importFiles = async (files: FileList | null): Promise<void> => {
     if (!files || files.length === 0) return;
 
     setLoading(true);
@@ -122,17 +122,24 @@ export function BulkImportModal(): JSX.Element {
     }
   };
 
+  const onPick = (e: ChangeEvent<HTMLInputElement>): void => void importFiles(e.target.files);
+  const onDrop = (e: DragEvent): void => {
+    e.preventDefault();
+    setDragging(false);
+    if (!loading) void importFiles(e.dataTransfer.files);
+  };
+
   const checklist = [
-    { key: 'professors', label: 'Dados de professores (professors.csv)' },
-    { key: 'disciplines', label: 'Dados de disciplinas (disciplines.csv)' },
-    { key: 'classes', label: 'Dados de turmas (classes.csv)' },
-    { key: 'preferences', label: 'Preferências (preferences.csv)' },
-    { key: 'eligibility', label: 'Matriz de elegibilidade (eligibility.csv)' },
+    { key: 'professors', label: 'Professores' },
+    { key: 'disciplines', label: 'Disciplinas' },
+    { key: 'classes', label: 'Turmas' },
+    { key: 'preferences', label: 'Preferências' },
+    { key: 'eligibility', label: 'Matriz de elegibilidade' },
   ];
 
   return (
     <Dialog.Root
-      open={open}
+      open={open} placement="center"
       onOpenChange={(e) => {
         // A pending auto-close must not fire onto a dialog the user just reopened.
         window.clearTimeout(closeTimer.current);
@@ -140,7 +147,7 @@ export function BulkImportModal(): JSX.Element {
       }}
     >
       <Dialog.Trigger asChild>
-        <Button size="sm" colorPalette="blue" variant="subtle" borderRadius="full" px={4} disabled={loading}>
+        <Button size="sm" colorPalette="brand" variant="subtle" disabled={loading}>
           {loading ? (
             <>
               <Spinner size="sm" />
@@ -156,94 +163,69 @@ export function BulkImportModal(): JSX.Element {
       </Dialog.Trigger>
       <Portal>
         <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content maxW="600px" bg="bg.panel" p={6} borderRadius="lg">
-            <Dialog.Header mb={4}>
-              <HStack>
-                <Dialog.Title fontSize="lg" fontWeight="bold" flexShrink={0}>
-                  Importar tudo
-                </Dialog.Title>
-                <Text fontSize="sm" color="fg.muted">
-                  Envie os 5 arquivos CSV de uma vez. Cada arquivo é reconhecido pelo
-                  seu nome.
-                </Text>
-              </HStack>
+        {/* A file dropped beside the zone would have the browser open it, losing every sheet. */}
+        <Dialog.Positioner onDragOver={(e) => e.preventDefault()} onDrop={(e) => e.preventDefault()}>
+          <Dialog.Content maxW="560px" bg="bg.panel" p={6} borderRadius="xl">
+            <Dialog.Header p={0} mb={5} flexDir="column" alignItems="start" gap={1}>
+              <Dialog.Title fontSize="lg" fontWeight="600">Importar tudo</Dialog.Title>
+              <Dialog.Description fontSize="sm" color="fg.muted">
+                Selecione as cinco planilhas de entrada, em formato CSV.
+              </Dialog.Description>
             </Dialog.Header>
 
-            <Dialog.Body>
+            <Dialog.Body p={0}>
               <Box
-                bg={loading ? 'bg.muted' : 'bg.subtle'}
-                border="2px dashed"
-                borderColor="border.emphasized"
-                borderRadius="md"
-                p={8}
-                textAlign="center"
+                border="1px dashed" borderRadius="lg" p={6} textAlign="center" mb={5}
+                borderColor={dragging ? 'brand.solid' : 'border.emphasized'}
+                bg={dragging ? 'brand.subtle' : 'bg.subtle'}
+                transition="background 0.15s, border-color 0.15s"
                 cursor={loading ? 'not-allowed' : 'pointer'}
-                opacity={loading ? 0.6 : 1}
-                _hover={loading ? {} : { bg: 'bg.muted', borderColor: 'blue.500' }}
                 onClick={() => !loading && fileRef.current?.click()}
-                mb={6}
+                onDragOver={(e) => { e.preventDefault(); if (!loading) setDragging(true); }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={onDrop}
               >
                 <input
-                  ref={fileRef}
-                  type="file"
-                  accept=".csv"
-                  multiple
-                  disabled={loading}
-                  style={{ display: 'none' }}
-                  onChange={handleBatchUpload}
+                  ref={fileRef} type="file" accept=".csv" multiple disabled={loading}
+                  style={{ display: 'none' }} onChange={onPick}
                 />
                 {loading ? (
-                  <Spinner size="xl" color="blue.500" mx="auto" mb={3} display="block" />
+                  <Spinner size="lg" color="brand.solid" mx="auto" mb={3} display="block" />
                 ) : (
-                  <Icon as={UploadCloud} boxSize={10} color="blue.500" mx="auto" mb={3} />
+                  <Icon as={UploadCloud} boxSize={8} color="brand.solid" mx="auto" mb={3} />
                 )}
-                <Text fontSize="sm" fontWeight="600">
-                  {loading ? 'Lendo os arquivos CSV...' : 'Clique para escolher ou arraste os arquivos CSV aqui'}
+                <Text fontSize="sm" fontWeight="500" mb={3}>
+                  {loading ? 'Lendo os arquivos…' : 'Arraste os arquivos para esta área'}
                 </Text>
-                <Text fontSize="xs" color="fg.muted" mt={1}>
-                  Selecione os 5 arquivos de uma vez
-                </Text>
+                <Button
+                  size="sm" variant="outline" disabled={loading}
+                  onClick={(e) => { e.stopPropagation(); fileRef.current?.click(); }}
+                >
+                  Escolher arquivos
+                </Button>
               </Box>
 
-              <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" mb={3} color="fg.muted">
-                Situação da importação
-              </Text>
-              <VStack align="stretch" gap={2}>
+              <VStack as="ul" align="stretch" gap={0} listStyleType="none" aria-live="polite">
                 {checklist.map((item) => {
                   const isLoaded = status[item.key as keyof ImportStatus];
                   return (
-                    <HStack
-                      key={item.key}
-                      justify="space-between"
-                      bg="bg.subtle"
-                      px={3}
-                      py={2}
-                      borderRadius="md"
-                      border="1px solid"
-                      borderColor="border"
-                    >
-                      <HStack gap={2.5}>
-                        <Icon
-                          as={isLoaded ? CheckCircle2 : AlertCircle}
-                          boxSize={4}
-                          color={isLoaded ? "green.500" : "fg.muted"}
-                        />
-                        <Text fontSize="sm" fontWeight={isLoaded ? "600" : "400"}>
-                          {item.label}
-                        </Text>
-                      </HStack>
-                      <Badge colorPalette={isLoaded ? "green" : "gray"} size="sm" variant="subtle">
-                        {isLoaded ? "Carregado" : "Pendente"}
-                      </Badge>
+                    <HStack as="li" key={item.key} gap={3} py={2}>
+                      <Icon
+                        as={isLoaded ? CheckCircle2 : Circle} boxSize={4}
+                        color={isLoaded ? 'green.fg' : 'fg.subtle'}
+                      />
+                      <Text fontSize="sm" flex={1}>{item.label}</Text>
+                      <Text fontSize="xs" fontWeight="500" color={isLoaded ? 'green.fg' : 'fg.muted'}>
+                        {isLoaded ? 'Carregado' : 'Pendente'}
+                      </Text>
                     </HStack>
                   );
                 })}
               </VStack>
             </Dialog.Body>
 
-            <Dialog.Footer mt={6}>
-              <Button variant="outline" size="sm" disabled={loading} onClick={() => setOpen(false)}>
+            <Dialog.Footer p={0} mt={5}>
+              <Button variant="ghost" size="sm" disabled={loading} onClick={() => setOpen(false)}>
                 Fechar
               </Button>
             </Dialog.Footer>

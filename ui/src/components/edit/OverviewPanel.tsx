@@ -27,7 +27,7 @@ interface OverviewPanelProps {
 }
 
 const LINK_PROPS = {
-  variant: 'plain', size: 'xs', h: 'auto', px: 0, color: 'blue.fg', fontWeight: '550',
+  variant: 'plain', size: 'xs', h: 'auto', px: 0, color: 'brand.fg', fontWeight: '550',
   _hover: { textDecoration: 'underline' },
 } as const;
 

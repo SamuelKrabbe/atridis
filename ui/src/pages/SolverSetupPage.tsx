@@ -59,7 +59,7 @@ function ClassLabel({ children, mb = 2 }: { children: ReactNode; mb?: number }):
       fontFamily="mono"
       textTransform="uppercase"
       letterSpacing="wide"
-      color="fg.muted"
+      color="fg.label" fontWeight="label"
       mb={mb}
     >
       {children}
@@ -99,7 +99,7 @@ function ColumnLabel({ children }: { children: ReactNode }): JSX.Element {
       fontFamily="mono"
       textTransform="uppercase"
       letterSpacing="wide"
-      color="fg.muted"
+      color="fg.label" fontWeight="label"
       textAlign="right"
       width={FIELD_WIDTH}
     >
@@ -177,7 +177,7 @@ function StageRow({
     <HStack justify="space-between" align="center" py={3} gap={4}>
       <VStack align="start" gap={0}>
         <Text fontSize="sm" fontWeight="500">{label}</Text>
-        <Text fontSize="xs" fontFamily="mono" color="fg.muted">{sense}</Text>
+        <Text fontSize="xs" fontFamily="mono" color="fg.label" fontWeight="label">{sense}</Text>
       </VStack>
       <HStack gap={4} align="start">
         {relaxation
@@ -600,7 +600,7 @@ export function SolverSetupPage({
       ) : (
         <Flex justify="flex-end" mb={5}>
           <Button
-            colorPalette="blue"
+            colorPalette="brand"
             onClick={handleRun}
             title={readiness.incomplete ? 'Faltam dados de entrada — veja a lista acima.' : undefined}
           >

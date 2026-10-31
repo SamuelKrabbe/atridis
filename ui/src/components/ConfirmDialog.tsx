@@ -33,7 +33,7 @@ export function ConfirmDialog({
             <Dialog.Body fontSize="sm" color="fg.muted">{children}</Dialog.Body>
             <Dialog.Footer>
               <Button variant="outline" onClick={onCancel}>{cancelLabel}</Button>
-              <Button colorPalette={destructive ? 'red' : 'blue'} onClick={onConfirm}>
+              <Button colorPalette={destructive ? 'red' : 'brand'} onClick={onConfirm}>
                 {confirmLabel}
               </Button>
             </Dialog.Footer>

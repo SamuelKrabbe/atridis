@@ -140,7 +140,7 @@ function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
       fontFamily="mono"
       textTransform="uppercase"
       letterSpacing="wide"
-      color="fg.muted"
+      color="fg.label" fontWeight="label"
       mb={2}
     >
       {children}
@@ -454,7 +454,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                 borderColor="border"
               >
                 <HStack gap={3}>
-                  <Icon as={FileSpreadsheet} boxSize={5} color="blue.500" />
+                  <Icon as={FileSpreadsheet} boxSize={5} color="brand.500" />
                   <Text fontSize="sm" fontWeight="500">{file.name}</Text>
                   <Text fontSize="xs" color="fg.muted">{formatFixed(file.size / 1024, 1)} KB</Text>
                 </HStack>
@@ -476,7 +476,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
 
       <Flex justify="flex-end" mb={6}>
         <Button
-          colorPalette="blue"
+          colorPalette="brand"
           onClick={handleRun}
           disabled={loading || solutionFiles.length < 2}
           title={
@@ -604,7 +604,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                 border="1px solid"
                 borderColor="border"
                 borderTop="4px solid"
-                borderTopColor="blue.500"
+                borderTopColor="brand.500"
                 borderRadius="lg"
                 boxShadow="sm"
                 overflow="hidden"
@@ -618,7 +618,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                   borderColor="border"
                 >
                   <HStack gap={2.5}>
-                    <Icon as={Users} boxSize={5} color="blue.500" />
+                    <Icon as={Users} boxSize={5} color="brand.500" />
                     <VStack align="start" gap={0}>
                       <Text fontWeight="600" fontSize="sm">Comparação dos resultados por professor</Text>
                       {/* Inline and middle-aligned, so the swatch centres on the
@@ -634,7 +634,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                     </VStack>
                   </HStack>
                   <HStack gap={2}>
-                    <Badge colorPalette="blue" variant="subtle" size="sm" fontFamily="mono">
+                    <Badge colorPalette="brand" variant="subtle" size="sm" fontFamily="mono">
                       {result.professors_comparison.length} professores
                     </Badge>
                     <Button

@@ -1,9 +1,9 @@
 /**
  * Categorical colors for the distribution charts
  *
- * Not the Catppuccin accents: their green and yellow sit at ΔE 1.3 under
- * protanopia, which is two adjacent bars nobody could tell apart. These pass
- * the lightness, chroma and CVD checks on both the Latte and Mocha surfaces.
+ * Not the theme's status accents, which are picked for text contrast and not
+ * to stay apart under color-vision deficiency. These pass the lightness,
+ * chroma and CVD checks on both theme backgrounds.
  *
  * Assigned in order, never cycled, so removing a solution does not repaint the
  * ones that remain.
