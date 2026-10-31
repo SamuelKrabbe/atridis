@@ -17,6 +17,7 @@ import {
   type ColorModeContextValue,
   type ColorModePreference,
 } from '@/hooks/useColorMode';
+import { PALETTES } from '@/theme/palette';
 
 const STORAGE_KEY = 'atridis-color-mode';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
@@ -60,6 +61,11 @@ export function ColorModeProvider({ children }: { children: ReactNode }): JSX.El
     root.classList.toggle('dark', resolved === 'dark');
     root.classList.toggle('light', resolved === 'light');
     root.style.colorScheme = resolved;
+    // Both media-scoped tags take the header color, so a chosen theme also
+    // overrides the system's in the browser toolbar.
+    document.querySelectorAll('meta[name="theme-color"]').forEach(meta => {
+      meta.setAttribute('content', PALETTES[resolved].bgSubtle);
+    });
   }, [resolved]);
 
   const setPreference = useCallback((next: ColorModePreference): void => {

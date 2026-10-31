@@ -371,6 +371,17 @@ export function SolverSetupPage({
   // grows by its own height, so the scroll waits for the first progress.
   const barIsLive: boolean = loading && progress !== null;
 
+  const [runSpot, setRunSpot] = useState<HTMLDivElement | null>(null);
+  const [floating, setFloating] = useState<boolean>(false);
+  useEffect(() => {
+    if (!runSpot) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setFloating(!entry.isIntersecting && entry.boundingClientRect.top > 0);
+    });
+    observer.observe(runSpot);
+    return () => observer.disconnect();
+  }, [runSpot]);
+
   useEffect(() => {
     if (!barIsLive) return;
     scrollToAnchor();
@@ -598,15 +609,24 @@ export function SolverSetupPage({
           pendingCommand={pending}
         />
       ) : (
-        <Flex justify="flex-end" mb={5}>
-          <Button
-            colorPalette="brand"
-            onClick={handleRun}
-            title={readiness.incomplete ? 'Faltam dados de entrada — veja a lista acima.' : undefined}
-          >
-            <Icon as={Play} boxSize={4} /> Executar otimizador
-          </Button>
-        </Flex>
+        <>
+          {/* Floats over the form until its own spot scrolls into view, where
+              the progress bar will take its place. The row spans the page, so
+              only the button may catch clicks. */}
+          <Flex justify="flex-end" mb={5} position="sticky" bottom={6} zIndex={2} pointerEvents="none">
+            <Button
+              colorPalette="brand"
+              onClick={handleRun}
+              title={readiness.incomplete ? 'Faltam dados de entrada — veja a lista acima.' : undefined}
+              pointerEvents="auto"
+              boxShadow={floating ? 'lg' : 'none'}
+              transition="box-shadow 0.2s"
+            >
+              <Icon as={Play} boxSize={4} /> Executar otimizador
+            </Button>
+          </Flex>
+          <div ref={setRunSpot} style={{ height: '1px' }} />
+        </>
       )}
 
       <div ref={anchor} style={{ paddingBottom: '1px' }} />

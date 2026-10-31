@@ -147,7 +147,10 @@ export function BulkImportModal(): JSX.Element {
       }}
     >
       <Dialog.Trigger asChild>
-        <Button size="sm" colorPalette="brand" variant="subtle" disabled={loading}>
+        <Button
+          w="100%" borderRadius="full" colorPalette="brand" variant="subtle" disabled={loading}
+          bg="brand.muted" color="fg" _hover={{ bg: 'brand.emphasized' }}
+        >
           {loading ? (
             <>
               <Spinner size="sm" />

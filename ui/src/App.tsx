@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import '@/index.css';
 import { DataProvider } from '@/DataContext';
+import { useData } from '@/hooks/useData';
 import { watchSolve } from '@/api/client';
 import { AboutDialog } from '@/components/AboutDialog';
 import { Logo } from '@/components/Logo';
@@ -15,6 +16,7 @@ import { ThemeMenu } from '@/components/ui/color-mode';
 import { Tooltip } from '@/components/ui/tooltip';
 import type { GotoRequest } from '@/components/DataTable';
 import type { EligibilityGotoRequest } from '@/pages/EligibilityPage';
+import { datasetCounts } from '@/utils/dataReadiness';
 import type { DataTabId, ErrorLocation } from '@/utils/errorLocation';
 import { 
   ProfessorsPage, DisciplinesPage, ClassesPage, PreferencesPage,
@@ -76,24 +78,38 @@ interface NavItemProps {
   icon: LucideIcon;
   label: string;
   active: boolean;
+  /** Rows loaded in the sheet the entry opens; omitted on pages with no sheet */
+  count?: number;
   onSelect: () => void;
 }
 
-/** A navigation drawer entry: one pill indicator, whichever section it sits in */
-function NavItem({ icon, label, active, onSelect }: NavItemProps): JSX.Element {
+/**
+ * A navigation drawer entry. The active pill stays neutral, with only its icon
+ * in the accent, so it never competes with the drawer's one action.
+ */
+function NavItem({ icon, label, active, count, onSelect }: NavItemProps): JSX.Element {
   return (
     <chakra.button
       type="button" aria-current={active ? 'page' : undefined} onClick={onSelect}
+      aria-label={count === undefined ? undefined : `${label}, ${count > 0 ? count : 'vazio'}`}
       display="flex" alignItems="center" gap={3} w="100%" textAlign="start"
       px={4} h={10} borderRadius="full" whiteSpace="nowrap"
       fontSize="sm" fontWeight={active ? '600' : '500'} transition="background 0.15s, color 0.15s"
-      color={active ? 'brand.600' : 'fg.muted'}
-      bg={active ? 'brand.subtle' : 'transparent'}
-      _hover={{ bg: active ? 'brand.subtle' : 'bg.muted', color: active ? 'brand.600' : 'fg' }}
+      color={active ? 'fg' : 'fg.muted'}
+      bg={active ? 'bg.emphasized' : 'transparent'}
+      _hover={{ bg: active ? 'bg.emphasized' : 'bg.muted', color: 'fg' }}
       _focusVisible={{ outline: '2px solid', outlineColor: 'brand.solid', outlineOffset: '-2px' }}
     >
-      <Icon as={icon} boxSize={4} strokeWidth={active ? 2.5 : 2} />
+      <Icon as={icon} boxSize={4} strokeWidth={active ? 2.5 : 2} color={active ? 'brand.fg' : undefined} />
       {label}
+      {count !== undefined && (
+        <chakra.span
+          ml="auto" fontFamily="mono" fontSize="xs" fontWeight="400"
+          color={count > 0 ? 'fg.muted' : 'fg.subtle'}
+        >
+          {count > 0 ? count.toLocaleString('pt-BR') : '—'}
+        </chakra.span>
+      )}
     </chakra.button>
   );
 }
@@ -108,6 +124,7 @@ function Inner(): JSX.Element {
   const [jumping, startJump] = useTransition();
 
   useSolveLease();
+  const counts = datasetCounts(useData());
 
   const requestJump = (location: ErrorLocation): void => {
     const next: JumpRequest = { tab: location.tab, location };
@@ -217,8 +234,6 @@ function Inner(): JSX.Element {
             <SettingsDialog openTab={settingsTab} onOpenTabChange={setSettingsTab} />
             <ThemeMenu />
           </HStack>
-
-          <BulkImportModal />
         </HStack>
       </Box>
 
@@ -227,6 +242,10 @@ function Inner(): JSX.Element {
           as="nav" bg="bg.subtle" borderRight="1px solid" borderColor="border"
           p={4} display="flex" flexDir="column" gap={1.5} overflowY="auto"
         >
+          <Box mb={4}>
+            <BulkImportModal />
+          </Box>
+
           <Text
             fontSize="10px" fontFamily="mono" textTransform="uppercase"
             letterSpacing="widest" color="fg.label" fontWeight="label" px={2} pt={1} pb={2}
@@ -237,6 +256,7 @@ function Inner(): JSX.Element {
           {INPUT_TABS.map(tab => (
             <NavItem
               key={tab.id} icon={tab.icon} label={tab.label} active={active === tab.id}
+              count={counts[tab.countKey]}
               onSelect={() => { setJump(null); setActive(tab.id); }}
             />
           ))}

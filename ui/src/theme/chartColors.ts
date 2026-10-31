@@ -3,7 +3,9 @@
  *
  * Not the theme's status accents, which are picked for text contrast and not
  * to stay apart under color-vision deficiency. These pass the lightness,
- * chroma and CVD checks on both theme backgrounds.
+ * chroma and color-vision checks between neighbouring bars, the order a bin
+ * lays them out in, on both theme backgrounds. Slots 2 and 4 are close when
+ * compared apart, so the legend must stay whenever a chart has four series.
  *
  * Assigned in order, never cycled, so removing a solution does not repaint the
  * ones that remain.
