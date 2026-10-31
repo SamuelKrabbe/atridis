@@ -210,9 +210,10 @@ export function HistogramChart({
 
   const [savingFormat, setSavingFormat] = useState<ChartFormat | null>(null);
 
-  // The legend is one unwrapped row above the plot, so past two solutions the
-  // names have to give way or they run over the y axis.
-  const legendChars = seriesNames.length > 2 ? 18 : 32;
+  // The legend is one unwrapped row above the plot, so past two entries the
+  // names have to give way or they run over the y axis. The faded-tone entry
+  // takes a slot too.
+  const legendChars = seriesNames.length + (stacked ? 1 : 0) > 2 ? 18 : 32;
 
   const colors = seriesNames.map((_, idx) => seriesColor(resolved, idx));
   const markedColors = seriesNames.map((_, idx) =>
