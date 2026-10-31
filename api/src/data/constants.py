@@ -2,6 +2,8 @@
 from collections.abc import Sequence
 from typing import Any
 
+import pandas as pd
+
 
 def normalize_category(value: Any) -> str:
     """Returns a professor category as it is compared: trimmed, upper case.
@@ -10,6 +12,15 @@ def normalize_category(value: Any) -> str:
     the sheet and "S" in the settings name the same category.
     """
     return str(value).strip().upper()
+
+
+def is_empty_optional(value: Any) -> bool:
+    """Whether an optional cell was left empty in the sheet.
+
+    DataLoader fills blanks with 0 and pandas may read that 0 back as 0.0, so
+    both count as empty alongside NaN and whitespace.
+    """
+    return bool(pd.isna(value)) or str(value).strip() in ("0", "0.0", "")
 
 
 class Constants:

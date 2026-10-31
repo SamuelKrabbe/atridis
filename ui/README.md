@@ -90,7 +90,8 @@ payload in memory and writes `RunMeta` (job id, a fingerprint of the payload, th
 settings) to `sessionStorage` as `solver_run_meta`. After a reload the snapshot is gone, so
 the editor rebuilds it from the current tables and opens only if their fingerprint still
 matches. Other keys: the draft is `edit_draft_<jobId>` in `sessionStorage`, so leaving the
-editor keeps it and a new solve starts fresh; the pane widths are `atridis-editar-paineis`
+editor keeps it and a new solve starts fresh, with its few-byte summary for the setup page
+beside it as `edit_draft_summary_<jobId>`; the pane widths are `atridis-editar-paineis`
 in `localStorage`.
 
 "Reotimizar o resto" (`hooks/useReoptimization.ts`) re-submits that snapshot with the pinned

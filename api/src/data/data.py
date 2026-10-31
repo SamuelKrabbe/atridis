@@ -4,7 +4,7 @@ from typing import Any, cast
 
 import pandas as pd
 
-from src.data.constants import Constants
+from src.data.constants import Constants, is_empty_optional
 from src.data.loader import IDataLoader
 from src.utils.exceptions import DataValidationError
 from src.utils.problems import Code, ErrorTarget, Problem, Sheet
@@ -99,8 +99,7 @@ class Data:
                 loader.classes.index, 
                 loader.classes[Constants.CLASS_PREASSIGNED]
             )
-            if not pd.isna(prof_alias) 
-            and str(prof_alias).strip() not in ("0", "0.0", "") 
+            if not is_empty_optional(prof_alias)
             and str(prof_alias) in self.prof_to_id
         }
 

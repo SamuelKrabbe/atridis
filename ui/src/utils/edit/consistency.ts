@@ -1,8 +1,9 @@
 import type { Content } from '@/types/solver';
 import { parseCSV, toCSVString } from '@/utils/solverResult';
 import { fmt } from '@/utils/edit/format';
+import REPORT from '@/utils/edit/reportColumns.json';
 import type { EditModel } from '@/utils/edit/model';
-import { ROUNDING, allStats, objectives, type ProfStats } from '@/utils/edit/stats';
+import { OBJECTIVES, ROUNDING, allStats, objectives, type ProfStats } from '@/utils/edit/stats';
 
 /*
  * The editor recomputes loads, W_p, N_p, the four objectives and the R3-R7
@@ -26,26 +27,9 @@ export interface Discrepancy {
   solver: string;
 }
 
-/** Labels of the four objectives in the Global Results table (`Valor final obj N (label)`) */
-const OBJECTIVE_ROWS: { key: string; label: string; name: string; digits: number }[] = [
-  { key: '1', label: 'Satisfação global', name: 'Satisfação', digits: ROUNDING.decimals },
-  { key: '2', label: 'Equilíbrio da satisfação', name: 'Equilíbrio da satisfação', digits: ROUNDING.decimals },
-  { key: '3', label: 'Fragmentação global', name: 'Fragmentação', digits: ROUNDING.decimals },
-  { key: '4', label: 'Equilíbrio da fragmentação', name: 'Fragmentação máxima', digits: ROUNDING.integerDecimals },
-];
-
-/** Exact headers of the professor report that the editor also computes */
-const COLUMN = {
-  professor: 'Professor',
-  load1: 'Carga horária atribuída — semestre 1 (STL_p1)',
-  load2: 'Carga horária atribuída — semestre 2 (STL_p2)',
-  loadMean: 'Carga horária atribuída — média',
-  delta: 'Desbalanceamento (Δ_p)',
-  weight: 'Peso anual médio (W_p)',
-  disciplines: 'Disciplinas diferentes (N_p)',
-  preassigned: 'Disciplinas pré-atribuídas (pre_p)',
-  pds: 'Leciona PDS (PDS_p)',
-} as const;
+// Exact report headers and row names, in JSON so api/tests/test_editor_report_columns.py
+// can hold the Reporter to them: a rename on one side alone would flag every professor.
+const COLUMN = REPORT.professorColumns;
 
 const ABSENT = 'ausente no relatório';
 
@@ -112,18 +96,15 @@ export function checkConsistency(
   const found: Discrepancy[] = [];
   const stats = allStats(model, original);
   const result = objectives(model, stats);
-  const editorValue: Record<string, number | null> = {
-    '1': result.wMean, '2': result.wMin, '3': result.nMean, '4': result.nMax,
-  };
 
   const reported = new Map<string, string>();
   for (const row of parseCSV(toCSVString(globalResults))) reported.set(row['Métrica'], row['Valor']);
-  for (const { key, label, name, digits } of OBJECTIVE_ROWS) {
+  OBJECTIVES.forEach(({ key, label, digits }, index) => {
     compare(
-      found, `${name} (objetivo ${key})`, editorValue[key],
-      reported.get(`Valor final obj ${key} (${label})`), digits,
+      found, `${label} (objetivo ${index + 1})`, result[key],
+      reported.get(REPORT.objectiveRows[index]), digits,
     );
-  }
+  });
 
   const rows = new Map<string, Record<string, string>>();
   for (const row of parseCSV(toCSVString(professorResults))) rows.set(row[COLUMN.professor], row);

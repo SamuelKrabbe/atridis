@@ -23,6 +23,7 @@ export function differs(a: number | null, b: number | null, digits: number): boo
   return fmt(a, digits) !== fmt(b, digits);
 }
 
+/** The hard rules the editor checks; its moves keep R1 and R2 by construction */
 export type ProblemCode = 'R3' | 'R4' | 'R5' | 'R6' | 'R7';
 
 /** One rule a professor's classes break */
@@ -154,6 +155,7 @@ export function groupByProfessor(model: EditModel, assignment: string[]): Map<st
   return held;
 }
 
+/** `ProfStats` by professor alias */
 export type StatsByProfessor = ReadonlyMap<string, ProfStats>;
 
 /**
@@ -186,6 +188,23 @@ export interface Objectives {
   /** Fragmentação máxima: largest N_p */
   nMax: number | null;
 }
+
+/** One objective as every screen lists it */
+export interface ObjectiveSpec {
+  key: keyof Objectives;
+  /** pt-BR name on screen */
+  label: string;
+  better: 'up' | 'down';
+  digits: number;
+}
+
+/** The four objectives in stage order: the Nth entry is the solver's objective N */
+export const OBJECTIVES: readonly ObjectiveSpec[] = [
+  { key: 'wMean', label: 'Satisfação', better: 'up', digits: ROUNDING.decimals },
+  { key: 'wMin', label: 'Equilíbrio da satisfação', better: 'up', digits: ROUNDING.decimals },
+  { key: 'nMean', label: 'Fragmentação', better: 'down', digits: ROUNDING.decimals },
+  { key: 'nMax', label: 'Fragmentação máxima', better: 'down', digits: ROUNDING.integerDecimals },
+];
 
 /**
  * The objectives as the solver defines them: the floored W_p are summed before

@@ -4,8 +4,9 @@ import { AlertTriangle, Check, ChevronRight, Download, Redo2, RefreshCw, Undo2, 
 import { ToolButton } from '@/components/edit/primitives';
 import { FOCUS_RING, FONT_SIZE } from '@/components/edit/style';
 import { countLabel, fmt } from '@/utils/edit/format';
-import { ROUNDING, differs, objectiveDelta, type Objectives } from '@/utils/edit/stats';
+import { OBJECTIVES, differs, objectiveDelta, type Objectives } from '@/utils/edit/stats';
 
+/** Which assignment is on show: the solver's, or the one being edited */
 export type EditorView = 'original' | 'edit';
 
 interface ObjectiveProps {
@@ -73,14 +74,6 @@ export function EditorTopBar({
   onExport, onClose, objectives, original, preview, problems, onProblems,
 }: EditorTopBarProps): JSX.Element {
   const editing = view === 'edit';
-  const objective = (
-    label: string, key: keyof Objectives, better: 'up' | 'down', digits: number,
-  ): JSX.Element => (
-    <Objective
-      label={label} value={objectives[key]} original={original[key]}
-      preview={preview ? preview[key] : null} better={better} digits={digits} showDelta={editing}
-    />
-  );
 
   return (
     <Box
@@ -137,10 +130,12 @@ export function EditorTopBar({
         </ToolButton>
       </Box>
       <Box display="flex" alignItems="baseline" gap="22px" flexWrap="wrap" fontSize={FONT_SIZE.sm}>
-        {objective('Satisfação', 'wMean', 'up', ROUNDING.decimals)}
-        {objective('Equilíbrio da satisfação', 'wMin', 'up', ROUNDING.decimals)}
-        {objective('Fragmentação', 'nMean', 'down', ROUNDING.decimals)}
-        {objective('Fragmentação máxima', 'nMax', 'down', ROUNDING.integerDecimals)}
+        {OBJECTIVES.map(({ key, label, better, digits }) => (
+          <Objective
+            key={key} label={label} value={objectives[key]} original={original[key]}
+            preview={preview ? preview[key] : null} better={better} digits={digits} showDelta={editing}
+          />
+        ))}
         <Box flex={1} />
         <chakra.button
           type="button" display="inline-flex" alignItems="center" gap="5px" fontWeight="600"

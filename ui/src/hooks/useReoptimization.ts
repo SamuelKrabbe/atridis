@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { commandSolve, submitSolve, validationProblems } from '@/api/client';
 import { useSolveJobPolling } from '@/hooks/useSolveJobPolling';
 import { toaster } from '@/components/ui/toaster-instance';
-import { asProblems, describeException } from '@/utils/apiError';
+import { describeException } from '@/utils/apiError';
 import type { EditModel } from '@/utils/edit/model';
 import type { SolveSnapshot } from '@/utils/edit/snapshot';
 import { parseSolution, solutionCsv } from '@/utils/edit/solution';
+import { failedJob, type IssuedCommand, type SolveCommand } from '@/utils/solveJob';
 import type { ApiProblem, SolveJobStatusResponse, SolveProgress } from '@/types/solver';
 
 /** Where a reoptimization stands, from the click to the user's answer */
@@ -17,7 +18,7 @@ export type Reoptimization =
     /** Null while queued, before a solver slot comes free */
     progress: SolveProgress | null;
     /** A command sent and not yet answered by the run ending or moving on */
-    issued: { command: 'skip' | 'abort'; stageKey: string } | null;
+    issued: IssuedCommand | null;
   }
   | { phase: 'failed'; message: string; problems: ApiProblem[] | null }
   | {
@@ -28,12 +29,13 @@ export type Reoptimization =
     aborted: boolean;
   };
 
+/** A reoptimization's state, and what the dialog can do to it */
 export interface ReoptimizationControls {
   state: Reoptimization;
   /** Queues the solve with `pinned` fixed. Fixes a snapshot of `assign` into the request. */
   start: (assign: string[], pinned: ReadonlySet<number>) => void;
   /** Asks the running solve to skip its current stage or to stop with its best */
-  command: (command: 'skip' | 'abort') => void;
+  command: (command: SolveCommand) => void;
   /** Stops a running solve and drops whatever it would have produced */
   cancel: () => void;
   /** Back to idle, from a failure or a proposal */
@@ -45,7 +47,7 @@ function abandon(jobId: string): void {
   commandSolve(jobId, 'abort').catch((error: unknown) => {
     console.error('Error aborting an abandoned reoptimization:', error);
     toaster.create({
-      title: 'A reotimização cancelada pode levar até dois minutos para parar',
+      title: 'A reotimização abandonada pode levar até dois minutos para parar',
       description: describeException(error),
       type: 'warning', duration: 6000, closable: true,
     });
@@ -101,19 +103,18 @@ export function useReoptimization(
           fail(error);
         }
       } else if (status.status === 'FAILED') {
-        setState({
-          phase: 'failed',
-          message: status.error
-            || 'O otimizador parou sem produzir uma solução e não informou o motivo.',
-          problems: status.problems?.length ? asProblems(status.problems) : null,
-        });
+        setState({ phase: 'failed', ...failedJob(status) });
       } else {
         setState(current => (current.phase === 'running'
           ? { ...current, progress: status.progress ?? null }
           : current));
       }
     },
-    fail,
+    (error: unknown): void => {
+      // The dialog stops waiting, so the run must not keep its solver slot.
+      if (jobId) abandon(jobId);
+      fail(error);
+    },
   );
 
   const start = useCallback((assign: string[], pinned: ReadonlySet<number>): void => {
@@ -140,7 +141,7 @@ export function useReoptimization(
   }, [model, snapshot, fail]);
 
   const sendCommand = useCallback(async (
-    id: string, command: 'skip' | 'abort', title: string,
+    id: string, command: SolveCommand, title: string,
   ): Promise<void> => {
     try {
       await commandSolve(id, command);
@@ -152,7 +153,7 @@ export function useReoptimization(
     }
   }, []);
 
-  const command = useCallback((next: 'skip' | 'abort'): void => {
+  const command = useCallback((next: SolveCommand): void => {
     if (state.phase !== 'running' || !state.jobId) return;
     setState({ ...state, issued: { command: next, stageKey: state.progress?.stage_key ?? '' } });
     void sendCommand(

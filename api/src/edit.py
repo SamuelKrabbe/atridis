@@ -5,7 +5,7 @@ from typing import Any
 import pandas as pd
 
 from src.data import Data
-from src.data.constants import Constants
+from src.data.constants import Constants, is_empty_optional
 from src.model import PDTFModel
 from src.utils.exceptions import DataValidationError
 from src.utils.problems import Code, Problem
@@ -13,11 +13,6 @@ from src.utils.problems import Code, Problem
 # How the CSV prose names the upload: the editor builds it, so the user never
 # sees a file of her own.
 FIXED_SOURCE: str = "das turmas fixadas"
-
-
-def _blank(value: Any) -> bool:
-    """Whether a cell is empty once DataLoader has filled blanks with 0."""
-    return pd.isna(value) or str(value).strip() in ("0", "0.0", "")
 
 
 def edit_context(data: Data) -> dict[str, Any]:
@@ -34,8 +29,9 @@ def edit_context(data: Data) -> dict[str, Any]:
         The PDS cap, the W_p scale, the professors with their resolved bounds
         and objective membership, and the classes with the positive weights of
         the professors who may take each one. Classes are listed in
-        `data.classes` index order: the editor uses the position as the class
-        id, and maps a FIX problem's class target back to it as line - 2.
+        `data.classes` index order, and the editor uses the position as the
+        class id; each carries its Turmas CSV line, which is how the editor
+        finds the class a FIX problem's target names.
     """
     professors: list[dict[str, Any]] = [
         {
@@ -67,12 +63,13 @@ def edit_context(data: Data) -> dict[str, Any]:
         preassigned: int | None = data.preassigned.get(class_id)
         shift: Any = shifts.loc[class_id]
         classes.append({
+            "line": Data.csv_line(class_id),
             "semester": semester,
             "discipline": data.id_to_disc[disc_id],
             "discipline_name": str(data.discs.loc[disc_id, Constants.DISC_NAME]),
             "number": class_num,
             "hours": data.H_d[disc_id],
-            "shift": "" if _blank(shift) else str(shift).strip(),
+            "shift": "" if is_empty_optional(shift) else str(shift).strip(),
             "pds": disc_id in data.PDS_disc_ids,
             "preassigned": data.id_to_prof[preassigned] if preassigned is not None else None,
             "weights": weights[class_id],
@@ -116,11 +113,11 @@ def fixed_assignments(data: Data, frame: pd.DataFrame) -> dict[int, int]:
         class id -> professor id, one entry per row
 
     Raises:
-        DataValidationError: A1 for a file with more rows than the instance
-            has classes or a row that does not resolve to a class and a
-            professor of the instance, A2 for a class pinned twice, PRE
-            for a preassigned class pinned to another professor, R2 for a
-            professor with W_cp = 0 for the class.
+        DataValidationError: A1 for a file with no rows, with more rows
+            than the instance has classes, or with a row that does not
+            resolve to a class and a professor of the instance; A2 for a
+            class pinned twice; PRE for a preassigned class pinned to another
+            professor; R2 for a professor with W_cp = 0 for the class.
     """
     width: int = Constants.SOLUTION_PROF_ASSIGNED_IDX + 1
     if frame.shape[1] < width:
@@ -132,6 +129,17 @@ def fixed_assignments(data: Data, frame: pd.DataFrame) -> dict[int, int]:
                 f"{Constants.SOLUTION_CLASS_NUM} e {Constants.SOLUTION_PROF_ASSIGNED}."
             ),
             fix="Gere o arquivo novamente pelo editor de solução.",
+        )])
+    # A file that pins nothing would run unpinned without a word, while its
+    # sender meant to keep some classes where they are.
+    if frame.empty:
+        raise DataValidationError([Problem(
+            code=Code.A1,
+            problem=f"O arquivo {FIXED_SOURCE} não tem nenhuma linha de turma.",
+            fix=(
+                "Fixe ao menos uma turma no editor de solução ou reotimize sem enviar o "
+                "arquivo."
+            ),
         )])
     # Refused before the row loop: a 10 MB upload of extra rows would hold a
     # worker for tens of seconds and answer with one problem per row.

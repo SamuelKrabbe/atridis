@@ -32,7 +32,6 @@ export function CandidateButton({
       type="button"
       display="grid" gap="3px" w="100%" textAlign="left" px="14px" py="8px"
       borderLeft="3px solid transparent" fontSize={FONT_SIZE.sm} disabled={disabled}
-      cursor={disabled ? 'default' : 'pointer'}
       css={{
         '& .apply': { opacity: 0 },
         '&:hover:not(:disabled), &:focus-visible': {

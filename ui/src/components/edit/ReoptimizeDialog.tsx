@@ -5,47 +5,17 @@ import { ProblemBanner } from '@/components/ProblemBanner';
 import { SolveProgressBar } from '@/components/SolveProgress';
 import { NewFigure, Note, Overline } from '@/components/edit/primitives';
 import { FONT_SIZE } from '@/components/edit/style';
-import type { Reoptimization, ReoptimizationControls } from '@/hooks/useReoptimization';
-import type { ApiProblem } from '@/types/solver';
+import type { ReoptimizationControls } from '@/hooks/useReoptimization';
 import type { ErrorLocation } from '@/utils/errorLocation';
+import { pendingCommand } from '@/utils/solveJob';
+import { conflictingPins } from '@/utils/edit/pins';
 import { countLabel, fmt } from '@/utils/edit/format';
 import type { Move } from '@/utils/edit/history';
 import type { EditModel } from '@/utils/edit/model';
 import {
-  ROUNDING, allStats, objectiveDelta, objectives, totalProblems, type Objectives,
+  OBJECTIVES, allStats, objectiveDelta, objectives, totalProblems, type Objectives,
   type StatsByProfessor,
 } from '@/utils/edit/stats';
-
-/** Rule code of a problem that blames the pinned classes for an infeasible run */
-const PIN_CONFLICT = 'FIX';
-
-/**
- * The classes a pin-conflict problem names, through the Turmas rows it points
- * at. A class target's line is its `Data` index + 2 (`Data.csv_line`), and
- * /edit/context lists classes in that index order, so line − 2 is the
- * `ModelClass.id`. api/tests/test_fixed_classes.py holds both ends to it.
- */
-function conflictingPins(problems: ApiProblem[] | null, pins: ReadonlySet<number>): number[] {
-  const found = new Set<number>();
-  for (const problem of problems ?? []) {
-    if (problem.code !== PIN_CONFLICT) continue;
-    for (const target of problem.targets) {
-      if (target.sheet !== 'classes' || target.line === null) continue;
-      const id = target.line - 2;
-      if (pins.has(id)) found.add(id);
-    }
-  }
-  return [...found];
-}
-
-const OBJECTIVE_ROWS: {
-  label: string; key: keyof Objectives; better: 'up' | 'down'; digits: number;
-}[] = [
-  { label: 'Satisfação', key: 'wMean', better: 'up', digits: ROUNDING.decimals },
-  { label: 'Equilíbrio da satisfação', key: 'wMin', better: 'up', digits: ROUNDING.decimals },
-  { label: 'Fragmentação', key: 'nMean', better: 'down', digits: ROUNDING.decimals },
-  { label: 'Fragmentação máxima', key: 'nMax', better: 'down', digits: ROUNDING.integerDecimals },
-];
 
 interface ProposalProps {
   model: EditModel;
@@ -84,7 +54,7 @@ function Proposal({
         )}
         <Box display="grid" gap="4px">
           <Overline>Objetivos: atual → proposta</Overline>
-          {OBJECTIVE_ROWS.map(({ label, key, better, digits }) => {
+          {OBJECTIVES.map(({ label, key, better, digits }) => {
             const delta = objectiveDelta(next.objectives[key], current.objectives[key], digits, better);
             return (
               <Box key={key} display="flex" gap="8px" alignItems="baseline">
@@ -163,13 +133,6 @@ interface ReoptimizeDialogProps {
   onGoTo: (location: ErrorLocation) => void;
 }
 
-function pendingCommandOf(state: Extract<Reoptimization, { phase: 'running' }>): 'skip' | 'abort' | null {
-  const { issued, progress } = state;
-  return issued && (issued.command === 'abort' || issued.stageKey === progress?.stage_key)
-    ? issued.command
-    : null;
-}
-
 /**
  * Everything between "Reotimizar o resto" and the user's answer: the running
  * solve, its failure, and the proposal to accept or discard.
@@ -179,7 +142,7 @@ export function ReoptimizeDialog({
 }: ReoptimizeDialogProps): JSX.Element {
   const { state, command, cancel, dismiss } = reoptimization;
   const running = state.phase === 'running';
-  const conflicts = state.phase === 'failed' ? conflictingPins(state.problems, pins) : [];
+  const conflicts = state.phase === 'failed' ? conflictingPins(model, state.problems, pins) : [];
 
   return (
     <Dialog.Root
@@ -205,7 +168,7 @@ export function ReoptimizeDialog({
                     progress={state.progress}
                     onSkip={() => command('skip')}
                     onAbort={() => command('abort')}
-                    pendingCommand={pendingCommandOf(state)}
+                    pendingCommand={pendingCommand(state.issued, state.progress)}
                   />
                 </Dialog.Body>
                 <Dialog.Footer>

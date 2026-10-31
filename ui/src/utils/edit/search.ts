@@ -1,6 +1,7 @@
 import type { EditModel, ModelClass, ModelProfessor } from '@/utils/edit/model';
 import type { StatsByProfessor } from '@/utils/edit/stats';
 
+/** Which professors the list shows */
 export type ProfessorFilter = 'all' | 'open' | 'problems' | 'changed';
 
 /** Most classes the list offers for one query */

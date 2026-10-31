@@ -9,6 +9,7 @@ import type { EditModel } from '@/utils/edit/model';
 import type { SnackbarMessage } from '@/hooks/useSnackbar';
 import { useStableCallback } from '@/hooks/useStableCallback';
 
+/** The edit history, with the commands that change it and tell the user so */
 export interface EditorHistory {
   history: History;
   /** Applies one undoable step and says so, with a way to undo it */

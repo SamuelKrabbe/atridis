@@ -150,6 +150,8 @@ export function EditorWorkspace({
   const switchView = useStableCallback((next: EditorView): void => {
     setView(next);
     clearPreview();
+    // The take panel exists only in Editada; left open, it would come back on the return trip.
+    if (next !== 'edit' && panel === 'take') setPanel('overview');
   });
 
   const pickClass = useStableCallback((cls: number): void => {

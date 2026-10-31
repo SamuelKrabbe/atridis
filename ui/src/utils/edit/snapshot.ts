@@ -47,6 +47,7 @@ export function cachedEditContext(fingerprint: string): EditContext | null {
   return cachedContext?.fingerprint === fingerprint ? cachedContext.context : null;
 }
 
+/** Keeps one context, replacing any other: data with another fingerprint gets a fresh one */
 export function cacheEditContext(fingerprint: string, context: EditContext): void {
   cachedContext = { fingerprint, context };
 }

@@ -36,6 +36,7 @@ export interface History {
   pins: number[];
 }
 
+/** What `historyReducer` takes */
 export type HistoryAction =
   | { type: 'apply'; op: Op }
   | { type: 'undo' }

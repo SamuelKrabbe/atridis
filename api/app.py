@@ -583,8 +583,11 @@ async def get_solve_status(job_id: str) -> dict[str, Any]:
     if not raw_job:
         raise HTTPException(status_code=404, detail=JOB_NOT_FOUND)
 
-    renew_watch(redis_client, job_id)
     record: dict[str, Any] = json.loads(raw_job)
+    # The worker deletes the lease when the job ends; renewing it then would
+    # only leave a stray key behind for its TTL.
+    if record.get("status") in ("PENDING", "RUNNING"):
+        renew_watch(redis_client, job_id)
     record["progress"] = read_progress(redis_client, job_id)
     return record
 

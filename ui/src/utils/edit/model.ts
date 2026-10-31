@@ -5,6 +5,7 @@ export const SHIFT_LABELS: Record<string, string> = {
   M: 'Manhã', T: 'Tarde', N: 'Noite', I: 'Integral',
 };
 
+/** A professor from /edit/context, with the bounds the screens derive */
 export interface ModelProfessor extends EditProfessor {
   /** Minimum load over both semesters, in hours (STL_min summed) */
   annualMin: number;
@@ -17,6 +18,7 @@ export interface ModelProfessor extends EditProfessor {
   inObjectives: boolean;
 }
 
+/** A class from /edit/context, with its id and display label */
 export interface ModelClass extends EditClass {
   /** Position in the context, which is how an assignment indexes classes */
   id: number;

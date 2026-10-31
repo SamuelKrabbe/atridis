@@ -217,6 +217,14 @@ def test_a_file_with_too_few_columns_is_refused() -> None:
     assert [problem.code for problem in caught.value.problems] == [Code.A1]
 
 
+def test_a_file_with_a_header_and_no_pins_is_refused() -> None:
+    """Running unpinned would silently drop what the sender meant to keep."""
+    with pytest.raises(DataValidationError) as caught:
+        fixed_assignments(preferring_data(), pins([]))
+
+    assert [problem.code for problem in caught.value.problems] == [Code.A1]
+
+
 def test_a_file_with_more_rows_than_classes_is_refused_as_a_whole() -> None:
     rows = [(1, "DA", 1, "A")] * 5
 
@@ -256,8 +264,8 @@ def test_pins_that_starve_another_professor_are_blamed() -> None:
     assert pin.targets[0].sheet is Sheet.CLASSES
 
 
-def test_a_blamed_pin_is_the_editor_class_two_lines_above_its_target() -> None:
-    """The editor reads a FIX target's line - 2 as an index into /edit/context.
+def test_a_blamed_pin_is_the_editor_class_carrying_its_target_line() -> None:
+    """The editor finds a FIX problem's class by its /edit/context line.
 
     The classes are out of key order so a context sorted by key would fail.
     """
@@ -277,15 +285,16 @@ def test_a_blamed_pin_is_the_editor_class_two_lines_above_its_target() -> None:
     with pytest.raises(ModelInfeasibleError) as caught:
         model.solve(SETTINGS)
 
-    context_classes: list[dict[str, Any]] = edit_context(data)["classes"]
-    assert list(data.classes.index) == list(range(len(context_classes)))
+    by_line: dict[int, dict[str, Any]] = {
+        c["line"]: c for c in edit_context(data)["classes"]
+    }
     blamed: set[tuple[int, str, int]] = set()
     for problem in caught.value.problems:
         if problem.code is not Code.FIX:
             continue
         target = next(t for t in problem.targets if t.sheet is Sheet.CLASSES)
         assert target.line is not None
-        named: dict[str, Any] = context_classes[target.line - 2]
+        named: dict[str, Any] = by_line[target.line]
         blamed.add((named["semester"], named["discipline"], named["number"]))
     assert blamed == {(1, "DA", 2), (1, "DA", 1)}
 

@@ -10,12 +10,16 @@ export interface Draft {
   past: Op[];
   future: Op[];
   pins: number[];
-  /** Classes off their original professor, so the entry button can say so without the model */
-  changed: number;
 }
 
 function key(jobId: string): string {
   return `edit_draft_${jobId}`;
+}
+
+// Stored apart from the draft: the setup page reads it on every render, and
+// the draft carries the whole undo stack.
+function summaryKey(jobId: string): string {
+  return `edit_draft_summary_${jobId}`;
 }
 
 function isClassIds(value: unknown, classCount: number): boolean {
@@ -85,6 +89,7 @@ export function saveDraft(jobId: string, history: History): boolean {
   try {
     if (empty) {
       sessionStorage.removeItem(key(jobId));
+      sessionStorage.removeItem(summaryKey(jobId));
       return true;
     }
     const draft: Draft = {
@@ -92,9 +97,12 @@ export function saveDraft(jobId: string, history: History): boolean {
       past: history.past,
       future: history.future,
       pins: history.pins,
+    };
+    const summary: DraftSummary = {
       changed: changedIds(history.assign, history.original).length,
     };
     sessionStorage.setItem(key(jobId), JSON.stringify(draft));
+    sessionStorage.setItem(summaryKey(jobId), JSON.stringify(summary));
     return true;
   } catch (error) {
     console.error('Error saving the solution draft:', error);
@@ -106,6 +114,7 @@ export function saveDraft(jobId: string, history: History): boolean {
 export function discardDraft(jobId: string): void {
   try {
     sessionStorage.removeItem(key(jobId));
+    sessionStorage.removeItem(summaryKey(jobId));
   } catch (error) {
     console.error('Error discarding the solution draft:', error);
   }
@@ -119,27 +128,23 @@ export interface DraftSummary {
 
 /**
  * The saved draft's summary, or null when there is no work to lose: no pin,
- * and nothing to undo or redo.
+ * and nothing to undo or redo. Reads only the summary, never the draft.
  */
 export function draftSummary(jobId: string | null): DraftSummary | null {
   if (jobId === null) return null;
   let raw: string | null;
   try {
-    raw = sessionStorage.getItem(key(jobId));
+    raw = sessionStorage.getItem(summaryKey(jobId));
   } catch (error) {
-    console.error('Error reading the solution draft:', error);
+    console.error('Error reading the solution draft summary:', error);
     return null;
   }
   if (raw === null) return null;
   try {
-    const draft = JSON.parse(raw) as Partial<Draft>;
-    const hasWork = [draft.past, draft.future, draft.pins].some(
-      list => Array.isArray(list) && list.length > 0,
-    );
-    if (!hasWork) return null;
-    return { changed: typeof draft.changed === 'number' ? draft.changed : 0 };
+    const summary = JSON.parse(raw) as Partial<DraftSummary>;
+    return { changed: typeof summary.changed === 'number' ? summary.changed : 0 };
   } catch (error) {
-    console.error('Error reading the solution draft:', error);
+    console.error('Error reading the solution draft summary:', error);
     return null;
   }
 }

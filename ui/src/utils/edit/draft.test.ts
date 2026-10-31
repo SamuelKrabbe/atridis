@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { draftSummary, readDraft, saveDraft } from '@/utils/edit/draft';
+import { discardDraft, draftSummary, readDraft, saveDraft } from '@/utils/edit/draft';
 import { historyReducer, initialHistory, type History } from '@/utils/edit/history';
 
 const ALIASES = new Set(['A', 'B']);
@@ -82,6 +82,19 @@ describe('saveDraft and draftSummary', () => {
   it('still reports a draft whose only work is undone steps', () => {
     saveDraft('job', historyReducer(edited(), { type: 'undo' }));
     expect(draftSummary('job')).toEqual({ changed: 0 });
+  });
+
+  it('discards the summary with the draft', () => {
+    saveDraft('job', edited());
+    discardDraft('job');
+    expect(draftSummary('job')).toBeNull();
+  });
+
+  it('summarizes without reading the draft', () => {
+    saveDraft('job', edited());
+    const getItem = vi.spyOn(sessionStorage, 'getItem');
+    draftSummary('job');
+    expect(getItem).not.toHaveBeenCalledWith('edit_draft_job');
   });
 
   it('says the draft was not kept when the browser refuses the write', () => {

@@ -37,8 +37,12 @@ export function useSolveJobPolling(
     if (!jobId) return;
     let subscribed = true;
     let failed = 0;
+    // A reply slower than the interval would otherwise stack requests on a struggling API.
+    let inFlight = false;
 
     const poll = async (): Promise<void> => {
+      if (inFlight) return;
+      inFlight = true;
       try {
         const status = await fetchSolveStatus(jobId);
         failed = 0;
@@ -51,6 +55,8 @@ export function useSolveJobPolling(
         } else {
           console.warn(`Poll ${failed} of solve job ${jobId} failed; retrying:`, error);
         }
+      } finally {
+        inFlight = false;
       }
     };
 

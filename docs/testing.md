@@ -49,8 +49,9 @@ sentences; read them for the cases.
 * `tests/test_infeasibility_messages.py` — what an `INFEASIBLE` stage tells the user: the
   bounds in the unsat core, each with its fix, and a different headline when there is no core.
 * `tests/test_fixed_classes.py` — the pins a re-solve sends as `fixed`: honoured without
-  becoming preassignments, refused by line before anything is queued, an empty set builds the
-  same model, and pins the bounds cannot hold are named by the core.
+  becoming preassignments, refused by line before anything is queued, a file with no rows
+  refused, an empty set builds the same model, and pins the bounds cannot hold are named by
+  the core, on the class whose `/edit/context` line the editor matches.
 * `tests/test_edit_formulas.py` — the tripwire for the formulas the editor repeats in
   TypeScript (`ui/src/utils/edit/`). A Python reference computes loads, `W_p`, the
   `N + PRE + PDS` cell, R3–R7 and the objectives from `edit_context()` alone, and must equal
@@ -80,8 +81,9 @@ sentences; read them for the cases.
 * `tests/test_solver_control.py` — skip and abort in `PDTFModel`, driven by scripted
   controls, and a control that raises (Redis gone) ending the search instead of orphaning it.
 * `tests/test_solve_queue.py` — the two slots: a queued job aborted or unwatched gives up its
-  place, the admission counter behind the `429` survives a Redis failure in cleanup, and the
-  startup sweep fails what a dead process left.
+  place, the admission counter behind the `429` survives a Redis failure in cleanup, the
+  startup sweep fails what a dead process left, and polling renews the lease of a live job
+  only.
 * `tests/test_solve_progress.py` — what `RedisSolveControl` publishes and how it consumes a
   command, against a dict-backed stub.
 * `tests/test_solve_job_failures.py` — a domain failure in a background job arrives as FAILED
@@ -102,6 +104,9 @@ sentences; read them for the cases.
 
 * `tests/test_ui_defaults.py` — `ui/src/defaults.json` must equal `SolverDefaults`, so a run
   is the same from the CLI and the UI.
+* `tests/test_editor_report_columns.py` — every report header and row name the editor's
+  consistency check reads (`ui/src/utils/edit/reportColumns.json`) must exist in the
+  Reporter's tables, or the editor would flag every professor as missing.
 * `tests/test_docs_index.py` — this page must name every module in `api/tests/`, and none that
   is gone.
 
@@ -109,5 +114,8 @@ sentences; read them for the cases.
 
 Vitest runs the `*.test.ts` files beside the code, in Node with no DOM. They cover what the
 formula tripwire cannot: `ui/src/utils/edit/history.test.ts` (undo, redo, and which pins an
-op records, so undoing a move never drops a pin set before it) and `draft.test.ts` (a saved
-draft that no longer fits the instance is discarded and reported, an older draft still loads).
+op records, so undoing a move never drops a pin set before it), `draft.test.ts` (a saved
+draft that no longer fits the instance is discarded and reported, an older draft still loads,
+the setup page's summary is read without the draft), `pins.test.ts` (a `FIX` problem names its
+class by line) and `ui/src/utils/solveJob.test.ts` (which command is still pending, and what a
+`FAILED` record reports).

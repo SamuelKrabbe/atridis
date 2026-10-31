@@ -23,6 +23,8 @@ export interface EditProfessor {
 
 /** One class as `POST /edit/context` describes it */
 export interface EditClass {
+  /** Its line in the Turmas CSV, which is how a problem's target names it */
+  line: number;
   semester: number;
   discipline: string;
   discipline_name: string;

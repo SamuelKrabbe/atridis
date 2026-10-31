@@ -32,7 +32,8 @@ import { SolveProgressBar } from '@/components/SolveProgress';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { toaster } from '@/components/ui/toaster-instance';
 import { FIELD_WIDTH, NumberField, type NumberFieldProps } from '@/components/NumberField';
-import { asProblems, describeException } from '@/utils/apiError';
+import { describeException } from '@/utils/apiError';
+import { failedJob, pendingCommand, type IssuedCommand, type SolveCommand } from '@/utils/solveJob';
 import {
   categoryLabel, categoryOptions, defaultExcludedCategories, sameCodeSet,
 } from '@/utils/professorCategories';
@@ -277,21 +278,13 @@ export function SolverSetupPage({
   const [runMeta, setRunMeta] = usePersistentState<RunMeta | null>('solver_run_meta', null);
   const [editorOpen, setEditorOpen] = useState<boolean>(false);
   const [confirmingRun, setConfirmingRun] = useState<boolean>(false);
-  // Read per render, not memoized: the editor writes the draft behind React's back,
-  // and a page showing a result re-renders only when something worth recounting happens.
+  // Read per render, not memoized: the editor writes the draft behind React's back.
+  // The summary is a few bytes, kept apart from the draft for this read.
   const draft: DraftSummary | null = result ? draftSummary(runMeta?.jobId ?? null) : null;
   const editChanges: number = draft?.changed ?? 0;
 
-  // The objective a command was issued against, so a skip stops reading as
-  // pending the moment the solver has moved on. An abort holds until the job
-  // ends, since nothing after it changes.
-  const [issued, setIssued] = useState<{ command: 'skip' | 'abort'; stageKey: string } | null>(
-    null
-  );
-  const pendingCommand: 'skip' | 'abort' | null =
-    issued && (issued.command === 'abort' || issued.stageKey === progress?.stage_key)
-      ? issued.command
-      : null;
+  const [issued, setIssued] = useState<IssuedCommand | null>(null);
+  const pending: SolveCommand | null = pendingCommand(issued, progress);
 
   // A job id left in storage means a solve is still running: come back up loading, not idle.
   const [loading, setLoading] = useState<boolean>(() => {
@@ -353,18 +346,20 @@ export function SolverSetupPage({
         succeed(data.data);
         endRun();
       } else if (data.status === 'FAILED') {
-        // A failed job reports through its record, not through an HTTP error,
-        // and carries both halves: the solver's own message, and the
-        // infeasibility core naming the clashing bounds on professors' rows.
-        failWith(
-          data.error
-            || 'O otimizador parou sem produzir uma solução e não informou o motivo.',
-          data.problems?.length ? asProblems(data.problems) : null,
-        );
+        // A failed job reports through its record, not through an HTTP error.
+        const { message, problems: core } = failedJob(data);
+        failWith(message, core);
         endRun();
       }
     },
     (e: unknown): void => {
+      // The page stops waiting, so the run must not hold a solver slot until
+      // its lease lapses. Best effort: the API is likely what failed.
+      if (activeJobId) {
+        commandSolve(activeJobId, 'abort').catch((error: unknown) => {
+          console.error(`Error aborting solve job ${activeJobId} after its polls failed:`, error);
+        });
+      }
       fail(e);
       endRun();
     },
@@ -600,7 +595,7 @@ export function SolverSetupPage({
           progress={progress}
           onSkip={() => void sendCommand('skip')}
           onAbort={() => void sendCommand('abort')}
-          pendingCommand={pendingCommand}
+          pendingCommand={pending}
         />
       ) : (
         <Button

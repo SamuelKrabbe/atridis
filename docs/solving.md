@@ -45,10 +45,10 @@ The frontend polls the status endpoint once a second and draws a band per stage.
 
 ### The watch lease
 
-A run continues only while a client renews its lease. Polling the status endpoint renews it,
-and so does `POST /solve/{job_id}/watch`, which the frontend calls every 30 s so that opening
-another page does not end the run. Once the lease lapses, the solve aborts itself and frees
-its slot, even while still queued. Without this, a run with no time limit would hold its slot
+A run continues only while a client renews its lease. Polling the status endpoint renews it
+while the job is `PENDING` or `RUNNING`, and so does `POST /solve/{job_id}/watch`, which the
+frontend calls every 30 s so that opening another page does not end the run. Once the lease
+lapses, the solve aborts itself and frees its slot, even while still queued. Without this, a run with no time limit would hold its slot
 until it proved optimality, and two abandoned ones would take the API's last slot for good.
 
 ### Skip and abort
@@ -105,12 +105,12 @@ file is no sheet:
 
 | Code | Pin |
 | ---- | --- |
-| `A1` | unreadable file, more rows than the instance has classes, a blank or non-integer cell, or a discipline, professor or class that does not exist |
+| `A1` | unreadable file, no rows, more rows than the instance has classes, a blank or non-integer cell, or a discipline, professor or class that does not exist |
 | `A2` | a class pinned twice |
 | `PRE` | a preassigned class pinned to someone else |
 | `R2` | a pair with `W_cp = 0`; the reason names the inactive semester or the missing eligibility |
 
 Pins that each hold but together contradict the bounds surface as a `FAILED` job. The
 infeasibility core names each pin it needs as a `FIX` problem, targeting the class and the
-professor, next to the R3–R7 bounds it collides with. The editor finds the class at position
-line − 2 in `/edit/context`, which lists classes in `Data` index order.
+professor, next to the R3–R7 bounds it collides with. Each class in `/edit/context` carries
+its Turmas CSV `line`, and the editor finds the blamed class by that line.

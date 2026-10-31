@@ -93,7 +93,7 @@ def test_classes_name_their_preassignment_and_pds() -> None:
     assert classes[1]["preassigned"] is None
     assert [c["pds"] for c in classes] == [False, False, True]
     assert classes[2] | {"weights": None} == {
-        "semester": 1, "discipline": "PDS1", "discipline_name": "Discipline PDS1",
+        "line": 4, "semester": 1, "discipline": "PDS1", "discipline_name": "Discipline PDS1",
         "number": 1, "hours": 2, "shift": "M", "pds": True, "preassigned": None,
         "weights": None,
     }
