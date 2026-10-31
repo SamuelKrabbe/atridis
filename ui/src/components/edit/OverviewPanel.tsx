@@ -1,10 +1,10 @@
 import { memo, type JSX } from 'react';
-import { Box, IconButton, chakra } from '@chakra-ui/react';
-import { ArrowRight, Undo2 } from 'lucide-react';
+import { Box, Icon, IconButton, Text, chakra } from '@chakra-ui/react';
+import { ArrowRight, MousePointerClick, Undo2 } from 'lucide-react';
 import {
   GroupLabel, Note, PanelHead, Sub, ToolButton,
 } from '@/components/edit/primitives';
-import { FONT_SIZE } from '@/components/edit/style';
+import { FONT_SIZE, STACKED } from '@/components/edit/style';
 import { changedIds } from '@/utils/edit/history';
 import type { EditModel } from '@/utils/edit/model';
 import type { StatsByProfessor } from '@/utils/edit/stats';
@@ -24,6 +24,8 @@ interface OverviewPanelProps {
   sub: string;
   /** Present when the panel sits in the side pane, which it then closes */
   onClose?: () => void;
+  /** Leaves out a group with nothing in it */
+  omitEmpty?: boolean;
 }
 
 const LINK_PROPS = {
@@ -34,6 +36,7 @@ const LINK_PROPS = {
 /** The breaches and the edits so far: the home view with no card open, or the side pane from the problem count */
 export const OverviewPanel = memo(function OverviewPanel({
   model, stats, assign, original, editing, onFocus, onTake, onRevert, onRestoreAll, sub, onClose,
+  omitEmpty = false,
 }: OverviewPanelProps): JSX.Element {
   const breaches = model.professors.flatMap(
     p => stats.get(p.alias)!.problems.map(problem => ({ ...problem, alias: p.alias })),
@@ -51,7 +54,7 @@ export const OverviewPanel = memo(function OverviewPanel({
         )}
       </PanelHead>
 
-      <GroupLabel label="Problemas" count={breaches.length} />
+      {(breaches.length > 0 || !omitEmpty) && <GroupLabel label="Problemas" count={breaches.length} />}
       {breaches.map(breach => (
         <Box
           key={`${breach.alias}-${breach.key}`} px="14px" py="9px" display="grid" gap="4px"
@@ -78,9 +81,9 @@ export const OverviewPanel = memo(function OverviewPanel({
           )}
         </Box>
       ))}
-      {!breaches.length && <Note>Nenhuma restrição violada.</Note>}
+      {!breaches.length && !omitEmpty && <Note>Nenhuma restrição violada.</Note>}
 
-      {editing && (
+      {editing && (changed.length > 0 || !omitEmpty) && (
         <>
           <GroupLabel label="Alterações em relação à original" count={changed.length} />
           {changed.map(id => {
@@ -118,3 +121,19 @@ export const OverviewPanel = memo(function OverviewPanel({
     </>
   );
 });
+
+/** The home view while there is nothing to report: where to start */
+export function HomePrompt(): JSX.Element {
+  return (
+    <Box
+      display="grid" justifyItems="center" gap="6px" textAlign="center" px="24px" pt="18vh" pb="24px"
+      color="fg.muted" fontSize={FONT_SIZE.sm} lineHeight="1.5" animation="edit-fade-in 140ms ease-out"
+      css={{ [STACKED]: { pt: '32px' } }}
+    >
+      <Icon as={MousePointerClick} boxSize={6} color="fg.subtle" mb="4px" />
+      <Text fontSize="md" fontWeight="600" color="fg">Escolha um professor na lista</Text>
+      <Text>Ou busque uma turma. Use + para comparar professores lado a lado.</Text>
+      <Text color="fg.subtle">Problemas e alterações aparecem aqui quando houver.</Text>
+    </Box>
+  );
+}

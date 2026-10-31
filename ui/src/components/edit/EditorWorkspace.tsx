@@ -7,7 +7,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ConsistencyBanner } from '@/components/edit/ConsistencyBanner';
 import { EditorTopBar, type EditorView } from '@/components/edit/EditorTopBar';
 import { FocusPane, type ScrollRequest } from '@/components/edit/FocusPane';
-import { OverviewPanel } from '@/components/edit/OverviewPanel';
+import { HomePrompt, OverviewPanel } from '@/components/edit/OverviewPanel';
 import { PaneResizer } from '@/components/edit/PaneResizer';
 import { ProfessorList } from '@/components/edit/ProfessorList';
 import { ReoptimizeDialog } from '@/components/edit/ReoptimizeDialog';
@@ -335,6 +335,9 @@ export function EditorWorkspace({
     );
   }
 
+  const homeHasNews = totalProblems(shownStats) > 0
+    || (editing && changedIds(shownAssign, original).length > 0);
+
   const warn = discrepancies.length > 0 && !acknowledged;
   return (
     <Box
@@ -390,17 +393,22 @@ export function EditorWorkspace({
             as="section" aria-label="Visão geral" minH={0} overflow="auto"
             css={{ [STACKED]: { overflow: 'visible' } }}
           >
-            <Box
-              maxW="720px" mx="auto" my="14px" bg="bg.panel" border="1px solid" borderColor="border"
-              borderRadius="lg" overflow="clip" animation="edit-fade-in 140ms ease-out"
-              css={{ [STACKED]: { my: 0, borderRadius: 0, borderInline: 'none' } }}
-            >
-              <OverviewPanel
-                model={model} stats={shownStats} assign={shownAssign} original={original} editing={editing}
-                sub="Escolha um professor na lista, ou busque uma turma. Use + para comparar lado a lado."
-                onFocus={focusProfessor} onTake={takeOver} onRevert={revert} onRestoreAll={restoreAll}
-              />
-            </Box>
+            {homeHasNews ? (
+              <Box
+                maxW="720px" mx="auto" my="14px" bg="bg.panel" border="1px solid" borderColor="border"
+                borderRadius="lg" overflow="clip" animation="edit-fade-in 140ms ease-out"
+                css={{ [STACKED]: { my: 0, borderRadius: 0, borderInline: 'none' } }}
+              >
+                <OverviewPanel
+                  model={model} stats={shownStats} assign={shownAssign} original={original} editing={editing}
+                  sub="Escolha um professor na lista, ou busque uma turma. Use + para comparar lado a lado."
+                  onFocus={focusProfessor} onTake={takeOver} onRevert={revert} onRestoreAll={restoreAll}
+                  omitEmpty
+                />
+              </Box>
+            ) : (
+              <HomePrompt />
+            )}
           </Box>
         )}
         {/* Kept mounted while closed, at zero width, so the pane can slide; inert keeps it out of reach. */}
