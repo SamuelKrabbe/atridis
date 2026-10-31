@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useTransition, type JSX } from 'react';
-import { Box, HStack, VStack, Text, Heading, Separator, Icon, chakra } from '@chakra-ui/react';
+import { Box, Button, HStack, VStack, Text, Heading, Separator, Icon, chakra } from '@chakra-ui/react';
 import {
   Users, BookOpen, CalendarDays, Star, Grid3X3,
   Settings2, ChartCandlestick, Scale
@@ -8,9 +8,11 @@ import '@/index.css';
 import { DataProvider } from '@/DataContext';
 import { watchSolve } from '@/api/client';
 import { AboutDialog } from '@/components/AboutDialog';
+import { Logo } from '@/components/Logo';
 import { BulkImportModal } from '@/components/BulkImportModal';
 import { SettingsDialog, type SettingsTab } from '@/components/SettingsDialog';
 import { ThemeMenu } from '@/components/ui/color-mode';
+import { Tooltip } from '@/components/ui/tooltip';
 import type { GotoRequest } from '@/components/DataTable';
 import type { EligibilityGotoRequest } from '@/pages/EligibilityPage';
 import type { DataTabId, ErrorLocation } from '@/utils/errorLocation';
@@ -140,6 +142,15 @@ function Inner(): JSX.Element {
 
   const currentStatus = statusConfig[healthStatus];
 
+  const statusBadgeContent = (
+    <>
+      <Box w="8px" h="8px" borderRadius="full" bg={currentStatus.color} flexShrink={0} />
+      <Text as="span" fontSize="xs" fontWeight="500" color="fg.muted">
+        {currentStatus.label}
+      </Text>
+    </>
+  );
+
   return (
     <Box h="100vh" bg="bg.panel" display="grid" gridTemplateRows="60px minmax(0, 1fr)">
       <Box
@@ -148,20 +159,7 @@ function Inner(): JSX.Element {
         position="sticky" top={0} zIndex={100}
       >
         <HStack gap={3}>
-          <Box
-            display="flex"
-            alignItems="center"
-            justifyContent="center"
-            w="64px"
-            h="64px"
-          >
-            <img
-              src="/favicon.svg"
-              alt="Atridis"
-              width="64"
-              height="64"
-            />
-          </Box>
+          <Logo size={40} alt="Atridis" />
           <VStack align="start" gap={0}>
             <Heading size="sm" fontWeight="700" letterSpacing="-0.01em">
               Atridis
@@ -172,27 +170,29 @@ function Inner(): JSX.Element {
           </VStack>
         </HStack>
 
-        <HStack gap={4}>
-          <AboutDialog />
+        <HStack gap={3}>
+          {healthStatus === 'on' ? (
+            <Tooltip content="Abrir a documentação da API" contentProps={{ fontSize: 'xs' }}>
+              <Button asChild size="sm" variant="ghost" borderRadius="full" gap={2}>
+                <a
+                  href="/api/docs" target="_blank" rel="noopener noreferrer"
+                  aria-label={`${currentStatus.label}: abrir a documentação em nova aba`}
+                >
+                  {statusBadgeContent}
+                </a>
+              </Button>
+            </Tooltip>
+          ) : (
+            <HStack gap={2} px={3} h={8}>{statusBadgeContent}</HStack>
+          )}
 
-          <SettingsDialog openTab={settingsTab} onOpenTabChange={setSettingsTab} />
-
-          <ThemeMenu />
+          <HStack gap={1}>
+            <AboutDialog />
+            <SettingsDialog openTab={settingsTab} onOpenTabChange={setSettingsTab} />
+            <ThemeMenu />
+          </HStack>
 
           <BulkImportModal />
-          
-          <HStack 
-            gap={2.5} bg="bg.muted" px={3} py={1.5} 
-            borderRadius="full" border="1px solid" borderColor="border"
-          >
-            <Box 
-              w="8px" h="8px" borderRadius="full" bg={currentStatus.color}
-              boxShadow={`0 0 8px ${currentStatus.color}`}
-            />
-            <Text fontSize="xs" fontWeight="600" color="fg.muted">
-              {currentStatus.label}
-            </Text>
-          </HStack>
         </HStack>
       </Box>
 

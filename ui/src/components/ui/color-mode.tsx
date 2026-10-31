@@ -1,11 +1,13 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type JSX,
   type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { IconButton, Menu, Portal } from '@chakra-ui/react';
 import { Check, CloudMoon, Moon, Sun, SunMoon } from 'lucide-react';
 import { applyFlavorVars, FLAVOR_ORDER, FLAVORS, type FlavorName } from '@/theme/flavors';
@@ -59,7 +61,8 @@ export function ColorModeProvider({ children }: { children: ReactNode }): JSX.El
       : preference;
   const resolved: ColorMode = FLAVORS[flavor].mode;
 
-  useEffect(() => {
+  // Before paint, so the view transition's new snapshot already shows the theme.
+  useLayoutEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', resolved === 'dark');
     root.classList.toggle('light', resolved === 'light');
@@ -68,7 +71,10 @@ export function ColorModeProvider({ children }: { children: ReactNode }): JSX.El
   }, [flavor, resolved]);
 
   const setPreference = useCallback((next: ColorModePreference): void => {
-    setPreferenceState(next);
+    const apply = (): void => flushSync(() => setPreferenceState(next));
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (calm || typeof document.startViewTransition !== 'function') apply();
+    else document.startViewTransition(apply);
     try {
       if (next === 'system') localStorage.removeItem(STORAGE_KEY);
       else localStorage.setItem(STORAGE_KEY, next);

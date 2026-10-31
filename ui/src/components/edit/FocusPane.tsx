@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, type JSX } from 'react';
-import { Box, Text } from '@chakra-ui/react';
+import { Box } from '@chakra-ui/react';
 import { X } from 'lucide-react';
 import { ProfessorCard } from '@/components/edit/ProfessorCard';
 import { ToolButton } from '@/components/edit/primitives';
@@ -57,12 +57,6 @@ export const FocusPane = memo(function FocusPane({
       ref={pane} as="section" aria-label="Professores em foco" minH={0} overflow="auto"
       css={{ [STACKED]: { overflow: 'visible' } }}
     >
-      {!focus.length && (
-        <Text py="62px" px="38px" textAlign="center" color="fg.muted">
-          Escolha um professor na lista, ou busque uma turma.<br />
-          Use + para comparar lado a lado.
-        </Text>
-      )}
       {focus.length > 1 && (
         <Box
           display="flex" alignItems="center" justifyContent="space-between"

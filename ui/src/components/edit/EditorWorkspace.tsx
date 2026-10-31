@@ -11,7 +11,7 @@ import { OverviewPanel } from '@/components/edit/OverviewPanel';
 import { PaneResizer } from '@/components/edit/PaneResizer';
 import { ProfessorList } from '@/components/edit/ProfessorList';
 import { ReoptimizeDialog } from '@/components/edit/ReoptimizeDialog';
-import { SPLIT, STACKED, GUTTER } from '@/components/edit/style';
+import { GUTTER, MOTION, MOTION_MS, SPLIT, STACKED } from '@/components/edit/style';
 import { TakePanel } from '@/components/edit/TakePanel';
 import { toaster } from '@/components/ui/toaster-instance';
 import { useEditorHistory } from '@/hooks/useEditorHistory';
@@ -25,7 +25,7 @@ import type { Discrepancy } from '@/utils/edit/consistency';
 import { countLabel } from '@/utils/edit/format';
 import { changedIds, type Move } from '@/utils/edit/history';
 import type { EditModel } from '@/utils/edit/model';
-import { openingView, type ProfessorFilter } from '@/utils/edit/search';
+import type { ProfessorFilter } from '@/utils/edit/search';
 import { solutionCsv } from '@/utils/edit/solution';
 import type { SolveSnapshot } from '@/utils/edit/snapshot';
 import { allStats, objectives, totalProblems } from '@/utils/edit/stats';
@@ -39,7 +39,36 @@ import { downloadText, timestamp } from '@/utils/solverResult';
  */
 const PREVIEW_DELAY_MS = 90;
 
-type Panel = 'overview' | 'class' | 'take';
+/** What the side pane shows; 'none' closes it. 'overview' needs an open card: without one, the home view holds it. */
+type Panel = 'none' | 'overview' | 'class' | 'take';
+
+// Static: Emotion inserts a new rule for every distinct value, restyling the page on each open and close.
+const WORKSPACE_GRID = {
+  [SPLIT]: {
+    overflow: 'hidden',
+    // Five tracks open or closed: grid tracks only interpolate between lists of one length.
+    gridTemplateColumns: `var(--left) ${GUTTER}px minmax(0, 1fr) var(--right-gutter) var(--right)`,
+    // Only while opening or closing, so a dragged gutter follows the pointer.
+    '&[data-slide=in]': { transition: `grid-template-columns ${MOTION.enter}` },
+    '&[data-slide=out]': { transition: `grid-template-columns ${MOTION.exit}` },
+  },
+} as const;
+const SIDE_PANE = {
+  [STACKED]: {
+    display: 'block', overflow: 'visible', borderTop: '1px solid var(--chakra-colors-border)',
+    '&[data-empty]': { display: 'none' },
+  },
+} as const;
+const SIDE_CONTENT = { [STACKED]: { width: 'auto', height: 'auto', overflow: 'visible' } } as const;
+
+/** What the side pane holds, once the state behind `Panel` is resolved */
+type SideView = { kind: 'class'; cls: number } | { kind: 'take'; alias: string } | { kind: 'overview' };
+
+/** Remount key of a side view, so a new subject fades in instead of swapping in place */
+function sideKey(view: SideView): string {
+  if (view.kind === 'class') return `class-${view.cls}`;
+  return view.kind === 'take' ? `take-${view.alias}` : 'overview';
+}
 
 interface WorkspaceProps {
   model: EditModel;
@@ -91,10 +120,9 @@ export function EditorWorkspace({
   const shownAssign = editing ? history.assign : original;
   const shownStats = editing ? editStats : originalStats;
 
-  const [opening] = useState(() => openingView(model, editStats));
-  const [focus, setFocus] = useState<string[]>(opening.focus);
-  const [selected, setSelected] = useState<number | null>(opening.selected);
-  const [panel, setPanel] = useState<Panel>(opening.selected === null ? 'overview' : 'class');
+  const [focus, setFocus] = useState<string[]>([]);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [panel, setPanel] = useState<Panel>('none');
   const [takeFor, setTakeFor] = useState<string | null>(null);
   const [filter, setFilter] = useState<ProfessorFilter>('all');
   const [query, setQuery] = useState<string>('');
@@ -102,6 +130,8 @@ export function EditorWorkspace({
   const [scrollRequest, setScrollRequest] = useState<ScrollRequest | null>(null);
 
   const hoverTimer = useRef<number | undefined>(undefined);
+  const workspace = useRef<HTMLDivElement>(null);
+  const aside = useRef<HTMLDivElement>(null);
   useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
   const previewMove = useStableCallback((next: Move | null): void => {
     window.clearTimeout(hoverTimer.current);
@@ -133,9 +163,20 @@ export function EditorWorkspace({
   ));
 
   // A candidate removed under the pointer fires no mouseleave, so whatever swaps the panel drops the preview.
-  const toOverview = useStableCallback((): void => {
+  const closeSupport = useStableCallback((): void => {
+    // The closed pane turns inert, which would drop focus to <body>.
+    if (aside.current?.contains(document.activeElement)) {
+      const chip = workspace.current?.querySelector<HTMLElement>('[data-card] button[aria-pressed="true"]');
+      (chip ?? workspace.current?.closest<HTMLElement>('[role="dialog"]'))?.focus();
+    }
     clearPreview();
-    setPanel('overview');
+    setPanel('none');
+    setSelected(null);
+  });
+  // With no card open the home view already shows the overview, and a side copy would double it.
+  const showOverview = useStableCallback((): void => {
+    clearPreview();
+    setPanel(focus.length ? 'overview' : 'none');
     setSelected(null);
   });
 
@@ -151,7 +192,7 @@ export function EditorWorkspace({
     setView(next);
     clearPreview();
     // The take panel exists only in Editada; left open, it would come back on the return trip.
-    if (next !== 'edit' && panel === 'take') setPanel('overview');
+    if (next !== 'edit' && panel === 'take') setPanel('none');
   });
 
   const pickClass = useStableCallback((cls: number): void => {
@@ -168,7 +209,7 @@ export function EditorWorkspace({
     setFocus([alias]);
     if (panel === 'take') {
       clearPreview();
-      setPanel('overview');
+      setPanel('none');
     }
   });
   const addProfessor = useStableCallback((alias: string): void => {
@@ -181,8 +222,16 @@ export function EditorWorkspace({
     setPanel('take');
     openFirst(alias);
   });
-  const closeCard = useStableCallback((alias: string): void => setFocus(open => open.filter(a => a !== alias)));
-  const closeAllCards = useStableCallback((): void => setFocus([]));
+  // Back home, an overview left in the side pane would pop out again with the next card.
+  const closeCard = useStableCallback((alias: string): void => {
+    const rest = focus.filter(a => a !== alias);
+    setFocus(rest);
+    if (!rest.length && panel === 'overview') setPanel('none');
+  });
+  const closeAllCards = useStableCallback((): void => {
+    setFocus([]);
+    if (panel === 'overview') setPanel('none');
+  });
 
   const [confirmExport, setConfirmExport] = useState<boolean>(false);
   const download = (): void => {
@@ -220,7 +269,7 @@ export function EditorWorkspace({
     enabled: reoptimization.state.phase === 'idle' && !confirmExport,
     undo: () => { if (editing) undo(); },
     redo: () => { if (editing) redo(); },
-    escape: () => { if (panel !== 'overview') toOverview(); },
+    escape: () => { if (panel !== 'none') closeSupport(); },
   });
 
   const { widths, resize, reset } = usePaneWidths();
@@ -236,33 +285,55 @@ export function EditorWorkspace({
   );
   const reoptimize = useStableCallback(() => reoptimization.start(history.assign, pinned));
 
-  let support: ReactNode;
-  if (panel === 'class' && selected !== null) {
+  let side: SideView | null = null;
+  if (panel === 'class' && selected !== null) side = { kind: 'class', cls: selected };
+  else if (panel === 'take' && takeFor && editing) side = { kind: 'take', alias: takeFor };
+  else if (panel === 'overview' && focus.length) side = { kind: 'overview' };
+  const sideOpen = side !== null;
+
+  // A closing pane slides out with its last content, so that content outlives the state that chose it.
+  const [lastSide, setLastSide] = useState<SideView | null>(side);
+  if (side && sideKey(side) !== (lastSide && sideKey(lastSide))) setLastSide(side);
+  const [wasOpen, setWasOpen] = useState<boolean>(sideOpen);
+  const [sliding, setSliding] = useState<boolean>(false);
+  if (wasOpen !== sideOpen) {
+    setWasOpen(sideOpen);
+    setSliding(true);
+  }
+  useEffect(() => {
+    if (!sliding) return;
+    const timer = window.setTimeout(() => setSliding(false), MOTION_MS + 50);
+    return () => window.clearTimeout(timer);
+  }, [sliding, wasOpen]);
+  const shownSide = side ?? (sliding ? lastSide : null);
+
+  let support: ReactNode = null;
+  if (shownSide?.kind === 'class') {
     support = (
       <ClassPanel
-        model={model} cls={selected} assign={shownAssign} stats={shownStats} original={original}
-        editing={editing} pinned={pinned.has(selected)}
-        onPin={togglePin} onRevert={revert} onClose={toOverview}
+        model={model} cls={shownSide.cls} assign={shownAssign} stats={shownStats} original={original}
+        editing={editing} pinned={pinned.has(shownSide.cls)}
+        onPin={togglePin} onRevert={revert} onClose={closeSupport}
         onPreview={previewMove} onMove={move}
       />
     );
-  } else if (panel === 'take' && takeFor && editing) {
+  } else if (shownSide?.kind === 'take') {
     support = (
       <TakePanel
-        model={model} alias={takeFor} assign={history.assign} stats={editStats}
-        onClose={toOverview} onPreview={previewMove} onMove={move}
+        model={model} alias={shownSide.alias} assign={history.assign} stats={editStats}
+        onClose={closeSupport} onPreview={previewMove} onMove={move}
       />
     );
-  } else {
+  } else if (shownSide?.kind === 'overview') {
     support = (
       <OverviewPanel
         model={model} stats={shownStats} assign={shownAssign} original={original} editing={editing}
+        sub="Clique numa turma para ver quem pode assumi-la, com o efeito de cada troca."
         onFocus={focusProfessor} onTake={takeOver} onRevert={revert} onRestoreAll={restoreAll}
+        onClose={closeSupport}
       />
     );
   }
-  // Remounted per subject, so a new panel fades in instead of swapping in place.
-  const supportKey = panel === 'class' ? `class-${selected}` : panel === 'take' ? `take-${takeFor}` : 'overview';
 
   const warn = discrepancies.length > 0 && !acknowledged;
   return (
@@ -284,19 +355,18 @@ export function EditorWorkspace({
         onExport={exportCsv} onClose={onClose}
         objectives={editing ? editObjectives : originalObjectives} original={originalObjectives}
         preview={preview?.objectives ?? null} problems={totalProblems(shownStats)}
-        onProblems={toOverview}
+        onProblems={showOverview}
       />
       <Box
-        minH={0} display="grid" gridTemplateColumns="1fr" overflow="auto"
+        ref={workspace} minH={0} display="grid" gridTemplateColumns="1fr" overflow="auto"
         style={{
-          '--left': `${widths.left}px`, '--right': `${widths.right}px`,
+          '--left': `${widths.left}px`,
+          '--right-gutter': sideOpen ? `${GUTTER}px` : '0px',
+          '--right': sideOpen ? `${widths.right}px` : '0px',
+          '--side-width': `${widths.right}px`,
         } as CSSProperties}
-        css={{
-          [SPLIT]: {
-            overflow: 'hidden',
-            gridTemplateColumns: `var(--left) ${GUTTER}px minmax(0, 1fr) ${GUTTER}px var(--right)`,
-          },
-        }}
+        data-slide={sliding ? (sideOpen ? 'in' : 'out') : undefined}
+        css={WORKSPACE_GRID}
       >
         <ProfessorList
           model={model} stats={shownStats} assign={shownAssign} original={original} editing={editing}
@@ -308,26 +378,50 @@ export function EditorWorkspace({
           onResize={resizeLeft} onReset={resetLeft}
           label="Redimensionar lista de professores"
         />
-        <FocusPane
-          model={model} focus={focus} stats={shownStats} preview={preview?.stats ?? null}
-          editing={editing} original={original} selected={selected} pins={pinned}
-          scrollRequest={scrollRequest} onPick={pickClass}
-          onClose={closeCard} onCloseAll={closeAllCards} onTake={takeOver}
-        />
-        <PaneResizer
-          side="right" width={widths.right} min={PANE_LIMITS.right[0]} max={PANE_LIMITS.right[1]}
-          onResize={resizeRight} onReset={resetRight}
-          label="Redimensionar painel de apoio"
-        />
-        <Box
-          as="aside" aria-label="Painel de apoio" bg="bg.panel" minH={0} overflow="auto"
-          css={{
-            [STACKED]: {
-              overflow: 'visible', borderTop: '1px solid var(--chakra-colors-border)',
-            },
-          }}
-        >
-          <Box key={supportKey} animation="edit-fade-in 140ms ease-out">{support}</Box>
+        {focus.length ? (
+          <FocusPane
+            model={model} focus={focus} stats={shownStats} preview={preview?.stats ?? null}
+            editing={editing} original={original} selected={selected} pins={pinned}
+            scrollRequest={scrollRequest} onPick={pickClass}
+            onClose={closeCard} onCloseAll={closeAllCards} onTake={takeOver}
+          />
+        ) : (
+          <Box
+            as="section" aria-label="Visão geral" minH={0} overflow="auto"
+            css={{ [STACKED]: { overflow: 'visible' } }}
+          >
+            <Box
+              maxW="720px" mx="auto" my="14px" bg="bg.panel" border="1px solid" borderColor="border"
+              borderRadius="lg" overflow="clip" animation="edit-fade-in 140ms ease-out"
+              css={{ [STACKED]: { my: 0, borderRadius: 0, borderInline: 'none' } }}
+            >
+              <OverviewPanel
+                model={model} stats={shownStats} assign={shownAssign} original={original} editing={editing}
+                sub="Escolha um professor na lista, ou busque uma turma. Use + para comparar lado a lado."
+                onFocus={focusProfessor} onTake={takeOver} onRevert={revert} onRestoreAll={restoreAll}
+              />
+            </Box>
+          </Box>
+        )}
+        {/* Kept mounted while closed, at zero width, so the pane can slide; inert keeps it out of reach. */}
+        <Box display="contents" inert={!sideOpen}>
+          <PaneResizer
+            side="right" width={widths.right} min={PANE_LIMITS.right[0]} max={PANE_LIMITS.right[1]}
+            onResize={resizeRight} onReset={resetRight}
+            label="Redimensionar painel de apoio"
+          />
+          <Box
+            ref={aside} as="aside" aria-label="Painel de apoio" bg="bg.panel" minH={0} overflow="hidden"
+            display="flex" justifyContent="flex-end" data-empty={sideOpen ? undefined : ''} css={SIDE_PANE}
+          >
+            {/* At full width from the first frame and pinned right, so the opening track uncovers it from
+                the edge instead of reflowing it every frame. */}
+            <Box flexShrink={0} w="var(--side-width)" h="100%" overflow="auto" css={SIDE_CONTENT}>
+              {shownSide && (
+                <Box key={sideKey(shownSide)} animation="edit-fade-in 140ms ease-out">{support}</Box>
+              )}
+            </Box>
+          </Box>
         </Box>
       </Box>
       <ReoptimizeDialog

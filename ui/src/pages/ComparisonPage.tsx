@@ -7,7 +7,7 @@ import {
   type JSX,
 } from 'react';
 import {
-  Box, VStack, HStack, Heading, Text, Button,
+  Box, Flex, VStack, HStack, Heading, Text, Button,
   Spinner, Separator, Icon, Badge, type BoxProps,
 } from '@chakra-ui/react';
 import {
@@ -474,27 +474,26 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
 
       {readiness.show && <DataReadinessNotice issues={readiness.issues} action="a comparação" />}
 
-      <Button
-        size="lg"
-        width="100%"
-        mb={6}
-        colorPalette="purple"
-        onClick={handleRun}
-        disabled={loading || solutionFiles.length < 2}
-        title={
-          solutionFiles.length < 2
-            ? 'Selecione ao menos 2 arquivos de solução.'
-            : readiness.incomplete
-              ? 'Faltam dados de entrada — veja a lista acima.'
-              : undefined
-        }
-      >
-        {loading ? (
-          <><Spinner size="sm" /> Comparando…</>
-        ) : (
-          <><GitCompare size={16} /> Comparar soluções</>
-        )}
-      </Button>
+      <Flex justify="flex-end" mb={6}>
+        <Button
+          colorPalette="blue"
+          onClick={handleRun}
+          disabled={loading || solutionFiles.length < 2}
+          title={
+            solutionFiles.length < 2
+              ? 'Selecione ao menos 2 arquivos de solução.'
+              : readiness.incomplete
+                ? 'Faltam dados de entrada — veja a lista acima.'
+                : undefined
+          }
+        >
+          {loading ? (
+            <><Spinner size="sm" /> Comparando…</>
+          ) : (
+            <><GitCompare size={16} /> Comparar soluções</>
+          )}
+        </Button>
+      </Flex>
 
       <div ref={anchor} style={{ paddingBottom: '1px' }} />
 

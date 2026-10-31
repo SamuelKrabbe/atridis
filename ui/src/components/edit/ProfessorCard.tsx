@@ -3,7 +3,7 @@ import { Box, IconButton, Text, chakra } from '@chakra-ui/react';
 import { ArrowRight, Lock, Pin, X } from 'lucide-react';
 import { LoadBar } from '@/components/edit/LoadBar';
 import { IssueChips, Overline, Swatch, Tag, ToolButton } from '@/components/edit/primitives';
-import { FOCUS_RING, FONT_SIZE } from '@/components/edit/style';
+import { FOCUS_RING, FONT_SIZE, MOTION } from '@/components/edit/style';
 import { ROUNDING, differs, idleAllYear, nTerms, type ProfStats } from '@/utils/edit/stats';
 import { fmt } from '@/utils/edit/format';
 import type { EditModel, ModelClass, ModelProfessor } from '@/utils/edit/model';
@@ -94,7 +94,7 @@ export const ProfessorCard = memo(function ProfessorCard({
     <Box
       as="article" data-card={professor.alias} bg="bg.panel" border="1px solid" borderColor="border"
       borderRadius="8px" p="14px" display="grid" gap="12px" alignContent="start"
-      animation="edit-rise-in 180ms ease-out"
+      animation={`edit-rise-in ${MOTION.enter}`}
     >
       <Box display="flex" alignItems="flex-start" gap="8px">
         <Box flex={1}>

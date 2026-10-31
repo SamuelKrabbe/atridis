@@ -25,7 +25,8 @@ from fastapi import (
 )
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from src.api_deps import build_data, read_solution_csv, read_upload
 from src.config import DEFAULTS, SolveSettings, build_solve_settings
@@ -191,13 +192,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 
 app: FastAPI = FastAPI(
-    title="ATRIDIS API",
+    title="Atridis API",
     description=(
-        "ATRIDIS (Atribuição de Disciplinas) - optimization system for discipline "
+        "Atridis (Atribuição de Disciplinas) - optimization system for discipline "
         "assignments using CP-SAT from OR-Tools."
     ),
     version="1.0",
     lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
 )
 
 app.add_middleware(
@@ -449,6 +452,22 @@ def run_solver_job(
         clear_progress(redis_client, job_id)
         redis_client.delete(control_key(job_id))
         redis_client.delete(watch_key(job_id))
+
+
+# An exact version: nginx's CSP for /api/docs allows only this path, and an
+# npm version cannot be republished with other contents.
+SWAGGER_UI = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.3"
+
+
+@app.get("/docs", include_in_schema=False)
+async def docs(request: Request) -> HTMLResponse:
+    """Serves Swagger UI, with the OpenAPI URL under the proxy's prefix."""
+    return get_swagger_ui_html(
+        openapi_url=request.scope.get("root_path", "").rstrip("/") + "/openapi.json",
+        title=f"{app.title} - Swagger UI",
+        swagger_js_url=f"{SWAGGER_UI}/swagger-ui-bundle.js",
+        swagger_css_url=f"{SWAGGER_UI}/swagger-ui.css",
+    )
 
 
 @app.get("/")

@@ -4,6 +4,7 @@ import {
 } from '@chakra-ui/react';
 import { Info } from 'lucide-react';
 import { Tooltip } from '@/components/ui/tooltip';
+import { Logo } from '@/components/Logo';
 
 // Same names as the result tables, so the dialog teaches the words the reports use.
 const OBJECTIVES: { name: string; detail: string }[] = [
@@ -73,13 +74,11 @@ export function AboutDialog(): JSX.Element {
           <Dialog.Content maxW="560px" bg="bg.panel" borderRadius="xl">
             <Dialog.Header px={6} pt={6} pb={4}>
               <HStack gap={4}>
-                {/* The icon carries its own transparent margin, which the tile
-                    turns into padding instead of a ragged left edge. */}
                 <Box
                   flexShrink={0} w="56px" h="56px" borderRadius="xl" bg="bg.muted"
                   display="flex" alignItems="center" justifyContent="center"
                 >
-                  <img src="/favicon.svg" alt="" width="52" height="52" />
+                  <Logo size={44} alt="" />
                 </Box>
                 <Box>
                   <Dialog.Title fontSize="xl" fontWeight="700" letterSpacing="-0.01em">

@@ -140,7 +140,7 @@ export function BulkImportModal(): JSX.Element {
       }}
     >
       <Dialog.Trigger asChild>
-        <Button size="sm" colorPalette="blue" variant="solid" disabled={loading}>
+        <Button size="sm" colorPalette="blue" variant="subtle" borderRadius="full" px={4} disabled={loading}>
           {loading ? (
             <>
               <Spinner size="sm" />

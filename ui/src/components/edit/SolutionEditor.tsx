@@ -23,12 +23,14 @@
  *   `allStats` keeps the object of every professor a change did not touch, and
  *   the panes are memoized on it; that is what keeps the editor responsive.
  * - The panes: `ProfessorList` (search and filters) opens `ProfessorCard`s in
- *   `FocusPane`, each with a `LoadBar`; the support panel shows `OverviewPanel`
- *   (breaches and edits), `ClassPanel` (who could take one class) or
- *   `TakePanel` (what one professor could take). Their buttons are
- *   `CandidateButton`s: hover or focus previews a move, click applies it as one
- *   `Op`. `EditorTopBar` shows the version switch, undo/redo, the actions and
- *   the objectives. `PaneResizer` sizes the side panes.
+ *   `FocusPane`, each with a `LoadBar`. With no card open, the center shows
+ *   `OverviewPanel` (breaches and edits) instead. The side pane opens on demand
+ *   with `ClassPanel` (who could take one class), `TakePanel` (what one
+ *   professor could take) or, from the problem count, `OverviewPanel`. The
+ *   class and take panels' buttons are `CandidateButton`s: hover or focus
+ *   previews a move, click applies it as one `Op`. `EditorTopBar` shows the
+ *   version switch, undo/redo, the actions and the objectives. `PaneResizer`
+ *   sizes the side panes.
  * - "Reotimizar o resto" runs `useReoptimization`: it re-submits the original
  *   solve's data (`SolveSnapshot`, kept at submit) to `/solve` with the pinned
  *   classes as the `fixed` CSV, polls like Solver Setup does, and hands the

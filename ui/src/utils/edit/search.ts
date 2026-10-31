@@ -1,5 +1,4 @@
 import type { EditModel, ModelClass, ModelProfessor } from '@/utils/edit/model';
-import type { StatsByProfessor } from '@/utils/edit/stats';
 
 /** Which professors the list shows */
 export type ProfessorFilter = 'all' | 'open' | 'problems' | 'changed';
@@ -35,21 +34,4 @@ export function touchedAliases(assign: string[], original: string[]): Set<string
     touched.add(original[id]);
   });
   return touched;
-}
-
-/**
- * Where the editor opens: the busiest professor in P_otm, with one of their
- * classes selected, so the panels have something to show.
- */
-export function openingView(
-  model: EditModel, stats: StatsByProfessor,
-): { focus: string[]; selected: number | null } {
-  const busiest = model.professors
-    .filter(p => p.inObjectives)
-    .sort((a, b) => stats.get(b.alias)!.ids.length - stats.get(a.alias)!.ids.length)[0];
-  if (!busiest) return { focus: [], selected: null };
-  const selected = stats.get(busiest.alias)!.ids.find(
-    id => !model.classes[id].preassigned && Object.keys(model.classes[id].weights).length > 1,
-  );
-  return { focus: [busiest.alias], selected: selected ?? null };
 }

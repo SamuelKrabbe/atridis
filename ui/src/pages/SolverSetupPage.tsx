@@ -7,7 +7,7 @@ import {
   type JSX,
 } from 'react';
 import {
-  Box, VStack, HStack, Heading, Text, Button,
+  Box, Flex, VStack, HStack, Heading, Text, Button,
   Separator, Icon, Checkbox, Select, Portal, createListCollection,
 } from '@chakra-ui/react';
 import { Play, RotateCcw, Settings } from 'lucide-react';
@@ -598,17 +598,15 @@ export function SolverSetupPage({
           pendingCommand={pending}
         />
       ) : (
-        <Button
-          size="lg"
-          width="100%"
-          mb={5}
-          colorPalette="green"
-          className="solve-run-button"
-          onClick={handleRun}
-          title={readiness.incomplete ? 'Faltam dados de entrada — veja a lista acima.' : undefined}
-        >
-          <Icon as={Play} boxSize={4} /> Executar otimizador
-        </Button>
+        <Flex justify="flex-end" mb={5}>
+          <Button
+            colorPalette="blue"
+            onClick={handleRun}
+            title={readiness.incomplete ? 'Faltam dados de entrada — veja a lista acima.' : undefined}
+          >
+            <Icon as={Play} boxSize={4} /> Executar otimizador
+          </Button>
+        </Flex>
       )}
 
       <div ref={anchor} style={{ paddingBottom: '1px' }} />

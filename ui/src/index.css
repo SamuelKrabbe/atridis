@@ -175,13 +175,10 @@ body {
     }
 }
 
-/* The button shrinks into the bar, rather than the bar replacing it. */
-.solve-run-button {
-    transition: width 180ms ease-in, transform 180ms ease-in;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .solve-run-button {
-        transition: none;
-    }
+/* Theme switch crossfade (ColorModeProvider). Browsers without view
+   transitions, and reduced motion, switch at once. */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 260ms;
+    animation-timing-function: ease-out;
 }

@@ -49,8 +49,8 @@ const customConfig = defineConfig({
     keyframes: {
       'edit-fade-in': { from: { opacity: 0 }, to: { opacity: 1 } },
       'edit-rise-in': {
-        from: { opacity: 0, transform: 'translateY(6px)' },
-        to: { opacity: 1, transform: 'translateY(0)' },
+        from: { opacity: 0, transform: 'translateY(12px) scale(0.98)' },
+        to: { opacity: 1, transform: 'none' },
       },
       'edit-snackbar-in': {
         from: { opacity: 0, transform: 'translate(-50%, 8px)' },

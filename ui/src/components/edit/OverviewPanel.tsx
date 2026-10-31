@@ -20,6 +20,10 @@ interface OverviewPanelProps {
   onTake: (alias: string) => void;
   onRevert: (cls: number) => void;
   onRestoreAll: () => void;
+  /** The line under the title */
+  sub: string;
+  /** Present when the panel sits in the side pane, which it then closes */
+  onClose?: () => void;
 }
 
 const LINK_PROPS = {
@@ -27,9 +31,9 @@ const LINK_PROPS = {
   _hover: { textDecoration: 'underline' },
 } as const;
 
-/** What the support panel shows when no class or take-over is open: the breaches, and the edits so far */
+/** The breaches and the edits so far: the home view with no card open, or the side pane from the problem count */
 export const OverviewPanel = memo(function OverviewPanel({
-  model, stats, assign, original, editing, onFocus, onTake, onRevert, onRestoreAll,
+  model, stats, assign, original, editing, onFocus, onTake, onRevert, onRestoreAll, sub, onClose,
 }: OverviewPanelProps): JSX.Element {
   const breaches = model.professors.flatMap(
     p => stats.get(p.alias)!.problems.map(problem => ({ ...problem, alias: p.alias })),
@@ -39,7 +43,12 @@ export const OverviewPanel = memo(function OverviewPanel({
   return (
     <>
       <PanelHead title="Problemas e alterações">
-        <Sub>Clique numa turma para ver quem pode assumi-la, com o efeito de cada troca.</Sub>
+        <Sub>{sub}</Sub>
+        {onClose && (
+          <Box mt="6px">
+            <ToolButton onClick={onClose}>Fechar</ToolButton>
+          </Box>
+        )}
       </PanelHead>
 
       <GroupLabel label="Problemas" count={breaches.length} />

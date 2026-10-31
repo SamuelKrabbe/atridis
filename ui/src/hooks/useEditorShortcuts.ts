@@ -6,7 +6,7 @@ interface Shortcuts {
   enabled: boolean;
   undo: () => void;
   redo: () => void;
-  /** Escape: back to the support panel's overview */
+  /** Escape: closes the side pane */
   escape: () => void;
 }
 
