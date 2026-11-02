@@ -115,6 +115,15 @@ pkg_manager() {
   fi
 }
 
+# Compose v1 still ships in some apt archives, and on a current Engine it dies
+# with KeyError: 'ContainerConfig' whenever it recreates a container.
+has_compose_v2() {
+  docker compose version &>/dev/null && return 0
+  local version
+  version="$(docker-compose --version 2>/dev/null)" || return 1
+  [[ ! "$version" =~ [Vv]ersion\ v?1\. ]]
+}
+
 # Install docker (+ compose plugin) using whatever package manager is available.
 install_docker() {
   local pm; pm="$(pkg_manager)"
@@ -125,7 +134,7 @@ install_docker() {
       sudo apt-get update && sudo apt-get install -y docker.io || return 1
       # Ubuntu's own archive ships Compose v2 as docker-compose-v2;
       # docker-compose-plugin exists only in Docker's apt repository
-      command -v docker-compose &>/dev/null || sudo apt-get install -y docker-compose-v2 \
+      has_compose_v2 || sudo apt-get install -y docker-compose-v2 \
         || sudo apt-get install -y docker-compose-plugin \
         || sudo apt-get install -y docker-compose
       ;;
@@ -261,8 +270,10 @@ detect_runtime() {
   else
     if docker compose version &>/dev/null; then
       COMPOSE_CMD="docker compose"
-    elif command -v docker-compose &>/dev/null; then
+    elif has_compose_v2; then
       COMPOSE_CMD="docker-compose"
+    elif command -v docker-compose &>/dev/null; then
+      error "Found $(docker-compose --version), but Atridis needs Compose v2. Install docker-compose-v2 (Ubuntu) or docker-compose-plugin (Docker's repository), then run ${RUNNER} again."
     else
       error "Docker is installed, but the docker compose plugin is missing."
     fi
