@@ -172,8 +172,10 @@ export function collectValues(
   return { values, marked };
 }
 
-// Positional, not the solution's name: Recharts reads a dotted dataKey as a
-// nested path, and "run 1.2 final.csv" keeps its dots. It would chart as empty.
+/**
+ * Positional, not the solution's name: Recharts reads a dotted dataKey as a
+ * nested path, and "run 1.2 final.csv" keeps its dots. It would chart as empty.
+ */
 export function seriesKey(index: number): string {
   return `s${index}`;
 }

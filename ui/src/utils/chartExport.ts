@@ -2,13 +2,11 @@
  * Saves a rendered chart as a standalone image.
  *
  * Serializes the plot Recharts already drew. The title and legend are redrawn
- * into it because on screen they are HTML around the chart, and a saved
- * four-solution chart with no legend says nothing.
+ * into it because on screen they are HTML around the chart.
  */
 
 import { shortenSeriesName } from '@/utils/histograms';
 
-/** So the PNG survives being printed */
 const PNG_SCALE = 2;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -24,11 +22,13 @@ const LEGEND_CHAR_WIDTH = 6;
 
 export interface ChartLegendEntry {
   name: string;
+  /** A color, or `url(#id)` naming a pattern inside the chart's SVG */
   color: string;
-  /** Opens a new row, keeping an entry of another kind away from the solutions */
+  /** Starts a new row even when the entry would fit on the current one */
   startsRow?: boolean;
 }
 
+/** What a saved chart carries besides the plot */
 export interface ChartCaption {
   title: string;
   /** The page's own text colors do not travel with the SVG. */
@@ -57,6 +57,7 @@ function text(
   return node;
 }
 
+/** An entry as `layoutLegend` placed it, with its name already fitted */
 export interface LegendSlot extends ChartLegendEntry {
   x: number;
   row: number;
@@ -129,7 +130,6 @@ function serialize(
   const slots = legendSlots(caption, width);
   const band = bandHeight(slots);
 
-  // The card supplies the title on screen, so the plot slides down to make room.
   const body = document.createElementNS(SVG_NS, 'g');
   body.setAttribute('transform', `translate(0, ${band})`);
   while (clone.firstChild) body.appendChild(clone.firstChild);
@@ -178,8 +178,7 @@ export function chartSVGBlob(
 /**
  * The chart rasterized to PNG.
  *
- * Throws rather than swallowing: a download that silently produces nothing
- * looks like a broken button.
+ * Throws when the browser cannot read or draw the image.
  */
 export async function chartPNGBlob(
   svg: SVGSVGElement,

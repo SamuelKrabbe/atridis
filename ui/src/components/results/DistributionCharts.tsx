@@ -48,12 +48,7 @@ interface DistributionChartsProps {
   storageKey: string;
 }
 
-/**
- * The four professor distributions, side by side
- *
- * Above the tables because it answers what they only support: whether a
- * solution spreads load evenly, or buys a good total off a few professors
- */
+/** The four professor distributions, side by side */
 export function DistributionCharts({
   sources,
   excludedCategories,
@@ -61,8 +56,8 @@ export function DistributionCharts({
 }: DistributionChartsProps): JSX.Element | null {
   const { resolved } = useColorMode();
 
-  // A new key, not the old `_exclude_categories`: the flag now means the
-  // opposite, so a session carrying the stored one over would read it inverted.
+  // Not `_exclude_categories`: that stored flag means the opposite, so reusing
+  // the key would read a returning session's choice inverted.
   const [showExcluded, setShowExcluded] = usePersistentState<boolean>(
     `${storageKey}_show_excluded_categories`,
     false
@@ -116,7 +111,6 @@ export function DistributionCharts({
 
   const exporters = useRef<Record<string, ChartExporter | null>>({});
 
-  // In METRICS order, so the archive lists the charts as the panel does.
   const collectCharts = async (format: ChartFormat): Promise<ZipEntry[]> => {
     const entries: ZipEntry[] = [];
     for (const { metric, rows } of charts) {

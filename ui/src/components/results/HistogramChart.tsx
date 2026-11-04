@@ -124,12 +124,10 @@ interface EdgeTickProps {
 }
 
 /**
- * Tick labels at the bin edges rather than under the bars
+ * Tick labels at the bin edges
  *
- * A bar covers the values between two whole numbers, so a label centered under
- * it claims a precision the bin does not have. Recharts hands each tick its
- * band's center, so every label shifts half a band left, and the last bin draws
- * its right edge as well.
+ * Recharts hands each tick its band's center, so every label shifts half a band
+ * left, and the last bin draws its right edge as well.
  */
 function EdgeTick({
   x = 0,
@@ -181,7 +179,7 @@ interface HistogramChartProps {
   exportRef?: Ref<ChartExporter>;
 }
 
-/** One diagonal fill per color, kept inside the plot's SVG so a saved chart carries it. */
+/** Must render inside the plot's SVG, or a saved chart loses its hatching. */
 function HatchPattern({ id, color }: { id: string; color: string }): JSX.Element {
   return (
     <pattern id={id} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -231,8 +229,7 @@ export function HistogramChart({
   const hatchId = (idx: number): string => `${hatchPrefix}-${idx}`;
   const keyHatchId = `${hatchPrefix}-key`;
 
-  // On screen the panel holds one legend for all four charts, but a saved chart
-  // leaves the panel behind.
+  // Saved charts only: on screen the panel holds the legend.
   const exportLegend: ChartLegendEntry[] = [
     ...(seriesNames.length > 1
       ? seriesNames.map((name, idx) => ({ name, color: colors[idx] }))
@@ -338,8 +335,10 @@ export function HistogramChart({
       borderRadius="md"
       p={4}
       minW={0}
+      display="flex"
+      flexDirection="column"
     >
-      <HStack justify="space-between" align="start" mb={1} gap={3}>
+      <HStack justify="space-between" align="start" mb={3} gap={3}>
         <VStack align="start" gap={0.5} minW={0}>
           <Text fontSize="sm" fontWeight="600">{title}</Text>
           <Text fontSize="xs" color="fg.muted">{caption}</Text>
@@ -386,7 +385,8 @@ export function HistogramChart({
         </HStack>
       </HStack>
 
-      <Box ref={containerRef} h="240px" mt={2}>
+      {/* Cards in a row stretch to one height and their captions differ, so plots align only from the bottom. */}
+      <Box ref={containerRef} h="240px" mt="auto">
         {rows.length === 0 ? (
           <Box h="100%" display="flex" alignItems="center" justifyContent="center">
             <Text fontSize="xs" color="fg.muted">Nenhum professor a exibir no gráfico</Text>
@@ -397,8 +397,6 @@ export function HistogramChart({
               data={rows}
               margin={{ top: 8, right: 8, bottom: 22, left: 0 }}
               barGap={2}
-              // An interval's bar fills its bin, so the ticks between them read
-              // as edges; a count's bar stays a column under its own tick.
               barCategoryGap={continuous ? 2 : '10%'}
             >
               {gridLines}
@@ -421,7 +419,6 @@ export function HistogramChart({
                   ))}
                 </defs>
               )}
-              {/* A stacked bar rounds only its top part, which may be empty. */}
               {seriesNames.flatMap((name, idx) => [
                 <Bar
                   key={seriesKey(idx)}
