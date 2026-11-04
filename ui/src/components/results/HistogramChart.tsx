@@ -1,13 +1,13 @@
-import { useImperativeHandle, useRef, useState, type JSX, type Ref } from 'react';
+import { useId, useImperativeHandle, useRef, useState, type JSX, type Ref } from 'react';
 import { Box, HStack, VStack, Text, Button, Icon } from '@chakra-ui/react';
 import { Download } from 'lucide-react';
 import {
-  Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { useColorMode } from '@/hooks/useColorMode';
 import { PALETTES } from '@/theme/palette';
-import { markedColor, seriesColor } from '@/theme/chartColors';
-import { markedKey, seriesKey, shortenSeriesName } from '@/utils/histograms';
+import { seriesColor } from '@/theme/chartColors';
+import { markedKey, seriesKey } from '@/utils/histograms';
 import {
   chartPNGBlob, chartSVGBlob, downloadBlob, type ChartLegendEntry,
 } from '@/utils/chartExport';
@@ -34,7 +34,7 @@ function ChartTooltip({
   continuous,
   seriesNames,
   colors,
-  stacked,
+  addsPreAndPds,
   surface,
   border,
   ink,
@@ -46,7 +46,7 @@ function ChartTooltip({
   continuous: boolean;
   seriesNames: string[];
   colors: string[];
-  stacked: boolean;
+  addsPreAndPds: boolean;
   surface: string;
   border: string;
   ink: string;
@@ -77,7 +77,7 @@ function ChartTooltip({
             <Text fontSize="xs" color={ink}>
               {seriesNames.length > 1 ? `${name}: ` : ''}
               <strong>{professors(total)}</strong>
-              {stacked && total > 0 && (
+              {addsPreAndPds && total > 0 && (
                 <Text as="span" color={inkMuted}> ({marked} com PRE ou PDS)</Text>
               )}
             </Text>
@@ -176,10 +176,23 @@ interface HistogramChartProps {
   lastEdge: string | null;
   /** Ticks the axis at the bin edges and lets the bars fill their bin. */
   continuous: boolean;
-  /** Splits each bar into the professors with neither a PRE nor a PDS term and the rest. */
-  stacked: boolean;
+  /** Splits each bar into a solid part, with neither a PRE nor a PDS term, and a hatched rest. */
+  addsPreAndPds: boolean;
   exportRef?: Ref<ChartExporter>;
 }
+
+/** One diagonal fill per color, kept inside the plot's SVG so a saved chart carries it. */
+function HatchPattern({ id, color }: { id: string; color: string }): JSX.Element {
+  return (
+    <pattern id={id} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width={6} height={6} fill={color} fillOpacity={0.18} />
+      <rect width={2} height={6} fill={color} />
+    </pattern>
+  );
+}
+
+const SOLID_LABEL = 'Sem PRE nem PDS';
+const HATCHED_LABEL = 'Com PRE ou PDS';
 
 /** "Carga horária" -> "carga_horaria", so the saved file names itself. */
 function slug(title: string): string {
@@ -195,7 +208,7 @@ export function HistogramChart({
   seriesNames,
   lastEdge,
   continuous,
-  stacked,
+  addsPreAndPds,
   exportRef,
 }: HistogramChartProps): JSX.Element {
   const { resolved } = useColorMode();
@@ -210,32 +223,27 @@ export function HistogramChart({
 
   const [savingFormat, setSavingFormat] = useState<ChartFormat | null>(null);
 
-  // The legend is one unwrapped row above the plot, so past two entries the
-  // names have to give way or they run over the y axis. The faded-tone entry
-  // takes a slot too.
-  const legendChars = seriesNames.length + (stacked ? 1 : 0) > 2 ? 18 : 32;
-
   const colors = seriesNames.map((_, idx) => seriesColor(resolved, idx));
-  const markedColors = seriesNames.map((_, idx) =>
-    markedColor(resolved, idx, seriesNames.length, surface)
-  );
 
-  // A lone series names its two halves; several name themselves, and the
-  // faded tone is explained once rather than per series.
-  const legendEntries: ChartLegendEntry[] = seriesNames.length === 1
-    ? (stacked
+  // Pattern ids are global to the page, and a chart in a hidden tab cannot lend
+  // its pattern to a visible one.
+  const hatchPrefix = `hatch-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const hatchId = (idx: number): string => `${hatchPrefix}-${idx}`;
+  const keyHatchId = `${hatchPrefix}-key`;
+
+  // On screen the panel holds one legend for all four charts, but a saved chart
+  // leaves the panel behind.
+  const exportLegend: ChartLegendEntry[] = [
+    ...(seriesNames.length > 1
+      ? seriesNames.map((name, idx) => ({ name, color: colors[idx] }))
+      : []),
+    ...(addsPreAndPds
       ? [
-        { name: 'Sem PRE nem PDS', color: colors[0] },
-        { name: 'Com PRE ou PDS', color: markedColors[0] },
+        { name: SOLID_LABEL, color: inkMuted, startsRow: true },
+        { name: HATCHED_LABEL, color: `url(#${keyHatchId})` },
       ]
-      : [])
-    : [
-      ...seriesNames.map((seriesName, idx) => ({
-        name: shortenSeriesName(seriesName, legendChars),
-        color: colors[idx],
-      })),
-      ...(stacked ? [{ name: 'tom suave: com PRE ou PDS', color: markedColors[0] }] : []),
-    ];
+      : []),
+  ];
 
   const render = async (format: ChartFormat): Promise<{ filename: string; blob: Blob }> => {
     const svg = findPlotSurface(containerRef.current);
@@ -245,7 +253,7 @@ export function HistogramChart({
       title: `${title} — ${axisLabel}`,
       color: ink,
       mutedColor: inkMuted,
-      legend: legendEntries,
+      legend: exportLegend,
     };
     const blob = format === 'svg'
       ? chartSVGBlob(svg, surface, exportCaption)
@@ -312,7 +320,7 @@ export function HistogramChart({
           continuous={continuous}
           seriesNames={seriesNames}
           colors={colors}
-          stacked={stacked}
+          addsPreAndPds={addsPreAndPds}
           surface={surface}
           border={grid}
           ink={ink}
@@ -321,34 +329,6 @@ export function HistogramChart({
       }
     />
   );
-
-  const legend = legendEntries.length > 1 ? (
-    <Legend
-      verticalAlign="top"
-      align="right"
-      height={24}
-      iconType="square"
-      iconSize={9}
-      // Recharts lists its own entries in the reverse of the bar order.
-      content={() => (
-        <HStack gap={3} justify="flex-end" pr={1} wrap="nowrap" overflow="hidden">
-          {legendEntries.map((entry, idx) => (
-            <HStack key={idx} gap={1.5} flexShrink={0}>
-              <Box boxSize="9px" bg={entry.color} flexShrink={0} />
-              <Text
-                fontSize="11px"
-                color={inkMuted}
-                whiteSpace="nowrap"
-                title={seriesNames.length > 1 ? seriesNames[idx] ?? entry.name : entry.name}
-              >
-                {entry.name}
-              </Text>
-            </HStack>
-          ))}
-        </HStack>
-      )}
-    />
-  ) : undefined;
 
   return (
     <Box
@@ -363,6 +343,23 @@ export function HistogramChart({
         <VStack align="start" gap={0.5} minW={0}>
           <Text fontSize="sm" fontWeight="600">{title}</Text>
           <Text fontSize="xs" color="fg.muted">{caption}</Text>
+          {addsPreAndPds && (
+            <HStack gap={3} mt={1} flexWrap="wrap">
+              <HStack gap={1.5}>
+                <Box boxSize="10px" borderRadius="2px" bg={inkMuted} flexShrink={0} />
+                <Text fontSize="xs">{SOLID_LABEL}</Text>
+              </HStack>
+              <HStack gap={1.5}>
+                <Box
+                  boxSize="10px"
+                  borderRadius="2px"
+                  flexShrink={0}
+                  backgroundImage={`repeating-linear-gradient(45deg, ${inkMuted} 0 2px, transparent 2px 4px)`}
+                />
+                <Text fontSize="xs">{HATCHED_LABEL}</Text>
+              </HStack>
+            </HStack>
+          )}
         </VStack>
 
         <HStack gap={2} flexShrink={0}>
@@ -416,8 +413,15 @@ export function HistogramChart({
               />
               {yAxis}
               {tooltip}
-              {legend}
-              {/* A stacked bar rounds only its top half, which may be empty. */}
+              {addsPreAndPds && (
+                <defs>
+                  <HatchPattern id={keyHatchId} color={inkMuted} />
+                  {colors.map((color, idx) => (
+                    <HatchPattern key={idx} id={hatchId(idx)} color={color} />
+                  ))}
+                </defs>
+              )}
+              {/* A stacked bar rounds only its top part, which may be empty. */}
               {seriesNames.flatMap((name, idx) => [
                 <Bar
                   key={seriesKey(idx)}
@@ -425,16 +429,19 @@ export function HistogramChart({
                   name={name}
                   stackId={seriesKey(idx)}
                   fill={colors[idx]}
-                  radius={stacked ? 0 : [4, 4, 0, 0]}
+                  // Matches the hatched part's outline, or the two differ in width.
+                  stroke={addsPreAndPds ? colors[idx] : undefined}
+                  radius={addsPreAndPds ? 0 : [4, 4, 0, 0]}
                   maxBarSize={continuous ? undefined : 38}
                 />,
-                ...(stacked ? [
+                ...(addsPreAndPds ? [
                   <Bar
                     key={markedKey(idx)}
                     dataKey={markedKey(idx)}
-                    name={`${name} (com PRE ou PDS)`}
+                    name={`${name} (${HATCHED_LABEL.toLowerCase()})`}
                     stackId={seriesKey(idx)}
-                    fill={markedColors[idx]}
+                    fill={`url(#${hatchId(idx)})`}
+                    stroke={colors[idx]}
                     radius={[4, 4, 0, 0]}
                     maxBarSize={continuous ? undefined : 38}
                   />,

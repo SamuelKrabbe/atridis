@@ -59,8 +59,7 @@ export const METRICS: MetricSpec[] = [
     continuous: false,
     addsPreAndPds: true,
     caption: 'Número de professores que lecionam cada quantidade de disciplinas distintas, '
-      + 'contando as pré-atribuídas e PDS. O topo de cada barra são os professores com '
-      + 'PRE ou PDS.',
+      + 'contando as pré-atribuídas e PDS.',
   },
   {
     id: 'load',
