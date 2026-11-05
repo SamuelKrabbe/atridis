@@ -146,7 +146,7 @@ export function ReoptimizeDialog({
 
   return (
     <Dialog.Root
-      open={state.phase !== 'idle'} placement="center" scrollBehavior="inside" size="lg"
+      open={state.phase !== 'idle'} placement="center" scrollBehavior="inside" size={running ? 'xl' : 'lg'}
       closeOnEscape={!running} closeOnInteractOutside={false}
       onOpenChange={details => { if (!details.open && !running) dismiss(); }}
     >
@@ -159,7 +159,9 @@ export function ReoptimizeDialog({
                 <Dialog.Header>
                   <Dialog.Title>Reotimizando o resto</Dialog.Title>
                 </Dialog.Header>
-                <Dialog.Body display="grid" gap="10px">
+                {/* minmax(0, …): a grid track otherwise grows to the stage
+                    table's min width and pushes the panel past the dialog. */}
+                <Dialog.Body display="grid" gridTemplateColumns="minmax(0, 1fr)" gap="10px">
                   <Text fontSize={FONT_SIZE.sm} color="fg.muted">
                     As {countLabel(pins.size, 'turma fixada fica', 'turmas fixadas ficam')} com o professor de
                     agora; o otimizador reatribui as demais.

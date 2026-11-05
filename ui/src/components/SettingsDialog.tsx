@@ -347,7 +347,7 @@ function SettingsForm({ tab, onTabChange, onClose }: SettingsFormProps): JSX.Ele
         </Tabs.Root>
       </Dialog.Body>
 
-      <Dialog.Footer mt={6} gap={2} justifyContent="space-between">
+      <Dialog.Footer mt={6} gap={2} justifyContent="space-between" flexWrap="wrap">
         <Button size="sm" variant="ghost" disabled={atSystemDefault} onClick={restoreSystemDefault}>
           <RotateCcw /> Restaurar padrão do sistema
         </Button>
