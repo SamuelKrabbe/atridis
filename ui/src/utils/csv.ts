@@ -1,9 +1,6 @@
 import Papa from 'papaparse';
 
-/**
- * Rows keyed by the header line, with `dynamicTyping` on: a numeric column
- * arrives as numbers rather than strings.
- */
+/** Linhas indexadas pelo cabeçalho; com `dynamicTyping`, colunas numéricas chegam como números */
 export function parseCSV<T>(text: string): T[] {
   const result = Papa.parse<T>(text.trim(), {
     header: true,
@@ -13,7 +10,11 @@ export function parseCSV<T>(text: string): T[] {
   return result.data;
 }
 
-/** A sheet whose column count does not match its layout */
+function columnCount(n: number): string {
+  return `${n} ${n === 1 ? 'coluna' : 'colunas'}`;
+}
+
+/** Planilha cujo número de colunas não bate com o layout esperado */
 export class SheetLayoutError extends Error {
   constructor(message: string) {
     super(message);
@@ -22,11 +23,11 @@ export class SheetLayoutError extends Error {
 }
 
 /**
- * Rows keyed by position into `columns`, typed as `parseCSV` types them. The
- * header line is counted, never read.
+ * Linhas indexadas por posição em `columns`, tipadas como em `parseCSV`. O
+ * cabeçalho é contado, nunca lido.
  *
- * Throws a SheetLayoutError when the header's column count differs from
- * `columns`, since every cell after it would land under the wrong key.
+ * Lança SheetLayoutError se o cabeçalho não tiver tantas colunas quanto
+ * `columns`: toda célula cairia sob a chave errada.
  */
 export function parseSheetCSV<T>(text: string, columns: readonly string[]): T[] {
   const result = Papa.parse<unknown[]>(text.trim(), {
@@ -38,8 +39,8 @@ export function parseSheetCSV<T>(text: string, columns: readonly string[]): T[] 
   if (!header) return [];
   if (header.length !== columns.length) {
     throw new SheetLayoutError(
-      `The file has ${header.length} column(s), expected ${columns.length}, in this order: `
-        + `${columns.join(', ')}.`
+      `O arquivo tem ${columnCount(header.length)}; eram esperadas ${columns.length}, `
+        + `nesta ordem: ${columns.join(', ')}.`
     );
   }
   return rows.map(cells =>
@@ -47,13 +48,13 @@ export function parseSheetCSV<T>(text: string, columns: readonly string[]): T[] 
   );
 }
 
-/** Serializes rows in `columns` order when given, else in the first row's key order. */
+/** Serializa na ordem de `columns` ou, sem ela, na das chaves da primeira linha */
 export function toCSV<T>(data: T[], columns?: readonly string[]): string {
   if (!data.length) return '';
   return Papa.unparse(data, columns ? { columns: [...columns] } : undefined);
 }
 
-/** Reads a file as UTF-8 text. Rejects with the reader's ProgressEvent, not an Error. */
+/** Lê um arquivo como texto UTF-8. Rejeita com o ProgressEvent do leitor, não com um Error. */
 export function readFileAsText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
