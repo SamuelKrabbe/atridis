@@ -1,7 +1,5 @@
-"""Unit tests for SolutionChecker, which recomputes R1-R7 on an assignment
-
-A rule it misses means the comparison tables benchmark an illegal solution.
-Each test breaks one rule and asserts on that rule's code.
+"""Testes do SolutionChecker: cada teste viola uma regra R1-R7 e confere o
+código. Uma regra que passe batido faz a comparação avaliar solução inválida.
 """
 from collections.abc import Iterable, Sequence
 from typing import Any
@@ -15,10 +13,8 @@ from tests.builders import discipline, klass, make_data, professor
 
 
 def solution(rows: Iterable[Sequence[Any]]) -> pd.DataFrame:
-    """Semestre, Disciplina, Turma, Professor atribuído
-
-    Read by position, as uploads are
-    """
+    """Colunas por posição, como nos uploads: semestre, disciplina, turma,
+    professor."""
     return pd.DataFrame(list(rows), columns=pd.Index(range(4)))
 
 
@@ -51,7 +47,6 @@ def test_unassigned_class_is_R1() -> None:
     problems: list[Problem] = check(data, [(1, "DA", 1, "A")])
 
     assert [p.code for p in problems] == [Code.R1]
-    # The class that went unassigned is the row the user has to look at.
     assert problems[0].targets[0].sheet is Sheet.CLASSES
     assert problems[0].targets[0].line == 3
 
@@ -68,7 +63,7 @@ def test_unknown_alias_is_reported_as_an_unrecognized_row() -> None:
     problems: list[Problem] = check(data, [(1, "DA", 1, "NOBODY"), (1, "DA", 2, "B")])
 
     assert problems[0].code is Code.A1
-    # Nothing in the sheets is wrong, so there is nowhere to send the user.
+    # As planilhas estão corretas, então não há para onde levar o usuário.
     assert problems[0].targets == ()
 
 
@@ -83,8 +78,7 @@ def test_ineligible_pair_is_R2() -> None:
     problems: list[Problem] = check(data, [(1, "DA", 1, "A")])
     r2: Problem = next(p for p in problems if p.code is Code.R2)
 
-    # The missing tick is in the matrix, so R2 points at the class and at
-    # that cell.
+    # A marca que falta fica na matriz, então R2 aponta a turma e a célula.
     assert [t.sheet for t in r2.targets] == [Sheet.CLASSES, Sheet.ELIGIBILITY]
     assert (r2.targets[1].row_key, r2.targets[1].col_key) == ("A", "DA")
 
@@ -107,7 +101,7 @@ def test_load_below_the_minimum_is_R3() -> None:
     r3: Problem = next(p for p in problems if p.code is Code.R3)
 
     assert r3.targets[0].sheet is Sheet.PROFESSORS
-    # An audit of someone else's solution names no edit to make.
+    # Auditoria de solução externa não sugere edição.
     assert r3.fix is None
 
 
@@ -129,7 +123,7 @@ def test_semester_imbalance_above_the_limit_is_R5() -> None:
 
 
 def test_too_many_PDS_classes_in_one_semester_is_R6() -> None:
-    """R6 caps PDS classes per semester, across both halves of the course."""
+    """R6 soma as turmas de PDS1 e PDS2 do semestre."""
     data: Data = make_data(
         profs=[professor("A"), professor("B")],
         discs=[discipline("PDS1"), discipline("PDS2")],
@@ -152,9 +146,7 @@ def test_repeating_a_discipline_beyond_the_cap_is_R7() -> None:
 
 
 def test_PDS_disciplines_are_exempt_from_R7() -> None:
-    """R6 already caps them per semester; counting them again per year would
-    charge twice.
-    """
+    """R6 já limita PDS por semestre; R7 contaria de novo por ano."""
     data: Data = make_data(
         profs=[professor("A", max_DR=1), professor("B")],
         discs=[discipline("PDS1")],
@@ -171,7 +163,7 @@ def test_an_unrecognized_row_names_its_csv_line_and_the_alias() -> None:
 
     problems: list[Problem] = check(data, [(1, "DA", 1, "A"), (1, "DA", 2, "NOBODY")])
 
-    # Header on line 1, so the second data row is line 3.
+    # O cabeçalho é a linha 1, então a segunda linha de dados é a 3.
     assert "linha 3" in problems[0].problem
     assert "'NOBODY'" in problems[0].problem
     assert "KeyError" not in problems[0].problem
@@ -201,7 +193,7 @@ def test_a_preassigned_class_given_away_is_PRE_alone_not_R2_too() -> None:
         eligibility={"A": ["DA"], "B": ["DA"]},
     )
 
-    found: set[Code] = codes(data, [(1, "DA", 1, "A")])
+    found: list[Code] = codes(data, [(1, "DA", 1, "A")])
 
     assert Code.PRE in found
     assert Code.R2 not in found
