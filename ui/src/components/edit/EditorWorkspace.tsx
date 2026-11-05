@@ -3,24 +3,25 @@ import {
 } from 'react';
 import { Box } from '@chakra-ui/react';
 import { ClassPanel } from '@/components/edit/ClassPanel';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ConsistencyBanner } from '@/components/edit/ConsistencyBanner';
+import { EditorResults } from '@/components/edit/EditorResults';
 import { EditorTopBar, type EditorView } from '@/components/edit/EditorTopBar';
 import { FocusPane, type ScrollRequest } from '@/components/edit/FocusPane';
 import { HomePrompt, OverviewPanel } from '@/components/edit/OverviewPanel';
 import { PaneResizer } from '@/components/edit/PaneResizer';
 import { ProfessorList } from '@/components/edit/ProfessorList';
 import { ReoptimizeDialog } from '@/components/edit/ReoptimizeDialog';
-import { GUTTER, MOTION, MOTION_MS, SPLIT, STACKED } from '@/components/edit/style';
+import { FONT_SIZE, GUTTER, MOTION, MOTION_MS, SPLIT, STACKED } from '@/components/edit/style';
 import { TakePanel } from '@/components/edit/TakePanel';
+import { ExportAllMenu } from '@/components/results/ExportAllMenu';
 import { toaster } from '@/components/ui/toaster-instance';
+import { useEditorEvaluation } from '@/hooks/useEditorEvaluation';
 import { useEditorHistory } from '@/hooks/useEditorHistory';
 import { useEditorShortcuts } from '@/hooks/useEditorShortcuts';
 import { PANE_LIMITS, usePaneWidths } from '@/hooks/usePaneWidths';
 import { useReoptimization } from '@/hooks/useReoptimization';
 import type { SnackbarMessage } from '@/hooks/useSnackbar';
 import { useStableCallback } from '@/hooks/useStableCallback';
-import { describeException } from '@/utils/apiError';
 import type { Discrepancy } from '@/utils/edit/consistency';
 import { countLabel } from '@/utils/edit/format';
 import { changedIds, type Move } from '@/utils/edit/history';
@@ -30,7 +31,9 @@ import { solutionCsv } from '@/utils/edit/solution';
 import type { SolveSnapshot } from '@/utils/edit/snapshot';
 import { allStats, objectives, totalProblems } from '@/utils/edit/stats';
 import type { ErrorLocation } from '@/utils/errorLocation';
-import { downloadText, timestamp } from '@/utils/solverResult';
+import { evaluationEntries } from '@/utils/evaluation';
+import { SHEET_FORMATS, sheetEntry, toJSONString, type SheetFormat } from '@/utils/solverResult';
+import type { ZipEntry } from '@/utils/zip';
 
 /**
  * Tempo de hover num candidato antes da pré-visualização. Sem ele, passar o ponteiro pela
@@ -238,26 +241,28 @@ export function EditorWorkspace({
     if (panel === 'overview') setPanel('none');
   });
 
-  const [confirmExport, setConfirmExport] = useState<boolean>(false);
-  const download = (): void => {
-    setConfirmExport(false);
-    const name = editing ? 'edited' : 'original';
-    try {
-      downloadText(
-        solutionCsv(model, shownAssign), `solution_${name}_${timestamp()}.csv`, 'text/csv;charset=utf-8;',
-      );
-    } catch (error: unknown) {
-      toaster.create({
-        title: 'Não foi possível exportar o CSV',
-        description: describeException(error),
-        type: 'error', duration: 6000, closable: true,
-      });
-    }
-  };
-  const exportCsv = useStableCallback((): void => {
-    if (editing && totalProblems(editStats) > 0) setConfirmExport(true);
-    else download();
+  const evaluate = useEditorEvaluation(model, snapshot.payload);
+  const [resultsOpen, setResultsOpen] = useState<boolean>(false);
+  const openResults = useStableCallback((): void => setResultsOpen(true));
+  const problemsFromResults = useStableCallback((): void => {
+    setResultsOpen(false);
+    showOverview();
   });
+
+  // Uma solução com violações não passa na avaliação: o pacote leva só a solução.
+  const collectExport = async (format: SheetFormat): Promise<ZipEntry[]> => {
+    const suffix = editing ? 'edited' : 'original';
+    const violations = totalProblems(shownStats);
+    if (violations === 0) return evaluationEntries(await evaluate(shownAssign), format, suffix);
+    const csv = solutionCsv(model, shownAssign);
+    toaster.create({
+      title: 'Exportada só a solução',
+      description: `Ela viola ${countLabel(violations, 'restrição', 'restrições')} (R3–R7); planilhas `
+        + 'de resultados só existem para uma solução sem violações.',
+      type: 'warning', duration: 8000, closable: true,
+    });
+    return [sheetEntry(format === 'csv' ? csv : toJSONString(csv), `solution_${suffix}`, format)];
+  };
 
   const accept = useStableCallback((changes: Move[]): void => {
     acceptProposal(changes);
@@ -271,7 +276,7 @@ export function EditorWorkspace({
   });
 
   useEditorShortcuts({
-    enabled: reoptimization.state.phase === 'idle' && !confirmExport,
+    enabled: reoptimization.state.phase === 'idle' && !resultsOpen,
     undo: () => { if (editing) undo(); },
     redo: () => { if (editing) redo(); },
     escape: () => { if (panel !== 'none') closeSupport(); },
@@ -361,7 +366,18 @@ export function EditorWorkspace({
         onUndo={undo} onRedo={redo} pins={history.pins.length}
         canReoptimize={editing && history.pins.length > 0 && reoptimization.state.phase === 'idle'}
         onReoptimize={reoptimize}
-        onExport={exportCsv} onClose={onClose}
+        onResults={openResults}
+        exportMenu={
+          <ExportAllMenu
+            formats={SHEET_FORMATS}
+            archiveName={`solucao_${editing ? 'editada' : 'original'}`}
+            collect={collectExport}
+            buttonProps={{
+              size: 'sm', h: '30px', px: '11px', fontSize: FONT_SIZE.sm, colorPalette: 'brand', variant: 'solid',
+            }}
+          />
+        }
+        onClose={onClose}
         objectives={editing ? editObjectives : originalObjectives} original={originalObjectives}
         preview={preview?.objectives ?? null} problems={totalProblems(shownStats)}
         onProblems={showOverview}
@@ -444,14 +460,11 @@ export function EditorWorkspace({
         current={current} onAccept={accept}
         onUnpin={togglePin} onGoTo={leaveFor}
       />
-      <ConfirmDialog
-        open={confirmExport} title="Exportar uma solução com violações?"
-        confirmLabel="Exportar mesmo assim" cancelLabel="Voltar à edição"
-        onConfirm={download} onCancel={() => setConfirmExport(false)}
-      >
-        A solução editada viola {countLabel(totalProblems(editStats), 'restrição', 'restrições')} (R3–R7).
-        A avaliação recusa o CSV exportado enquanto essas violações existirem. Veja a lista em Problemas e alterações.
-      </ConfirmDialog>
+      <EditorResults
+        open={resultsOpen} view={view} assign={shownAssign} problems={totalProblems(shownStats)}
+        evaluate={evaluate} onProblems={problemsFromResults} onClose={() => setResultsOpen(false)}
+        onGoTo={leaveFor}
+      />
     </Box>
   );
 }

@@ -1,6 +1,6 @@
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { Box, Heading, IconButton, chakra } from '@chakra-ui/react';
-import { AlertTriangle, Check, ChevronRight, Download, Redo2, RefreshCw, Undo2, X } from 'lucide-react';
+import { AlertTriangle, BarChart3, Check, ChevronRight, Redo2, RefreshCw, Undo2, X } from 'lucide-react';
 import { ToolButton } from '@/components/edit/primitives';
 import { FOCUS_RING, FONT_SIZE } from '@/components/edit/style';
 import { countLabel, fmt } from '@/utils/edit/format';
@@ -57,7 +57,10 @@ interface EditorTopBarProps {
   /** `true` se há turma fixada e a versão Editada está exibida */
   canReoptimize: boolean;
   onReoptimize: () => void;
-  onExport: () => void;
+  /** Abre planilhas e gráficos da versão exibida */
+  onResults: () => void;
+  /** Menu "Exportar tudo" da versão exibida */
+  exportMenu: ReactNode;
   onClose: () => void;
   /** Da versão exibida; `original` é a do otimizador */
   objectives: Objectives;
@@ -70,7 +73,7 @@ interface EditorTopBarProps {
 /** Barra do topo: versão, desfazer/refazer, ações, os quatro objetivos e os problemas */
 export function EditorTopBar({
   view, onView, changes, canUndo, canRedo, onUndo, onRedo, pins, canReoptimize, onReoptimize,
-  onExport, onClose, objectives, original, preview, problems, onProblems,
+  onResults, exportMenu, onClose, objectives, original, preview, problems, onProblems,
 }: EditorTopBarProps): JSX.Element {
   const editing = view === 'edit';
 
@@ -124,9 +127,10 @@ export function EditorTopBar({
         >
           <RefreshCw /> Reotimizar o resto{pins ? ` (${countLabel(pins, 'fixada', 'fixadas')})` : ''}
         </ToolButton>
-        <ToolButton colorPalette="brand" variant="solid" onClick={onExport}>
-          <Download /> Exportar CSV
+        <ToolButton onClick={onResults}>
+          <BarChart3 /> Resultados
         </ToolButton>
+        {exportMenu}
       </Box>
       <Box display="flex" alignItems="baseline" gap="22px" flexWrap="wrap" fontSize={FONT_SIZE.sm}>
         {OBJECTIVES.map(({ key, label, better, digits }) => (

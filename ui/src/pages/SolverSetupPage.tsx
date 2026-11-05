@@ -20,6 +20,7 @@ import {
   commandSolve, payloadFingerprint, serializeDataset, submitSolve, type DatasetPayload, type StageParams,
 } from '@/api/client';
 import { useSolveJobPolling } from '@/hooks/useSolveJobPolling';
+import { stageParams, useSolverSettings } from '@/hooks/useSolverSettings';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { SolutionEditor } from '@/components/edit/SolutionEditor';
 import { discardDraft, draftSummary, type DraftSummary } from '@/utils/edit/draft';
@@ -47,7 +48,6 @@ import type {
   SolveJobStatusResponse
 } from '@/types/solver';
 import { formatFixed } from '@/utils/numberFormat';
-import { DEFAULTS } from '@/utils/defaults';
 import {
   STAGES, formatDuration, isStageTimes, sameStageTimes, totalTime, withStageTime,
 } from '@/utils/stages';
@@ -296,23 +296,11 @@ export function SolverSetupPage({
 
   const [showLogs, setShowLogs] = usePersistentState<boolean>('solver_show_logs', false);
 
-  const [obj1Relaxation, setObj1Relaxation] = usePersistentState<number>(
-    'solver_obj1_relaxation',
-    DEFAULTS.relaxation[0]
-  );
-  const [obj2Relaxation, setObj2Relaxation] = usePersistentState<number>(
-    'solver_obj2_relaxation',
-    DEFAULTS.relaxation[1]
-  );
-  const [obj3Relaxation, setObj3Relaxation] = usePersistentState<number>(
-    'solver_obj3_relaxation',
-    DEFAULTS.relaxation[2]
-  );
-
-  const [noTimeLimit, setNoTimeLimit] = usePersistentState<boolean>(
-    'solver_no_time_limit',
-    DEFAULTS.noTimeLimit
-  );
+  const settings = useSolverSettings();
+  const {
+    obj1Relaxation, setObj1Relaxation, obj2Relaxation, setObj2Relaxation,
+    obj3Relaxation, setObj3Relaxation, noTimeLimit, setNoTimeLimit,
+  } = settings;
 
   const slackHint = (v: number): string => `${formatFixed((1 - v) * 100, 1)}% de folga`;
   // Indexado como STAGES; null na última etapa, que não tem fator de relaxação.
@@ -402,24 +390,20 @@ export function SolverSetupPage({
     }
   };
 
-  const stageParams = (): StageParams[] => stageTimes.map(
-    (time, index) => ({ time, relaxation: relaxations[index]?.value ?? 0 }),
-  );
-
   const startRun = async (): Promise<void> => {
     setLoading(true);
     setProgress(null);
 
     try {
       const payload: DatasetPayload = serializeDataset(dataset);
-      const stages: StageParams[] = stageParams();
+      const stages: StageParams[] = stageParams(stageTimes, settings);
       // Um envio recusado (fila cheia, rede) mantém o resultado e o rascunho: nada vai
       // substituí-los.
       const submitted = await submitSolve(payload, stages, noTimeLimit);
       if (runMeta) discardDraft(runMeta.jobId);
       reset();
       setEditorOpen(false);
-      rememberSnapshot(submitted.job_id, { payload, stages, noTimeLimit });
+      rememberSnapshot('solve', submitted.job_id, { payload, stages, noTimeLimit });
       setRunMeta({
         jobId: submitted.job_id, fingerprint: payloadFingerprint(payload), stages, noTimeLimit,
       });
@@ -457,7 +441,7 @@ export function SolverSetupPage({
   // Estável, para o painel de resultados memoizado não re-renderizar ao abrir e fechar o editor.
   const openEditor = useStableCallback((): void => {
     if (!runMeta || !result) return;
-    if (!recallSnapshot(runMeta.jobId)) {
+    if (!recallSnapshot('solve', runMeta.jobId)) {
       // Após recarregar, o payload enviado se perdeu: só as tabelas atuais, se inalteradas,
       // o substituem.
       const current: DatasetPayload = serializeDataset(dataset);
@@ -471,7 +455,7 @@ export function SolverSetupPage({
         });
         return;
       }
-      rememberSnapshot(runMeta.jobId, {
+      rememberSnapshot('solve', runMeta.jobId, {
         payload: current, stages: runMeta.stages, noTimeLimit: runMeta.noTimeLimit,
       });
     }
@@ -479,7 +463,7 @@ export function SolverSetupPage({
   });
   const toggleLogs = useStableCallback((): void => setShowLogs(prev => !prev));
 
-  const editSnapshot: SolveSnapshot | null = editorOpen && runMeta ? recallSnapshot(runMeta.jobId) : null;
+  const editSnapshot: SolveSnapshot | null = editorOpen && runMeta ? recallSnapshot('solve', runMeta.jobId) : null;
 
   return (
     <Box px={6} py={3} maxW="1800px">
@@ -661,7 +645,7 @@ export function SolverSetupPage({
           ? <>A solução atual tem {countLabel(editChanges, 'alteração feita', 'alterações feitas')} na edição.</>
           : 'A solução atual tem um rascunho de edição, com turmas fixadas ou passos desfeitos.'}
         {' '}Executar o otimizador de novo substitui essa solução e descarta o rascunho.
-        {editChanges > 0 && ' Exporte o CSV antes se quiser guardá-las.'}
+        {editChanges > 0 && ' Exporte a solução antes se quiser guardá-las.'}
       </ConfirmDialog>
 
       {editorOpen && runMeta && editSnapshot && result && (

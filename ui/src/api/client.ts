@@ -237,10 +237,10 @@ export async function watchSolve(jobId: string): Promise<void> {
 
 /** Avalia uma solução enviada. Lança ApiError se a API rejeitar a entrada. */
 export async function evaluateSolution(
-  dataset: SolverDataset,
+  source: DatasetSource,
   solution: File,
 ): Promise<EvaluationResponse> {
-  const payload: DatasetPayload = serializeDataset(dataset);
+  const payload: DatasetPayload = toPayload(source);
   const form: FormData = payloadFormData(payload);
   form.append('solution', solution);
 

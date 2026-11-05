@@ -89,7 +89,7 @@ type Load =
   | { status: 'ready'; context: EditContext };
 
 interface SolutionEditorProps {
-  /** Job id da solução, chave do rascunho */
+  /** Job id da execução ou id da avaliação; chave do rascunho */
   jobId: string;
   solution: string;
   /** Resultados globais da execução, para conferir os objetivos do editor */

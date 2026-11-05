@@ -25,19 +25,23 @@ export interface RunMeta {
   noTimeLimit: boolean;
 }
 
-// Estado de módulo: `SolverSetupPage` desmonta a cada troca de aba e o snapshot precisa
+/** Origem da solução editável: a última execução ou a última avaliação */
+export type SnapshotSlot = 'solve' | 'eval';
+
+// Estado de módulo: as páginas desmontam a cada troca de aba e o snapshot precisa
 // sobreviver. Recarregar a página o perde; para isso existe a impressão digital.
-let remembered: { jobId: string; snapshot: SolveSnapshot } | null = null;
+const remembered = new Map<SnapshotSlot, { jobId: string; snapshot: SolveSnapshot }>();
 let cachedContext: { fingerprint: string; context: EditContext } | null = null;
 
-/** Guarda o que uma execução enviou, substituindo a anterior */
-export function rememberSnapshot(jobId: string, snapshot: SolveSnapshot): void {
-  remembered = { jobId, snapshot };
+/** Guarda o que uma execução enviou, substituindo a anterior da mesma origem */
+export function rememberSnapshot(slot: SnapshotSlot, jobId: string, snapshot: SolveSnapshot): void {
+  remembered.set(slot, { jobId, snapshot });
 }
 
-/** O que `jobId` enviou, ou null se não foi a última execução ou a página recarregou */
-export function recallSnapshot(jobId: string): SolveSnapshot | null {
-  return remembered?.jobId === jobId ? remembered.snapshot : null;
+/** O que `jobId` enviou, ou null se não foi a última da origem ou a página recarregou */
+export function recallSnapshot(slot: SnapshotSlot, jobId: string): SolveSnapshot | null {
+  const entry = remembered.get(slot);
+  return entry?.jobId === jobId ? entry.snapshot : null;
 }
 
 /** O contexto já montado pela API para estes dados, se houver */

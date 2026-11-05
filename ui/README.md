@@ -40,8 +40,9 @@ barra entre as consultas e envia pular/abortar por `commandSolve`.
 
 ## Editor de solução
 
-"Editar solução", em uma execução concluída, abre `components/edit/SolutionEditor.tsx`; o
-comentário no topo do arquivo mapeia os componentes e onde fica cada parte do estado. O lado
+"Editar solução", em uma execução concluída ou numa solução avaliada, abre
+`components/edit/SolutionEditor.tsx`; o comentário no topo do arquivo mapeia os componentes e
+onde fica cada parte do estado. O lado
 da API está em [Edição de solução](../docs/solving.md#edição-de-solução).
 
 O editor não chama a API para pontuar um movimento: `utils/edit/` recalcula tudo no navegador
@@ -62,15 +63,23 @@ Mudar uma regra, limite ou objetivo exige três edições no mesmo commit: o oti
 `utils/edit/` e `reference()` em `test_edit_formulas.py`. Arredonde com `roundHalfEven`
 (`format.ts`), igual ao `round` do Python; `Math.round` e `toFixed` divergem dos relatórios.
 
+"Resultados" e "Exportar tudo" são a exceção: enviam a versão exibida a `/evaluate`
+(`hooks/useEditorEvaluation.ts`, uma vez por atribuição) e mostram as tabelas que a aba de
+avaliação mostraria. Uma versão com violações R3–R7 não passa na avaliação, e o pacote leva só
+a solução.
+
 O editor usa os dados que a execução recebeu, mesmo que as planilhas tenham mudado depois. No
 envio, `SolverSetupPage` guarda em memória um `SolveSnapshot` do payload e grava `RunMeta` (id
 da execução, impressão digital do payload, configurações das etapas) em `solver_run_meta`.
 Após um reload, o editor reconstrói o snapshot das planilhas atuais e só abre se a impressão
-digital bater. Chaves de armazenamento:
+digital bater. `EvaluationPage` faz o mesmo em `eval_meta`, com um id próprio no lugar do job
+id e as configurações das etapas do momento da avaliação; um reload apaga a avaliação e seu
+rascunho. Chaves de armazenamento:
 
 | Chave | Onde | Guarda |
 | ----- | ---- | ------ |
 | `solver_run_meta` | `sessionStorage` | `RunMeta` da última execução |
+| `eval_meta` | `sessionStorage` | `RunMeta` da última avaliação |
 | `edit_draft_<jobId>` | `sessionStorage` | o rascunho; sobrevive a sair do editor |
 | `edit_draft_summary_<jobId>` | `sessionStorage` | resumo do rascunho para a página de configuração |
 | `atridis-editar-paineis` | `localStorage` | larguras dos painéis |

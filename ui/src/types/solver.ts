@@ -129,6 +129,10 @@ export interface EvaluationResponse {
   status: 'EVALUATED' | string;
   metrics: Content;
   log: string[];
+  /** A atribuição avaliada; ausente em resultados antigos */
+  solution?: {
+    content: Content;
+  };
   reports: {
     execution_time_results: Content;
     global_results: Content;

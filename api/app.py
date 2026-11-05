@@ -629,6 +629,7 @@ async def evaluate(
         "status": "EVALUATED",
         "metrics": metrics,
         "log": logger.lines(),
+        "solution": reporter.solution(),
         "reports": reporter.reports(),
         "excluded_categories": sorted(data.excluded_categories),
     }

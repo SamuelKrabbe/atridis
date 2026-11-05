@@ -1,5 +1,5 @@
 import { useState, type JSX } from 'react';
-import { Button, Icon, Menu, Portal } from '@chakra-ui/react';
+import { Button, Icon, Menu, Portal, type ButtonProps } from '@chakra-ui/react';
 import { ChevronDown, PackageOpen } from 'lucide-react';
 import { toaster } from '@/components/ui/toaster-instance';
 import { downloadBlob } from '@/utils/chartExport';
@@ -13,6 +13,8 @@ interface ExportAllMenuProps<F extends string> {
   /** Todos os arquivos de um formato; lança erro se algum não pode ser gerado */
   collect: (format: F) => Promise<ZipEntry[]>;
   disabled?: boolean;
+  /** Estilo do botão, para ele seguir a barra em que está */
+  buttonProps?: ButtonProps;
 }
 
 /** Zip com todos os gráficos ou planilhas do painel, no formato escolhido */
@@ -21,6 +23,7 @@ export function ExportAllMenu<F extends string>({
   archiveName,
   collect,
   disabled = false,
+  buttonProps,
 }: ExportAllMenuProps<F>): JSX.Element {
   const [busy, setBusy] = useState<boolean>(false);
 
@@ -46,7 +49,7 @@ export function ExportAllMenu<F extends string>({
   return (
     <Menu.Root onSelect={(details) => void handleSelect(details.value as F)}>
       <Menu.Trigger asChild>
-        <Button size="xs" variant="outline" colorPalette="gray" disabled={disabled} loading={busy}>
+        <Button size="xs" variant="outline" colorPalette="gray" {...buttonProps} disabled={disabled} loading={busy}>
           <Icon as={PackageOpen} boxSize={3} /> Exportar tudo
           <Icon as={ChevronDown} boxSize={3} />
         </Button>
