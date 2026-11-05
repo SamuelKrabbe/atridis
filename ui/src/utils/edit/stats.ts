@@ -2,66 +2,65 @@ import type { EditModel, ModelProfessor } from '@/utils/edit/model';
 import { fmt, roundHalfEven } from '@/utils/edit/format';
 
 /**
- * Where every figure the screens compare is rounded to, and the one place that
- * says so: the weight mean as the solver floors it, and how a figure reads
- * when shown.
+ * Único lugar que define o arredondamento dos valores que as telas comparam:
+ * como o otimizador trunca W_p e como um valor aparece exibido.
  */
 export const ROUNDING = {
-  /** W_p and its mean over the optimized professors, N_p's mean */
+  /** W_p, sua média sobre P_otm e a média de N_p */
   decimals: 2,
-  /** The largest N_p, an integer */
+  /** O maior N_p, inteiro */
   integerDecimals: 0,
-  /** The solver's W_p: mean of held weights, floored to `1/scale`, as an integer count of them */
+  /** W_p do otimizador: média dos pesos atribuídos truncada a `1/scale`, como inteiro */
   weightScaled: (sum: number, count: number, scale: number): number =>
     Math.floor((scale * sum) / count),
-  /** A figure as it reads when shown, so a delta is the gap between what is shown */
+  /** Valor como exibido, para a variação ser a diferença entre o que se vê */
   shown: roundHalfEven,
 } as const;
 
-/** True when two figures read differently once shown with `digits` decimals */
+/** `true` se os valores diferem ao serem exibidos com `digits` casas decimais */
 export function differs(a: number | null, b: number | null, digits: number): boolean {
   return fmt(a, digits) !== fmt(b, digits);
 }
 
-/** The hard rules the editor checks; its moves keep R1 and R2 by construction */
+/** Regras rígidas que o editor verifica; suas mudanças mantêm R1 e R2 por construção */
 export type ProblemCode = 'R3' | 'R4' | 'R5' | 'R6' | 'R7';
 
-/** One rule a professor's classes break */
+/** Uma regra que as turmas de um professor violam */
 export interface Problem {
   code: ProblemCode;
-  /** Identifies the same breach before and after a move, so only new ones show */
+  /** Identifica a violação antes e depois de uma mudança, para só as novas aparecerem */
   key: string;
-  /** pt-BR, naming the numbers */
+  /** pt-BR, nomeando os números */
   text: string;
 }
 
-/** What a professor's classes add up to */
+/** O resumo das turmas atribuídas a um professor */
 export interface ProfStats {
-  /** Classes held, by `ModelClass.id` */
+  /** Turmas atribuídas, por `ModelClass.id` */
   ids: number[];
-  /** Hours by semester number */
+  /** Horas por número de semestre */
   load: Record<number, number>;
   total: number;
-  /** Gap between the semesters, in hours */
+  /** Δ_p: diferença entre os semestres, em horas */
   delta: number;
   problems: Problem[];
-  /** Holds at least one PDS class */
+  /** `true` se tem ao menos uma turma PDS */
   pds: boolean;
-  /** W_p scaled to an integer, as the solver holds it; null without a W_p */
+  /** W_p escalado a inteiro, como o otimizador o guarda; null sem W_p */
   wScaled: number | null;
-  /** W_p: null for a professor with no W_p, and while no class is held */
+  /** W_p; null para professor sem W_p ou sem turma */
   W: number | null;
-  /** N_p: distinct non-PDS disciplines among classes that were not preassigned; 0 when inactive all year */
+  /** N_p: disciplinas não PDS diferentes nas turmas não pré-atribuídas; 0 se inativo o ano todo */
   N: number;
-  /** Distinct non-PDS disciplines held only through a preassigned class */
+  /** pre_p: disciplinas não PDS diferentes alcançadas só por turma pré-atribuída */
   pre: number;
 }
 
 /**
- * One professor's loads, W_p, N_p and R3–R7 breaches when holding `ids`.
+ * Cargas, W_p, N_p e violações R3–R7 de um professor com as turmas `ids`.
  *
- * The twin of the Reporter and of `reference()` in
- * api/tests/test_edit_formulas.py: change all three together.
+ * Gêmea do Reporter e de `reference()` em api/tests/test_edit_formulas.py:
+ * altere as três juntas.
  */
 export function profStats(model: EditModel, p: ModelProfessor, ids: number[]): ProfStats {
   const load: Record<number, number> = {};
@@ -148,21 +147,20 @@ export function profStats(model: EditModel, p: ModelProfessor, ids: number[]): P
   };
 }
 
-/** Classes held per professor under an assignment, in class order */
+/** Turmas atribuídas a cada professor, na ordem das turmas */
 export function groupByProfessor(model: EditModel, assignment: string[]): Map<string, number[]> {
   const held = new Map<string, number[]>(model.professors.map(p => [p.alias, []]));
   assignment.forEach((alias, id) => held.get(alias)?.push(id));
   return held;
 }
 
-/** `ProfStats` by professor alias */
+/** Indexado por alias */
 export type StatsByProfessor = ReadonlyMap<string, ProfStats>;
 
 /**
- * Every professor's figures under an assignment. With `reuse`, a professor
- * whose classes did not change keeps that map's object, so memoized rows and
- * cards skip the re-render; on a slow machine re-rendering every row per
- * hovered move makes the editor lag.
+ * Os valores de todo professor numa atribuição. Com `reuse`, um professor cujas
+ * turmas não mudaram mantém o objeto anterior, para linhas e cartões memoizados
+ * não re-renderizarem: re-renderizar tudo a cada hover trava máquinas lentas.
  */
 export function allStats(
   model: EditModel, assignment: string[], reuse?: StatsByProfessor,
@@ -177,39 +175,39 @@ export function allStats(
   }));
 }
 
-/** The four global objectives, over the optimized professors */
+/** Os quatro objetivos, sobre os professores de P_otm */
 export interface Objectives {
-  /** Satisfação: mean W_p */
+  /** Satisfação global: média de W_p */
   wMean: number | null;
-  /** Equilíbrio da satisfação: smallest W_p */
+  /** Equilíbrio da satisfação: menor W_p */
   wMin: number | null;
-  /** Fragmentação: mean N_p */
+  /** Fragmentação global: média de N_p */
   nMean: number | null;
-  /** Fragmentação máxima: largest N_p */
+  /** Equilíbrio da fragmentação: maior N_p */
   nMax: number | null;
 }
 
-/** One objective as every screen lists it */
+/** Um objetivo como as telas o listam */
 export interface ObjectiveSpec {
   key: keyof Objectives;
-  /** pt-BR name on screen */
+  /** Rótulo na tela */
   label: string;
   better: 'up' | 'down';
   digits: number;
 }
 
-/** The four objectives in stage order: the Nth entry is the solver's objective N */
+/** Na ordem das etapas: a N-ésima entrada é o objetivo N do otimizador */
 export const OBJECTIVES: readonly ObjectiveSpec[] = [
-  { key: 'wMean', label: 'Satisfação', better: 'up', digits: ROUNDING.decimals },
+  { key: 'wMean', label: 'Satisfação global', better: 'up', digits: ROUNDING.decimals },
   { key: 'wMin', label: 'Equilíbrio da satisfação', better: 'up', digits: ROUNDING.decimals },
-  { key: 'nMean', label: 'Fragmentação', better: 'down', digits: ROUNDING.decimals },
-  { key: 'nMax', label: 'Fragmentação máxima', better: 'down', digits: ROUNDING.integerDecimals },
+  { key: 'nMean', label: 'Fragmentação global', better: 'down', digits: ROUNDING.decimals },
+  { key: 'nMax', label: 'Equilíbrio da fragmentação', better: 'down', digits: ROUNDING.integerDecimals },
 ];
 
 /**
- * The objectives as the solver defines them: the floored W_p are summed before
- * dividing. A professor in P_otm holding nothing, which only an edit can cause
- * (and R3 flags), counts as W_p = 0, so the damage shows in the figures.
+ * Os objetivos como o otimizador os define: soma os W_p já truncados antes de
+ * dividir. Um professor de P_otm sem turmas, que só uma edição produz (e R3
+ * acusa), conta como W_p = 0, para o dano aparecer nos valores.
  */
 export function objectives(model: EditModel, stats: StatsByProfessor): Objectives {
   const scaled: number[] = [];
@@ -230,18 +228,18 @@ export function objectives(model: EditModel, stats: StatsByProfessor): Objective
   };
 }
 
-/** N_p as the reports show it: "3", "3 + 1", "3 + PDS", "3 + 1 + PDS" */
+/** N_p como os relatórios o exibem: "3", "3 + 1", "3 + PDS", "3 + 1 + PDS" */
 export function nTerms(s: ProfStats): string {
   return [String(s.N), ...(s.pre ? [String(s.pre)] : []), ...(s.pds ? ['PDS'] : [])].join(' + ');
 }
 
-/** Breaches in `after` that `before` did not have */
+/** Violações em `after` que `before` não tinha */
 export function newProblems(before: ProfStats, after: ProfStats): Problem[] {
   const known = new Set(before.problems.map(p => p.key));
   return after.problems.filter(p => !known.has(p.key));
 }
 
-/** How many rules are broken in all, across professors */
+/** Total de regras violadas, somando os professores */
 export function totalProblems(stats: StatsByProfessor): number {
   let total = 0;
   for (const s of stats.values()) total += s.problems.length;
@@ -249,8 +247,8 @@ export function totalProblems(stats: StatsByProfessor): number {
 }
 
 /**
- * The move of an objective from `reference` to `value`, as the gap between the
- * figures as shown. Null when they read the same, or either is missing.
+ * Variação de um objetivo de `reference` para `value`, pela diferença entre os
+ * valores exibidos. Null se ambos aparecem iguais ou algum falta.
  */
 export function objectiveDelta(
   value: number | null, reference: number | null, digits: number, better: 'up' | 'down',
@@ -265,7 +263,7 @@ export function objectiveDelta(
   };
 }
 
-/** True when the professor holds nothing now and has no semester to hold anything in */
+/** `true` se o professor não tem turma agora nem semestre ativo */
 export function idleAllYear(professor: ModelProfessor, stats: ProfStats): boolean {
   return !professor.active.some(Boolean) && !stats.ids.length;
 }
