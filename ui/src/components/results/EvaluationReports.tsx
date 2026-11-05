@@ -1,9 +1,10 @@
-import { useMemo, type JSX, type ReactNode } from 'react';
-import { Box, HStack, Tabs, Text } from '@chakra-ui/react';
+import { useMemo, type JSX, type Ref } from 'react';
+import { Box, Tabs, Text } from '@chakra-ui/react';
 import type { EvaluationResponse } from '@/types/solver';
 import type { ChartSource } from '@/components/results/DistributionCharts';
 import { DistributionChartsPanel } from '@/components/results/DistributionChartsPanel';
 import { ResultView } from '@/components/results/ResultView';
+import type { ChartsExporter } from '@/utils/chartExport';
 import { availableSheets, evaluationSheet } from '@/utils/evaluation';
 import { METRIC_COLUMNS } from '@/utils/histograms';
 import { toRows } from '@/utils/solverResult';
@@ -12,12 +13,11 @@ interface EvaluationReportsProps {
   result: EvaluationResponse;
   /** Prefixo do sessionStorage em que os gráficos guardam suas escolhas */
   chartsKey: string;
-  /** Ao lado das abas, como o menu de exportação */
-  actions?: ReactNode;
+  chartsRef?: Ref<ChartsExporter>;
 }
 
 /** Gráficos de distribuição e tabelas de uma solução avaliada */
-export function EvaluationReports({ result, chartsKey, actions }: EvaluationReportsProps): JSX.Element {
+export function EvaluationReports({ result, chartsKey, chartsRef }: EvaluationReportsProps): JSX.Element {
   const sheets = availableSheets(result);
 
   const professorsReport = result.reports?.professors_results;
@@ -36,27 +36,25 @@ export function EvaluationReports({ result, chartsKey, actions }: EvaluationRepo
         sources={chartSources}
         excludedCategories={result.excluded_categories ?? null}
         storageKey={chartsKey}
+        exportRef={chartsRef}
       />
 
       {sheets.length > 0 ? (
         <Tabs.Root defaultValue={sheets[0].key} variant="enclosed" size="sm">
-          <HStack justify="space-between" align="center" gap={3} flexWrap="wrap">
-            <Tabs.List bg="bg.subtle" p={1} borderRadius="md" border="1px solid" borderColor="border">
-              {sheets.map((t) => (
-                <Tabs.Trigger
-                  key={t.key}
-                  value={t.key}
-                  px={3}
-                  py={1.5}
-                  fontWeight="600"
-                  _selected={{ bg: "bg.panel", boxShadow: "sm", color: "brand.600" }}
-                >
-                  {t.label}
-                </Tabs.Trigger>
-              ))}
-            </Tabs.List>
-            {actions}
-          </HStack>
+          <Tabs.List bg="bg.subtle" p={1} borderRadius="md" border="1px solid" borderColor="border">
+            {sheets.map((t) => (
+              <Tabs.Trigger
+                key={t.key}
+                value={t.key}
+                px={3}
+                py={1.5}
+                fontWeight="600"
+                _selected={{ bg: "bg.panel", boxShadow: "sm", color: "brand.600" }}
+              >
+                {t.label}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
           {sheets.map((t) => (
             <Tabs.Content key={t.key} value={t.key} pt={4}>
               <ResultView

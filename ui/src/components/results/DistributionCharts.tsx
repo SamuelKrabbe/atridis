@@ -1,4 +1,4 @@
-import { useMemo, useRef, type JSX } from 'react';
+import { useImperativeHandle, useMemo, useRef, type JSX, type Ref } from 'react';
 import {
   Box, HStack, Text, Icon, Checkbox, SimpleGrid,
 } from '@chakra-ui/react';
@@ -6,10 +6,8 @@ import { BarChart3 } from 'lucide-react';
 import { useColorMode } from '@/hooks/useColorMode';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { seriesColor } from '@/theme/chartColors';
-import {
-  HistogramChart, type ChartExporter, type ChartFormat,
-} from '@/components/results/HistogramChart';
-import { ExportAllMenu } from '@/components/results/ExportAllMenu';
+import { HistogramChart, type ChartExporter } from '@/components/results/HistogramChart';
+import type { ChartFormat, ChartsExporter } from '@/utils/chartExport';
 import type { ZipEntry } from '@/utils/zip';
 import {
   METRICS, buildBins, collectValues, lastEdge, toChartRows,
@@ -22,11 +20,6 @@ const ALIAS_COLUMN = 'Professor';
 
 /** Coluna com a categoria do professor usada na execução */
 const CATEGORY_COLUMN = 'Categoria';
-
-const CHART_FORMATS: { value: ChartFormat; label: string }[] = [
-  { value: 'png', label: 'PNG' },
-  { value: 'svg', label: 'SVG' },
-];
 
 export interface ChartSource {
   /** Entrada da legenda; com uma fonte só ela não aparece, e qualquer nome serve */
@@ -45,6 +38,7 @@ interface DistributionChartsProps {
   excludedCategories: string[] | null;
   /** Separa a escolha de exclusão de cada página */
   storageKey: string;
+  exportRef?: Ref<ChartsExporter>;
 }
 
 /** As quatro distribuições de professores, lado a lado */
@@ -52,6 +46,7 @@ export function DistributionCharts({
   sources,
   excludedCategories,
   storageKey,
+  exportRef,
 }: DistributionChartsProps): JSX.Element | null {
   const { resolved } = useColorMode();
 
@@ -121,6 +116,12 @@ export function DistributionCharts({
     return entries;
   };
 
+  useImperativeHandle(exportRef, () => ({
+    ready: () => charts.every(({ metric, rows }) =>
+      !rows.length || exporters.current[metric.id]?.drawn() === true),
+    collect: collectCharts,
+  }));
+
   if (!sources.length) return null;
 
   const seriesNames = sources.map(s => s.name);
@@ -149,27 +150,19 @@ export function DistributionCharts({
           </Text>
         </HStack>
 
-        <HStack gap={4} flexWrap="wrap">
-          {excluded.length > 0 && (
-            <Checkbox.Root
-              size="sm"
-              checked={showExcluded}
-              onCheckedChange={(details) => setShowExcluded(details.checked === true)}
-            >
-              <Checkbox.HiddenInput />
-              <Checkbox.Control />
-              <Checkbox.Label fontSize="xs" color="fg.muted" fontWeight="500">
-                Mostrar categorias excluídas
-              </Checkbox.Label>
-            </Checkbox.Root>
-          )}
-          <ExportAllMenu
-            formats={CHART_FORMATS}
-            archiveName="histogramas"
-            collect={collectCharts}
-            disabled={charts.every(chart => !chart.rows.length)}
-          />
-        </HStack>
+        {excluded.length > 0 && (
+          <Checkbox.Root
+            size="sm"
+            checked={showExcluded}
+            onCheckedChange={(details) => setShowExcluded(details.checked === true)}
+          >
+            <Checkbox.HiddenInput />
+            <Checkbox.Control />
+            <Checkbox.Label fontSize="xs" color="fg.muted" fontWeight="500">
+              Mostrar categorias excluídas
+            </Checkbox.Label>
+          </Checkbox.Root>
+        )}
       </HStack>
 
       {seriesNames.length > 1 && (

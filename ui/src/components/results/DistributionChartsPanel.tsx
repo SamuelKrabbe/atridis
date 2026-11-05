@@ -1,6 +1,7 @@
-import { lazy, Suspense, type JSX } from 'react';
+import { lazy, Suspense, type JSX, type Ref } from 'react';
 import { Box, Spinner } from '@chakra-ui/react';
 import type { ChartSource } from '@/components/results/DistributionCharts';
+import type { ChartsExporter } from '@/utils/chartExport';
 
 // Carregado sob demanda: o Recharts é a dependência mais pesada e só é usado depois de uma
 // execução.
@@ -14,12 +15,14 @@ interface DistributionChartsPanelProps {
   /** Categorias excluídas na execução; `null` em resultado guardado antes de a API enviá-las */
   excludedCategories: string[] | null;
   storageKey: string;
+  exportRef?: Ref<ChartsExporter>;
 }
 
 export function DistributionChartsPanel({
   sources,
   excludedCategories,
   storageKey,
+  exportRef,
 }: DistributionChartsPanelProps): JSX.Element | null {
   if (!sources.length) return null;
 
@@ -35,6 +38,7 @@ export function DistributionChartsPanel({
         sources={sources}
         excludedCategories={excludedCategories}
         storageKey={storageKey}
+        exportRef={exportRef}
       />
     </Suspense>
   );

@@ -68,6 +68,11 @@ Mudar uma regra, limite ou objetivo exige três edições no mesmo commit: o oti
 avaliação mostraria. Uma versão com violações R3–R7 não passa na avaliação, e o pacote leva só
 a solução.
 
+Cada tela de resultados tem um só "Exportar tudo", no cabeçalho, com planilhas e gráficos em
+grupos (`utils/exportAll.ts`). Gráficos só existem desenhados: o menu espera o Recharts
+desenhá-los (`collectCharts`), e no editor abre antes a janela de resultados. As barras não
+animam, senão o arquivo sairia com elas pela metade.
+
 O editor usa os dados que a execução recebeu, mesmo que as planilhas tenham mudado depois. No
 envio, `SolverSetupPage` guarda em memória um `SolveSnapshot` do payload e grava `RunMeta` (id
 da execução, impressão digital do payload, configurações das etapas) em `solver_run_meta`.

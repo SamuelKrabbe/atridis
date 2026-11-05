@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import { useRef, type JSX } from 'react';
 import {
   Card, VStack, HStack, Heading, Text, Button, Box, Icon
 } from '@chakra-ui/react';
@@ -10,8 +10,9 @@ import { EvaluationReports } from '@/components/results/EvaluationReports';
 import { ExportAllMenu } from '@/components/results/ExportAllMenu';
 import { StatusBadge } from '@/components/results/StatusBadge';
 import { countLabel } from '@/utils/edit/format';
+import { collectCharts, type ChartsExporter } from '@/utils/chartExport';
 import { evaluationEntries } from '@/utils/evaluation';
-import { SHEET_FORMATS, type SheetFormat } from '@/utils/solverResult';
+import { isChartFormat, resultExportGroups, type ExportFormat } from '@/utils/exportAll';
 
 interface EvaluationResultPanelProps {
   result: EvaluationResponse;
@@ -33,7 +34,13 @@ export function EvaluationResultPanel({
   const isEvaluated = result.status === 'EVALUATED';
   const statusPalette = isEvaluated ? 'blue' : 'orange';
 
-  const collectSheets = async (format: SheetFormat) => evaluationEntries(result, format, result.status);
+  const charts = useRef<ChartsExporter | null>(null);
+  const collect = async (format: ExportFormat) => (isChartFormat(format)
+    ? collectCharts(charts, format)
+    : evaluationEntries(result, format, result.status));
+  const chartsUnavailable = result.reports?.professors_results === undefined
+    ? 'A avaliação não trouxe os resultados por professor.'
+    : undefined;
 
   return (
     <Card.Root 
@@ -70,6 +77,11 @@ export function EvaluationResultPanel({
                     : 'Editar solução'}
                 </Button>
               )}
+              <ExportAllMenu
+                groups={resultExportGroups(chartsUnavailable)}
+                archiveName={`avaliacao_${result.status}`}
+                collect={collect}
+              />
               <Button
                 size="xs"
                 variant={showLogs ? 'solid' : 'outline'}
@@ -127,13 +139,7 @@ export function EvaluationResultPanel({
           <EvaluationReports
             result={result}
             chartsKey="eval_charts"
-            actions={
-              <ExportAllMenu
-                formats={SHEET_FORMATS}
-                archiveName={`avaliacao_${result.status}`}
-                collect={collectSheets}
-              />
-            }
+            chartsRef={charts}
           />
         </VStack>
       </Card.Body>

@@ -31,8 +31,10 @@ import { solutionCsv } from '@/utils/edit/solution';
 import type { SolveSnapshot } from '@/utils/edit/snapshot';
 import { allStats, objectives, totalProblems } from '@/utils/edit/stats';
 import type { ErrorLocation } from '@/utils/errorLocation';
+import { collectCharts, type ChartsExporter } from '@/utils/chartExport';
 import { evaluationEntries } from '@/utils/evaluation';
-import { SHEET_FORMATS, sheetEntry, toJSONString, type SheetFormat } from '@/utils/solverResult';
+import { isChartFormat, resultExportGroups, type ExportFormat } from '@/utils/exportAll';
+import { sheetEntry, toJSONString } from '@/utils/solverResult';
 import type { ZipEntry } from '@/utils/zip';
 
 /**
@@ -125,6 +127,7 @@ export function EditorWorkspace({
   const editObjectives = useMemo(() => objectives(model, editStats), [model, editStats]);
   const shownAssign = editing ? history.assign : original;
   const shownStats = editing ? editStats : originalStats;
+  const shownViolations = totalProblems(shownStats);
 
   const [focus, setFocus] = useState<string[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
@@ -243,6 +246,7 @@ export function EditorWorkspace({
 
   const evaluate = useEditorEvaluation(model, snapshot.payload);
   const [resultsOpen, setResultsOpen] = useState<boolean>(false);
+  const charts = useRef<ChartsExporter | null>(null);
   const openResults = useStableCallback((): void => setResultsOpen(true));
   const problemsFromResults = useStableCallback((): void => {
     setResultsOpen(false);
@@ -250,14 +254,19 @@ export function EditorWorkspace({
   });
 
   // Uma solução com violações não passa na avaliação: o pacote leva só a solução.
-  const collectExport = async (format: SheetFormat): Promise<ZipEntry[]> => {
+  const collectExport = async (format: ExportFormat): Promise<ZipEntry[]> => {
     const suffix = editing ? 'edited' : 'original';
-    const violations = totalProblems(shownStats);
-    if (violations === 0) return evaluationEntries(await evaluate(shownAssign), format, suffix);
+    if (isChartFormat(format)) {
+      // Os gráficos só existem desenhados, e só a janela de resultados os desenha.
+      setResultsOpen(true);
+      await evaluate(shownAssign);
+      return collectCharts(charts, format);
+    }
+    if (shownViolations === 0) return evaluationEntries(await evaluate(shownAssign), format, suffix);
     const csv = solutionCsv(model, shownAssign);
     toaster.create({
       title: 'Exportada só a solução',
-      description: `Ela viola ${countLabel(violations, 'restrição', 'restrições')} (R3–R7); planilhas `
+      description: `Ela viola ${countLabel(shownViolations, 'restrição', 'restrições')} (R3–R7); planilhas `
         + 'de resultados só existem para uma solução sem violações.',
       type: 'warning', duration: 8000, closable: true,
     });
@@ -346,7 +355,7 @@ export function EditorWorkspace({
     );
   }
 
-  const homeHasNews = totalProblems(shownStats) > 0
+  const homeHasNews = shownViolations > 0
     || (editing && changedIds(shownAssign, original).length > 0);
 
   const warn = discrepancies.length > 0 && !acknowledged;
@@ -369,7 +378,9 @@ export function EditorWorkspace({
         onResults={openResults}
         exportMenu={
           <ExportAllMenu
-            formats={SHEET_FORMATS}
+            groups={resultExportGroups(shownViolations > 0
+              ? 'Só existem para uma solução sem violações (R3–R7).'
+              : undefined)}
             archiveName={`solucao_${editing ? 'editada' : 'original'}`}
             collect={collectExport}
             buttonProps={{
@@ -379,7 +390,7 @@ export function EditorWorkspace({
         }
         onClose={onClose}
         objectives={editing ? editObjectives : originalObjectives} original={originalObjectives}
-        preview={preview?.objectives ?? null} problems={totalProblems(shownStats)}
+        preview={preview?.objectives ?? null} problems={shownViolations}
         onProblems={showOverview}
       />
       <Box
@@ -461,9 +472,9 @@ export function EditorWorkspace({
         onUnpin={togglePin} onGoTo={leaveFor}
       />
       <EditorResults
-        open={resultsOpen} view={view} assign={shownAssign} problems={totalProblems(shownStats)}
+        open={resultsOpen} view={view} assign={shownAssign} problems={shownViolations}
         evaluate={evaluate} onProblems={problemsFromResults} onClose={() => setResultsOpen(false)}
-        onGoTo={leaveFor}
+        onGoTo={leaveFor} chartsRef={charts}
       />
     </Box>
   );

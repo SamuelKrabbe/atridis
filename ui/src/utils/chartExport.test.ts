@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { layoutLegend } from '@/utils/chartExport';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { collectCharts, layoutLegend, type ChartsExporter } from '@/utils/chartExport';
 
 const entry = (name: string) => ({ name, color: '#000000' });
 
@@ -27,5 +27,39 @@ describe('layoutLegend', () => {
     const [slot] = layoutLegend([entry('x'.repeat(200))], 300);
     expect(slot.name).toContain('…');
     expect(slot.name.length * 6).toBeLessThan(300);
+  });
+});
+
+describe('collectCharts', () => {
+  const file = { name: 'histogram_a.png', data: new Blob() };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('waits for the charts to mount and draw before collecting', async () => {
+    vi.useFakeTimers();
+    const charts: { current: ChartsExporter | null } = { current: null };
+    let drawn = false;
+    const collect = vi.fn(async () => [file]);
+
+    const pending = collectCharts(charts, 'png');
+    await vi.advanceTimersByTimeAsync(300);
+    charts.current = { ready: () => drawn, collect };
+    await vi.advanceTimersByTimeAsync(300);
+    expect(collect).not.toHaveBeenCalled();
+
+    drawn = true;
+    await vi.advanceTimersByTimeAsync(100);
+    await expect(pending).resolves.toEqual([file]);
+    expect(collect).toHaveBeenCalledWith('png');
+  });
+
+  it('gives up with a pt-BR message when the charts never draw', async () => {
+    vi.useFakeTimers();
+    const pending = collectCharts({ current: null }, 'svg');
+    const outcome = expect(pending).rejects.toThrow('Os gráficos não terminaram de desenhar.');
+    await vi.advanceTimersByTimeAsync(11_000);
+    await outcome;
   });
 });

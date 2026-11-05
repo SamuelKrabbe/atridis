@@ -1,10 +1,11 @@
-import { useEffect, useState, type JSX } from 'react';
+import { useEffect, useState, type JSX, type Ref } from 'react';
 import { Box, Button, CloseButton, Dialog, Portal, Spinner, Text, VStack } from '@chakra-ui/react';
 import { validationProblems } from '@/api/client';
 import type { EditorView } from '@/components/edit/EditorTopBar';
 import { ProblemBanner } from '@/components/ProblemBanner';
 import { EvaluationReports } from '@/components/results/EvaluationReports';
 import { describeException } from '@/utils/apiError';
+import type { ChartsExporter } from '@/utils/chartExport';
 import { countLabel } from '@/utils/edit/format';
 import type { ErrorLocation } from '@/utils/errorLocation';
 import type { ApiProblem, EvaluationResponse } from '@/types/solver';
@@ -27,11 +28,12 @@ interface EditorResultsProps {
   onProblems: () => void;
   onClose: () => void;
   onGoTo: (location: ErrorLocation) => void;
+  chartsRef?: Ref<ChartsExporter>;
 }
 
 /** Planilhas e gráficos da versão exibida, como a aba de avaliação os mostra */
 export function EditorResults({
-  open, view, assign, problems, evaluate, onProblems, onClose, onGoTo,
+  open, view, assign, problems, evaluate, onProblems, onClose, onGoTo, chartsRef,
 }: EditorResultsProps): JSX.Element {
   const [outcome, setOutcome] = useState<{ assign: string[]; load: Load } | null>(null);
 
@@ -96,7 +98,7 @@ export function EditorResults({
               )}
               {problems === 0 && load.status === 'ready' && (
                 <VStack align="stretch" gap={5}>
-                  <EvaluationReports result={load.result} chartsKey="edit_charts" />
+                  <EvaluationReports result={load.result} chartsKey="edit_charts" chartsRef={chartsRef} />
                 </VStack>
               )}
             </Dialog.Body>

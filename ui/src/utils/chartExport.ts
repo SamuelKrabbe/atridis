@@ -3,7 +3,46 @@
  * redesenhados dentro do SVG que o Recharts gerou.
  */
 
+import type { RefObject } from 'react';
 import { shortenSeriesName } from '@/utils/histograms';
+import type { ZipEntry } from '@/utils/zip';
+
+export type ChartFormat = 'png' | 'svg';
+
+export const CHART_FORMATS: { value: ChartFormat; label: string }[] = [
+  { value: 'png', label: 'PNG' },
+  { value: 'svg', label: 'SVG' },
+];
+
+/** Os gráficos de um painel, para o "Exportar tudo" do card que os contém */
+export interface ChartsExporter {
+  /** Todo gráfico com dados já está desenhado */
+  ready: () => boolean;
+  /** Lança erro se nenhum gráfico tem dados */
+  collect: (format: ChartFormat) => Promise<ZipEntry[]>;
+}
+
+const CHARTS_TIMEOUT_MS = 10_000;
+const CHARTS_POLL_MS = 100;
+
+/**
+ * Os gráficos de `charts` como arquivos do pacote, assim que estiverem desenhados: o
+ * módulo deles é carregado sob demanda e o Recharts mede o espaço antes de desenhar.
+ */
+export async function collectCharts(
+  charts: RefObject<ChartsExporter | null>,
+  format: ChartFormat,
+): Promise<ZipEntry[]> {
+  const deadline = Date.now() + CHARTS_TIMEOUT_MS;
+  for (;;) {
+    const exporter = charts.current;
+    if (exporter?.ready()) return exporter.collect(format);
+    if (Date.now() > deadline) {
+      throw new Error('Os gráficos não terminaram de desenhar. Tente de novo.');
+    }
+    await new Promise(resolve => setTimeout(resolve, CHARTS_POLL_MS));
+  }
+}
 
 const PNG_SCALE = 2;
 

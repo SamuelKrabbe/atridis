@@ -9,7 +9,7 @@ import { PALETTES } from '@/theme/palette';
 import { seriesColor } from '@/theme/chartColors';
 import { markedKey, seriesKey } from '@/utils/histograms';
 import {
-  chartPNGBlob, chartSVGBlob, downloadBlob, type ChartLegendEntry,
+  chartPNGBlob, chartSVGBlob, downloadBlob, type ChartFormat, type ChartLegendEntry,
 } from '@/utils/chartExport';
 import { toaster } from '@/components/ui/toaster-instance';
 import { timestamp } from '@/utils/solverResult';
@@ -151,10 +151,10 @@ function EdgeTick({
   );
 }
 
-export type ChartFormat = 'png' | 'svg';
-
 /** Deixa o painel juntar todos os gráficos num download */
 export interface ChartExporter {
+  /** As barras já estão na tela; antes disso o arquivo sairia vazio */
+  drawn: () => boolean;
   /** Lança erro se o gráfico está vazio ou o navegador não consegue renderizá-lo */
   render: (format: ChartFormat) => Promise<{ filename: string; blob: Blob }>;
 }
@@ -253,7 +253,10 @@ export function HistogramChart({
     return { filename: `histogram_${slug(title)}.${format}`, blob };
   };
 
-  useImperativeHandle(exportRef, () => ({ render }));
+  const drawn = (): boolean =>
+    findPlotSurface(containerRef.current)?.querySelector('.recharts-bar-rectangle') != null;
+
+  useImperativeHandle(exportRef, () => ({ drawn, render }));
 
   const handleExport = async (format: ChartFormat): Promise<void> => {
     if (!findPlotSurface(containerRef.current)) return;
@@ -426,6 +429,8 @@ export function HistogramChart({
                   stroke={addsPreAndPds ? colors[idx] : undefined}
                   radius={addsPreAndPds ? 0 : [4, 4, 0, 0]}
                   maxBarSize={continuous ? undefined : 38}
+                  // Animadas, sairiam pela metade num "Exportar tudo" logo após a montagem.
+                  isAnimationActive={false}
                 />,
                 ...(addsPreAndPds ? [
                   <Bar
@@ -437,6 +442,7 @@ export function HistogramChart({
                     stroke={colors[idx]}
                     radius={[4, 4, 0, 0]}
                     maxBarSize={continuous ? undefined : 38}
+                    isAnimationActive={false}
                   />,
                 ] : []),
               ])}

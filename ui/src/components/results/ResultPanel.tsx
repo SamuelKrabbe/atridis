@@ -13,10 +13,10 @@ import type { ChartSource } from '@/components/results/DistributionCharts';
 import { METRIC_COLUMNS } from '@/utils/histograms';
 import { ExportAllMenu } from '@/components/results/ExportAllMenu';
 import { StatusBadge } from '@/components/results/StatusBadge';
-import {
-  SHEET_FORMATS, sheetEntry, toCSVString, toJSONString, toRows, type SheetFormat,
-} from '@/utils/solverResult';
-import { memo, useCallback, useMemo, type JSX } from 'react';
+import { collectCharts, type ChartsExporter } from '@/utils/chartExport';
+import { isChartFormat, resultExportGroups, type ExportFormat } from '@/utils/exportAll';
+import { sheetEntry, toCSVString, toJSONString, toRows } from '@/utils/solverResult';
+import { memo, useCallback, useMemo, useRef, type JSX } from 'react';
 
 const RESULT_TABS = [
   { key: 'solution', label: 'Solução' },
@@ -57,11 +57,16 @@ export const ResultPanel = memo(function ResultPanel({
     [result.reports.professors_results]
   );
 
-  const collectSheets = useCallback(async (format: SheetFormat) => RESULT_TABS.map(t => {
-    const content = t.key === 'solution' ? result.solution.content : result.reports[t.key];
-    const text = format === 'csv' ? toCSVString(content) : toJSONString(content);
-    return sheetEntry(text, `${t.key}_${result.status}`, format);
-  }), [result]);
+  const charts = useRef<ChartsExporter | null>(null);
+
+  const collect = useCallback(async (format: ExportFormat) => {
+    if (isChartFormat(format)) return collectCharts(charts, format);
+    return RESULT_TABS.map(t => {
+      const content = t.key === 'solution' ? result.solution.content : result.reports[t.key];
+      const text = format === 'csv' ? toCSVString(content) : toJSONString(content);
+      return sheetEntry(text, `${t.key}_${result.status}`, format);
+    });
+  }, [result]);
 
   // Memoizado para que alternar o log ou recontar o rascunho não re-renderize as tabelas,
   // o que leva quase um segundo em máquina lenta.
@@ -77,31 +82,24 @@ export const ResultPanel = memo(function ResultPanel({
 
       {isSuccess && <DistributionChartsPanel sources={chartSources}
         excludedCategories={result.excluded_categories ?? null}
-        storageKey="solve_charts" />}
+        storageKey="solve_charts" exportRef={charts} />}
 
       {isSuccess ? (
         <Tabs.Root defaultValue="solution" variant="enclosed" size="sm">
-          <HStack justify="space-between" align="center" gap={3} flexWrap="wrap">
-            <Tabs.List bg="bg.subtle" p={1} borderRadius="md" border="1px solid" borderColor="border">
-              {RESULT_TABS.map(t => (
-                <Tabs.Trigger 
-                  key={t.key} 
-                  value={t.key}
-                  px={3}
-                  py={1.5}
-                  fontWeight="600"
-                  _selected={{ bg: "bg.panel", boxShadow: "sm", color: "brand.600" }}
-                >
-                  {t.label}
-                </Tabs.Trigger>
-              ))}
-            </Tabs.List>
-            <ExportAllMenu
-              formats={SHEET_FORMATS}
-              archiveName={`resultados_${result.status}`}
-              collect={collectSheets}
-            />
-          </HStack>
+          <Tabs.List bg="bg.subtle" p={1} borderRadius="md" border="1px solid" borderColor="border">
+            {RESULT_TABS.map(t => (
+              <Tabs.Trigger 
+                key={t.key} 
+                value={t.key}
+                px={3}
+                py={1.5}
+                fontWeight="600"
+                _selected={{ bg: "bg.panel", boxShadow: "sm", color: "brand.600" }}
+              >
+                {t.label}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
           {RESULT_TABS.map(t => (
             <Tabs.Content key={t.key} value={t.key} pt={4}>
               <ResultView
@@ -121,7 +119,7 @@ export const ResultPanel = memo(function ResultPanel({
         </Box>
       )}
     </>
-  ), [result, isSuccess, chartSources, collectSheets]);
+  ), [result, isSuccess, chartSources]);
 
   return (
     <Card.Root 
@@ -157,6 +155,13 @@ export const ResultPanel = memo(function ResultPanel({
                     ? `Continuar edição (${countLabel(editChanges, 'alteração', 'alterações')})`
                     : 'Editar solução'}
                 </Button>
+              )}
+              {isSuccess && (
+                <ExportAllMenu
+                  groups={resultExportGroups()}
+                  archiveName={`resultados_${result.status}`}
+                  collect={collect}
+                />
               )}
               <Button
                 size="xs"

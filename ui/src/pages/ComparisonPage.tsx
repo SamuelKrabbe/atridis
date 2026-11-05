@@ -18,9 +18,9 @@ import { useRunOutcome } from '@/hooks/useRunOutcome';
 import { useDatasetReadiness } from '@/hooks/useDatasetReadiness';
 import { compareSolutions } from '@/api/client';
 import { toCSV } from '@/utils/csv';
-import {
-  SHEET_FORMATS, downloadText, sheetEntry, timestamp, type SheetFormat,
-} from '@/utils/solverResult';
+import { downloadText, sheetEntry, timestamp } from '@/utils/solverResult';
+import { collectCharts, type ChartsExporter } from '@/utils/chartExport';
+import { isChartFormat, resultExportGroups, type ExportFormat } from '@/utils/exportAll';
 import { ExportAllMenu } from '@/components/results/ExportAllMenu';
 import { StatusBadge } from '@/components/results/StatusBadge';
 import { toaster } from '@/components/ui/toaster-instance';
@@ -382,7 +382,10 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     downloadText(text, filename, mime);
   };
 
-  const collectSheets = async (format: SheetFormat) => {
+  const charts = useRef<ChartsExporter | null>(null);
+
+  const collect = async (format: ExportFormat) => {
+    if (isChartFormat(format)) return collectCharts(charts, format);
     if (!result) return [];
     const tables = [
       { name: 'global_comparison', rows: result.global_comparison },
@@ -525,9 +528,11 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                   {result.global_comparison.length} soluções
                 </Badge>
                 <ExportAllMenu
-                  formats={SHEET_FORMATS}
+                  groups={resultExportGroups(chartSources.length
+                    ? undefined
+                    : 'Nenhuma solução comparada traz resultados por professor.')}
                   archiveName="comparacao"
-                  collect={collectSheets}
+                  collect={collect}
                 />
               </HStack>
             </HStack>
@@ -587,7 +592,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
 
           <DistributionChartsPanel sources={chartSources}
             excludedCategories={result.excluded_categories ?? null}
-            storageKey="comp_charts" />
+            storageKey="comp_charts" exportRef={charts} />
 
           {result.professors_comparison && result.professors_comparison.length > 0 && (
             <>

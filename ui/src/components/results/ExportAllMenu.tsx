@@ -1,28 +1,28 @@
-import { useState, type JSX } from 'react';
-import { Button, Icon, Menu, Portal, type ButtonProps } from '@chakra-ui/react';
+import { Fragment, useState, type JSX } from 'react';
+import { Button, Icon, Menu, Portal, Text, type ButtonProps } from '@chakra-ui/react';
 import { ChevronDown, PackageOpen } from 'lucide-react';
 import { toaster } from '@/components/ui/toaster-instance';
 import { downloadBlob } from '@/utils/chartExport';
+import type { ExportGroup } from '@/utils/exportAll';
 import { timestamp } from '@/utils/solverResult';
 import { buildZip, type ZipEntry } from '@/utils/zip';
 
 interface ExportAllMenuProps<F extends string> {
-  formats: { value: F; label: string }[];
+  /** Os valores de formato são únicos entre os grupos */
+  groups: ExportGroup<F>[];
   /** Nome do zip, antes do formato e do timestamp */
   archiveName: string;
   /** Todos os arquivos de um formato; lança erro se algum não pode ser gerado */
   collect: (format: F) => Promise<ZipEntry[]>;
-  disabled?: boolean;
   /** Estilo do botão, para ele seguir a barra em que está */
   buttonProps?: ButtonProps;
 }
 
-/** Zip com todos os gráficos ou planilhas do painel, no formato escolhido */
+/** Zip com todas as planilhas ou todos os gráficos de uma tela, no formato escolhido */
 export function ExportAllMenu<F extends string>({
-  formats,
+  groups,
   archiveName,
   collect,
-  disabled = false,
   buttonProps,
 }: ExportAllMenuProps<F>): JSX.Element {
   const [busy, setBusy] = useState<boolean>(false);
@@ -49,18 +49,34 @@ export function ExportAllMenu<F extends string>({
   return (
     <Menu.Root onSelect={(details) => void handleSelect(details.value as F)}>
       <Menu.Trigger asChild>
-        <Button size="xs" variant="outline" colorPalette="gray" {...buttonProps} disabled={disabled} loading={busy}>
+        <Button size="xs" variant="outline" colorPalette="gray" {...buttonProps} loading={busy}>
           <Icon as={PackageOpen} boxSize={3} /> Exportar tudo
           <Icon as={ChevronDown} boxSize={3} />
         </Button>
       </Menu.Trigger>
       <Portal>
         <Menu.Positioner>
-          <Menu.Content minW="10rem">
-            {formats.map(format => (
-              <Menu.Item key={format.value} value={format.value} fontSize="xs">
-                {format.label}
-              </Menu.Item>
+          <Menu.Content minW="12rem" maxW="18rem">
+            {groups.map((group, idx) => (
+              <Fragment key={group.label}>
+                {idx > 0 && <Menu.Separator />}
+                <Menu.ItemGroup>
+                  <Menu.ItemGroupLabel fontSize="xs">{group.label}</Menu.ItemGroupLabel>
+                  {group.unavailable && (
+                    <Text px={2} pb={1} fontSize="xs" color="fg.muted">{group.unavailable}</Text>
+                  )}
+                  {group.formats.map(format => (
+                    <Menu.Item
+                      key={format.value}
+                      value={format.value}
+                      fontSize="xs"
+                      disabled={group.unavailable !== undefined}
+                    >
+                      {format.label}
+                    </Menu.Item>
+                  ))}
+                </Menu.ItemGroup>
+              </Fragment>
             ))}
           </Menu.Content>
         </Menu.Positioner>
