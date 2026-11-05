@@ -185,7 +185,7 @@ function HeaderCell({
       fontSize="xs"
       textTransform="uppercase"
       letterSpacing="wider"
-      color="fg.muted"
+      color="fg.label"
     >
       {children}
     </Table.ColumnHeader>
@@ -213,7 +213,7 @@ function Ladder({ stages, summary }: LadderProps): JSX.Element {
           fontFamily="mono"
           textTransform="uppercase"
           letterSpacing="wider"
-          color="fg.muted"
+          color="fg.label" fontWeight="label"
         >
           Etapas da otimização
         </Text>

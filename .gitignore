@@ -118,4 +118,5 @@ api/scripts/**/credentials.json
 ui/stats.html
 
 # Local design notes, plans and figure scripts
-/docs/
+/docs/figuras-cap4/
+/docs/superpowers/

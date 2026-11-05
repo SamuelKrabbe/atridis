@@ -28,6 +28,22 @@ function countEligibilityMarks(
 }
 
 /**
+ * Rows loaded per sheet. Eligibility counts only marks between loaded
+ * professors and disciplines, the ones the readiness check counts.
+ */
+export function datasetCounts(data: ReadinessInput): Record<keyof ReadinessInput, number> {
+  const profKeys = data.professors.map(p => p.Abreviação).filter(Boolean);
+  const discKeys = data.disciplines.map(d => d.Abreviação).filter(Boolean);
+  return {
+    professors: data.professors.length,
+    disciplines: data.disciplines.length,
+    classes: data.classes.length,
+    preferences: data.preferences.length,
+    eligibility: countEligibilityMarks(data.eligibility, profKeys, discKeys),
+  };
+}
+
+/**
  * What the dataset lacks for a run. Anything the API would reject is blocking; no
  * preferences only warns, since every eligible assignment then weighs the same.
  */

@@ -110,13 +110,17 @@ export function useRunOutcome<T>(prefix: string): RunOutcome<T> {
     setResult(value);
   }, [setResult]);
 
+  // Each branch clears the other: a failed resubmit keeps the result but must
+  // not leave the previous failure's message beside the new one.
   const fail = useCallback((thrown: unknown): void => {
     const found: ApiProblem[] | null = validationProblems(thrown);
     if (found) {
       setProblems(found);
+      setError(null);
       return;
     }
     setError(describeException(thrown));
+    setProblems(null);
   }, [setProblems, setError]);
 
   const failWith = useCallback((message: string, found: ApiProblem[] | null): void => {

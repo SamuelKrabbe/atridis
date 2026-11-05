@@ -5,6 +5,7 @@ import {
   CLASS_COLUMNS, DISCIPLINE_COLUMNS, PREFERENCE_COLUMNS, PROFESSOR_COLUMNS,
 } from '@/utils/sheetColumns';
 import type { Class, Discipline, EligibilityMatrix, Preference, Professor } from '@/types';
+import type { EditContext } from '@/utils/edit/types';
 import type {
   ApiProblem,
   ComparisonResponse,
@@ -16,6 +17,7 @@ import type {
 const SOLVE = '/api/solve';
 const EVALUATE = '/api/evaluate';
 const COMPARE = '/api/compare';
+const EDIT_CONTEXT = '/api/edit/context';
 
 /**
  * The five base sheets, the constraint bounds and the excluded professor
@@ -73,22 +75,79 @@ function toBlob(csv: string): Blob {
   return new Blob([csv], { type: 'text/csv' });
 }
 
+/** The sheets a request carries, named as the API's form fields name them */
+const SHEET_FIELDS = ['professors', 'disciplines', 'classes', 'preferences', 'eligibility'] as const;
+
+type SheetField = typeof SHEET_FIELDS[number];
+
+/**
+ * The five sheets as CSV text plus the bounds as a query string: exactly what a
+ * request carries. Kept as text so a run can be replayed, or compared with a
+ * later one, without the tables it came from.
+ */
+export interface DatasetPayload {
+  sheets: Record<SheetField, string>;
+  /** Query string of the bounds and excluded categories */
+  bounds: string;
+}
+
+/** What an endpoint is sent: the live tables, or a payload kept from an earlier request */
+export type DatasetSource = SolverDataset | DatasetPayload;
+
+function isPayload(source: DatasetSource): source is DatasetPayload {
+  return 'sheets' in source;
+}
+
 /** The five sheets, re-serialized from the tables the user has been editing */
-function datasetFormData(dataset: SolverDataset): FormData {
+export function serializeDataset(dataset: SolverDataset): DatasetPayload {
   const { professors, disciplines, classes, preferences, eligibility } = dataset;
   const profKeys: string[] = professors.map(p => p.Abreviação).filter(Boolean);
   const discKeys: string[] = disciplines.map(d => d.Abreviação).filter(Boolean);
 
+  return {
+    sheets: {
+      professors: toCSV<Professor>(professors, PROFESSOR_COLUMNS),
+      disciplines: toCSV<Discipline>(disciplines, DISCIPLINE_COLUMNS),
+      classes: toCSV<Class>(classes, CLASS_COLUMNS),
+      preferences: toCSV<Preference>(preferences, PREFERENCE_COLUMNS),
+      eligibility: buildEligibilityCSV(eligibility, profKeys, discKeys),
+    },
+    bounds: boundsParams(dataset).toString(),
+  };
+}
+
+function toPayload(source: DatasetSource): DatasetPayload {
+  return isPayload(source) ? source : serializeDataset(source);
+}
+
+/**
+ * A short hash of a payload, to tell whether two requests carried the same
+ * data. Not cryptographic: it guards against stale tables, not against anyone.
+ */
+export function payloadFingerprint(payload: DatasetPayload): string {
+  // cyrb53: two 32-bit lanes mixed into 53 bits.
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  const feed = (text: string): void => {
+    for (let i = 0; i < text.length; i++) {
+      const code = text.charCodeAt(i);
+      h1 = Math.imul(h1 ^ code, 2654435761);
+      h2 = Math.imul(h2 ^ code, 1597334677);
+    }
+  };
+  // The separator keeps a sheet's tail from being read as the next sheet's head.
+  for (const field of SHEET_FIELDS) feed(`${field}\u0000${payload.sheets[field]}\u0000`);
+  feed(payload.bounds);
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+function payloadFormData(payload: DatasetPayload): FormData {
   const form = new FormData();
-  form.append('professors', toBlob(toCSV<Professor>(professors, PROFESSOR_COLUMNS)), 'professors.csv');
-  form.append('disciplines', toBlob(toCSV<Discipline>(disciplines, DISCIPLINE_COLUMNS)), 'disciplines.csv');
-  form.append('classes', toBlob(toCSV<Class>(classes, CLASS_COLUMNS)), 'classes.csv');
-  form.append('preferences', toBlob(toCSV<Preference>(preferences, PREFERENCE_COLUMNS)), 'preferences.csv');
-  form.append(
-    'eligibility',
-    toBlob(buildEligibilityCSV(eligibility, profKeys, discKeys)),
-    'eligibility.csv',
-  );
+  for (const field of SHEET_FIELDS) {
+    form.append(field, toBlob(payload.sheets[field]), `${field}.csv`);
+  }
   return form;
 }
 
@@ -109,14 +168,17 @@ function boundsParams(dataset: SolverDataset): URLSearchParams {
  * run outlives the request. Throws an ApiError if the sheets are rejected.
  *
  * `noTimeLimit` runs each objective to optimality; the budgets are still sent
- * but ignored.
+ * but ignored. `fixed` is a solution CSV holding only the classes the solver
+ * must leave where they are; it re-optimizes the rest.
  */
 export async function submitSolve(
-  dataset: SolverDataset,
+  source: DatasetSource,
   stages: StageParams[],
   noTimeLimit: boolean = false,
+  fixed?: string,
 ): Promise<SolveSubmitResponse> {
-  const params: URLSearchParams = boundsParams(dataset);
+  const payload: DatasetPayload = toPayload(source);
+  const params: URLSearchParams = new URLSearchParams(payload.bounds);
   params.set('no_time_limit', String(noTimeLimit));
   stages.forEach((stage, index) => {
     params.set(`max_time_obj${index + 1}`, String(stage.time));
@@ -126,9 +188,12 @@ export async function submitSolve(
     }
   });
 
+  const form: FormData = payloadFormData(payload);
+  if (fixed !== undefined) form.append('fixed', toBlob(fixed), 'turmas_fixadas.csv');
+
   const res: Response = await fetch(`${SOLVE}?${params.toString()}`, {
     method: 'POST',
-    body: datasetFormData(dataset),
+    body: form,
   });
   if (!res.ok) await failOn(res);
   return res.json();
@@ -185,10 +250,11 @@ export async function evaluateSolution(
   dataset: SolverDataset,
   solution: File,
 ): Promise<EvaluationResponse> {
-  const form: FormData = datasetFormData(dataset);
+  const payload: DatasetPayload = serializeDataset(dataset);
+  const form: FormData = payloadFormData(payload);
   form.append('solution', solution);
 
-  const res: Response = await fetch(`${EVALUATE}?${boundsParams(dataset).toString()}`, {
+  const res: Response = await fetch(`${EVALUATE}?${payload.bounds}`, {
     method: 'POST',
     body: form,
   });
@@ -204,12 +270,29 @@ export async function compareSolutions(
   dataset: SolverDataset,
   solutions: File[],
 ): Promise<ComparisonResponse> {
-  const form: FormData = datasetFormData(dataset);
+  const payload: DatasetPayload = serializeDataset(dataset);
+  const form: FormData = payloadFormData(payload);
   solutions.forEach((file: File) => form.append('solutions', file));
 
-  const res: Response = await fetch(`${COMPARE}?${boundsParams(dataset).toString()}`, {
+  const res: Response = await fetch(`${COMPARE}?${payload.bounds}`, {
     method: 'POST',
     body: form,
+  });
+  if (!res.ok) await failOn(res);
+  return res.json();
+}
+
+/**
+ * The instance as the solution editor needs it: every bound by professor and
+ * the weight of each class for each professor who may take it. Throws an
+ * ApiError if the sheets are rejected.
+ */
+export async function fetchEditContext(source: DatasetSource): Promise<EditContext> {
+  const payload: DatasetPayload = toPayload(source);
+
+  const res: Response = await fetch(`${EDIT_CONTEXT}?${payload.bounds}`, {
+    method: 'POST',
+    body: payloadFormData(payload),
   });
   if (!res.ok) await failOn(res);
   return res.json();

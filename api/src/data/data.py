@@ -4,7 +4,7 @@ from typing import Any, cast
 
 import pandas as pd
 
-from src.data.constants import Constants
+from src.data.constants import Constants, is_empty_optional
 from src.data.loader import IDataLoader
 from src.utils.exceptions import DataValidationError
 from src.utils.problems import Code, ErrorTarget, Problem, Sheet
@@ -18,8 +18,8 @@ class Data:
 
     The public attributes are the model parameters, each named after the thesis
     and documented at its assignment in _build_params(): A_ps, STL_min_ps,
-    ATL_min_p, TO_max_p, DELTA_max_p, DR_max_p, P_exc, H_d, s_c, d_c, E_pd and
-    W_cp.
+    ATL_min_p, TO_max_p, DELTA_max_p, DR_max_p, P_exc, P_atrib, P_otm, H_d,
+    s_c, d_c, E_pd and W_cp.
 
     Attributes:
         discs, profs, classes, prefs, eligibility: The validated input frames
@@ -99,8 +99,7 @@ class Data:
                 loader.classes.index, 
                 loader.classes[Constants.CLASS_PREASSIGNED]
             )
-            if not pd.isna(prof_alias) 
-            and str(prof_alias).strip() not in ("0", "0.0", "") 
+            if not is_empty_optional(prof_alias)
             and str(prof_alias) in self.prof_to_id
         }
 
@@ -197,6 +196,16 @@ class Data:
             for prof_id, category in loader.profs[Constants.PROF_CATEGORY].items()
             if category in loader.excluded_categories
         )
+
+        # P^atrib – professors sure to take a class: a minimum load forces one
+        # by R3, a preassignment by R1. W_p divides by the class count, so only
+        # they have one.
+        self.P_atrib: frozenset[int] = frozenset(
+            prof_id for prof_id, min_ATL in self.ATL_min_p.items() if min_ATL > 0
+        ) | frozenset(self.preassigned.values())
+
+        # P^otm – professors the four objectives range over
+        self.P_otm: frozenset[int] = self.P_atrib - self.P_exc
 
         # H_d – weekly contact hours of discipline d
         self.H_d: dict[int, int] = loader.discs[Constants.DISC_H].astype(int).to_dict()

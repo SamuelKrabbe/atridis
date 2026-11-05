@@ -102,7 +102,7 @@ export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: 
   return (
     <Box>
       <HStack justify="space-between" mb={2.5} gap={3} flexWrap="wrap">
-        <Badge colorPalette="blue" variant="subtle" size="sm" fontFamily="mono">
+        <Badge colorPalette="brand" variant="subtle" size="sm" fontFamily="mono">
           {display.length} / {rows.length} linhas
         </Badge>
 
@@ -141,7 +141,7 @@ export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: 
                 <Table.ColumnHeader
                   key={`${g.label}-${idx}`}
                   colSpan={g.span}
-                  textAlign="center"
+                  textAlign={g.grouped ? 'center' : 'left'}
                   position="sticky"
                   top={0}
                   bg="bg.subtle"
@@ -150,7 +150,7 @@ export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: 
                   fontSize="xs"
                   textTransform={g.verbatim ? 'none' : 'uppercase'}
                   letterSpacing="wide"
-                  color="fg.muted"
+                  color="fg.label"
                   borderLeft={g.boundary ? GROUP_BORDER : undefined}
                   borderLeftColor={GROUP_BORDER_COLOR}
                   h={HEADER_ROW_HEIGHT}
@@ -165,7 +165,7 @@ export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: 
                 {columns.map(c => (
                   <Table.ColumnHeader
                     key={c.key}
-                    textAlign="center"
+                    textAlign={c.group ? 'center' : 'left'}
                     position="sticky"
                     top={HEADER_ROW_HEIGHT}
                     bg="bg.subtle"
@@ -174,7 +174,7 @@ export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: 
                     fontSize="xs"
                     textTransform="uppercase"
                     letterSpacing="wide"
-                    color="fg.muted"
+                    color="fg.label"
                     borderLeft={boundaries.has(c.key) ? GROUP_BORDER : undefined}
                     borderLeftColor={GROUP_BORDER_COLOR}
                     h={HEADER_ROW_HEIGHT}

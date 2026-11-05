@@ -3,7 +3,7 @@ import math
 import threading
 import time
 from collections import defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, NoReturn, cast
 
@@ -171,7 +171,10 @@ class PDTFModel:
         metrics: Times, statuses and objective values, keyed for the reporter
         x_cp, y_pd, STL_ps, ATL_p, TO_p, DELTA_p, N_p, W_p: Decision
             variables, keyed by id. Empty until build().
-        P_otm: Professors the four objectives range over
+        P_otm: Professors the four objectives range over, in sheet order
+        fixed: class id -> professor id, the classes the user pinned in the
+            solution editor. Hard, but not preassignments: W_cp, y_pd, N_p and
+            P_otm are what they would be without the pin.
     """
 
     # CP-SAT is integer-only; W_p is a ratio, scaled to keep 2 decimals.
@@ -184,9 +187,12 @@ class PDTFModel:
     # A blank time-budget cell would read as a missing measurement.
     NO_LIMIT_LABEL: str = "No limit"
 
-    def __init__(self, data: Data, logger: ExecutionLogger) -> None:
+    def __init__(
+        self, data: Data, logger: ExecutionLogger, fixed: Mapping[int, int] | None = None
+    ) -> None:
         self.data: Data = data
         self.logger: ExecutionLogger = logger
+        self.fixed: dict[int, int] = dict(fixed or {})
         self.model: CpModel = CpModel()
         self.solver: CpSolver = CpSolver()
 
@@ -216,9 +222,14 @@ class PDTFModel:
         self.N_max: IntVar = cast(IntVar, None)
 
     def build(self) -> None:
-        """Declares the variables and posts constraints R1-R7.
+        """Declares the variables and posts constraints R1-R7 and the pins.
 
         Must run before solve().
+
+        Raises:
+            DataValidationError: No professor takes part in the objectives.
+            ModelStateError: A pin names a pair with no x_cp, which
+                fixed_assignments() should have refused.
         """
         self._build_variables()
         self._build_constraints()
@@ -415,7 +426,9 @@ class PDTFModel:
             )
             raise ModelInfeasibleError(
                 msg, problems=violations,
-                user_message=self._infeasible_message(stage, diagnosis, violations),
+                user_message=self._infeasible_message(
+                    stage, diagnosis, violations, pinned=bool(self.fixed)
+                ),
             )
 
         if status == UNKNOWN:
@@ -683,16 +696,24 @@ class PDTFModel:
 
     @staticmethod
     def _infeasible_message(
-        stage: Stage, diagnosis: CpSolverStatus, violations: list[Problem]
+        stage: Stage, diagnosis: CpSolverStatus, violations: list[Problem],
+        pinned: bool = False,
     ) -> str:
         """The headline for an INFEASIBLE stage, saying where to look.
 
         Args:
             stage: The stage that proved the model infeasible
             diagnosis: How _diagnose_infeasibility() ended
-            violations: The bounds it blamed, possibly none
+            violations: The bounds and pins it blamed, possibly none
+            pinned: Whether the run had classes pinned in the solution editor
         """
         head: str = f"A etapa {stage.key} ({stage.label}) provou que o modelo é inviável."
+        if any(problem.code is Code.FIX for problem in violations):
+            return (
+                f"{head} As turmas fixadas e os limites abaixo não podem ser atendidos ao "
+                "mesmo tempo: desafixe ao menos uma das turmas ou relaxe um dos limites e "
+                "execute de novo. Outro conflito pode aparecer depois deste."
+            )
         if violations:
             return (
                 f"{head} Os limites abaixo não podem ser atendidos ao mesmo tempo: relaxe "
@@ -713,22 +734,24 @@ class PDTFModel:
             f"{head} O diagnóstico não conseguiu apontar quais limites estão em conflito. "
             "Confira se a carga horária mínima de cada professor cabe nas turmas para as "
             "quais ele é elegível, os limites TO, Δ, DR e PDS em Limites das restrições e "
-            "na planilha Professores, e as turmas pré-atribuídas."
+            "na planilha Professores, e as turmas pré-atribuídas"
+            + (" e fixadas." if pinned else ".")
         )
 
     def _diagnose_infeasibility(self) -> tuple[CpSolverStatus, list[Problem]]:
-        """Names the per-professor bounds that make the model INFEASIBLE.
+        """Names the bounds and pins that make the model INFEASIBLE.
 
         CP-SAT reports only "INFEASIBLE", never the guilty constraint. A
-        throwaway model with R1/R2 plus one assumption literal per bound gives
-        an unsat core over those literals.
+        throwaway model with R1/R2 plus one assumption literal per bound and
+        per pinned class gives an unsat core over those literals.
 
         Returns:
             The diagnostic solve's status, and one problem per bound in the
-            core (R3, R4, R5, R6 or R7), each targeting a professor's row. The
-            list is empty when the bounds admit a solution, when R1/R2 alone
-            are infeasible, or when the 10s diagnostic budget ran out; the
-            status tells those apart.
+            core (R3, R4, R5, R6 or R7), each targeting a professor's row,
+            plus one FIX problem per pinned class in it, targeting the class
+            and the professor. The list is empty when the bounds admit a
+            solution, when R1/R2 alone are infeasible, or when the 10s
+            diagnostic budget ran out; the status tells those apart.
         """
         data: Data = self.data
         diag_model = CpModel()
@@ -750,11 +773,29 @@ class PDTFModel:
         findings: dict[int, Problem] = {}
 
         def register(
-            literal: IntVar, code: Code, problem: str, fix: str, prof_id: int
+            literal: IntVar, code: Code, problem: str, fix: str, prof_id: int,
+            class_id: int | None = None,
         ) -> None:
             literals.append(literal)
+            targets: tuple[ErrorTarget, ...] = (data.prof_target(prof_id),)
+            if class_id is not None:
+                targets = (data.class_target(class_id), *targets)
             findings[literal.index] = Problem(
-                code=code, problem=problem, fix=fix, targets=(data.prof_target(prof_id),)
+                code=code, problem=problem, fix=fix, targets=targets
+            )
+
+        # build() has already refused a pin with no x_cp, so each one indexes.
+        for class_id, prof_id in self.fixed.items():
+            class_num, disc_id, semester = data.id_to_class[class_id]
+            pin_lit: IntVar = diag_model.new_bool_var(f"fix[{class_id}]")
+            diag_model.add(x[class_id, prof_id] == 1).only_enforce_if(pin_lit)
+            register(
+                pin_lit, Code.FIX,
+                f"A turma '{class_num}' de '{data.id_to_disc[disc_id]}' no semestre {semester} "
+                f"está fixada no professor '{data.id_to_prof[prof_id]}'.",
+                "Desafixe a turma no editor de solução, ou mova-a para outro professor.",
+                prof_id,
+                class_id,
             )
 
         # A professor's own cell overrides the default, so either may be the
@@ -894,16 +935,8 @@ class PDTFModel:
         # N_p leaves the PDS disciplines out, so the ceiling drops by them.
         N_p_upper_bound: int = len(data.discs) - len(PDS_ids)
 
-        # W_p divides by the class count, so it needs a professor sure to take
-        # a class: a minimum load forces one by R3, a preassignment by R1.
-        P_atrib: frozenset[int] = frozenset(
-            prof_id for prof_id in data.profs.index if data.ATL_min_p[prof_id] > 0
-        ) | frozenset(data.preassigned.values())
-
-        self.P_otm = [
-            prof_id for prof_id in data.profs.index
-            if prof_id in P_atrib and prof_id not in data.P_exc
-        ]
+        P_atrib: frozenset[int] = data.P_atrib
+        self.P_otm = [prof_id for prof_id in data.profs.index if prof_id in data.P_otm]
         # Every objective ranges over this list, and CP-SAT reads W_min or N_max
         # over an empty one as infeasible.
         if not self.P_otm:
@@ -1066,10 +1099,13 @@ class PDTFModel:
         model.add_max_equality(self.N_max, [self.N_p[prof_id] for prof_id in self.P_otm])
 
     def _build_constraints(self) -> None:
-        """Posts hard rules R1-R7 on the variables from _build_variables().
+        """Posts hard rules R1-R7 and the pins on the variables.
 
         The same R-tags label the equivalent checks in SolutionChecker. R2 is
         absent on purpose: it holds by construction of x_cp.
+
+        Raises:
+            ModelStateError: A pin names a pair with no x_cp.
         """
         data: Data = self.data
         model: CpModel = self.model
@@ -1113,3 +1149,19 @@ class PDTFModel:
                     if data.d_c[c_id] == disc_id and (c_id, prof_id) in self.x_cp
                 ]
                 model.add(LinearExpr.sum(disc_classes) <= data.DR_max_p[prof_id])
+
+        # Classes pinned in the solution editor. Only x_cp is forced: unlike a
+        # preassignment the class still counts in y_pd and N_p, so the
+        # objectives score the user's choice like the solver's own.
+        for class_id, prof_id in self.fixed.items():
+            if (class_id, prof_id) not in self.x_cp:
+                raise ModelStateError(
+                    f"Class {class_id} is fixed to professor {prof_id}, a pair with W_cp = 0.",
+                    user_message=(
+                        "Uma turma fixada foi atribuída a um professor que não pode recebê-la. "
+                        "Desafixe-a e execute de novo."
+                    ),
+                )
+            model.add(self.x_cp[class_id, prof_id] == 1)
+        if self.fixed:
+            self.logger.log(f"{len(self.fixed)} class(es) fixed by the user.")

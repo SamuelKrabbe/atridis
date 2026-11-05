@@ -7,7 +7,7 @@ import {
   type JSX,
 } from 'react';
 import {
-  Box, VStack, HStack, Heading, Text, Button,
+  Box, Flex, VStack, HStack, Heading, Text, Button,
   Spinner, Separator, Icon, Badge, type BoxProps,
 } from '@chakra-ui/react';
 import {
@@ -17,12 +17,12 @@ import { useData } from '@/hooks/useData';
 import { useRunOutcome } from '@/hooks/useRunOutcome';
 import { useDatasetReadiness } from '@/hooks/useDatasetReadiness';
 import { compareSolutions } from '@/api/client';
-import { statusLabel } from '@/utils/statusLabels';
 import { toCSV } from '@/utils/csv';
 import {
   SHEET_FORMATS, downloadText, sheetEntry, timestamp, type SheetFormat,
 } from '@/utils/solverResult';
 import { ExportAllMenu } from '@/components/results/ExportAllMenu';
+import { StatusBadge } from '@/components/results/StatusBadge';
 import { toaster } from '@/components/ui/toaster-instance';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { ReportTable, type ResultColumn } from '@/components/results/ReportTable';
@@ -140,7 +140,7 @@ function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
       fontFamily="mono"
       textTransform="uppercase"
       letterSpacing="wide"
-      color="fg.muted"
+      color="fg.label" fontWeight="label"
       mb={2}
     >
       {children}
@@ -454,7 +454,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                 borderColor="border"
               >
                 <HStack gap={3}>
-                  <Icon as={FileSpreadsheet} boxSize={5} color="blue.500" />
+                  <Icon as={FileSpreadsheet} boxSize={5} color="brand.500" />
                   <Text fontSize="sm" fontWeight="500">{file.name}</Text>
                   <Text fontSize="xs" color="fg.muted">{formatFixed(file.size / 1024, 1)} KB</Text>
                 </HStack>
@@ -474,27 +474,26 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
 
       {readiness.show && <DataReadinessNotice issues={readiness.issues} action="a comparação" />}
 
-      <Button
-        size="lg"
-        width="100%"
-        mb={6}
-        colorPalette="purple"
-        onClick={handleRun}
-        disabled={loading || solutionFiles.length < 2}
-        title={
-          solutionFiles.length < 2
-            ? 'Selecione ao menos 2 arquivos de solução.'
-            : readiness.incomplete
-              ? 'Faltam dados de entrada — veja a lista acima.'
-              : undefined
-        }
-      >
-        {loading ? (
-          <><Spinner size="sm" /> Comparando…</>
-        ) : (
-          <><GitCompare size={16} /> Comparar soluções</>
-        )}
-      </Button>
+      <Flex justify="flex-end" mb={6}>
+        <Button
+          colorPalette="brand"
+          onClick={handleRun}
+          disabled={loading || solutionFiles.length < 2}
+          title={
+            solutionFiles.length < 2
+              ? 'Selecione ao menos 2 arquivos de solução.'
+              : readiness.incomplete
+                ? 'Faltam dados de entrada — veja a lista acima.'
+                : undefined
+          }
+        >
+          {loading ? (
+            <><Spinner size="sm" /> Comparando…</>
+          ) : (
+            <><GitCompare size={16} /> Comparar soluções</>
+          )}
+        </Button>
+      </Flex>
 
       <div ref={anchor} style={{ paddingBottom: '1px' }} />
 
@@ -582,15 +581,12 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                   if (row['Métrica'] !== 'Status') return undefined;
                   const failed = String(value).includes('FAILED');
                   return (
-                    <Badge
+                    <StatusBadge
+                      status={String(value)}
                       colorPalette={failed ? 'red' : 'green'}
                       variant="subtle"
                       size="sm"
-                      fontFamily="mono"
-                      textTransform="uppercase"
-                    >
-                      {statusLabel(String(value))}
-                    </Badge>
+                    />
                   );
                 }}
               />
@@ -608,7 +604,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                 border="1px solid"
                 borderColor="border"
                 borderTop="4px solid"
-                borderTopColor="blue.500"
+                borderTopColor="brand.500"
                 borderRadius="lg"
                 boxShadow="sm"
                 overflow="hidden"
@@ -622,7 +618,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                   borderColor="border"
                 >
                   <HStack gap={2.5}>
-                    <Icon as={Users} boxSize={5} color="blue.500" />
+                    <Icon as={Users} boxSize={5} color="brand.500" />
                     <VStack align="start" gap={0}>
                       <Text fontWeight="600" fontSize="sm">Comparação dos resultados por professor</Text>
                       {/* Inline and middle-aligned, so the swatch centres on the
@@ -638,7 +634,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                     </VStack>
                   </HStack>
                   <HStack gap={2}>
-                    <Badge colorPalette="blue" variant="subtle" size="sm" fontFamily="mono">
+                    <Badge colorPalette="brand" variant="subtle" size="sm" fontFamily="mono">
                       {result.professors_comparison.length} professores
                     </Badge>
                     <Button

@@ -318,7 +318,7 @@ function SettingsForm({ tab, onTabChange, onClose }: SettingsFormProps): JSX.Ele
         >
           {/* The palette stops at the list, so the panels keep their neutral controls. */}
           <Tabs.List
-            colorPalette="blue" w="100%" mb={4} borderBottomWidth="1px" borderColor="border"
+            colorPalette="brand" w="100%" mb={4} borderBottomWidth="1px" borderColor="border"
           >
             <Tabs.Trigger value="categories">
               <TabLabel invalid={categoriesInvalid}>Categorias de professores</TabLabel>
@@ -347,7 +347,7 @@ function SettingsForm({ tab, onTabChange, onClose }: SettingsFormProps): JSX.Ele
         </Tabs.Root>
       </Dialog.Body>
 
-      <Dialog.Footer mt={6} gap={2} justifyContent="space-between">
+      <Dialog.Footer mt={6} gap={2} justifyContent="space-between" flexWrap="wrap">
         <Button size="sm" variant="ghost" disabled={atSystemDefault} onClick={restoreSystemDefault}>
           <RotateCcw /> Restaurar padrão do sistema
         </Button>
@@ -356,7 +356,7 @@ function SettingsForm({ tab, onTabChange, onClose }: SettingsFormProps): JSX.Ele
             Cancelar
           </Button>
           <Button
-            colorPalette="blue"
+            colorPalette="brand"
             size="sm"
             disabled={categoriesInvalid || timesInvalid}
             onClick={handleSave}
@@ -384,7 +384,7 @@ interface SettingsDialogProps {
 export function SettingsDialog({ openTab, onOpenTabChange }: SettingsDialogProps): JSX.Element {
   return (
     <Dialog.Root
-      open={openTab !== null}
+      open={openTab !== null} placement="center"
       onOpenChange={(details) => onOpenTabChange(details.open ? openTab ?? 'categories' : null)}
       lazyMount
       unmountOnExit

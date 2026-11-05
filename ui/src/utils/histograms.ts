@@ -59,8 +59,7 @@ export const METRICS: MetricSpec[] = [
     continuous: false,
     addsPreAndPds: true,
     caption: 'Número de professores que lecionam cada quantidade de disciplinas distintas, '
-      + 'contando as pré-atribuídas e PDS. O topo de cada barra são os professores com '
-      + 'PRE ou PDS.',
+      + 'contando as pré-atribuídas e PDS.',
   },
   {
     id: 'load',
@@ -173,8 +172,10 @@ export function collectValues(
   return { values, marked };
 }
 
-// Positional, not the solution's name: Recharts reads a dotted dataKey as a
-// nested path, and "run 1.2 final.csv" keeps its dots. It would chart as empty.
+/**
+ * Positional, not the solution's name: Recharts reads a dotted dataKey as a
+ * nested path, and "run 1.2 final.csv" keeps its dots. It would chart as empty.
+ */
 export function seriesKey(index: number): string {
   return `s${index}`;
 }

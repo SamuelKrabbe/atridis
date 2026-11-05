@@ -1,12 +1,11 @@
 import { createContext, useContext } from 'react';
-import type { FlavorName } from '@/theme/flavors';
+import type { ColorMode } from '@/theme/palette';
 
-export type ColorMode = 'light' | 'dark';
-export type ColorModePreference = FlavorName | 'system';
+export type { ColorMode };
+export type ColorModePreference = ColorMode | 'system';
 
 export type ColorModeContextValue = {
   preference: ColorModePreference;
-  flavor: FlavorName;
   resolved: ColorMode;
   setPreference: (preference: ColorModePreference) => void;
 };

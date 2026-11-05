@@ -4,6 +4,7 @@ Two slots run at once and a bounded queue waits behind them. A job in that
 queue must still answer an abort, the API must refuse what the queue cannot
 hold, and a restart must not leave records that no process is running.
 """
+import asyncio
 import json
 import threading
 import time
@@ -209,3 +210,23 @@ def test_a_control_that_raises_after_the_slot_is_taken_still_frees_it(
     for _ in range(taken):
         api.solver_semaphore.release()
     assert taken == api.SOLVER_SLOTS, "a slot leaked"
+
+
+@pytest.mark.parametrize("status", ["PENDING", "RUNNING"])
+def test_polling_a_live_job_renews_its_lease(stub_redis: ScanningStubRedis, status: str) -> None:
+    stub_redis.setex(job_key("live"), 3600, json.dumps({"status": status}))
+
+    asyncio.run(api.get_solve_status("live"))
+
+    assert watch_key("live") in stub_redis.store
+
+
+@pytest.mark.parametrize("status", ["COMPLETED", "FAILED"])
+def test_polling_a_finished_job_leaves_no_lease_behind(
+    stub_redis: ScanningStubRedis, status: str
+) -> None:
+    """The lease dies with the job; a late poll must not bring it back."""
+    stub_redis.setex(job_key("done"), 3600, json.dumps({"status": status}))
+
+    assert asyncio.run(api.get_solve_status("done"))["status"] == status
+    assert watch_key("done") not in stub_redis.store

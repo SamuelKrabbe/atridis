@@ -3,7 +3,9 @@ import {
   Box, HStack, Text, Icon, Checkbox, SimpleGrid,
 } from '@chakra-ui/react';
 import { BarChart3 } from 'lucide-react';
+import { useColorMode } from '@/hooks/useColorMode';
 import { usePersistentState } from '@/hooks/usePersistentState';
+import { seriesColor } from '@/theme/chartColors';
 import {
   HistogramChart, type ChartExporter, type ChartFormat,
 } from '@/components/results/HistogramChart';
@@ -46,19 +48,16 @@ interface DistributionChartsProps {
   storageKey: string;
 }
 
-/**
- * The four professor distributions, side by side
- *
- * Above the tables because it answers what they only support: whether a
- * solution spreads load evenly, or buys a good total off a few professors
- */
+/** The four professor distributions, side by side */
 export function DistributionCharts({
   sources,
   excludedCategories,
   storageKey,
 }: DistributionChartsProps): JSX.Element | null {
-  // A new key, not the old `_exclude_categories`: the flag now means the
-  // opposite, so a session carrying the stored one over would read it inverted.
+  const { resolved } = useColorMode();
+
+  // Not `_exclude_categories`: that stored flag means the opposite, so reusing
+  // the key would read a returning session's choice inverted.
   const [showExcluded, setShowExcluded] = usePersistentState<boolean>(
     `${storageKey}_show_excluded_categories`,
     false
@@ -112,7 +111,6 @@ export function DistributionCharts({
 
   const exporters = useRef<Record<string, ChartExporter | null>>({});
 
-  // In METRICS order, so the archive lists the charts as the panel does.
   const collectCharts = async (format: ChartFormat): Promise<ZipEntry[]> => {
     const entries: ZipEntry[] = [];
     for (const { metric, rows } of charts) {
@@ -148,7 +146,7 @@ export function DistributionCharts({
       >
         <HStack gap={2.5}>
           <Icon as={BarChart3} boxSize={4} color="fg.muted" />
-          <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wider" color="fg.muted">
+          <Text fontSize="xs" fontFamily="mono" textTransform="uppercase" letterSpacing="wider" color="fg.label" fontWeight="label">
             Histogramas
           </Text>
         </HStack>
@@ -176,6 +174,17 @@ export function DistributionCharts({
         </HStack>
       </HStack>
 
+      {seriesNames.length > 1 && (
+        <HStack gap={4} flexWrap="wrap" px={4} pt={3}>
+          {seriesNames.map((name, idx) => (
+            <HStack key={name} gap={2} minW={0} align="center">
+              <Box boxSize="10px" borderRadius="2px" bg={seriesColor(resolved, idx)} flexShrink={0} />
+              <Text fontSize="xs" overflowWrap="anywhere">{name}</Text>
+            </HStack>
+          ))}
+        </HStack>
+      )}
+
       <SimpleGrid columns={{ base: 1, xl: 2 }} gap={4} p={4}>
         {charts.map(({ metric, rows, lastEdge: edge }) => (
           <HistogramChart
@@ -187,7 +196,7 @@ export function DistributionCharts({
             seriesNames={seriesNames}
             lastEdge={edge}
             continuous={metric.continuous}
-            stacked={metric.addsPreAndPds}
+            addsPreAndPds={metric.addsPreAndPds}
             exportRef={(handle: ChartExporter | null) => { exporters.current[metric.id] = handle; }}
           />
         ))}

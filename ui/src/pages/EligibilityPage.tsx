@@ -104,7 +104,7 @@ export function EligibilityPage({ goto = null }: { goto?: EligibilityGotoRequest
       >
         <Text fontSize="xs" color="fg.muted" fontFamily="mono" flexShrink={0}>eligibility.csv</Text>
         <Button size="xs" variant="outline" onClick={() => fileRef.current?.click()}>
-          <Upload size={12} /> Choose file
+          <Upload size={12} /> Importar CSV
         </Button>
         <input ref={fileRef} type="file" accept=".csv" style={{ display: 'none' }} onChange={handleImport} />
         <Text fontSize="xs" fontFamily="mono" color="fg.muted" ml="auto">

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 import pandas as pd
 
-from src.data.constants import Constants, normalize_category
+from src.data.constants import Constants, is_empty_optional, normalize_category
 from src.utils.exceptions import DataValidationError
 from src.utils.problems import Code, ErrorTarget, Problem, Sheet
 
@@ -510,7 +510,7 @@ class DataValidator:
                 ))
 
             preassigned: Any = row[Constants.CLASS_PREASSIGNED]
-            if pd.isna(preassigned) is False and str(preassigned).strip() not in ("0", "0.0", ""):
+            if not is_empty_optional(preassigned):
                 if str(preassigned) not in valid_profs:
                     self.problems.append(Problem(
                         code=Code.S6,

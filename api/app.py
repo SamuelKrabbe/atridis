@@ -1,11 +1,11 @@
-"""HTTP surface: upload the sheets, solve, evaluate or compare, read a job"""
+"""HTTP surface: upload sheets, solve, evaluate, compare, edit, read a job"""
 import asyncio
 import json
 import logging
 import os
 import threading
 import uuid
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from typing import Any
@@ -25,11 +25,13 @@ from fastapi import (
 )
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from src.api_deps import build_data, read_solution_csv, read_upload
 from src.config import DEFAULTS, SolveSettings, build_solve_settings
 from src.data import Data
+from src.edit import edit_context, fixed_assignments
 from src.model import PDTFModel, SolutionEvaluator, SolutionReporter, SolveControl
 from src.solve_progress import (
     RedisSolveControl,
@@ -190,13 +192,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 
 app: FastAPI = FastAPI(
-    title="ATRIDIS API",
+    title="Atridis API",
     description=(
-        "ATRIDIS (Atribuição de Disciplinas) - optimization system for discipline "
+        "Atridis (Atribuição de Disciplinas) - optimization system for discipline "
         "assignments using CP-SAT from OR-Tools."
     ),
     version="1.0",
     lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
 )
 
 app.add_middleware(
@@ -294,9 +298,10 @@ def solve_model_thread(
     logger: ExecutionLogger,
     settings: SolveSettings,
     control: SolveControl | None = None,
+    fixed: Mapping[int, int] | None = None,
 ) -> tuple[PDTFModel, SolutionReporter]:
     """Builds and solves the model, returning it beside its reporter."""
-    model: PDTFModel = PDTFModel(data, logger)
+    model: PDTFModel = PDTFModel(data, logger, fixed)
     model.build()
     model.solve(settings, control=control)
     reporter: SolutionReporter = SolutionReporter(model)
@@ -351,7 +356,9 @@ def acquire_solver_slot(control: SolveControl) -> bool:
     return True
 
 
-def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
+def run_solver_job(
+    job_id: str, data: Data, settings: SolveSettings, fixed: Mapping[int, int] | None = None
+) -> None:
     """Runs one solve to completion in a background task.
 
     Records PENDING -> RUNNING -> COMPLETED/FAILED in Redis, which the UI polls
@@ -364,6 +371,8 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
         job_id: Redis key suffix the client polls with
         data: The validated instance to solve
         settings: Budget and relaxation factor per stage, plus the debug flag
+        fixed: class id -> professor id, the classes pinned in the solution
+            editor. None or empty solves with nothing pinned.
     """
     key = job_key(job_id)
     logger: ExecutionLogger = ExecutionLogger()
@@ -389,7 +398,7 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
                 raise ModelStateError(
                     "Run aborted before it started.", user_message=NOT_STARTED
                 )
-            model, reporter = solve_model_thread(data, logger, settings, control)
+            model, reporter = solve_model_thread(data, logger, settings, control, fixed)
         finally:
             solver_semaphore.release()
 
@@ -445,6 +454,22 @@ def run_solver_job(job_id: str, data: Data, settings: SolveSettings) -> None:
         redis_client.delete(watch_key(job_id))
 
 
+# An exact version: nginx's CSP for /api/docs allows only this path, and an
+# npm version cannot be republished with other contents.
+SWAGGER_UI = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.3"
+
+
+@app.get("/docs", include_in_schema=False)
+async def docs(request: Request) -> HTMLResponse:
+    """Serves Swagger UI, with the OpenAPI URL under the proxy's prefix."""
+    return get_swagger_ui_html(
+        openapi_url=request.scope.get("root_path", "").rstrip("/") + "/openapi.json",
+        title=f"{app.title} - Swagger UI",
+        swagger_js_url=f"{SWAGGER_UI}/swagger-ui-bundle.js",
+        swagger_css_url=f"{SWAGGER_UI}/swagger-ui.css",
+    )
+
+
 @app.get("/")
 async def root() -> dict[str, str]:
     """Names the API and what it does."""
@@ -486,6 +511,9 @@ async def solve(
     relax_obj2: float = Query(DEFAULTS.relax_obj2, ge=0, le=1, allow_inf_nan=False),
     relax_obj3: int = Query(DEFAULTS.relax_obj3, ge=0),
     no_time_limit: bool = DEFAULTS.no_time_limit,
+    # The solution editor's pins, in the solution CSV layout. Absent, the
+    # solve is exactly the unpinned one.
+    fixed: UploadFile | None = File(None),
 ) -> dict[str, Any]:
     """Queues a solve and returns immediately.
 
@@ -493,13 +521,19 @@ async def solve(
     running solve renews on every heartbeat. It runs only while a client keeps
     polling: the lease seeded here has to be renewed or the job aborts itself.
 
+    The pins are resolved here, before the job is admitted, so a bad one is
+    a 422 rather than a job that fails.
+
     Returns:
         The job id and a PENDING status, with HTTP 202. Poll
         /solve/status/{job_id} for the result.
 
     Raises:
-        HTTPException: 429, the solver slots and the queue behind them are
-            all taken.
+        HTTPException: 413, the pins file is larger than MAX_UPLOAD_BYTES;
+            429, the solver slots and the queue behind them are all taken.
+        DataValidationError: The pins file is unreadable (A1), or a pin names
+            an unknown class or professor (A1), repeats a class (A2),
+            contradicts a preassignment (PRE) or has W_cp = 0 (R2).
     """
     settings: SolveSettings = build_solve_settings(
         max_time_obj1=max_time_obj1,
@@ -512,6 +546,15 @@ async def solve(
         relax_obj3=relax_obj3,
         no_time_limit=no_time_limit,
     )
+
+    fixed_classes: dict[int, int] = {}
+    if fixed is not None:
+        fixed_name: str = fixed.filename or "turmas fixadas"
+        fixed_bytes: bytes = await read_upload(fixed, f"'{fixed_name}'")
+        fixed_frame: pd.DataFrame = await asyncio.to_thread(
+            read_solution_csv, fixed_bytes, fixed_name
+        )
+        fixed_classes = await asyncio.to_thread(fixed_assignments, data, fixed_frame)
 
     if not job_admission.try_acquire():
         raise HTTPException(status_code=429, detail=TOO_MANY_JOBS)
@@ -535,7 +578,9 @@ async def solve(
         job_admission.release()
         raise
 
-    background_tasks.add_task(run_solver_job, job_id, data, settings)
+    if fixed_classes:
+        log.info(f"Job {job_id}: {len(fixed_classes)} class(es) fixed by the client.")
+    background_tasks.add_task(run_solver_job, job_id, data, settings, fixed_classes)
 
     return {"job_id": job_id, "status": "PENDING"}
 
@@ -557,8 +602,11 @@ async def get_solve_status(job_id: str) -> dict[str, Any]:
     if not raw_job:
         raise HTTPException(status_code=404, detail=JOB_NOT_FOUND)
 
-    renew_watch(redis_client, job_id)
     record: dict[str, Any] = json.loads(raw_job)
+    # The worker deletes the lease when the job ends; renewing it then would
+    # only leave a stray key behind for its TTL.
+    if record.get("status") in ("PENDING", "RUNNING"):
+        renew_watch(redis_client, job_id)
     record["progress"] = read_progress(redis_client, job_id)
     return record
 
@@ -655,6 +703,20 @@ async def evaluate(
         "reports": reporter.reports(),
         "excluded_categories": sorted(data.excluded_categories),
     }
+
+@app.post("/edit/context")
+async def get_edit_context(data: Data = Depends(build_data)) -> dict[str, Any]:
+    """Describes the instance for the solution editor.
+
+    Takes the same base sheets and limits as /solve. Cheap, so it answers
+    in-request with no solver slot.
+
+    Returns:
+        The professors with their resolved bounds and the classes with their
+        positive weights; see edit_context()
+    """
+    log.info("/edit/context request received.")
+    return edit_context(data)
 
 @app.post("/compare")
 async def compare(

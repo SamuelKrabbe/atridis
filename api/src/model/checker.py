@@ -4,7 +4,7 @@ from typing import Any
 import pandas as pd
 
 from src.data import Data
-from src.data.constants import Constants
+from src.data.constants import Constants, is_empty_optional
 from src.utils.problems import Code, ErrorTarget, Problem
 
 
@@ -155,7 +155,7 @@ class SolutionChecker:
         # solution has to be checked against the Classes sheet directly.
         for class_id in data.classes.index:
             preassigned = data.classes.loc[class_id, Constants.CLASS_PREASSIGNED]
-            if pd.isna(preassigned) or str(preassigned).strip() in ("0", "0.0", ""):
+            if is_empty_optional(preassigned):
                 continue
 
             expected_prof_id = data.prof_to_id.get(str(preassigned).strip())

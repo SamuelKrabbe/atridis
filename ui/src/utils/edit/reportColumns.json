@@ -1,0 +1,19 @@
+{
+  "professorColumns": {
+    "professor": "Professor",
+    "load1": "Carga horária atribuída — semestre 1 (STL_p1)",
+    "load2": "Carga horária atribuída — semestre 2 (STL_p2)",
+    "loadMean": "Carga horária atribuída — média",
+    "delta": "Desbalanceamento (Δ_p)",
+    "weight": "Peso anual médio (W_p)",
+    "disciplines": "Disciplinas diferentes (N_p)",
+    "preassigned": "Disciplinas pré-atribuídas (pre_p)",
+    "pds": "Leciona PDS (PDS_p)"
+  },
+  "objectiveRows": [
+    "Valor final obj 1 (Satisfação global)",
+    "Valor final obj 2 (Equilíbrio da satisfação)",
+    "Valor final obj 3 (Fragmentação global)",
+    "Valor final obj 4 (Equilíbrio da fragmentação)"
+  ]
+}

@@ -7,21 +7,33 @@ import {
   type JSX,
 } from 'react';
 import {
-  Box, VStack, HStack, Heading, Text, Button,
+  Box, Flex, VStack, HStack, Heading, Text, Button,
   Separator, Icon, Checkbox, Select, Portal, createListCollection,
 } from '@chakra-ui/react';
 import { Play, RotateCcw, Settings } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
+import { useStableCallback } from '@/hooks/useStableCallback';
 import { useRunOutcome } from '@/hooks/useRunOutcome';
 import { useDatasetReadiness } from '@/hooks/useDatasetReadiness';
-import { commandSolve, fetchSolveStatus, submitSolve } from '@/api/client';
+import {
+  commandSolve, payloadFingerprint, serializeDataset, submitSolve, type DatasetPayload, type StageParams,
+} from '@/api/client';
+import { useSolveJobPolling } from '@/hooks/useSolveJobPolling';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { SolutionEditor } from '@/components/edit/SolutionEditor';
+import { discardDraft, draftSummary, type DraftSummary } from '@/utils/edit/draft';
+import {
+  recallSnapshot, rememberSnapshot, type RunMeta, type SolveSnapshot,
+} from '@/utils/edit/snapshot';
+import { countLabel } from '@/utils/edit/format';
 import { ResultPanel } from '@/components/results/ResultPanel';
 import { SolveProgressBar } from '@/components/SolveProgress';
 import { DataReadinessNotice } from '@/components/DataReadinessNotice';
 import { toaster } from '@/components/ui/toaster-instance';
 import { FIELD_WIDTH, NumberField, type NumberFieldProps } from '@/components/NumberField';
-import { asProblems, describeException } from '@/utils/apiError';
+import { describeException } from '@/utils/apiError';
+import { failedJob, pendingCommand, type IssuedCommand, type SolveCommand } from '@/utils/solveJob';
 import {
   categoryLabel, categoryOptions, defaultExcludedCategories, sameCodeSet,
 } from '@/utils/professorCategories';
@@ -47,7 +59,7 @@ function ClassLabel({ children, mb = 2 }: { children: ReactNode; mb?: number }):
       fontFamily="mono"
       textTransform="uppercase"
       letterSpacing="wide"
-      color="fg.muted"
+      color="fg.label" fontWeight="label"
       mb={mb}
     >
       {children}
@@ -87,7 +99,7 @@ function ColumnLabel({ children }: { children: ReactNode }): JSX.Element {
       fontFamily="mono"
       textTransform="uppercase"
       letterSpacing="wide"
-      color="fg.muted"
+      color="fg.label" fontWeight="label"
       textAlign="right"
       width={FIELD_WIDTH}
     >
@@ -165,7 +177,7 @@ function StageRow({
     <HStack justify="space-between" align="center" py={3} gap={4}>
       <VStack align="start" gap={0}>
         <Text fontSize="sm" fontWeight="500">{label}</Text>
-        <Text fontSize="xs" fontFamily="mono" color="fg.muted">{sense}</Text>
+        <Text fontSize="xs" fontFamily="mono" color="fg.label" fontWeight="label">{sense}</Text>
       </VStack>
       <HStack gap={4} align="start">
         {relaxation
@@ -261,16 +273,18 @@ export function SolverSetupPage({
   const [activeJobId, setActiveJobId] = usePersistentState<string | null>('solver_job_id', null);
   const [progress, setProgress] = useState<SolveProgress | null>(null);
 
-  // The objective a command was issued against, so a skip stops reading as
-  // pending the moment the solver has moved on. An abort holds until the job
-  // ends, since nothing after it changes.
-  const [issued, setIssued] = useState<{ command: 'skip' | 'abort'; stageKey: string } | null>(
-    null
-  );
-  const pendingCommand: 'skip' | 'abort' | null =
-    issued && (issued.command === 'abort' || issued.stageKey === progress?.stage_key)
-      ? issued.command
-      : null;
+  // Which run the stored result belongs to: its job id keys the edit draft, its
+  // fingerprint says whether today's tables are the ones it was solved on.
+  const [runMeta, setRunMeta] = usePersistentState<RunMeta | null>('solver_run_meta', null);
+  const [editorOpen, setEditorOpen] = useState<boolean>(false);
+  const [confirmingRun, setConfirmingRun] = useState<boolean>(false);
+  // Read per render, not memoized: the editor writes the draft behind React's back.
+  // The summary is a few bytes, kept apart from the draft for this read.
+  const draft: DraftSummary | null = result ? draftSummary(runMeta?.jobId ?? null) : null;
+  const editChanges: number = draft?.changed ?? 0;
+
+  const [issued, setIssued] = useState<IssuedCommand | null>(null);
+  const pending: SolveCommand | null = pendingCommand(issued, progress);
 
   // A job id left in storage means a solve is still running: come back up loading, not idle.
   const [loading, setLoading] = useState<boolean>(() => {
@@ -316,63 +330,57 @@ export function SolverSetupPage({
     null,
   ];
 
-  useEffect(() => {
-    if (!activeJobId) return;
+  const endRun = (): void => {
+    setActiveJobId(null);
+    setProgress(null);
+    setIssued(null);
+    setLoading(false);
+  };
 
-    let isSubscribed = true;
+  useSolveJobPolling(
+    activeJobId,
+    (data: SolveJobStatusResponse): void => {
+      setProgress(data.progress ?? null);
 
-    const endRun = (): void => {
-      setActiveJobId(null);
-      setProgress(null);
-      setIssued(null);
-      setLoading(false);
-    };
-
-    const pollJobStatus = async (): Promise<void> => {
-      try {
-        const data: SolveJobStatusResponse = await fetchSolveStatus(activeJobId);
-        if (!isSubscribed) return;
-
-        setProgress(data.progress ?? null);
-
-        if (data.status === 'COMPLETED' && data.data) {
-          succeed(data.data);
-          endRun();
-        } else if (data.status === 'FAILED') {
-          // A failed job reports through its record, not through an HTTP error,
-          // and carries both halves: the solver's own message, and the
-          // infeasibility core naming the clashing bounds on professors' rows.
-          failWith(
-            data.error
-              || 'O otimizador parou sem produzir uma solução e não informou o motivo.',
-            data.problems?.length ? asProblems(data.problems) : null,
-          );
-          endRun();
-        }
-      } catch (e: unknown) {
-        if (!isSubscribed) return;
-        fail(e);
+      if (data.status === 'COMPLETED' && data.data) {
+        succeed(data.data);
+        endRun();
+      } else if (data.status === 'FAILED') {
+        // A failed job reports through its record, not through an HTTP error.
+        const { message, problems: core } = failedJob(data);
+        failWith(message, core);
         endRun();
       }
-    };
-
-    void pollJobStatus();
-
-    // One second, not three: the bar interpolates between polls, but an
-    // objective boundary landing mid-interval must not sit stale on screen.
-    const interval = setInterval(() => void pollJobStatus(), 1000);
-
-    return () => {
-      isSubscribed = false;
-      clearInterval(interval);
-    };
-  }, [activeJobId, setActiveJobId, succeed, fail, failWith]);
+    },
+    (e: unknown): void => {
+      // The page stops waiting, so the run must not hold a solver slot until
+      // its lease lapses. Best effort: the API is likely what failed.
+      if (activeJobId) {
+        commandSolve(activeJobId, 'abort').catch((error: unknown) => {
+          console.error(`Error aborting solve job ${activeJobId} after its polls failed:`, error);
+        });
+      }
+      fail(e);
+      endRun();
+    },
+  );
 
   // The bar sits at the foot of a form taller than the viewport, so a run would
   // start off screen. Two traps: a sticky element counts as in view and never
   // scrolls itself, hence the anchor below it; and a queued bar is one line that
   // grows by its own height, so the scroll waits for the first progress.
   const barIsLive: boolean = loading && progress !== null;
+
+  const [runSpot, setRunSpot] = useState<HTMLDivElement | null>(null);
+  const [floating, setFloating] = useState<boolean>(false);
+  useEffect(() => {
+    if (!runSpot) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setFloating(!entry.isIntersecting && entry.boundingClientRect.top > 0);
+    });
+    observer.observe(runSpot);
+    return () => observer.disconnect();
+  }, [runSpot]);
 
   useEffect(() => {
     if (!barIsLive) return;
@@ -396,6 +404,35 @@ export function SolverSetupPage({
     }
   };
 
+  const stageParams = (): StageParams[] => stageTimes.map(
+    (time, index) => ({ time, relaxation: relaxations[index]?.value ?? 0 }),
+  );
+
+  const startRun = async (): Promise<void> => {
+    setLoading(true);
+    setProgress(null);
+
+    try {
+      const payload: DatasetPayload = serializeDataset(dataset);
+      const stages: StageParams[] = stageParams();
+      // A refused submit (queue full, network) must leave the result and its
+      // draft in place: nothing would be running to replace them.
+      const submitted = await submitSolve(payload, stages, noTimeLimit);
+      if (runMeta) discardDraft(runMeta.jobId);
+      reset();
+      setEditorOpen(false);
+      rememberSnapshot(submitted.job_id, { payload, stages, noTimeLimit });
+      setRunMeta({
+        jobId: submitted.job_id, fingerprint: payloadFingerprint(payload), stages, noTimeLimit,
+      });
+      // Loading stays on: the poll below owns it until the job ends.
+      setActiveJobId(submitted.job_id);
+    } catch (e: unknown) {
+      fail(e);
+      setLoading(false);
+    }
+  };
+
   const handleRun = async (): Promise<void> => {
     readiness.markRunAttempted();
 
@@ -411,23 +448,39 @@ export function SolverSetupPage({
       return;
     }
 
-    setLoading(true);
-    reset();
-    setProgress(null);
-
-    try {
-      const submitted = await submitSolve(
-        dataset,
-        stageTimes.map((time, index) => ({ time, relaxation: relaxations[index]?.value ?? 0 })),
-        noTimeLimit,
-      );
-      // Loading stays on: the poll below owns it until the job ends.
-      setActiveJobId(submitted.job_id);
-    } catch (e: unknown) {
-      fail(e);
-      setLoading(false);
+    // A new solve replaces the result its edits were made on.
+    if (draft) {
+      setConfirmingRun(true);
+      return;
     }
+    await startRun();
   };
+
+  // Stable, like the logs toggle, so the memoized results panel skips the editor's open and close.
+  const openEditor = useStableCallback((): void => {
+    if (!runMeta || !result) return;
+    if (!recallSnapshot(runMeta.jobId)) {
+      // After a reload the sent data is gone: only today's tables, if unchanged, can stand in.
+      const current: DatasetPayload = serializeDataset(dataset);
+      if (payloadFingerprint(current) !== runMeta.fingerprint) {
+        toaster.create({
+          title: 'Não foi possível abrir a edição',
+          description: 'Os dados mudaram desde a otimização. Otimize novamente para editar esta solução.',
+          type: 'error',
+          duration: 8000,
+          closable: true,
+        });
+        return;
+      }
+      rememberSnapshot(runMeta.jobId, {
+        payload: current, stages: runMeta.stages, noTimeLimit: runMeta.noTimeLimit,
+      });
+    }
+    setEditorOpen(true);
+  });
+  const toggleLogs = useStableCallback((): void => setShowLogs(prev => !prev));
+
+  const editSnapshot: SolveSnapshot | null = editorOpen && runMeta ? recallSnapshot(runMeta.jobId) : null;
 
   return (
     <Box px={6} py={3} maxW="1800px">
@@ -553,20 +606,27 @@ export function SolverSetupPage({
           progress={progress}
           onSkip={() => void sendCommand('skip')}
           onAbort={() => void sendCommand('abort')}
-          pendingCommand={pendingCommand}
+          pendingCommand={pending}
         />
       ) : (
-        <Button
-          size="lg"
-          width="100%"
-          mb={5}
-          colorPalette="green"
-          className="solve-run-button"
-          onClick={handleRun}
-          title={readiness.incomplete ? 'Faltam dados de entrada — veja a lista acima.' : undefined}
-        >
-          <Icon as={Play} boxSize={4} /> Executar otimizador
-        </Button>
+        <>
+          {/* Floats over the form until its own spot scrolls into view, where
+              the progress bar will take its place. The row spans the page, so
+              only the button may catch clicks. */}
+          <Flex justify="flex-end" mb={5} position="sticky" bottom={6} zIndex={2} pointerEvents="none">
+            <Button
+              colorPalette="brand"
+              onClick={handleRun}
+              title={readiness.incomplete ? 'Faltam dados de entrada — veja a lista acima.' : undefined}
+              pointerEvents="auto"
+              boxShadow={floating ? 'lg' : 'none'}
+              transition="box-shadow 0.2s"
+            >
+              <Icon as={Play} boxSize={4} /> Executar otimizador
+            </Button>
+          </Flex>
+          <div ref={setRunSpot} style={{ height: '1px' }} />
+        </>
       )}
 
       <div ref={anchor} style={{ paddingBottom: '1px' }} />
@@ -575,7 +635,9 @@ export function SolverSetupPage({
         <ResultPanel
           result={result}
           showLogs={showLogs}
-          onToggleLogs={() => setShowLogs(prev => !prev)}
+          onToggleLogs={toggleLogs}
+          onEdit={runMeta ? openEditor : undefined}
+          editChanges={editChanges}
         />
       )}
 
@@ -586,6 +648,37 @@ export function SolverSetupPage({
         onGoTo={onGoTo}
         pendingJump={pendingJump}
       />
+
+      <ConfirmDialog
+        open={confirmingRun}
+        title="Descartar as alterações da solução?"
+        confirmLabel="Executar e descartar"
+        destructive
+        onCancel={() => setConfirmingRun(false)}
+        onConfirm={() => {
+          setConfirmingRun(false);
+          void startRun();
+        }}
+      >
+        {editChanges > 0
+          ? <>A solução atual tem {countLabel(editChanges, 'alteração feita', 'alterações feitas')} na edição.</>
+          : 'A solução atual tem um rascunho de edição, com turmas fixadas ou passos desfeitos.'}
+        {' '}Executar o otimizador de novo substitui essa solução e descarta o rascunho.
+        {editChanges > 0 && ' Exporte o CSV antes se quiser guardá-las.'}
+      </ConfirmDialog>
+
+      {editorOpen && runMeta && editSnapshot && result && (
+        <SolutionEditor
+          jobId={runMeta.jobId}
+          solution={result.solution.content as string}
+          globalResults={result.reports.global_results}
+          professorResults={result.reports.professors_results}
+          snapshot={editSnapshot}
+          fingerprint={runMeta.fingerprint}
+          onClose={() => setEditorOpen(false)}
+          onGoTo={onGoTo}
+        />
+      )}
     </Box>
   );
 }

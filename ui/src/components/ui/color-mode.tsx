@@ -1,14 +1,15 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type JSX,
   type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { IconButton, Menu, Portal } from '@chakra-ui/react';
-import { Check, CloudMoon, Moon, Sun, SunMoon } from 'lucide-react';
-import { applyFlavorVars, FLAVOR_ORDER, FLAVORS, type FlavorName } from '@/theme/flavors';
+import { Check, Monitor, Moon, Sun } from 'lucide-react';
 import {
   ColorModeContext,
   useColorMode,
@@ -16,21 +17,20 @@ import {
   type ColorModeContextValue,
   type ColorModePreference,
 } from '@/hooks/useColorMode';
+import { PALETTES } from '@/theme/palette';
 
 const STORAGE_KEY = 'atridis-color-mode';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
-const SYSTEM_LIGHT_FLAVOR: FlavorName = 'latte';
-const SYSTEM_DARK_FLAVOR: FlavorName = 'mocha';
 
-function isFlavorName(value: string): value is FlavorName {
-  return value in FLAVORS;
+function isPreference(value: string): value is ColorModePreference {
+  return value === 'light' || value === 'dark' || value === 'system';
 }
 
 function readStoredPreference(): ColorModePreference {
   if (typeof window === 'undefined') return 'system';
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    return stored !== null && (stored === 'system' || isFlavorName(stored)) ? stored : 'system';
+    return stored !== null && isPreference(stored) ? stored : 'system';
   } catch (error) {
     console.error(`Error reading localStorage key "${STORAGE_KEY}":`, error);
     return 'system';
@@ -53,22 +53,26 @@ export function ColorModeProvider({ children }: { children: ReactNode }): JSX.El
     return () => media.removeEventListener('change', onChange);
   }, []);
 
-  const flavor: FlavorName =
-    preference === 'system'
-      ? systemMode === 'dark' ? SYSTEM_DARK_FLAVOR : SYSTEM_LIGHT_FLAVOR
-      : preference;
-  const resolved: ColorMode = FLAVORS[flavor].mode;
+  const resolved: ColorMode = preference === 'system' ? systemMode : preference;
 
-  useEffect(() => {
+  // Before paint, so the view transition's new snapshot already shows the theme.
+  useLayoutEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', resolved === 'dark');
     root.classList.toggle('light', resolved === 'light');
     root.style.colorScheme = resolved;
-    applyFlavorVars(FLAVORS[flavor]);
-  }, [flavor, resolved]);
+    // Both media-scoped tags take the header color, so a chosen theme also
+    // overrides the system's in the browser toolbar.
+    document.querySelectorAll('meta[name="theme-color"]').forEach(meta => {
+      meta.setAttribute('content', PALETTES[resolved].bgSubtle);
+    });
+  }, [resolved]);
 
   const setPreference = useCallback((next: ColorModePreference): void => {
-    setPreferenceState(next);
+    const apply = (): void => flushSync(() => setPreferenceState(next));
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (calm || typeof document.startViewTransition !== 'function') apply();
+    else document.startViewTransition(apply);
     try {
       if (next === 'system') localStorage.removeItem(STORAGE_KEY);
       else localStorage.setItem(STORAGE_KEY, next);
@@ -78,33 +82,28 @@ export function ColorModeProvider({ children }: { children: ReactNode }): JSX.El
   }, []);
 
   const value = useMemo<ColorModeContextValue>(
-    () => ({ preference, flavor, resolved, setPreference }),
-    [preference, flavor, resolved, setPreference]
+    () => ({ preference, resolved, setPreference }),
+    [preference, resolved, setPreference]
   );
 
   return <ColorModeContext.Provider value={value}>{children}</ColorModeContext.Provider>;
 }
 
-const FLAVOR_ICON: Record<FlavorName, typeof Sun> = {
-  latte: Sun,
-  frappe: CloudMoon,
-  macchiato: SunMoon,
-  mocha: Moon,
-};
+const OPTIONS: Array<{ value: ColorModePreference; label: string; icon: typeof Sun }> = [
+  { value: 'system', label: 'Sistema', icon: Monitor },
+  { value: 'light', label: 'Claro', icon: Sun },
+  { value: 'dark', label: 'Escuro', icon: Moon },
+];
 
 export function ThemeMenu(): JSX.Element {
-  const { preference, flavor, setPreference } = useColorMode();
-  const ActiveIcon = FLAVOR_ICON[flavor];
+  const { preference, resolved, setPreference } = useColorMode();
+  const ActiveIcon = resolved === 'dark' ? Moon : Sun;
+  const label = OPTIONS.find((option) => option.value === preference)?.label ?? 'Sistema';
 
   return (
     <Menu.Root>
       <Menu.Trigger asChild>
-        <IconButton
-          size="sm"
-          variant="ghost"
-          aria-label="Alternar tema"
-          title={`Tema: ${FLAVORS[flavor].label}`}
-        >
+        <IconButton size="sm" variant="ghost" aria-label="Alternar tema" title={`Tema: ${label}`}>
           <ActiveIcon size={16} />
         </IconButton>
       </Menu.Trigger>
@@ -115,25 +114,15 @@ export function ThemeMenu(): JSX.Element {
               value={preference}
               onValueChange={(details) => setPreference(details.value as ColorModePreference)}
             >
-              <Menu.RadioItem value="system">
-                Sistema
-                <Menu.ItemIndicator>
-                  <Check size={14} />
-                </Menu.ItemIndicator>
-              </Menu.RadioItem>
-              <Menu.Separator />
-              {FLAVOR_ORDER.map((name) => {
-                const ItemIcon = FLAVOR_ICON[name];
-                return (
-                  <Menu.RadioItem key={name} value={name}>
-                    <ItemIcon size={14} />
-                    {FLAVORS[name].label}
-                    <Menu.ItemIndicator>
-                      <Check size={14} />
-                    </Menu.ItemIndicator>
-                  </Menu.RadioItem>
-                );
-              })}
+              {OPTIONS.map(({ value, label: itemLabel, icon: ItemIcon }) => (
+                <Menu.RadioItem key={value} value={value}>
+                  <ItemIcon size={14} />
+                  {itemLabel}
+                  <Menu.ItemIndicator>
+                    <Check size={14} />
+                  </Menu.ItemIndicator>
+                </Menu.RadioItem>
+              ))}
             </Menu.RadioItemGroup>
           </Menu.Content>
         </Menu.Positioner>

@@ -2,11 +2,11 @@
  * Saves a rendered chart as a standalone image.
  *
  * Serializes the plot Recharts already drew. The title and legend are redrawn
- * into it because on screen they are HTML around the chart, and a saved
- * four-solution chart with no legend says nothing.
+ * into it because on screen they are HTML around the chart.
  */
 
-/** So the PNG survives being printed */
+import { shortenSeriesName } from '@/utils/histograms';
+
 const PNG_SCALE = 2;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -14,21 +14,27 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const TITLE_HEIGHT = 30;
 const LEGEND_HEIGHT = 22;
 const LEGEND_SWATCH = 9;
+const LEGEND_SWATCH_GAP = 5;
 const LEGEND_GAP = 16;
+const LEGEND_MARGIN = 8;
 /** Rough per-character width at the legend's font size, for laying entries out */
 const LEGEND_CHAR_WIDTH = 6;
 
 export interface ChartLegendEntry {
   name: string;
+  /** A color, or `url(#id)` naming a pattern inside the chart's SVG */
   color: string;
+  /** Starts a new row even when the entry would fit on the current one */
+  startsRow?: boolean;
 }
 
+/** What a saved chart carries besides the plot */
 export interface ChartCaption {
   title: string;
   /** The page's own text colors do not travel with the SVG. */
   color: string;
   mutedColor: string;
-  /** Empty for a single-series chart, which needs no legend */
+  /** Empty for a chart with nothing to tell apart, such as a plain single-series one */
   legend: ChartLegendEntry[];
 }
 
@@ -51,30 +57,64 @@ function text(
   return node;
 }
 
-/** Swatch-and-label pairs, mirroring the on-screen legend */
-function buildLegend(entries: ChartLegendEntry[], mutedColor: string, y: number): SVGGElement {
-  const group = document.createElementNS(SVG_NS, 'g');
-  let x = 8;
+/** An entry as `layoutLegend` placed it, with its name already fitted */
+export interface LegendSlot extends ChartLegendEntry {
+  x: number;
+  row: number;
+}
 
-  for (const entry of entries) {
+/**
+ * Places the entries left to right, wrapping at `width`.
+ *
+ * SVG text does not wrap and would run off the image, so a name too long for a
+ * row of its own is shortened.
+ */
+export function layoutLegend(entries: ChartLegendEntry[], width: number): LegendSlot[] {
+  const labelStart = LEGEND_SWATCH + LEGEND_SWATCH_GAP;
+  const available = width - 2 * LEGEND_MARGIN - labelStart;
+  const maxChars = Math.max(1, Math.floor(available / LEGEND_CHAR_WIDTH));
+
+  const slots: LegendSlot[] = [];
+  let x = LEGEND_MARGIN;
+  let row = 0;
+  for (const { name, color, startsRow } of entries) {
+    const fitted = shortenSeriesName(name, maxChars);
+    const entryWidth = labelStart + fitted.length * LEGEND_CHAR_WIDTH;
+    if (x > LEGEND_MARGIN && (startsRow || x + entryWidth > width - LEGEND_MARGIN)) {
+      x = LEGEND_MARGIN;
+      row += 1;
+    }
+    slots.push({ name: fitted, color, x, row });
+    x += entryWidth + LEGEND_GAP;
+  }
+  return slots;
+}
+
+function buildLegend(slots: LegendSlot[], mutedColor: string, firstBaseline: number): SVGGElement {
+  const group = document.createElementNS(SVG_NS, 'g');
+
+  for (const { name, color, x, row } of slots) {
+    const y = firstBaseline + row * LEGEND_HEIGHT;
     const swatch = document.createElementNS(SVG_NS, 'rect');
     swatch.setAttribute('x', String(x));
     swatch.setAttribute('y', String(y - LEGEND_SWATCH));
     swatch.setAttribute('width', String(LEGEND_SWATCH));
     swatch.setAttribute('height', String(LEGEND_SWATCH));
     swatch.setAttribute('rx', '2');
-    swatch.setAttribute('fill', entry.color);
+    swatch.setAttribute('fill', color);
     group.appendChild(swatch);
-
-    x += LEGEND_SWATCH + 5;
-    group.appendChild(text(entry.name, x, y, mutedColor, 11, '400'));
-    x += entry.name.length * LEGEND_CHAR_WIDTH + LEGEND_GAP;
+    group.appendChild(text(name, x + LEGEND_SWATCH + LEGEND_SWATCH_GAP, y, mutedColor, 11, '400'));
   }
   return group;
 }
 
-function bandHeight(caption: ChartCaption): number {
-  return TITLE_HEIGHT + (caption.legend.length > 1 ? LEGEND_HEIGHT : 0);
+function legendSlots(caption: ChartCaption, width: number): LegendSlot[] {
+  return caption.legend.length > 1 ? layoutLegend(caption.legend, width) : [];
+}
+
+function bandHeight(slots: LegendSlot[]): number {
+  const rows = slots.length ? slots[slots.length - 1].row + 1 : 0;
+  return TITLE_HEIGHT + rows * LEGEND_HEIGHT;
 }
 
 function serialize(
@@ -87,9 +127,9 @@ function serialize(
   const clone = svg.cloneNode(true) as SVGSVGElement;
   clone.setAttribute('xmlns', SVG_NS);
 
-  const band = bandHeight(caption);
+  const slots = legendSlots(caption, width);
+  const band = bandHeight(slots);
 
-  // The card supplies the title on screen, so the plot slides down to make room.
   const body = document.createElementNS(SVG_NS, 'g');
   body.setAttribute('transform', `translate(0, ${band})`);
   while (clone.firstChild) body.appendChild(clone.firstChild);
@@ -102,9 +142,7 @@ function serialize(
   rect.setAttribute('fill', background);
 
   clone.append(rect, text(caption.title, 8, 20, caption.color, 14, '600'));
-  if (caption.legend.length > 1) {
-    clone.append(buildLegend(caption.legend, caption.mutedColor, TITLE_HEIGHT + 14));
-  }
+  if (slots.length) clone.append(buildLegend(slots, caption.mutedColor, TITLE_HEIGHT + 14));
   clone.append(body);
 
   clone.setAttribute('width', String(width));
@@ -140,8 +178,7 @@ export function chartSVGBlob(
 /**
  * The chart rasterized to PNG.
  *
- * Throws rather than swallowing: a download that silently produces nothing
- * looks like a broken button.
+ * Throws when the browser cannot read or draw the image.
  */
 export async function chartPNGBlob(
   svg: SVGSVGElement,
@@ -150,7 +187,7 @@ export async function chartPNGBlob(
 ): Promise<Blob> {
   const box = svg.getBoundingClientRect();
   const width = box.width;
-  const height = box.height + bandHeight(caption);
+  const height = box.height + bandHeight(legendSlots(caption, width));
   const source = serialize(svg, background, caption, box.width, box.height);
   const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}`;
 

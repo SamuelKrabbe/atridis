@@ -54,7 +54,7 @@ export function ImportBar<T>({
     >
       <HStack justify="space-between" flexWrap="wrap" gap={3}>
         <HStack gap={3}>
-          <Box p={2} bg="blue.subtle" color="blue.600" borderRadius="md">
+          <Box p={2} bg="brand.subtle" color="brand.600" borderRadius="md">
             <Icon as={FileSpreadsheet} boxSize={5} />
           </Box>
           <Box>

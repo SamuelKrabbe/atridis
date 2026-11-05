@@ -1,5 +1,5 @@
 import {
-  Card, VStack, HStack, Heading, Text, Badge, Button, Tabs, Box, Icon
+  Card, VStack, HStack, Heading, Text, Button, Tabs, Box, Icon
 } from '@chakra-ui/react';
 import {
   CheckCircle2, AlertTriangle, Check, FileText, Terminal
@@ -10,10 +10,10 @@ import { DistributionChartsPanel } from '@/components/results/DistributionCharts
 import type { ChartSource } from '@/components/results/DistributionCharts';
 import { METRIC_COLUMNS } from '@/utils/histograms';
 import { ExportAllMenu } from '@/components/results/ExportAllMenu';
+import { StatusBadge } from '@/components/results/StatusBadge';
 import {
   SHEET_FORMATS, sheetEntry, toCSVString, toJSONString, toRows, type SheetFormat,
 } from '@/utils/solverResult';
-import { statusLabel } from '@/utils/statusLabels';
 import { useMemo, type JSX } from 'react';
 
 const EVAL_TABS = [
@@ -77,15 +77,13 @@ export function EvaluationResultPanel({
               <Heading size="md">
                 Resultado da avaliação
               </Heading>
-              <Badge size="md" colorPalette={statusPalette} variant="solid" fontFamily="mono" textTransform="uppercase">
-                {statusLabel(result.status)}
-              </Badge>
+              <StatusBadge status={result.status} colorPalette={statusPalette} variant="solid" size="md" />
             </HStack>
             
             <Button
               size="xs"
               variant={showLogs ? 'solid' : 'outline'}
-              colorPalette={showLogs ? 'blue' : 'gray'}
+              colorPalette={showLogs ? 'brand' : 'gray'}
               onClick={onToggleLogs}
               _active={{ transform: 'scale(0.97)' }}
               transition="all 0.2s ease"
@@ -150,7 +148,7 @@ export function EvaluationResultPanel({
                       px={3}
                       py={1.5}
                       fontWeight="600"
-                      _selected={{ bg: "bg.panel", boxShadow: "sm", color: "blue.600" }}
+                      _selected={{ bg: "bg.panel", boxShadow: "sm", color: "brand.600" }}
                     >
                       {t.label}
                     </Tabs.Trigger>
