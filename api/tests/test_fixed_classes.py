@@ -1,10 +1,8 @@
-"""Tests for the classes the solution editor pins before a re-solve
+"""Turmas que o editor de soluções fixa antes de reotimizar.
 
-A pin forces one x_cp and nothing else. It is not a preassignment: the class
-keeps counting in N_p and the professor's place in P_otm does not move, so
-the re-solve scores the user's choice like the solver's own. A bad pin is
-refused before the job is queued, naming its CSV line, and pins that cannot
-hold together with the bounds are blamed by the infeasibility diagnosis.
+Fixar força um x_cp e nada mais. Não é pré-atribuição: a turma continua
+contando em N_p e P_otm não muda, então a reotimização pontua a escolha do
+usuário como pontuaria a do otimizador.
 """
 import asyncio
 import io
@@ -37,15 +35,15 @@ SETTINGS = build_solve_settings(
 
 
 def pins(rows: Iterable[Sequence[Any]]) -> pd.DataFrame:
-    """Semestre, Disciplina, Turma, Professor atribuído, read by position"""
+    """Semestre, Disciplina, Turma, Professor atribuído, lidos por posição"""
     return pd.DataFrame(list(rows), columns=pd.Index(range(4)))
 
 
 def preferring_data() -> Data:
-    """A wants DA 1 and B wants DA 2; DA 3 is preassigned to A.
+    """A quer DA 1 e B quer DA 2; DA 3 é pré-atribuída a A.
 
-    Unpinned, B never takes DA 1: B asked for DA 2 and C, outside the
-    objectives, can take DA 1 at no cost.
+    Sem fixação, B nunca fica com DA 1: B pediu DA 2 e C, fora dos objetivos,
+    pode levar DA 1 sem custo.
     """
     return make_data(
         profs=[
@@ -117,7 +115,6 @@ def test_a_pin_overrides_the_solvers_preference() -> None:
 
 
 def test_a_pinned_class_still_counts_in_the_discipline_count() -> None:
-    """A preassigned class adds nothing to N_p; a pinned one does."""
     data: Data = preferring_data()
     C: int = data.prof_to_id["C"]
 
@@ -128,7 +125,7 @@ def test_a_pinned_class_still_counts_in_the_discipline_count() -> None:
 
 
 def test_pinning_a_class_on_a_professor_leaves_the_objectives_range_alone() -> None:
-    """C has no minimum load, so a pin does not make W_p exist for C."""
+    """C não tem carga mínima; fixar uma turma nele não cria W_p para C."""
     data: Data = preferring_data()
     unpinned = PDTFModel(data, ExecutionLogger())
     unpinned.build()
@@ -218,7 +215,7 @@ def test_a_file_with_too_few_columns_is_refused() -> None:
 
 
 def test_a_file_with_a_header_and_no_pins_is_refused() -> None:
-    """Running unpinned would silently drop what the sender meant to keep."""
+    """Rodar sem fixações descartaria em silêncio o que o usuário fixou."""
     with pytest.raises(DataValidationError) as caught:
         fixed_assignments(preferring_data(), pins([]))
 
@@ -237,7 +234,7 @@ def test_a_file_with_more_rows_than_classes_is_refused_as_a_whole() -> None:
 
 
 def test_pins_that_starve_another_professor_are_blamed() -> None:
-    """Both DA classes pinned on A leave B nothing to reach their minimum."""
+    """As duas turmas de DA fixadas em A não deixam B cumprir o mínimo."""
     data = make_data(
         profs=[professor("A", min_load=(4, 0)), professor("B", min_load=(4, 0))],
         discs=[discipline("DA", hours=4)],
@@ -265,9 +262,9 @@ def test_pins_that_starve_another_professor_are_blamed() -> None:
 
 
 def test_a_blamed_pin_is_the_editor_class_carrying_its_target_line() -> None:
-    """The editor finds a FIX problem's class by its /edit/context line.
+    """O editor acha a turma de um problema FIX pela linha em /edit/context.
 
-    The classes are out of key order so a context sorted by key would fail.
+    As turmas vêm fora de ordem para que um contexto ordenado por chave falhe.
     """
     data = make_data(
         profs=[professor("A", min_load=(4, 0)), professor("B", min_load=(4, 0)),
@@ -307,7 +304,7 @@ def stub_redis(monkeypatch: pytest.MonkeyPatch) -> StubRedis:
 
 
 def queue(data: Data, fixed: UploadFile | None) -> tuple[dict[str, Any], BackgroundTasks]:
-    """Calls /solve the way FastAPI would, every query parameter spelled out."""
+    """Chama /solve direto: sem o FastAPI, todo parâmetro de query é passado."""
     tasks = BackgroundTasks()
     payload: dict[str, Any] = asyncio.run(api.solve(
         background_tasks=tasks, data=data,

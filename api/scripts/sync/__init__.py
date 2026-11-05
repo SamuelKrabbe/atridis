@@ -1,1 +1,1 @@
-"""Google Drive and Sheets clients behind scripts/sync_data.py"""
+"""Clientes do Google Drive e Sheets por trás de scripts/sync_data.py"""

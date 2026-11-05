@@ -2,8 +2,8 @@ import Papa from 'papaparse';
 import type { Content } from '@/types/solver';
 
 /**
- * Report rows keyed by the header line, left as strings. Every header key is
- * present on every row, so a short line reads as empty rather than undefined.
+ * Linhas do relatório indexadas pelo cabeçalho, como strings. Toda linha tem
+ * toda chave: numa linha curta, a célula que falta vem vazia, não undefined.
  */
 export function parseCSV(csv: string): Record<string, string>[] {
   const parsed = Papa.parse<Record<string, string>>(csv.trim(), {
@@ -28,14 +28,14 @@ export function toJSONString(content: Content): string {
   return JSON.stringify(parseCSV(content as string), null, 2);
 }
 
-/** Local time as YYYY_MM_DD_HH_MM_SS, for download filenames */
+/** Hora local como YYYY_MM_DD_HH_MM_SS, para nomes de arquivos baixados */
 export function timestamp(): string {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${now.getFullYear()}_${pad(now.getMonth() + 1)}_${pad(now.getDate())}_${pad(now.getHours())}_${pad(now.getMinutes())}_${pad(now.getSeconds())}`;
 }
 
-/** Prepends a BOM, which is what makes Excel open the file as UTF-8. */
+/** Antepõe um BOM para o Excel abrir o arquivo como UTF-8 */
 export function downloadText(content: string, filename: string, mime: string) {
   const blob = new Blob(['\uFEFF' + content], { type: mime });
   const url = URL.createObjectURL(blob);
@@ -55,7 +55,7 @@ export const SHEET_FORMATS: { value: SheetFormat; label: string }[] = [
   { value: 'json', label: 'JSON' },
 ];
 
-/** One report as a file inside an export-all archive, BOM included as downloadText() adds it */
+/** Um relatório como arquivo do pacote de exportação, com o BOM de downloadText() */
 export function sheetEntry(
   text: string, filenameBase: string, format: SheetFormat,
 ): { name: string; data: Blob } {

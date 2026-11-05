@@ -3,23 +3,23 @@ import {
   newProblems, profStats, type Problem, type ProfStats, type StatsByProfessor,
 } from '@/utils/edit/stats';
 
-/** A professor a class could pass to, with what the move would do to them */
+/** Um professor que poderia receber a turma, com o efeito da mudança sobre ele */
 export interface Candidate {
   alias: string;
-  /** W_cp of the class for this professor */
+  /** W_cp da turma para este professor */
   weight: number;
   before: ProfStats;
   after: ProfStats;
-  /** Breaches the move would create, not ones the professor already had */
+  /** Violações que a mudança criaria, sem as que o professor já tinha */
   fresh: Problem[];
-  /** Change in N_p; breaks ties between equal weights, fewer new disciplines first */
+  /** Variação de N_p; desempata pesos iguais, menor primeiro */
   nChange: number;
 }
 
 /**
- * Everyone who could take class `cls` from its current holder, best first:
- * heaviest weight, then least added fragmentation. Callers split the list on
- * `fresh` to separate the clean moves from the ones with a warning.
+ * Quem poderia receber a turma `cls`, do melhor ao pior: maior peso, depois
+ * menor aumento de N_p. Quem chama separa por `fresh` as mudanças limpas das
+ * que geram alerta.
  */
 export function candidatesFor(
   model: EditModel, assignment: string[], stats: StatsByProfessor, cls: number,
@@ -38,7 +38,7 @@ export function candidatesFor(
     .sort((a, b) => b.weight - a.weight || a.nChange - b.nChange);
 }
 
-/** What the holder of a class is left with once it is taken from them */
+/** O efeito sobre o professor que perde a turma */
 export interface GiverOutcome {
   alias: string;
   before: ProfStats;
@@ -46,7 +46,7 @@ export interface GiverOutcome {
   fresh: Problem[];
 }
 
-/** What taking `cls` leaves its current holder with, and the breaches it opens */
+/** O efeito de tirar `cls` do professor atual, com as violações que surgem */
 export function giverOutcome(
   model: EditModel, assignment: string[], stats: StatsByProfessor, cls: number,
 ): GiverOutcome {
@@ -58,24 +58,24 @@ export function giverOutcome(
   return { alias, before, after, fresh: newProblems(before, after) };
 }
 
-/** A breach a taking move creates, and whose it is */
+/** Violação criada ao tomar uma turma, com o professor afetado */
 export interface TakeProblem extends Problem {
   who: string;
 }
 
-/** A class the professor could take over, with the effect on both ends of the move */
+/** Uma turma que o professor poderia tomar, com o efeito nos dois professores */
 export interface TakeItem {
   cls: number;
   holder: string;
   weight: number;
-  /** The professor after taking it */
+  /** O professor depois de assumi-la */
   taker: ProfStats;
   fresh: TakeProblem[];
 }
 
 /**
- * Every free class `alias` has a weight for and does not hold, the ones that
- * break nothing first, then by weight.
+ * Toda turma não pré-atribuída em que `alias` tem peso e que não é dele:
+ * primeiro as que não violam nada, depois por peso.
  */
 export function takeItems(
   model: EditModel, assignment: string[], stats: StatsByProfessor, alias: string,

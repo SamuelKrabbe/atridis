@@ -1,4 +1,4 @@
-"""FastAPI dependencies that turn uploaded CSVs into a validated Data"""
+"""Dependências do FastAPI que leem os CSVs enviados."""
 import asyncio
 from io import BytesIO
 
@@ -11,24 +11,16 @@ from src.data.loader import DataLoader
 from src.utils.exceptions import DataValidationError
 from src.utils.problems import SHEET_LABELS, Code, ErrorTarget, Problem, Sheet
 
-# Per file. nginx caps the whole request at the same figure
-# (client_max_body_size), so this is the bound that holds when the API is
-# reached directly.
+# Por arquivo. O nginx limita a requisição inteira ao mesmo valor; este vale
+# quando a API é acessada sem ele.
 MAX_UPLOAD_BYTES: int = 10 * 1024 * 1024
 
 
 async def read_upload(upload: UploadFile, which: str) -> bytes:
-    """Reads an upload into memory, refusing one above MAX_UPLOAD_BYTES first.
+    """Lê um upload, recusando com 413 antes de ler o que passa do limite.
 
     Args:
-        upload: The multipart file
-        which: Subject of the refusal, e.g. "A planilha 'Professores'"
-
-    Returns:
-        The file's bytes
-
-    Raises:
-        HTTPException: 413, the upload is larger than MAX_UPLOAD_BYTES.
+        which: Sujeito da mensagem, ex.: "A planilha 'Professores'".
     """
     if upload.size is not None and upload.size > MAX_UPLOAD_BYTES:
         raise HTTPException(
@@ -44,21 +36,7 @@ async def read_upload(upload: UploadFile, which: str) -> bytes:
 def _parse_csv(
     raw: bytes, code: Code, which: str, targets: tuple[ErrorTarget, ...], index_col: int | None
 ) -> pd.DataFrame:
-    """Parses CSV bytes, reporting each way pandas can refuse them as a Problem.
-
-    Args:
-        raw: Bytes of the upload
-        code: Rule code the problem is reported under
-        which: Subject of the problem's prose, e.g. "O arquivo enviado"
-        targets: Where the UI should jump, empty for a solution file
-        index_col: Column to use as the frame index, or None
-
-    Returns:
-        The parsed frame
-
-    Raises:
-        DataValidationError: The upload is empty, not UTF-8, or unparseable.
-    """
+    """Lê um CSV, convertendo cada falha do pandas em um Problem."""
     if not raw.strip():
         raise DataValidationError([Problem(
             code=code,
@@ -70,9 +48,8 @@ def _parse_csv(
     try:
         return pd.read_csv(BytesIO(raw), index_col=index_col)
     except UnicodeDecodeError as exc:
-        # The UI re-serializes the five sheets before sending them, so only a
-        # solution reaches here as the bytes the user's spreadsheet wrote, and
-        # a plain CSV export encodes accented names in the local codepage.
+        # Na prática só uma solução chega assim: a UI reserializa as planilhas,
+        # mas a solução vem como o Excel gravou, na codepage local.
         raise DataValidationError([Problem(
             code=code,
             problem=f"{which} não está em texto UTF-8, portanto não pode ser lido.",
@@ -80,9 +57,8 @@ def _parse_csv(
             targets=targets,
         )]) from exc
     except pd.errors.EmptyDataError as exc:
-        # Not a header-only file, which parses into zero rows: this is content
-        # pandas finds no columns in at all, a lone byte-order mark being the
-        # one that reaches here in practice.
+        # Só cabeçalho dá zero linhas, não este erro; aqui não há nem colunas,
+        # na prática um BOM isolado.
         raise DataValidationError([Problem(
             code=code,
             problem=f"{which} não tem colunas legíveis.",
@@ -90,8 +66,7 @@ def _parse_csv(
             targets=targets,
         )]) from exc
     except pd.errors.ParserError as exc:
-        # pandas' own text is English and names tokenizer internals, so only
-        # the fact of the failure is passed on.
+        # A mensagem do pandas é em inglês e cheia de detalhes internos.
         raise DataValidationError([Problem(
             code=code,
             problem=f"{which} não é um CSV válido.",
@@ -104,21 +79,13 @@ def _parse_csv(
 
 
 def read_sheet_csv(raw: bytes, sheet: Sheet, index_col: int | None = None) -> pd.DataFrame:
-    """Parses one of the five input sheets.
+    """Lê uma planilha de entrada.
 
     Args:
-        raw: Bytes of the upload
-        sheet: The tab the upload came from, which becomes the error target
-        index_col: Column to use as the frame index, for the eligibility
-            matrix. None for the schema-driven sheets.
-
-    Returns:
-        The parsed frame
+        index_col: 0 para a matriz de elegibilidade; None nas demais.
 
     Raises:
-        DataValidationError: S8, the upload is empty, not UTF-8, or
-            unparseable. Raised rather than propagated so the caller gets a
-            422 pointing at the tab, not a 500.
+        DataValidationError: S8, apontando para a aba `sheet`.
     """
     return _parse_csv(
         raw, Code.S8, "O arquivo enviado", (ErrorTarget(sheet=sheet),), index_col
@@ -126,48 +93,30 @@ def read_sheet_csv(raw: bytes, sheet: Sheet, index_col: int | None = None) -> pd
 
 
 def read_solution_csv(raw: bytes, filename: str) -> pd.DataFrame:
-    """Parses an uploaded solution.
+    """Lê uma solução enviada.
 
-    A solution arrives as a file, not from a tab, so there is nowhere to send
-    the user and the filename identifies it in the prose instead. The filename
-    is user input and never becomes a target: a file called "professors" must
-    not be mistaken for the Professors sheet.
-
-    Args:
-        raw: Bytes of the upload
-        filename: The name the file was uploaded under
-
-    Returns:
-        The parsed frame
+    O nome do arquivo aparece no texto, mas nunca vira alvo: é entrada do
+    usuário e `Sheet(filename)` levantaria.
 
     Raises:
-        DataValidationError: A1, the upload is empty, not UTF-8, or
-            unparseable.
+        DataValidationError: A1, sem alvo.
     """
     return _parse_csv(raw, Code.A1, f"'{filename}'", (), None)
 
 
 def split_categories(text: str) -> list[str]:
-    """Splits a comma-separated category list, dropping blank entries.
-
-    Args:
-        text: The query parameter as sent, e.g. "S,V,E". An empty string names
-            no category at all.
-
-    Returns:
-        The categories, trimmed but otherwise as sent
-    """
+    """Divide "S,V,E" em categorias, descartando as vazias."""
     return [category.strip() for category in text.split(",") if category.strip()]
 
 
 async def build_data(
-    # Hours, like the per-professor columns: a 4.5 would be truncated to 4.
+    # int, como as colunas por professor: 4.5 seria truncado para 4.
     default_max_TO: int = Query(DEFAULTS.max_TO, ge=0),
     default_max_DELTA: int = Query(DEFAULTS.max_DELTA, ge=0),
     default_max_PDS: int = Query(DEFAULTS.max_PDS, ge=0),
     default_max_DR: int = Query(DEFAULTS.max_DR, ge=0),
-    # Comma-separated because "exclude nothing" has to be expressible: a list
-    # parameter sent with no values falls back to its default.
+    # Texto separado por vírgula, não lista: uma lista enviada vazia cairia no
+    # padrão, e "não excluir nada" precisa ser possível.
     excluded_categories: str = ",".join(DEFAULTS.excluded_categories),
     professors: UploadFile = File(...),
     disciplines: UploadFile = File(...),
@@ -175,18 +124,11 @@ async def build_data(
     preferences: UploadFile = File(...),
     eligibility: UploadFile = File(...),
 ) -> Data:
-    """Reads the five base CSV uploads into a validated Data.
-
-    Shared by /solve, /evaluate and /compare, so all three leave the same
-    professor categories out of the objectives.
-
-    Returns:
-        The instance every endpoint works from
+    """Lê e valida as cinco planilhas enviadas.
 
     Raises:
-        HTTPException: 413, a sheet is larger than MAX_UPLOAD_BYTES.
-        DataValidationError: Any sheet failed structural, referential or
-            logical validation. Surfaces as a 422 through app.py's handler.
+        HTTPException: 413, uma planilha excede MAX_UPLOAD_BYTES.
+        DataValidationError: Alguma planilha falhou na validação (422).
     """
     profs_bytes: bytes
     discs_bytes: bytes
@@ -225,7 +167,6 @@ async def build_data(
         )
         return Data(loader)
 
-    # Parsing, S1-S7 and V1-V5 are CPU work over whole frames, so they run off
-    # the event loop like the solve itself; the loop stays free to answer
-    # polls meanwhile.
+    # Leitura e validação são pesadas: fora do laço de eventos, as consultas de
+    # status continuam respondendo.
     return await asyncio.to_thread(load)

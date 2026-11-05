@@ -9,40 +9,43 @@ import { parseSolution, solutionCsv } from '@/utils/edit/solution';
 import { failedJob, type IssuedCommand, type SolveCommand } from '@/utils/solveJob';
 import type { ApiProblem, SolveJobStatusResponse, SolveProgress } from '@/types/solver';
 
-/** Where a reoptimization stands, from the click to the user's answer */
+/** Fase de uma reotimização, do clique até a decisão do usuário */
 export type Reoptimization =
   | { phase: 'idle' }
   | {
     phase: 'running';
     jobId: string | null;
-    /** Null while queued, before a solver slot comes free */
+    /** Null enquanto a execução espera na fila por uma vaga do otimizador */
     progress: SolveProgress | null;
-    /** A command sent and not yet answered by the run ending or moving on */
+    /** Comando enviado que ainda não surtiu efeito */
     issued: IssuedCommand | null;
   }
   | { phase: 'failed'; message: string; problems: ApiProblem[] | null }
   | {
     phase: 'proposal';
-    /** The whole assignment the solver arrived at */
+    /** A atribuição completa proposta pelo otimizador */
     assign: string[];
-    /** The run was interrupted: this is the best it had found by then */
+    /** `true` se a execução foi interrompida: é a melhor solução até agora */
     aborted: boolean;
   };
 
-/** A reoptimization's state, and what the dialog can do to it */
+/** O estado de uma reotimização e os comandos do diálogo */
 export interface ReoptimizationControls {
   state: Reoptimization;
-  /** Queues the solve with `pinned` fixed. Fixes a snapshot of `assign` into the request. */
+  /** Enfileira uma execução que mantém as turmas de `pinned` como estão em `assign` */
   start: (assign: string[], pinned: ReadonlySet<number>) => void;
-  /** Asks the running solve to skip its current stage or to stop with its best */
+  /** Pula a etapa atual ou para com a melhor solução até agora */
   command: (command: SolveCommand) => void;
-  /** Stops a running solve and drops whatever it would have produced */
+  /** Aborta a execução e descarta o resultado */
   cancel: () => void;
-  /** Back to idle, from a failure or a proposal */
+  /** Volta a `idle` após uma falha ou proposta */
   dismiss: () => void;
 }
 
-/** Stops a run nobody waits for any more, which otherwise holds a solver slot until its lease lapses */
+/**
+ * Aborta uma execução abandonada, que senão ocuparia uma vaga do otimizador
+ * até o prazo de acompanhamento expirar
+ */
 function abandon(jobId: string): void {
   commandSolve(jobId, 'abort').catch((error: unknown) => {
     console.error('Error aborting an abandoned reoptimization:', error);
@@ -55,11 +58,8 @@ function abandon(jobId: string): void {
 }
 
 /**
- * Re-solves what the user did not pin, against the data the original solve used.
- *
- * It is the editor's own run of the flow Solver Setup drives: submit, poll the
- * job, renew the lease by polling. The result is not applied here, only handed
- * back as a proposal for the user to accept or discard.
+ * Reotimiza as turmas não fixadas, sobre os dados da execução original. O
+ * resultado volta como proposta para o usuário aceitar ou descartar.
  */
 export function useReoptimization(
   model: EditModel, snapshot: SolveSnapshot,
@@ -67,14 +67,14 @@ export function useReoptimization(
   const [state, setState] = useState<Reoptimization>({ phase: 'idle' });
 
   const jobId = state.phase === 'running' ? state.jobId : null;
-  // Counts starts, so a submit answered after a cancel cannot revive the run.
+  // Numera os envios: a resposta de um envio já cancelado não pode reviver a execução.
   const attempt = useRef<number>(0);
 
   const runningJob = useRef<string | null>(null);
   useEffect(() => {
     runningJob.current = jobId;
   }, [jobId]);
-  // Closing the editor mid-run counts as a cancel.
+  // Fechar o editor durante a execução conta como cancelamento.
   useEffect(() => () => {
     attempt.current++;
     if (runningJob.current) abandon(runningJob.current);
@@ -111,7 +111,7 @@ export function useReoptimization(
       }
     },
     (error: unknown): void => {
-      // The dialog stops waiting, so the run must not keep its solver slot.
+      // O diálogo parou de esperar; a execução não pode ficar com a vaga do otimizador.
       if (jobId) abandon(jobId);
       fail(error);
     },
@@ -122,7 +122,7 @@ export function useReoptimization(
     setState({ phase: 'running', jobId: null, progress: null, issued: null });
     void submitSolve(
       snapshot.payload, snapshot.stages, snapshot.noTimeLimit,
-      // An empty file is not a solution: with nothing pinned the run is free.
+      // Sem turma fixada não há `fixed`: um CSV vazio não é solução.
       pinned.size ? solutionCsv(model, assign, pinned) : undefined,
     ).then(
       submitted => {
@@ -164,7 +164,7 @@ export function useReoptimization(
 
   const cancel = useCallback((): void => {
     attempt.current++;
-    // Without an id the submit is still in flight; start() aborts the job once it answers.
+    // Sem id, o envio ainda não respondeu; start() aborta o job quando responder.
     if (state.phase === 'running' && state.jobId) {
       void sendCommand(state.jobId, 'abort', 'Não foi possível cancelar a reotimização');
     }

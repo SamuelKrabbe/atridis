@@ -2,8 +2,8 @@ import { lazy, Suspense, type JSX } from 'react';
 import { Box, Spinner } from '@chakra-ui/react';
 import type { ChartSource } from '@/components/results/DistributionCharts';
 
-// Recharts is the heaviest import here and nothing charts until a run
-// finishes, so the panel stays out of the initial bundle.
+// Carregado sob demanda: o Recharts é a dependência mais pesada e só é usado depois de uma
+// execução.
 const DistributionCharts = lazy(() =>
   import('@/components/results/DistributionCharts')
     .then(module => ({ default: module.DistributionCharts }))
@@ -11,7 +11,7 @@ const DistributionCharts = lazy(() =>
 
 interface DistributionChartsPanelProps {
   sources: ChartSource[];
-  /** The run's excluded categories; null for a result stored before they were sent */
+  /** Categorias excluídas na execução; `null` em resultado guardado antes de a API enviá-las */
   excludedCategories: string[] | null;
   storageKey: string;
 }

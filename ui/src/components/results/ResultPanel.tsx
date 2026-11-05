@@ -30,9 +30,9 @@ interface ResultPanelProps {
   result: SolverResponse;
   showLogs: boolean;
   onToggleLogs: () => void;
-  /** Opens the solution editor. Omit where the run cannot be edited. */
+  /** Abre o editor de solução; omita se a execução não pode ser editada */
   onEdit?: () => void;
-  /** Classes the saved edit draft has moved, so the button can offer to continue it */
+  /** Turmas que o rascunho salvo mudou, para o botão oferecer continuar a edição */
   editChanges?: number;
 }
 
@@ -41,8 +41,8 @@ export const ResultPanel = memo(function ResultPanel({
 }: ResultPanelProps): JSX.Element {
   const isOptimal = result.status === 'OPTIMAL';
   const isFeasible = result.status === 'FEASIBLE';
-  // An aborted run stopped early but carries a real solution, so it gets the
-  // reports and the charts like any other; only the objective order is partial.
+  // Execução interrompida parou cedo mas traz uma solução real: tem relatórios e gráficos
+  // como as outras, só a escada dos objetivos fica incompleta.
   const isAborted = result.status === 'ABORTED';
   const isSuccess = isOptimal || isFeasible || isAborted;
 
@@ -63,8 +63,8 @@ export const ResultPanel = memo(function ResultPanel({
     return sheetEntry(text, `${t.key}_${result.status}`, format);
   }), [result]);
 
-  // Held across renders so toggling the log or recounting the edit draft does
-  // not re-render every report table, which takes most of a second on a slow machine.
+  // Memoizado para que alternar o log ou recontar o rascunho não re-renderize as tabelas,
+  // o que leva quase um segundo em máquina lenta.
   const reports = useMemo(() => (
     <>
       {isSuccess && (

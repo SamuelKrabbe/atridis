@@ -1,4 +1,4 @@
-"""Command-line front end for the CLI solve in main.py"""
+"""Argumentos da CLI de main.py."""
 import argparse
 from collections.abc import Sequence
 from pathlib import Path
@@ -7,11 +7,7 @@ from src.config import SolverDefaults
 
 
 class Parser:
-    """Builds the CLI argument parser over a set of defaults.
-
-    Every flag but -i falls back to the matching SolverDefaults field, so the
-    CLI and the API run the solver with the same values unless told otherwise.
-    """
+    """Parser da CLI; os padrões vêm de SolverDefaults, os mesmos da API."""
 
     def __init__(self, defaults: SolverDefaults, input_dir: Path):
         self.default_input_dir = input_dir
@@ -31,19 +27,13 @@ class Parser:
         self.default_excluded_categories = defaults.excluded_categories
 
     def parse_args(self, argv: Sequence[str] | None = None) -> argparse.Namespace:
-        """Parses the command line.
+        """Interpreta a linha de comando.
 
         Args:
-            argv: Arguments to parse, without the program name. None reads
-                sys.argv.
-
-        Returns:
-            The parsed arguments. Attribute names follow argparse's own
-            conversion of the long flags, so `--max-TO` arrives as `max_TO`.
+            argv: Sem o nome do programa; None lê sys.argv.
 
         Raises:
-            SystemExit: The input directory does not exist, reported as a
-                usage error.
+            SystemExit: O diretório de entrada não existe.
         """
         parser = argparse.ArgumentParser(description="Atridis CLI")
         parser.add_argument(
@@ -144,8 +134,7 @@ class Parser:
             help=f"Relaxation factor for objective 3 (default: {self.relax_obj3})"
         )
         args: argparse.Namespace = parser.parse_args(argv)
-        # Checked here so a typo in the path reads as a usage error, not as a
-        # missing professors sheet
+        # Senão um caminho errado aparece como planilha de professores ausente.
         if not args.input_dir.is_dir():
             parser.error(f"input directory not found: {args.input_dir}")
         return args

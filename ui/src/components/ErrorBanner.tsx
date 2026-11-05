@@ -8,7 +8,7 @@ const COPIED_MS = 1600;
 interface ErrorBannerProps {
   title: string;
   children: ReactNode;
-  /** Plain text put on the clipboard by the header button. Omit to hide the button. */
+  /** Texto que o botão do cabeçalho copia; omita para esconder o botão */
   copyText?: string;
 }
 
@@ -21,7 +21,7 @@ export function ErrorBanner({ title, children, copyText }: ErrorBannerProps): JS
   const handleCopy = async (): Promise<void> => {
     if (!copyText) return;
     try {
-      // Undefined outside a secure context
+      // `navigator.clipboard` não existe fora de contexto seguro
       await navigator.clipboard.writeText(copyText);
       setCopied(true);
       window.clearTimeout(copiedTimer.current);

@@ -1,4 +1,4 @@
-/** Display labels only: the status values stay English, since the code routes on them. */
+/** Só rótulos: os valores de status ficam em inglês porque o código roteia por eles */
 const STATUS_LABELS: Record<string, string> = {
   OPTIMAL: 'ótima',
   FEASIBLE: 'viável',
@@ -14,7 +14,7 @@ const STATUS_LABELS: Record<string, string> = {
   COMPLETED: 'concluída',
 };
 
-/** The pt-BR label for a status, or the status itself when none is defined */
+/** Rótulo pt-BR de um status, ou o próprio status se não houver */
 export function statusLabel(status: string | null | undefined): string {
   if (!status) return STATUS_LABELS.UNKNOWN;
   return STATUS_LABELS[status] ?? status;

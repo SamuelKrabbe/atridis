@@ -1,9 +1,9 @@
-"""Builds the result tables of the experiment from the saved runs.
+"""Monta as tabelas de resultado do experimento a partir das execuções salvas.
 
-Reads runs/*/status.json, runs/*/meta.json and the 5.2 comparison, and writes
-tabelas.md (pt-BR, ready for the monografia) and runs.csv (one row per run).
-The 2-minute distribution also draws on the 2026-10-01 round, which ran the
-same solver with the same settings. Standard library only.
+Lê runs/*/status.json, runs/*/meta.json e a comparação da 5.2 e escreve
+tabelas.md (pt-BR, para a monografia) e runs.csv (uma linha por execução).
+A distribuição de 2 minutos também usa a rodada de 2026-10-01, que rodou o
+mesmo otimizador com as mesmas configurações. Só biblioteca padrão.
 """
 import csv
 import io
@@ -28,14 +28,14 @@ LONG_IDS = ["A2", "L1"]
 OUTLINE_SHORTS = ["S01", "S02", "S03"]
 OUTLINE_LONG = "L1"
 ROUND1_DIR = ROOT.parent / "2026-10-01" / "runs"
-# Its runs at 50/10/50/10 without slack, the same setting as SHORT_IDS
+# Execuções dela a 50/10/50/10 sem folga, a mesma configuração de SHORT_IDS
 ROUND1_SHORT_IDS = ["A1"] + [f"S{i:02d}" for i in range(1, 11)]
-# And at 150/30/150/30, a duration this round never ran
+# E a 150/30/150/30, duração que esta rodada não rodou
 ROUND1_MID_IDS = ["A2", "L1", "L2", "L3"]
 
 
 def metric_table(content: str) -> dict[str, str]:
-    """Reads a two-column "Métrica,Valor" report into a dict."""
+    """Lê um relatório de duas colunas "Métrica,Valor" como dict."""
     return {row["Métrica"]: row["Valor"] for row in csv.DictReader(io.StringIO(content))}
 
 
@@ -71,7 +71,7 @@ def load_run(run_dir: Path) -> dict | None:
 
 
 def lex_key(values: list[float]) -> tuple[float, ...]:
-    """Sort key under which the lexicographically best solution is largest."""
+    """Chave de ordenação em que a melhor solução lexicográfica é a maior."""
     return tuple(v if sense == "max" else -v for v, (_, sense) in zip(values, OBJECTIVES))
 
 
@@ -143,13 +143,10 @@ def describe(runs: list[dict], k: int) -> list[str]:
 
 
 def mann_whitney_exact(low: list[float], high: list[float]) -> tuple[int, float]:
-    """Exact one-sided Mann–Whitney test that `high` tends above `low`.
-
-    Small samples, so the p-value comes from every split of the pooled values
-    rather than from the normal approximation.
+    """Teste de Mann–Whitney exato, unilateral: `high` tende a ficar acima.
 
     Returns:
-        U (pairs where the `high` value wins, ties counting half) and p
+        U (pares em que o valor de `high` vence, empate vale meio) e p
     """
     def u_stat(a: list[float], b: list[float]) -> float:
         return sum(1.0 if y > x else 0.5 if y == x else 0.0 for x in a for y in b)

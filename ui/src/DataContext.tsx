@@ -20,7 +20,7 @@ export interface DataContextValue {
   setPreferences: React.Dispatch<React.SetStateAction<Preference[]>>;
   eligibility: EligibilityMatrix;
   setEligibility: React.Dispatch<React.SetStateAction<EligibilityMatrix>>;
-  // Set on Solver Setup, reused as-is by Evaluation and Comparison
+  // Editados em `SolverSetupPage`; a avaliação e a comparação usam os mesmos
   maxTeachingOverload: number;
   setMaxTeachingOverload: React.Dispatch<React.SetStateAction<number>>;
   maxImbalance: number;
@@ -31,16 +31,16 @@ export interface DataContextValue {
   setMaxPdsRepetition: React.Dispatch<React.SetStateAction<number>>;
   excludedCategories: string[];
   setExcludedCategories: React.Dispatch<React.SetStateAction<string[]>>;
-  /** Names and default exclusions of the category codes, from the settings dialog */
+  /** Nomes e exclusões padrão dos códigos de categoria, definidos no diálogo de configurações */
   categories: CategoryDefinition[];
   setCategories: React.Dispatch<React.SetStateAction<CategoryDefinition[]>>;
-  /** This tab's budget for each stage, in seconds; NaN while a field is empty */
+  /** Orçamento de tempo de cada etapa nesta aba, em segundos; NaN enquanto o campo está vazio */
   stageTimes: StageTimes;
   setStageTimes: React.Dispatch<React.SetStateAction<StageTimes>>;
-  /** The budgets saved in the settings dialog, or null to follow the system's */
+  /** Orçamentos salvos no diálogo de configurações, ou null para seguir os do sistema */
   savedStageTimes: StageTimes | null;
   setSavedStageTimes: React.Dispatch<React.SetStateAction<StageTimes | null>>;
-  /** What a new tab starts with: the saved budgets, else the system's */
+  /** Valor inicial de uma aba nova: os orçamentos salvos ou, se não houver, os do sistema */
   defaultStageTimes: StageTimes;
 }
 
@@ -51,7 +51,7 @@ const defaultPreferences: Preference[] = [];
 const defaultEligibility: EligibilityMatrix = {};
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  // Warn once: the write retries on every change.
+  // Avisa uma única vez: a gravação é repetida a cada mudança.
   const warnedOfFullStorage = useRef<boolean>(false);
 
   const warnStorageFull = useCallback((error: unknown): void => {
@@ -68,7 +68,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  // sessionStorage: imported CSVs survive a reload, die with the tab.
+  // sessionStorage: os CSVs importados sobrevivem a um recarregamento, mas não ao fechar a aba.
   const [professors, setProfessors] = usePersistentState<Professor[]>(
     'data_professors', defaultProfessors, warnStorageFull
   );
@@ -101,8 +101,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     'data_max_pds',
     DEFAULTS.maxPdsRepetition
   );
-  // localStorage: the definitions outlive the tab, unlike the data they describe.
-  // Key versioned to drop the English names saved before the pt-BR translation.
+  // localStorage: as definições sobrevivem à aba, ao contrário dos dados que descrevem.
   const [categories, setCategories] = usePersistentState<CategoryDefinition[]>(
     'settings_professor_categories_v2',
     DEFAULT_CATEGORIES,
@@ -114,15 +113,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
     defaultExcludedCategories(categories)
   );
 
-  // Null follows the system's budgets, so a later change to them reaches every
-  // browser that never saved its own.
+  // Null segue os orçamentos do sistema, para uma mudança neles chegar a quem nunca salvou os seus.
   const [storedStageTimes, setSavedStageTimes] = usePersistentState<StageTimes | null>(
     'settings_stage_times',
     null,
     undefined,
     'local'
   );
-  // Anything can write localStorage, so a malformed value counts as none.
+  // Qualquer um pode gravar no localStorage: um valor malformado conta como ausente.
   const savedStageTimes: StageTimes | null =
     isStageTimes(storedStageTimes) ? storedStageTimes : null;
   const defaultStageTimes: StageTimes = savedStageTimes ?? DEFAULTS.stageTimes;

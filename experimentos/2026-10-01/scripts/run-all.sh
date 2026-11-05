@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs every solve of the experiment in order, one at a time, skipping runs
-# that already completed so an interrupted batch can resume.
+# Roda as execuções do experimento em ordem, uma por vez, pulando as já
+# concluídas, para retomar um lote interrompido.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -11,7 +11,7 @@ export NODE_PATH="${NODE_PATH:-$HOME/.local/share/playwright-driver/node_modules
 SHORT="50 10 50 10"
 LONG="150 30 150 30"
 
-# Shorts and longs interleaved so drift in the machine hits both groups.
+# Curtas e longas intercaladas, para a deriva da máquina atingir os dois grupos.
 RUNS=(
   "A1 $SHORT" "A2 $LONG"
   "S01 $SHORT" "S02 $SHORT" "S03 $SHORT" "L1 $LONG"
@@ -24,7 +24,7 @@ log() { echo "$(date -Is) $*" | tee -a "$LOG"; }
 
 load1() { cut -d' ' -f1 /proc/loadavg; }
 
-# CP-SAT takes every thread, so a busy machine skews the run it shares.
+# O CP-SAT usa todas as threads: máquina ocupada distorce a execução que a divide.
 wait_for_idle() {
   local waited=0
   while awk -v l="$(load1)" 'BEGIN { exit !(l > 2.0) }'; do

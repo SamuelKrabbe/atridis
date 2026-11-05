@@ -1,4 +1,4 @@
-"""Read-only Sheets client: worksheet names and cell values"""
+"""Cliente Sheets somente leitura: nomes das abas e valores das células"""
 from google.oauth2.service_account import Credentials
 from googleapiclient.discovery import build
 
@@ -6,22 +6,21 @@ from scripts.sync.models import GoogleSpreadsheet
 
 
 def sheet_range(sheet_name: str) -> str:
-    """Returns the A1 range covering a whole worksheet.
+    """Devolve o intervalo A1 de uma aba inteira.
 
-    Unquoted, a name that reads as a cell such as "A1", or one holding "!" or an
-    apostrophe, would be parsed as a range rather than as the worksheet.
+    As aspas são obrigatórias: sem elas, um nome como "A1", ou com "!" ou
+    apóstrofo, vira um intervalo em vez da aba.
     """
     return "'" + sheet_name.replace("'", "''") + "'"
 
 
 class GoogleSheetsClient:
-    """Reads worksheets out of one spreadsheet at a time."""
+    """Lê as abas de uma planilha."""
 
     def __init__(self, credentials: Credentials) -> None:
         self.service = build("sheets", "v4", credentials=credentials)
 
     def list_sheet_names(self, spreadsheet: GoogleSpreadsheet) -> list[str]:
-        """Returns the worksheet titles, in tab order."""
         result = (
             self.service.spreadsheets()
             .get(spreadsheetId=spreadsheet.id, fields="sheets.properties.title")
@@ -33,10 +32,10 @@ class GoogleSheetsClient:
     def get_sheet_values(
         self, spreadsheet: GoogleSpreadsheet, sheet_name: str
     ) -> list[list[str]]:
-        """Returns one worksheet's cells as strings, row by row.
+        """Devolve as células de uma aba como strings, linha a linha.
 
-        A row stops at its last filled cell, so the rows are not all the same
-        length.
+        Cada linha termina na última célula preenchida, então as linhas podem
+        ter tamanhos diferentes.
         """
         result = (
             self.service.spreadsheets()

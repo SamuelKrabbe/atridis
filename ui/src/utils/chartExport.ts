@@ -1,8 +1,6 @@
 /**
- * Saves a rendered chart as a standalone image.
- *
- * Serializes the plot Recharts already drew. The title and legend are redrawn
- * into it because on screen they are HTML around the chart.
+ * Salva um gráfico como imagem. Título e legenda são HTML na tela, então são
+ * redesenhados dentro do SVG que o Recharts gerou.
  */
 
 import { shortenSeriesName } from '@/utils/histograms';
@@ -17,24 +15,24 @@ const LEGEND_SWATCH = 9;
 const LEGEND_SWATCH_GAP = 5;
 const LEGEND_GAP = 16;
 const LEGEND_MARGIN = 8;
-/** Rough per-character width at the legend's font size, for laying entries out */
+/** Largura média de um caractere da legenda, para quebrar as entradas em linhas */
 const LEGEND_CHAR_WIDTH = 6;
 
 export interface ChartLegendEntry {
   name: string;
-  /** A color, or `url(#id)` naming a pattern inside the chart's SVG */
+  /** Uma cor, ou `url(#id)` nomeando um padrão dentro do SVG do gráfico */
   color: string;
-  /** Starts a new row even when the entry would fit on the current one */
+  /** Começa nova linha mesmo que a entrada caiba na atual */
   startsRow?: boolean;
 }
 
-/** What a saved chart carries besides the plot */
+/** O que um gráfico salvo leva além do desenho */
 export interface ChartCaption {
   title: string;
-  /** The page's own text colors do not travel with the SVG. */
+  /** Explícita: as cores de texto da página não vão junto com o SVG */
   color: string;
   mutedColor: string;
-  /** Empty for a chart with nothing to tell apart, such as a plain single-series one */
+  /** Vazia para um gráfico de série única */
   legend: ChartLegendEntry[];
 }
 
@@ -57,17 +55,15 @@ function text(
   return node;
 }
 
-/** An entry as `layoutLegend` placed it, with its name already fitted */
+/** Uma entrada posicionada por `layoutLegend`, com o nome já encurtado */
 export interface LegendSlot extends ChartLegendEntry {
   x: number;
   row: number;
 }
 
 /**
- * Places the entries left to right, wrapping at `width`.
- *
- * SVG text does not wrap and would run off the image, so a name too long for a
- * row of its own is shortened.
+ * Dispõe as entradas da esquerda para a direita, quebrando em `width`. Texto
+ * SVG não quebra linha, então um nome maior que uma linha inteira é encurtado.
  */
 export function layoutLegend(entries: ChartLegendEntry[], width: number): LegendSlot[] {
   const labelStart = LEGEND_SWATCH + LEGEND_SWATCH_GAP;
@@ -134,8 +130,8 @@ function serialize(
   body.setAttribute('transform', `translate(0, ${band})`);
   while (clone.firstChild) body.appendChild(clone.firstChild);
 
-  // The surface comes from the page, not the SVG; without it the PNG is
-  // transparent and vanishes against a dark viewer.
+  // O fundo vem da página, não do SVG; sem ele o PNG sai transparente e some num
+  // visualizador escuro.
   const rect = document.createElementNS(SVG_NS, 'rect');
   rect.setAttribute('width', '100%');
   rect.setAttribute('height', '100%');
@@ -152,7 +148,7 @@ function serialize(
   return new XMLSerializer().serializeToString(clone);
 }
 
-/** Matches downloadText() in utils/solverResult.ts, including the revoke order. */
+/** Espelha downloadText() em utils/solverResult.ts, inclusive a ordem de revogação. */
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -164,7 +160,7 @@ export function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-/** The chart as SVG, with the title and legend redrawn into it as for the PNG. */
+/** O gráfico como SVG, com título e legenda redesenhados como no PNG */
 export function chartSVGBlob(
   svg: SVGSVGElement,
   background: string,
@@ -175,11 +171,7 @@ export function chartSVGBlob(
   return new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
 }
 
-/**
- * The chart rasterized to PNG.
- *
- * Throws when the browser cannot read or draw the image.
- */
+/** O gráfico rasterizado em PNG. Lança erro se o navegador não conseguir desenhá-lo. */
 export async function chartPNGBlob(
   svg: SVGSVGElement,
   background: string,

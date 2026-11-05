@@ -1,4 +1,4 @@
-"""Logging, export and the exception types shared across the pipeline"""
+"""Log, exportação e exceções usados em todo o pipeline."""
 from src.utils.exceptions import (
     DataValidationError,
     ModelInfeasibleError,

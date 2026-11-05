@@ -1,8 +1,8 @@
-"""Builds the result tables of the experiment from the saved runs.
+"""Monta as tabelas de resultado do experimento a partir das execuções salvas.
 
-Reads runs/*/status.json, runs/*/meta.json and the 5.2 comparison, and writes
-tabelas.md (pt-BR, ready for the monografia) and runs.csv (one row per run).
-Standard library only.
+Lê runs/*/status.json, runs/*/meta.json e a comparação da 5.2 e escreve
+tabelas.md (pt-BR, para a monografia) e runs.csv (uma linha por execução).
+Só biblioteca padrão.
 """
 import csv
 import io
@@ -23,15 +23,15 @@ OBJECTIVES = (
     ("Fragmentação global", "min"),
     ("Equilíbrio da fragmentação", "min"),
 )
-# The 5.3 repetitions, one group per duration, keyed by run-id prefix
+# As repetições da 5.3, um grupo por duração, indexado pelo prefixo do id
 DURATIONS = (("S", "2 minutos"), ("M", "6 minutos"), ("L", "15 minutos"))
-# Equal-budget pairings: one longer run against the best of n shorter ones
+# Pares de orçamento igual: uma execução mais longa contra a melhor de n curtas
 EQUAL_BUDGET = (("M", "S", 3), ("L", "S", 7), ("L", "M", 2))
 PERMUTATIONS = 20000
 
 
 def metric_table(content: str) -> dict[str, str]:
-    """Reads a two-column "Métrica,Valor" report into a dict."""
+    """Lê um relatório de duas colunas "Métrica,Valor" como dict."""
     return {row["Métrica"]: row["Valor"] for row in csv.DictReader(io.StringIO(content))}
 
 
@@ -63,9 +63,9 @@ def load_run(run_dir: Path) -> dict | None:
         run[f"status{k}"] = glob[f"Status obj {k} ({name})"]
         run[f"time{k}"] = float(times[f"Tempo de execução obj {k} [s]"])
         run[f"solutions{k}"] = (data.get("stage_solutions") or {}).get(str(k))
-    # Runs are ranked on the reported 2-decimal means, as the UI and the
-    # monografia show them; the per-professor values only cross-check them.
-    # W_p is set exactly on P_atrib, and P_otm drops the excluded categories.
+    # A classificação usa as médias de 2 casas do relatório, como a UI e a
+    # monografia; os valores por professor só as conferem. W_p é exato em
+    # P_atrib, e P_otm descarta as categorias excluídas.
     excluded = set(data.get("excluded_categories") or [])
     profs = csv.DictReader(io.StringIO(data["reports"]["professors_results"]))
     optimized = [
@@ -81,7 +81,7 @@ def load_run(run_dir: Path) -> dict | None:
 
 
 def lex_key(values: list[float]) -> tuple[float, ...]:
-    """Sort key under which the lexicographically best solution is largest."""
+    """Chave de ordenação em que a melhor solução lexicográfica é a maior."""
     return tuple(v if sense == "max" else -v for v, (_, sense) in zip(values, OBJECTIVES))
 
 
@@ -153,15 +153,15 @@ def describe(runs: list[dict], k: int) -> list[str]:
 
 
 def lex_better(a: dict, b: dict) -> int:
-    """1 when a beats b in lexicographic order, -1 when b beats a, 0 on a tie"""
+    """1 se a vence b na ordem lexicográfica, -1 se b vence a, 0 em empate"""
     ka, kb = lex_key(finals(a)), lex_key(finals(b))
     return (ka > kb) - (ka < kb)
 
 
 def permutation_p(low: list[float], high: list[float]) -> float:
-    """One-sided p that `high` has the larger mean, by random relabelling.
+    """Valor-p unilateral de que `high` tem a maior média, por permutação.
 
-    Seeded, so the tables come out the same on every run.
+    A semente é fixa: as tabelas saem iguais a cada execução.
     """
     rng = random.Random(0)
     observed = statistics.mean(high) - statistics.mean(low)
@@ -246,7 +246,8 @@ def main() -> None:
         rows.append([labels[prefix], f"melhor {best['id']}"] + [num(v) for v in finals(best)])
         rows.append([labels[prefix], f"pior {worst['id']}"] + [num(v) for v in finals(worst)])
     out += [md_table(["Duração", "Execução"] + obj_header, rows), ""]
-    # Read by after-batch.sh, which compares these runs for the monografia figure.
+    # O after-batch.sh lê este arquivo para comparar essas execuções na figura
+    # da monografia.
     (ROOT / "best.json").write_text(json.dumps(best_ids, indent=2), encoding="utf-8")
 
     out += ["## 5.3 Médias de obj 1 entre durações (permutação, unilateral)", ""]

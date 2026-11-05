@@ -1,32 +1,26 @@
-"""Run log kept in memory, so a solve can hand its trace back over HTTP"""
+"""Log da execução guardado em memória, para a API devolvê-lo por HTTP."""
 import time
 from typing import Literal
 
 LogLevel = Literal["INFO", "WARN", "ERROR"]
 
 class ExecutionLogger:
-    """Collects timestamped lines while printing them to stdout.
-
-    Unlike the stdlib logger, every line is retained: the API returns the whole
-    run log in its response body, and the CLI prints it as it goes.
-    """
+    """Imprime cada linha no stdout e a guarda: a API devolve o log inteiro."""
 
     def __init__(self) -> None:
         self._start_time: float = 0.0
         self._lines: list[str] = []
 
     def start(self) -> None:
-        """Resets the elapsed-time origin and discards the previous lines."""
+        """Zera o cronômetro e descarta as linhas anteriores."""
         self._start_time = time.perf_counter()
         self._lines = []
 
     def log(self, message: str, level: LogLevel = "INFO") -> None:
-        """Records one line, stamped with the time since start().
+        """Registra uma linha com o tempo desde start().
 
         Args:
-            message: Text of the line
-            level: Severity tag shown in the line. Purely cosmetic; nothing
-                filters on it.
+            level: Só aparece na linha; nada filtra por ela.
         """
         elapsed = f"{time.perf_counter() - self._start_time:.2f}s" if self._start_time else "0.00s"
         line = f"[{elapsed:>8}] [{level:<5}] {message}"
@@ -34,13 +28,13 @@ class ExecutionLogger:
         print(line)
 
     def header(self, title: str) -> None:
-        """Records a titled separator marking a new phase of the run."""
+        """Registra um título entre separadores, marcando uma nova fase."""
         separator = "-" * 50
         for line in (separator, title, separator):
             self._lines.append(line)
             print(line)
 
     def lines(self) -> list[str]:
-        """Returns the live list of recorded lines, not a copy."""
+        """A própria lista interna, não uma cópia."""
         return self._lines
 

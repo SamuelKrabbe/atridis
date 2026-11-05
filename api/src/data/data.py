@@ -1,4 +1,4 @@
-"""Derivation of the model's indexes and parameters from the input sheets"""
+"""Derivação dos índices e parâmetros do modelo a partir das planilhas."""
 from collections import defaultdict
 from typing import Any, cast
 
@@ -11,28 +11,22 @@ from src.utils.problems import Code, ErrorTarget, Problem, Sheet
 
 
 class Data:
-    """Turns the validated CSVs into the indexes and parameters of the model.
+    """Transforma os CSVs validados nos índices e parâmetros do modelo.
 
-    Everything downstream addresses professors, disciplines and classes by
-    integer id; the CSV aliases only survive in the id<->alias maps built here.
-
-    The public attributes are the model parameters, each named after the thesis
-    and documented at its assignment in _build_params(): A_ps, STL_min_ps,
+    O resto do pipeline usa ids inteiros; os aliases do CSV só existem nos
+    mapas id<->alias daqui. Os parâmetros do modelo (A_ps, STL_min_ps,
     ATL_min_p, TO_max_p, DELTA_max_p, DR_max_p, P_exc, P_atrib, P_otm, H_d,
-    s_c, d_c, E_pd and W_cp.
+    s_c, d_c, E_pd, W_cp) têm os nomes da monografia e são documentados em
+    _build_params().
 
     Attributes:
-        discs, profs, classes, prefs, eligibility: The validated input frames
-        semesters: Semester numbers the instance covers
-        id_to_prof, prof_to_id, id_to_disc, disc_to_id, id_to_class,
-            class_to_id: The alias <-> id maps
-        preassigned: class id -> professor id, for classes fixed in advance
-        prof_pref: (professor id, class id) -> stated preference
-        PDS_disc_ids: Ids of the PDS disciplines, empty when there are none
-        excluded_categories: The categories behind P_exc, normalized
+        preassigned: id da turma -> id do professor pré-atribuído.
+        prof_pref: (id do professor, id da turma) -> preferência declarada.
+        PDS_disc_ids: Ids das disciplinas PDS; vazio se não há nenhuma.
+        excluded_categories: Categorias por trás de P_exc, normalizadas.
 
     Raises:
-        DataValidationError: The derived parameters fail V1-V5.
+        DataValidationError: Os parâmetros derivados falham em V1-V5.
     """
 
     def __init__(self, loader: IDataLoader) -> None:
@@ -50,11 +44,11 @@ class Data:
         self._run_logical_validation()
 
     def _build_indexes(self) -> None:
-        """Builds the id<->alias maps and the preassignment/preference lookups.
+        """Monta os mapas id<->alias e as consultas de pré-atribuição.
 
-        A class is keyed by the triple (class number, discipline id, semester).
-        No defensive lookups here: DataValidator already checked that every
-        referenced alias exists.
+        A chave de uma turma é (número da turma, id da disciplina, semestre).
+        Não há consultas defensivas: DataValidator já garantiu que todo alias
+        citado existe.
         """
         loader: IDataLoader = self._loader
 
@@ -86,7 +80,6 @@ class Data:
             v: k for k, v in self.id_to_class.items()
         }
 
-        # Empty when the instance offers no PDS discipline
         self.PDS_disc_ids: frozenset[int] = frozenset(
             self.disc_to_id[alias]
             for alias in Constants.PDS_DISC_ALIASES
@@ -117,8 +110,8 @@ class Data:
             )
         }
 
-        # CSV coordinates for the error targets. The alias column and the
-        # header take line and column 1, so both axes start at 2.
+        # Coordenadas no CSV para os alvos de erro. O cabeçalho ocupa a linha 1
+        # e os aliases a coluna 1, então os dois eixos começam em 2.
         self._eligibility_rows: dict[str, int] = {
             str(alias): line
             for line, alias in enumerate(loader.eligibility.index, start=2)
@@ -129,41 +122,40 @@ class Data:
         }
 
     def _build_params(self) -> None:
-        """Derives the model parameters.
+        """Deriva os parâmetros do modelo.
 
-        The comments below use the thesis notation.
+        Os comentários abaixo usam a notação da monografia.
         """
 
         loader: IDataLoader = self._loader
 
-        # TO^(max)_def ∈ N – maximum annual teaching overload [default]
+        # TO^(max)_def ∈ N – carga horária excedente anual máxima [padrão]
         self.TO_max_def: int = int(loader.default_max_TO)
 
-        # ∆^(max)_def ∈ N – maximum imbalance [default]
+        # ∆^(max)_def ∈ N – desbalanceamento máximo [padrão]
         self.DELTA_max_def: int = int(loader.default_max_DELTA)
 
-        # DR^(max)_def ∈ N – maximum discipline repetition per year [default]
+        # DR^(max)_def ∈ N – repetição máxima de disciplina por ano [padrão]
         self.DR_max_def: int = int(loader.default_max_DR)
 
-        # PDS^(max)_def ∈ N – maximum PDS repetition per semester [default]
+        # PDS^(max)_def ∈ N – repetição máxima de PDS por semestre [padrão]
         self.PDS_max_def: int = int(loader.default_max_PDS)
 
-        # A_ps ∈ {0, 1} – 1 if professor p is active in semester s
+        # A_ps ∈ {0, 1} – 1 se o professor p está ativo no semestre s
         self.A_ps: dict[tuple[int, int], int] = {
             (int(cast(Any, prof_id)), semester): int(cast(Any, active))
             for semester in self.semesters
             for prof_id, active in loader.profs[f"{Constants.PROF_ACTIVE} {semester}"].items()
         }
 
-        # STL^(min)_ps – minimum semester teaching load of professor p in
-        # semester s
+        # STL^(min)_ps – carga horária mínima do professor p no semestre s
         self.STL_min_ps: dict[tuple[int, int], int] = {
             (int(cast(Any, prof_id)), semester): int(cast(Any, min_STL))
             for semester in self.semesters
             for prof_id, min_STL in loader.profs[f"{Constants.PROF_MIN_TL} {semester}"].items()
         }
 
-        # ATL^(min)_p – minimum annual teaching load of professor p
+        # ATL^(min)_p – carga horária mínima anual do professor p
         self.ATL_min_p: dict[int, int] = {
             prof_id: sum(
                 int(min_STL)
@@ -173,23 +165,22 @@ class Data:
             for prof_id in loader.profs.index
         }
 
-        # TO^(max)_p – maximum annual teaching overload of professor p
+        # TO^(max)_p – carga horária excedente anual máxima do professor p
         self.TO_max_p: dict[int, int] = loader.profs[Constants.PROF_MAX_TO].astype(int).to_dict()
 
-        # ∆^(max)_p – maximum imbalance allowed for professor p
+        # ∆^(max)_p – desbalanceamento máximo permitido ao professor p
         self.DELTA_max_p: dict[int, int] = (
             loader.profs[Constants.PROF_MAX_DELTA].astype(int).to_dict()
         )
 
-        # DR^(max)_p ∈ N – maximum discipline repetition per year allowed for
-        # professor p
+        # DR^(max)_p ∈ N – repetição máxima de disciplina por ano do professor p
         self.DR_max_p: dict[int, int] = (
             loader.profs[Constants.PROF_MAX_DR]
             .astype(int)
             .to_dict()
         )  
 
-        # P^exc – professors whose category the run leaves out of the objectives
+        # P^exc – professores de categoria excluída dos objetivos na execução
         self.excluded_categories: frozenset[str] = loader.excluded_categories
         self.P_exc: frozenset[int] = frozenset(
             int(cast(Any, prof_id))
@@ -197,23 +188,23 @@ class Data:
             if category in loader.excluded_categories
         )
 
-        # P^atrib – professors sure to take a class: a minimum load forces one
-        # by R3, a preassignment by R1. W_p divides by the class count, so only
-        # they have one.
+        # P^atrib – professores que com certeza recebem turma, por carga mínima
+        # (R3) ou pré-atribuição (R1). W_p divide pelo número de turmas, então
+        # só existe para eles.
         self.P_atrib: frozenset[int] = frozenset(
             prof_id for prof_id, min_ATL in self.ATL_min_p.items() if min_ATL > 0
         ) | frozenset(self.preassigned.values())
 
-        # P^otm – professors the four objectives range over
+        # P^otm – professores que entram nos quatro objetivos
         self.P_otm: frozenset[int] = self.P_atrib - self.P_exc
 
-        # H_d – weekly contact hours of discipline d
+        # H_d – horas semanais da disciplina d
         self.H_d: dict[int, int] = loader.discs[Constants.DISC_H].astype(int).to_dict()
 
-        # s(c) – semester to which class c belongs
+        # s(c) – semestre da turma c
         self.s_c: dict[int, int] = loader.classes[Constants.CLASS_SEM].astype(int).to_dict()
 
-        # d(c) – discipline to which class c belongs
+        # d(c) – disciplina da turma c
         self.d_c: dict[int, int] = cast(
             Any,
             loader.classes[Constants.CLASS_DISC]
@@ -221,7 +212,7 @@ class Data:
             .to_dict()
         )
 
-        # E_pd ∈ {0, 1} – 1 if professor p is eligible to teach discipline d
+        # E_pd ∈ {0, 1} – 1 se o professor p é elegível para a disciplina d
         self.E_pd: dict[tuple[int, int], int] = {
             (
                 self.prof_to_id[str(prof_alias)], 
@@ -231,14 +222,14 @@ class Data:
             for disc_alias, val in row.items()
         }
 
-        # W_cp ∈ {0, ..., 10} – assignment weight of class c to professor p
+        # W_cp ∈ {0, ..., 10} – peso da atribuição da turma c ao professor p
         self.W_cp: dict[tuple[int, int], int] = {}
         weight: int
         pref: int
         semester: int
         disc_id: int
 
-        # class id -> (discipline alias, semester)
+        # id da turma -> (alias da disciplina, semestre)
         class_metadata: dict[int, tuple[str, int]] = {
             class_id: (
                 self.id_to_disc[self.id_to_class[class_id][1]],
@@ -247,22 +238,21 @@ class Data:
             for class_id in loader.classes.index
         }
 
-        # discipline alias -> sibling classes, for rule 4 below. Either
-        # semester: a preference for the discipline in one signals willingness
-        # to teach it in the other.
+        # alias da disciplina -> turmas irmãs, para a regra 4. Inclui os dois
+        # semestres: quem prefere a disciplina em um aceita lecioná-la no outro.
         class_id_groups: dict[str, list] = defaultdict(list)
         for class_id in loader.classes.index:
             disc_name, _ = class_metadata[class_id]
             class_id_groups[disc_name].append(class_id)
 
-        # First rule that applies decides the weight:
-        #   1. p inactive that semester     -> 0 (hard gate)
-        #   2. class preassigned            -> 10 to that p, 0 to the rest
-        #   3. p stated a preference        -> that preference, at least 2
-        #   4. p preferred a sibling class  -> 2 (already willing to teach it)
-        #   5. otherwise                    -> E_pd (1 if eligible, else 0)
-        # Weight 0 means "cannot be assigned": PDTFModel never creates x_cp for
-        # such pairs, which is how R2 is enforced.
+        # A primeira regra aplicável decide o peso:
+        #   1. p inativo no semestre        -> 0 (barreira rígida)
+        #   2. turma pré-atribuída          -> 10 para esse p, 0 para os demais
+        #   3. p declarou preferência       -> essa preferência, no mínimo 2
+        #   4. p preferiu uma turma irmã    -> 2
+        #   5. caso contrário               -> E_pd (1 se elegível, senão 0)
+        # Peso 0 proíbe a atribuição: PDTFModel não cria x_cp para o par, e é
+        # assim que R2 é garantida.
         for prof_id in loader.profs.index:
             for class_id in loader.classes.index:
 
@@ -279,7 +269,7 @@ class Data:
                         weight = Constants.WEIGHT_ZERO
 
                 elif pref > 0:
-                    # Never worth less than the sibling-class nudge of rule 4
+                    # Nunca abaixo do peso da regra 4
                     weight = max(pref, Constants.WEIGHT_MIN_PREF)
 
                 else:
@@ -300,26 +290,22 @@ class Data:
 
     @staticmethod
     def csv_line(row_index: Any) -> int:
-        """Converts a frame row index to the CSV line the user sees.
+        """Converte o índice (base 0) de uma linha do frame na linha do CSV.
 
-        Args:
-            row_index: Position of the row in its frame, counted from 0
-
-        Returns:
-            The CSV line number. The header holds line 1, hence +2.
+        O CSV conta o cabeçalho como linha 1.
         """
         return int(row_index) + 2
 
     def class_target(self, class_id: int) -> ErrorTarget:
-        """Returns the Classes row a class was read from."""
+        """Devolve a linha da turma na planilha Turmas."""
         return ErrorTarget(sheet=Sheet.CLASSES, line=self.csv_line(class_id))
 
     def prof_target(self, prof_id: int) -> ErrorTarget:
-        """Returns the Professors row a professor was read from."""
+        """Devolve a linha do professor na planilha Professores."""
         return ErrorTarget(sheet=Sheet.PROFESSORS, line=self.csv_line(prof_id))
 
     def eligibility_target(self, prof_alias: str, disc_alias: str) -> ErrorTarget | None:
-        """Returns the matrix cell, or None if either axis is missing."""
+        """Devolve a célula de elegibilidade, ou None se um eixo não existe."""
         line: int | None = self._eligibility_rows.get(prof_alias)
         column: int | None = self._eligibility_columns.get(disc_alias)
         if line is None or column is None:
@@ -333,7 +319,7 @@ class Data:
         )
 
     def eligibility_column_target(self, disc_alias: str) -> ErrorTarget | None:
-        """Returns a discipline's column, pointing at the header line."""
+        """Devolve o cabeçalho da disciplina na elegibilidade, ou None."""
         column: int | None = self._eligibility_columns.get(disc_alias)
         if column is None:
             return None
@@ -342,14 +328,13 @@ class Data:
         )
 
     def _run_logical_validation(self) -> None:
-        """Runs checks V1-V5 on the derived parameters.
+        """Roda as verificações V1-V5 nos parâmetros derivados.
 
-        These catch provably unsolvable input before CP-SAT is built, so the
-        user gets a specific message instead of a bare INFEASIBLE.
+        Pegam entradas sem solução antes do CP-SAT, com uma mensagem
+        específica em vez de um INFEASIBLE seco.
 
         Raises:
-            DataValidationError: One or more checks failed. Carries every
-                failure, not just the first.
+            DataValidationError: Com todas as falhas, não só a primeira.
         """
 
         loader: IDataLoader = self._loader
@@ -372,13 +357,12 @@ class Data:
             for class_id in loader.classes.index
         )
 
-        # Neither total is one row's fault, so both target the sheets to change.
+        # Um total não é culpa de uma linha só: o alvo é a planilha inteira.
         totals_targets: tuple[ErrorTarget, ...] = (
             ErrorTarget(sheet=Sheet.PROFESSORS), ErrorTarget(sheet=Sheet.CLASSES)
         )
 
-        # (V1) total min ATL across all professors can't exceed total contact
-        # hours offered.
+        # (V1) a soma das ATL_min não pode exceder o total de horas das turmas.
         if total_min_ATL > total_disc_h:
             problems.append(Problem(
                 code=Code.V1,
@@ -391,8 +375,7 @@ class Data:
                 targets=totals_targets,
             ))
 
-        # (V2) total contact hours can't exceed total professor capacity
-        # (min ATL + max TO).
+        # (V2) o total de horas não pode exceder soma(ATL_min) + soma(TO_max).
         total_max_TO: int = sum(self.TO_max_p.values())
         abs_max_TL = total_min_ATL + total_max_TO
         if total_disc_h > abs_max_TL:
@@ -409,10 +392,9 @@ class Data:
                 targets=totals_targets,
             ))
 
-        # (V3) every class needs a professor with W_cp > 0. A preassignment to a
-        # professor inactive that semester fails it too, and gets its own
-        # message: the generic one points at the eligibility matrix, where the
-        # mistake is not.
+        # (V3) toda turma precisa de um professor com W_cp > 0. Pré-atribuição a
+        # professor inativo tem mensagem própria: a genérica apontaria a matriz
+        # de elegibilidade, onde o erro não está.
         for class_id in loader.classes.index:
             if any(
                 self.W_cp.get((class_id, _prof_id), 0) > Constants.WEIGHT_ZERO
@@ -446,7 +428,7 @@ class Data:
                     ),
                 ))
             else:
-                # The missing tick is somewhere in the discipline's column.
+                # A marca que falta está em algum lugar da coluna da disciplina.
                 column_target: ErrorTarget | None = self.eligibility_column_target(disc_alias)
                 problems.append(Problem(
                     code=Code.V3,
@@ -469,9 +451,9 @@ class Data:
             prof_alias = self.id_to_prof[prof_id]
             prof_target: ErrorTarget = self.prof_target(prof_id)
 
-            # (V4) a minimum load in a semester the professor is inactive in
-            # has no class to be met by. ATL_min_p still counts it, so left
-            # alone it would be silently pushed onto the other semester.
+            # (V4) carga mínima num semestre inativo não tem turma que a cumpra,
+            # e ATL_min_p ainda a conta: sem este erro, ela passaria em
+            # silêncio para o outro semestre.
             load_in_inactive_semester: bool = False
             for semester in self.semesters:
                 min_STL_inactive: int = self.STL_min_ps[prof_id, semester]
@@ -491,9 +473,9 @@ class Data:
                         targets=(prof_target,),
                     ))
 
-            # (V4) each professor's eligible classes (W_cp > 0) must cover
-            # their own ATL_min. ATL_min_p still counts the inactive semester,
-            # so this would restate the problem above.
+            # (V4) as turmas com W_cp > 0 devem cobrir a ATL_min. Pulada se o
+            # caso acima disparou: ATL_min_p conta o semestre inativo e o erro
+            # se repetiria.
             total_possible_ATL = weighted_H(list(loader.classes.index), prof_id)
             min_ATL: int = self.ATL_min_p[prof_id]
             if min_ATL > total_possible_ATL and not load_in_inactive_semester:
@@ -511,8 +493,8 @@ class Data:
                     targets=(prof_target,),
                 ))
 
-            # (V5) per active semester, STL_min - DELTA_max can't exceed the
-            # hours available.
+            # (V5) por semestre ativo, STL_min - DELTA_max não pode exceder as
+            # horas disponíveis.
             max_DELTA: int = self.DELTA_max_p[prof_id]
             for semester, class_ids in classes_by_semester.items():
                 if not self.A_ps.get((prof_id, semester), 0):

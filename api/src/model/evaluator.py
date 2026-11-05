@@ -1,4 +1,4 @@
-"""Scoring of external solutions on the objectives the solver optimizes"""
+"""Avalia soluções externas nos mesmos objetivos do otimizador."""
 import time
 from typing import Any
 
@@ -15,11 +15,7 @@ from src.utils.problems import Code, Problem
 
 
 def failure_reason(exc: PDTFModelError) -> str:
-    """The one line of a comparison row that says why a solution failed.
-
-    The response carries no problem list per solution, so the first problem
-    is quoted and the rest are counted.
-    """
+    """Motivo da falha: o primeiro problema e quantos mais houver."""
     if not exc.problems:
         return exc.user_message
     problem: Problem = exc.problems[0]
@@ -31,14 +27,13 @@ def failure_reason(exc: PDTFModelError) -> str:
 
 
 class SolutionEvaluator:
-    """Scores a solution produced elsewhere on the four solver objectives.
+    """Avalia uma solução externa nos quatro objetivos do otimizador.
 
-    Typically the coordination's own spreadsheet. CP-SAT chooses nothing here:
-    every x_cp is fixed to the given assignment, so the numbers are directly
-    comparable with a generated solution.
+    Todo x_cp é fixado na atribuição dada, então os valores são comparáveis
+    com os de uma solução gerada.
     """
 
-    # One table column and one bar per solution; past four, neither is readable.
+    # Uma coluna e uma barra por solução; acima de quatro, a UI fica ilegível.
     MAX_COMPARED_SOLUTIONS: int = 4
 
     def __init__(self, data: Data, logger: ExecutionLogger) -> None:
@@ -48,24 +43,19 @@ class SolutionEvaluator:
         self.last_eval_model: PDTFModel | None = None
 
     def evaluate_solution(self, solution: pd.DataFrame) -> dict[str, Any]:
-        """Checks the solution against R1-R7, fixes every x_cp, then solves.
+        """Confere R1-R7, fixa todo x_cp e resolve o modelo.
 
-        Solving a fully fixed model is just constraint propagation, so the
-        objective values come from the same expressions the solver optimizes
-        rather than a parallel computation that could drift from the model.
-
-        Args:
-            solution: The assignment to score, one class per row
+        Os objetivos saem das próprias expressões do modelo, não de um cálculo
+        paralelo que poderia divergir dele.
 
         Returns:
-            The metrics of the fixed-variable solve, shaped like the ones a
-            real solve reports
+            Métricas no mesmo formato das de um solve.
 
         Raises:
-            ModelInfeasibleError: The solution breaks a hard rule, or the fixed
-                assignment leaves the model without a solution.
-            DataValidationError: A row names something the instance does not
-                define, or no professor takes part in the objectives.
+            ModelInfeasibleError: A solução viola uma regra rígida ou o modelo
+                a rejeita.
+            DataValidationError: Uma linha cita algo que não existe na
+                instância, ou nenhum professor entra nos objetivos.
         """
         start_time = time.perf_counter()
         self.logger.header("Evaluating External Solution")
@@ -83,9 +73,8 @@ class SolutionEvaluator:
                 ),
             )
 
-        # The checker has rejected every row that does not resolve (A1), so a
-        # failure here is a checker gap. It is still reported as the file's
-        # problem: the user can fix the file, not the checker.
+        # O checker já barra linhas irreconhecíveis (A1); se uma passar, ainda
+        # é reportada como erro do arquivo, que é o que o usuário pode corrigir.
         active_assignments: set[tuple[int, int]] = set()
         for idx, row in solution.iterrows():
             try:
@@ -110,8 +99,7 @@ class SolutionEvaluator:
                 "violates constraints."
             )
             self.logger.log(msg, level="ERROR")
-            # The checker found nothing, so a rule it does not recompute is
-            # what failed; naming no rule beats blaming the wrong one.
+            # O checker não achou nada, então não há regra certa a culpar.
             raise ModelInfeasibleError(msg, user_message=(
                 f"A solução passou na verificação regra a regra (R1–R7 e pré-atribuições), "
                 f"mas o modelo não a aceitou (status {self.final_status}). Isso indica uma "
@@ -143,9 +131,8 @@ class SolutionEvaluator:
             "solver_total_time": round(solver.wall_time, 2)
         }
 
-        # No lexicographic stages: one fixed-variable solve yields all four
-        # values, so every objective shares its status and its stage value is
-        # the final one.
+        # Uma só resolução dá os quatro valores: todas as etapas herdam o
+        # status e o valor final.
         for i in range(1, 5):
             metrics[f"max_time_obj_{i}"] = 0.0
             metrics[f"time_obj_{i}"] = 0.0
@@ -166,22 +153,17 @@ class SolutionEvaluator:
         return metrics
 
     def compare_solutions(self, solutions: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
-        """Evaluates each named solution and assembles the comparison tables.
-
-        Args:
-            solutions: Solution name -> assignment. Between two and
-                MAX_COMPARED_SOLUTIONS of them.
+        """Avalia cada solução e monta as tabelas de comparação.
 
         Returns:
-            "global_comparison", one row per solution, and
-            "professors_comparison", one row per professor. A solution that
-            fails a hard rule is marked FAILED, with the reason under "Motivo",
-            and left out of the per-professor table, so one bad file does not
-            sink the benchmark.
+            "global_comparison" (uma linha por solução) e
+            "professors_comparison" (uma por professor). Uma solução inválida
+            vira FAILED com "Motivo" e some da tabela por professor, sem
+            derrubar a comparação.
 
         Raises:
-            DataValidationError: Fewer than two solutions, or more than
-                MAX_COMPARED_SOLUTIONS, were given.
+            DataValidationError: Menos de duas soluções ou mais de
+                MAX_COMPARED_SOLUTIONS.
         """
         if len(solutions) < 2:
             raise DataValidationError([Problem(
@@ -220,8 +202,8 @@ class SolutionEvaluator:
                 reporter = SolutionReporter(eval_model, staged=False)
                 df_profs: pd.DataFrame = reporter.get_profs_results_df()
                 
-                # Also what the distribution charts bin and filter by, so they
-                # must survive.
+                # Os gráficos de distribuição agrupam e filtram por estas
+                # colunas: não remova nenhuma.
                 df_profs_subset: pd.DataFrame | pd.Series = df_profs[[
                     "Professor", "Categoria", "Carga horária atribuída — média",
                     "Peso anual médio (W_p)", "Disciplinas diferentes (N_p)",
@@ -237,8 +219,7 @@ class SolutionEvaluator:
                 ]
                 prof_dfs.append(df_profs_subset)
 
-            # Only a domain failure is the file's fault; anything else is a
-            # bug and must surface as one.
+            # Só erro de domínio é culpa do arquivo; o resto é bug e deve subir.
             except PDTFModelError as exc:
                 self.logger.log(
                     f"Failed to evaluate solution '{name}': {exc}"

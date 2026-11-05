@@ -11,7 +11,7 @@ import type { StatsByProfessor } from '@/utils/edit/stats';
 
 interface OverviewPanelProps {
   model: EditModel;
-  /** Of the version on show */
+  /** Da versão exibida */
   stats: StatsByProfessor;
   assign: string[];
   original: string[];
@@ -20,11 +20,11 @@ interface OverviewPanelProps {
   onTake: (alias: string) => void;
   onRevert: (cls: number) => void;
   onRestoreAll: () => void;
-  /** The line under the title */
+  /** Linha sob o título */
   sub: string;
-  /** Present when the panel sits in the side pane, which it then closes */
+  /** Só no painel lateral: fecha o painel */
   onClose?: () => void;
-  /** Leaves out a group with nothing in it */
+  /** Esconde grupos vazios */
   omitEmpty?: boolean;
 }
 
@@ -33,7 +33,10 @@ const LINK_PROPS = {
   _hover: { textDecoration: 'underline' },
 } as const;
 
-/** The breaches and the edits so far: the home view with no card open, or the side pane from the problem count */
+/**
+ * Violações e edições feitas até agora: é a visão inicial sem card aberto, ou o painel
+ * lateral aberto pela contagem de problemas.
+ */
 export const OverviewPanel = memo(function OverviewPanel({
   model, stats, assign, original, editing, onFocus, onTake, onRevert, onRestoreAll, sub, onClose,
   omitEmpty = false,
@@ -122,7 +125,7 @@ export const OverviewPanel = memo(function OverviewPanel({
   );
 });
 
-/** The home view while there is nothing to report: where to start */
+/** Visão inicial sem nada a reportar: por onde começar */
 export function HomePrompt(): JSX.Element {
   return (
     <Box

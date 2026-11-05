@@ -6,26 +6,25 @@ import { FOCUS_RING, FONT_SIZE } from '@/components/edit/style';
 import { countLabel, fmt } from '@/utils/edit/format';
 import { OBJECTIVES, differs, objectiveDelta, type Objectives } from '@/utils/edit/stats';
 
-/** Which assignment is on show: the solver's, or the one being edited */
+/** Atribuição exibida: a do otimizador ou a editada */
 export type EditorView = 'original' | 'edit';
 
 interface ObjectiveProps {
   label: string;
-  /** The version on show, the original, and the hovered move; null where there is none */
+  /** Valor na versão exibida, na original e com a troca em hover; `null` se não há */
   value: number | null;
   original: number | null;
   preview: number | null;
-  /** Which direction is the improvement */
+  /** Sentido em que o objetivo melhora */
   better: 'up' | 'down';
   digits: number;
-  /** Compare with the original: only the edited version has something to compare */
+  /** Mostra a variação desde a original; só faz sentido na versão Editada */
   showDelta: boolean;
 }
 
 /**
- * One objective: its figure, how far it has moved from the original, and where a
- * hovered move would take it. Both the delta and the preview appear only when
- * they would read differently at the figure's own rounding.
+ * Um objetivo: o valor, a variação desde a original e o valor com a troca em hover. A
+ * variação e a pré-visualização só aparecem se mudam o valor arredondado.
  */
 function Objective({
   label, value, original, preview, better, digits, showDelta,
@@ -55,12 +54,12 @@ interface EditorTopBarProps {
   onUndo: () => void;
   onRedo: () => void;
   pins: number;
-  /** A reoptimization is possible: something is pinned, and the Editada version is on show */
+  /** `true` se há turma fixada e a versão Editada está exibida */
   canReoptimize: boolean;
   onReoptimize: () => void;
   onExport: () => void;
   onClose: () => void;
-  /** Of the version on show; `original` is the solver's own */
+  /** Da versão exibida; `original` é a do otimizador */
   objectives: Objectives;
   original: Objectives;
   preview: Objectives | null;
@@ -68,7 +67,7 @@ interface EditorTopBarProps {
   onProblems: () => void;
 }
 
-/** Title, version switch, undo and redo, the two actions, and the four objectives with the problem count */
+/** Barra do topo: versão, desfazer/refazer, ações, os quatro objetivos e os problemas */
 export function EditorTopBar({
   view, onView, changes, canUndo, canRedo, onUndo, onRedo, pins, canReoptimize, onReoptimize,
   onExport, onClose, objectives, original, preview, problems, onProblems,

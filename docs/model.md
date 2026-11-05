@@ -1,78 +1,69 @@
-# The model
+# O modelo
 
-Atridis assigns every class offered in a year to one professor. It respects institutional
-rules and each professor's workload limits, and among the assignments that do, it prefers the
-one the professors are most satisfied with and that spreads disciplines fairly.
+O código é a autoridade: `api/src/model/model.py` para restrições e objetivos,
+`Data._build_params` em `api/src/data/data.py` para os parâmetros derivados. A notação segue a
+monografia.
 
-The code is the authority: `api/src/model/model.py` for the constraints and objectives,
-`Data._build_params` in `api/src/data/data.py` for the derived parameters. The notation follows
-the monografia.
+## Regras
 
-## Rules
+R1–R7 são limites rígidos. Uma atribuição que viola algum deles não é solução.
 
-R1–R7 are hard bounds fixed by the input. A solution that breaks one is not a solution.
+| Regra | Significado |
+| ----- | ----------- |
+| R1 | Toda turma vai a exatamente um professor |
+| R2 | Uma turma só vai a professor com `W_cp > 0`: apto, com preferência ou pré-atribuído |
+| R3 | Cada professor cumpre sua carga horária anual mínima |
+| R4 | A carga excedente fica dentro do teto do professor |
+| R5 | O desbalanceamento entre semestres fica dentro do teto do professor, se ele está ativo nos dois |
+| R6 | Teto de turmas PDS1/PDS2 por professor por semestre |
+| R7 | Teto de turmas da mesma disciplina por professor por ano; PDS fica de fora, pois R6 já a limita |
 
-| Rule | Meaning |
-| ---- | ------- |
-| R1 | Every class is assigned to exactly one professor |
-| R2 | A class only goes to a professor with `W_cp > 0`: eligible, preferring, or preassigned |
-| R3 | Each professor meets their own minimum annual teaching load |
-| R4 | Overload above that minimum stays within the professor's cap |
-| R5 | Imbalance between the two semesters stays within the professor's cap, for a professor active in both |
-| R6 | Cap on PDS1/PDS2 classes per professor per semester |
-| R7 | Cap on repeated classes of the same discipline per professor per year. PDS disciplines are exempt, since R6 already caps them |
+R2 vale por construção: o modelo só cria `x_cp` onde `W_cp > 0`.
 
-R2 is enforced by construction: the model creates `x_cp` only where `W_cp > 0`.
+## A matriz de pesos
 
-## The weight matrix
+`W_cp` é o peso de atribuir a turma `c` ao professor `p`. Vale a primeira regra aplicável:
 
-`W_cp` is the weight of giving class `c` to professor `p`. The first rule that applies decides
-it:
+1. Professor inativo no semestre da turma: 0.
+2. Turma pré-atribuída: 10 para esse professor, 0 para os demais.
+3. Preferência declarada pela turma: esse valor, no mínimo 2.
+4. Preferência por outra turma da mesma disciplina, em qualquer semestre: 2.
+5. Senão, aptidão: 1 se apto, 0 se não.
 
-1. Professor inactive in the class's semester: 0.
-2. Preassigned class: 10 to that professor, 0 to everyone else.
-3. Stated preference for the class: that value, floored at 2.
-4. Preference for a sibling class of the same discipline, in either semester: 2.
-5. Otherwise eligibility: 1 if eligible, 0 if not.
+Um peso errado nunca gera erro: o otimizador devolve `OPTIMAL` para o objetivo errado. Por
+isso a maioria dos bugs de atribuição está em `Data._build_params`.
 
-A wrong weight never raises. The solver returns `OPTIMAL` for the wrong objective, so most
-assignment bugs trace back to `Data._build_params`.
+## Objetivos
 
-## Objectives
+`PDTFModel` resolve em quatro etapas lexicográficas:
 
-`PDTFModel` solves in four lexicographic stages:
+| Etapa | Objetivo | pt-BR |
+| ----- | -------- | ----- |
+| 1 | Maximizar a média de `W_p` (peso médio das turmas de um professor) | satisfação global |
+| 2 | Maximizar o menor `W_p` (`W_min`) | equilíbrio da satisfação |
+| 3 | Minimizar a média de `N_p` (disciplinas diferentes por professor) | fragmentação global |
+| 4 | Minimizar o maior `N_p` (`N_max`) | equilíbrio da fragmentação |
 
-| Stage | Objective | pt-BR |
-| ----- | --------- | ----- |
-| 1 | Maximize the mean `W_p` (average weight of a professor's classes) | satisfação global |
-| 2 | Maximize the smallest `W_p` (`W_min`) | equilíbrio da satisfação |
-| 3 | Minimize the mean `N_p` (distinct disciplines per professor) | fragmentação global |
-| 4 | Minimize the largest `N_p` (`N_max`) | equilíbrio da fragmentação |
+Os objetivos percorrem `P_otm`: os professores com turma garantida (carga mínima positiva ou
+pré-atribuição) fora das categorias excluídas. Os objetivos 1 e 3 otimizam somas sobre
+`P_otm`, que têm o mesmo ótimo das médias; a divisão só acontece no relatório.
 
-The objectives range over `P_otm`, the professors guaranteed a class (a positive minimum load
-or a preassignment) outside the excluded categories. Objectives 1 and 3 are means over
-`P_otm`; the model optimizes the sums, which share the optimum because `P_otm` is fixed, and
-divides only when reporting.
+`W_p` é truncado em `1/SCALE` para o CP-SAT tratá-lo como inteiro.
 
-`W_p` is truncated to `1/SCALE` so CP-SAT can hold it as an integer.
+`N_p` soma `y_pd` ("`p` leciona ao menos uma turma não pré-atribuída da disciplina `d`") sobre
+as disciplinas exceto PDS1/PDS2. Turmas pré-atribuídas não contam porque são fixas; contá-las
+deixaria as pré-atribuições de um único professor definirem `N_max` para todos. `W_min`,
+`N_max` e `y_pd` são definições de variável, não regras, e valem em todas as etapas.
 
-`N_p` counts `y_pd`, "professor `p` teaches at least one class of discipline `d` that was not
-preassigned", over the disciplines other than PDS1/PDS2. Preassigned classes are left out
-because they are fixed: counting them would let one professor's preassignments set `N_max`
-for everyone. `W_min`, `N_max` and `y_pd` are variable definitions, not rules, and hold in
-every stage.
+## Etapas, orçamentos e fatores de relaxação
 
-## Stages, budgets and relaxation factors
+Cada etapa otimiza seu objetivo e passa o ótimo como limite para as etapas seguintes,
+relaxado pelo seu **fator de relaxação**. A relaxação do objetivo 3 incide sobre a soma, então
+conta disciplinas em todo `P_otm`, não por professor.
 
-Each stage optimizes its objective, then fixes that optimum as a bound on every later stage,
-relaxed by its **relaxation factor**. A strict lock usually leaves the later objectives no
-room to move. A lower-priority objective can never undo a higher-priority one by more than
-the relaxation allows. The objective-3 relaxation is posted on the sum, so it counts
-disciplines over all of `P_otm`, not per professor.
+Cada etapa tem seu orçamento de tempo e repassa o que sobrar às seguintes; uma execução dura no
+máximo a soma dos quatro orçamentos.
 
-Each stage also has its own time budget and hands what it does not spend to the stages after
-it, so a run is bounded by the sum of the four budgets.
-
-`solve()` takes the budgets and factors as one `SolveSettings` (`api/src/config.py`). The CLI
-flags and the `/solve` query parameters are flat (`max_time_obj1`, `relax_obj1`, and so on);
-`build_solve_settings` is the one place they become that object.
+`solve()` recebe orçamentos e fatores em um `SolveSettings` (`api/src/config.py`). Flags da CLI
+e parâmetros de query de `/solve` são planos (`max_time_obj1`, `relax_obj1`…);
+`build_solve_settings` é o único lugar que os converte.

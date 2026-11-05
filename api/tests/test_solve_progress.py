@@ -1,8 +1,4 @@
-"""Tests for the Redis-backed control the API hands to a running solve
-
-A dict-backed stub stands in for Redis: the point is what gets written and how
-a command is consumed, neither of which needs a server.
-"""
+"""Testes do RedisSolveControl, com um dict no lugar do servidor Redis."""
 import json
 from typing import Any
 
@@ -26,7 +22,7 @@ PLAN: list[StagePlan] = [
 
 
 class StubRedis:
-    """The five calls this module makes, over a dict"""
+    """Os comandos Redis que `src.solve_progress` usa, sobre um dict."""
 
     def __init__(self) -> None:
         self.store: dict[str, str] = {}
@@ -49,7 +45,7 @@ class StubRedis:
         return int(key in self.store)
 
     def expire(self, key: str, ttl: int) -> int:
-        """Renews a TTL, ignoring a key already gone, as Redis does."""
+        """Renova um TTL, ignorando chave já ausente, como o Redis."""
         if key not in self.store:
             return 0
         self.ttls[key] = ttl
@@ -100,7 +96,7 @@ def test_a_finished_stage_keeps_its_status_and_when_it_ended() -> None:
 
     stage = published(client)["stages"][0]
     assert stage["status"] == "OPTIMAL"
-    # Where this objective's band ends on the bar, so it is never revised.
+    # Fim da faixa da etapa na barra de progresso; não muda depois.
     assert stage["ended_at"] == 12.35
 
 
@@ -118,8 +114,8 @@ def test_solutions_and_heartbeats_are_published() -> None:
     record = published(client)
     assert record["solutions"] == 3
     assert record["elapsed"] == 12.5
-    # The row keeps its own count once the run moves past it; the top-level one
-    # always belongs to the objective now running, which is what enables Skip.
+    # Cada linha guarda sua contagem; a do topo é sempre da etapa em andamento,
+    # e é ela que habilita o Skip.
     assert record["stages"][0]["solutions"] == 3
     assert record["stages"][1]["solutions"] == 0
     assert record["stages"][0]["stage_value"] == 410.0
@@ -127,7 +123,7 @@ def test_solutions_and_heartbeats_are_published() -> None:
 
 
 def test_an_objectives_value_and_gap_reach_its_own_row() -> None:
-    """What the running ladder reads to show an objective's gap"""
+    """O que a UI lê para mostrar o gap de cada etapa durante a execução."""
     client = StubRedis()
     control = RedisSolveControl("job-1", client, ttl_seconds=3600)
     control.run_started(40.0, PLAN)
@@ -142,7 +138,7 @@ def test_an_objectives_value_and_gap_reach_its_own_row() -> None:
     assert stages[0]["bound"] == 470.91
     assert stages[0]["abs_gap"] == 31.46
     assert stages[0]["rel_gap"] == 6.68
-    # The objective that has not run yet has nothing to show.
+    # A etapa que ainda não rodou não tem o que mostrar.
     assert stages[1]["stage_value"] is None
     assert stages[1]["bound"] is None
 
@@ -164,7 +160,8 @@ def test_an_objective_without_a_proven_bound_reports_its_value_alone() -> None:
 
 
 def test_heartbeats_inside_the_same_second_are_not_republished() -> None:
-    """The watchdog beats four times a second and the bar interpolates."""
+    """O watchdog pulsa quatro vezes por segundo e a barra interpola entre
+    publicações."""
     client = StubRedis()
     control = RedisSolveControl("job-1", client, ttl_seconds=3600)
     control.run_started(40.0, PLAN)
@@ -178,7 +175,8 @@ def test_heartbeats_inside_the_same_second_are_not_republished() -> None:
 
 
 def test_a_publish_renews_the_job_records_ttl() -> None:
-    """A solve longer than the TTL would otherwise outlive its own record."""
+    """Sem isso, uma execução mais longa que o TTL perderia o próprio
+    registro."""
     client = StubRedis()
     client.setex(job_key("job-1"), 3600, "{}")
     client.ttls[job_key("job-1")] = 12
@@ -207,8 +205,8 @@ def test_a_skip_is_consumed_once_and_an_abort_sticks() -> None:
     assert control.command() == "SKIP"
     assert control.command() is None
 
-    # An abort ends the run, so the control keeps answering it even though the
-    # key it came from is gone.
+    # O aborto encerra a execução, então continua valendo mesmo depois que a
+    # chave do comando some.
     request_command(client, "job-1", "ABORT", ttl_seconds=3600)
     assert control.command() == "ABORT"
     assert control_key("job-1") not in client.store
@@ -216,14 +214,15 @@ def test_a_skip_is_consumed_once_and_an_abort_sticks() -> None:
 
 
 def test_a_run_nobody_waits_on_any_more_aborts_itself() -> None:
-    """Otherwise an unlimited run keeps its solver slot with nobody watching."""
+    """Sem isso, uma execução sem limite de tempo ocuparia a vaga do otimizador
+    sem ninguém acompanhando."""
     client = StubRedis()
     control = RedisSolveControl("job-1", client, ttl_seconds=3600)
     renew_watch(client, "job-1")
 
     assert control.command() is None
 
-    # What the lease expiring looks like, once polling stops
+    # Simula o prazo de acompanhamento vencendo quando as consultas param.
     client.delete(watch_key("job-1"))
     assert control.command() == "ABORT"
 

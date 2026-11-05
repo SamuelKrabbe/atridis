@@ -22,17 +22,16 @@ const darkTree = colorTree('dark');
 const colors: Record<string, ConditionalTree> = {};
 for (const key of Object.keys(lightTree)) colors[key] = zipConditional(lightTree[key], darkTree[key]);
 
-// The two semesters in the solution editor's load bars. Fixed hues rather than
-// theme accents: they were picked to stay apart under every color-vision
-// deficiency, which the theme's own blue and orange do not guarantee.
+// Semestres nas barras de carga do editor. Tons fixos: o azul e o laranja do tema não ficam
+// distintos em toda deficiência de visão de cores.
 colors.semester = {
   s1: { value: { _light: '#1e66f5', _dark: '#5b8ff0' } },
   s2: { value: { _light: '#e5590a', _dark: '#d9773a' } },
 };
 
 const customConfig = defineConfig({
-  // Chakra gives the pointer to its own Button only; hand-built buttons and
-  // clickable rows need it too, or nothing reads as clickable.
+  // O Chakra dá o cursor de ponteiro só ao seu Button; botões feitos à mão e linhas
+  // clicáveis também precisam dele.
   globalCss: {
     'button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary, label[for]': {
       cursor: 'pointer',

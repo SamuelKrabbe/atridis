@@ -1,14 +1,14 @@
-"""The one shape every user-facing problem takes
+"""Formato único de todo problema mostrado ao usuário.
 
-Prose is derived from `targets`, so a message and the row it points at cannot
-drift apart.
+A localização no texto vem de `targets`, para que a mensagem nunca aponte
+uma linha diferente da que o salto abre.
 """
 from dataclasses import dataclass
 from enum import Enum, StrEnum, auto
 
 
 class Sheet(StrEnum):
-    """Values are the UI tab ids, which route a jump."""
+    """Os valores são ids de aba da UI; o salto até o erro depende deles."""
     PROFESSORS = "professors"
     DISCIPLINES = "disciplines"
     CLASSES = "classes"
@@ -24,21 +24,21 @@ SHEET_LABELS: dict[Sheet, str] = {
 }
 
 class Family(Enum):
-    """What a code is about
+    """Natureza de um código de regra.
 
-    INPUT: data the user can edit, so each names the edit. AUDIT: a finding
-    about a finished solution, where no single edit would fix it.
+    INPUT: entrada editável, então todo problema traz a correção.
+    AUDIT: achado sobre uma solução pronta, sem edição única que o corrija.
     """
     INPUT = auto()
     AUDIT = auto()
 
 class Code(StrEnum):
-    """Rule ids, stable across releases and quoted in docs/validation.md
+    """Ids de regra, estáveis entre versões e citados em docs/validation.md.
 
-    S1-S9  the input sheets         A1-A3  an unreadable or unscorable solution
-    V1-V5  the derived parameters   PRE    a solution breaking a preassignment
-    R*     a hard bound R1-R7      GEN    a failure with no rule behind it
-                                    FIX    a class pinned in the solution editor
+    S1-S9  as planilhas de entrada   A1-A3  solução ilegível ou não avaliável
+    V1-V5  os parâmetros derivados   PRE    solução que viola pré-atribuição
+    R1-R7  um limite rígido          GEN    falha sem regra por trás
+                                     FIX    turma fixada no editor de solução
     """
     S1 = "S1"
     S2 = "S2"
@@ -70,7 +70,7 @@ class Code(StrEnum):
 
     @property
     def family(self) -> Family:
-        """Whether the code is about editable input or an audited solution"""
+        """INPUT ou AUDIT."""
         return Family.AUDIT if self in _AUDIT_CODES else Family.INPUT
 
 _AUDIT_CODES: frozenset[Code] = frozenset(
@@ -80,20 +80,16 @@ _AUDIT_CODES: frozenset[Code] = frozenset(
 
 @dataclass(frozen=True)
 class ErrorTarget:
-    """A row, a cell, or a whole sheet
+    """Uma linha, uma célula ou uma planilha inteira.
 
-    Lines are as the user sees them, so the header is line 1.
-
-    The UI matches an eligibility cell by alias, not by index: its grid follows
-    the Professors and Disciplines lists, whose order the eligibility CSV need
-    not share.
+    Linhas contam como o usuário vê: o cabeçalho é a linha 1. A UI acha uma
+    célula de elegibilidade pelos aliases, não pelo índice, porque o CSV não
+    precisa seguir a ordem de Professores e Disciplinas.
 
     Attributes:
-        sheet: Which input sheet the target is in
-        line: CSV line, or None for a whole sheet
-        column: CSV column, for a cell
-        row_key: Professor alias, required for an eligibility row
-        col_key: Discipline alias, for an eligibility column
+        line: Linha do CSV; None aponta a planilha inteira.
+        row_key: Alias do professor; obrigatório em linha de elegibilidade.
+        col_key: Alias da disciplina; obrigatório quando há `column`.
     """
     sheet: Sheet
     line: int | None = None
@@ -114,7 +110,7 @@ class ErrorTarget:
 
 @dataclass(frozen=True)
 class Problem:
-    """One thing wrong with the input or with an uploaded solution"""
+    """Um erro na entrada ou em uma solução enviada."""
     code: Code
     problem: str
     fix: str | None = None
@@ -130,12 +126,12 @@ class Problem:
 
     @property
     def where(self) -> str:
-        """The location clause, empty when the problem has no targets"""
+        """Trecho de localização; vazio se não há alvos."""
         return _describe(self.targets)
 
     @property
     def message(self) -> str:
-        """The whole problem as one line, for the CLI and the clipboard"""
+        """O problema em uma linha, para a CLI e a área de transferência."""
         parts: list[str] = [f"[{self.code.value:<3}]", self.problem, self.where, self.fix or ""]
         return " ".join(part for part in parts if part)
 
@@ -147,10 +143,6 @@ def _group_by_sheet(targets: tuple[ErrorTarget, ...]) -> dict[Sheet, list[ErrorT
     return grouped
 
 def _describe_lines(targets: list[ErrorTarget]) -> str:
-    """The line and column part of one sheet's clause
-
-    Empty when no target names a row
-    """
     by_line: dict[int, list[int]] = {}
     for target in targets:
         if target.line is None:
@@ -178,21 +170,13 @@ def _describe_lines(targets: list[ErrorTarget]) -> str:
     return "; ".join(parts)
 
 def _describe(targets: tuple[ErrorTarget, ...]) -> str:
-    """Renders targets as the location clause of a message.
-
-    Args:
-        targets: Where the problem is, in no particular order
-
-    Returns:
-        A sentence like "Em 'Turmas', linhas 4, 7 do CSV." Empty when there
-        are no targets, so the caller can leave the location out entirely.
-    """
+    """Ex.: "Em 'Turmas', linhas 4, 7 do CSV."; vazio se não há alvos."""
     if not targets:
         return ""
 
     grouped: dict[Sheet, list[ErrorTarget]] = _group_by_sheet(targets)
 
-    # Sheets as a whole read as a list, not as a series of locations.
+    # Só planilhas inteiras: basta listar os nomes.
     if all(target.line is None for target in targets):
         names: list[str] = [f"'{SHEET_LABELS[sheet]}'" for sheet in grouped]
         joined: str = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} e {names[-1]}"

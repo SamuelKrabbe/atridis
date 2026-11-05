@@ -19,7 +19,7 @@ const FILTERS: { value: ProfessorFilter; label: string }[] = [
   { value: 'changed', label: 'Alterados' },
 ];
 
-/** Share of the mini bar's width kept free past the longer of the load and the limit */
+/** Fator de folga da mini barra sobre o maior valor entre carga e limite */
 const MINI_HEADROOM = 1.1;
 
 function MiniBar({ professor, stats }: { professor: ModelProfessor; stats: ProfStats }): JSX.Element {
@@ -46,8 +46,8 @@ interface RowProps {
   onAdd: (alias: string) => void;
 }
 
-// Plain elements styled by the list's one `css` block: resolving Chakra style
-// props per row dominates the list's render on slow machines.
+// Elementos HTML simples, estilizados por um único bloco `css` da lista: props de estilo do
+// Chakra em cada linha deixam a lista lenta em máquinas fracas.
 const Row = memo(function Row({ professor, stats, open, changed, onFocus, onAdd }: RowProps): JSX.Element {
   const idle = idleAllYear(professor, stats);
   return (
@@ -129,7 +129,7 @@ interface ProfessorListProps {
   stats: StatsByProfessor;
   assign: string[];
   original: string[];
-  /** The version is Editada: only there is anything "changed" */
+  /** `true` na versão Editada, a única em que algo pode estar "alterado" */
   editing: boolean;
   focus: string[];
   filter: ProfessorFilter;
@@ -141,7 +141,7 @@ interface ProfessorListProps {
   onPickClass: (cls: number) => void;
 }
 
-/** Everyone in the instance, searchable by professor or class, and filterable by what needs attention */
+/** Todos os professores, com busca por professor ou turma e filtro do que pede atenção */
 export const ProfessorList = memo(function ProfessorList({
   model, stats, assign, original, editing, focus, filter, query, onFilter, onQuery, onFocus, onAdd,
   onPickClass,

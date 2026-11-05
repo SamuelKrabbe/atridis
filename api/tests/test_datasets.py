@@ -1,19 +1,17 @@
-"""End-to-end tests over the complete datasets in data/tests/
+"""Testes de ponta a ponta sobre os conjuntos de data/tests/.
 
-Each directory under data/tests/ is a full input dataset, and its name states
-the outcome: `<kind>_<code>[_detail]`.
-  - "invalid_*" / "malformed_*": loading or building must fail with a
-    DataValidationError carrying that code and no other, so a dataset that
-    breaks something besides its own rule fails the test.
-  - "infeasible_*": passes V1-V5 on purpose and builds; the violation is only
-    provable by CP-SAT, so solve() must raise ModelInfeasibleError, and the
-    rules it names must include the code. The solver names every rule in the
-    contradiction it found, which can be more than one.
-  - anything else: must load and build without error.
+O nome do diretório diz o desfecho esperado, `<kind>_<code>[_detail]`:
+  - "invalid_*" / "malformed_*": carregar ou montar levanta
+    DataValidationError com esse código e nenhum outro, para que um conjunto
+    que quebre outra regra também reprove.
+  - "infeasible_*": passa em V1-V5 de propósito; só o CP-SAT prova a
+    violação, então solve() levanta ModelInfeasibleError citando o código
+    (entre outros, se o conflito envolver mais regras).
+  - qualquer outro: carrega e monta sem erro.
 
-The datasets derived from data/default are written by
-scripts/build_test_datasets.py; data/default itself is checked here too, since
-a failure in it would fail every dataset built from it for the wrong reason.
+Os conjuntos derivam de data/default (scripts/build_test_datasets.py), por
+isso data/default também é testado: uma falha nele reprovaria todos os
+derivados pelo motivo errado.
 """
 from pathlib import Path
 

@@ -1,8 +1,8 @@
-// Runs one solve through the UI and saves its screenshots, status JSON and
-// solution CSV.
+// Faz uma execução pela UI e salva as capturas de tela, o JSON de status e o CSV
+// da solução.
 //
-// Usage: node solve.cjs <run-id> <t1> <t2> <t3> <t4> [r1 r2 r3]
-// Needs the prod stack on :8000 and NODE_PATH pointing at Playwright.
+// Uso: node solve.cjs <id-da-execução> <t1> <t2> <t3> <t4> [r1 r2 r3]
+// Exige o ambiente de produção na :8000 e NODE_PATH apontando para o Playwright.
 const fs = require('fs');
 const path = require('path');
 const { ROOT, launch, importData, fitViewport, contentColumn } = require('./common.cjs');
@@ -47,8 +47,8 @@ async function setNumber(input, value) {
   await page.getByText(HEADING, { exact: true }).first().click();
   await page.getByRole('heading', { name: HEADING }).waitFor();
 
-  // Order on the page: TO, Δ, DR, PDS, then per stage relaxation and time,
-  // and stage 4 time only.
+  // Ordem na página: TO, Δ, DR, PDS; depois fator de relaxação e tempo de cada
+  // etapa, e só o tempo na etapa 4.
   const inputs = page.locator('input[inputmode]');
   const count = await inputs.count();
   if (count !== 11) throw new Error(`expected 11 number inputs, found ${count}`);
@@ -67,7 +67,7 @@ async function setNumber(input, value) {
   await page.getByRole('button', { name: 'Executar otimizador' }).click();
 
   const budget = [t1, t2, t3, t4].reduce((sum, t) => sum + Number(t), 0);
-  // Generous: the run ends at the budget, plus build, report and queue time.
+  // Com margem: a execução termina no orçamento, mais build, relatório e fila.
   const deadline = started + (budget + 300) * 1000;
   while (!finalStatus) {
     if (Date.now() > deadline) throw new Error('run did not finish in time');
@@ -86,8 +86,8 @@ async function setNumber(input, value) {
   await page.screenshot({ path: path.join(outDir, 'result-full.png') });
   if (finalStatus.status !== 'COMPLETED') throw new Error(`run failed: ${finalStatus.error}`);
 
-  // The professor's figure: stage settings, run button and objective ladder
-  // in one image, cropped to the content column.
+  // Figura única: configuração das etapas, botão de execução e ObjectiveLadder,
+  // recortada na coluna de conteúdo.
   const content = await contentColumn(page, HEADING);
   const labelBox = await page.getByText('Etapas da otimização', { exact: true }).first().boundingBox();
   const ladder = page.getByText('Etapas da otimização', { exact: true }).nth(1).locator('xpath=../..');

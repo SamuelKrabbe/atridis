@@ -1,4 +1,4 @@
-"""HTTP surface: upload sheets, solve, evaluate, compare, edit, read a job"""
+"""API HTTP do Atridis."""
 import asyncio
 import json
 import logging
@@ -59,32 +59,32 @@ logging.basicConfig(
 )
 log: logging.Logger = logging.getLogger("atridis_api")
 
-# Empty when unset: behind nginx the UI is same-origin and needs no CORS at all.
+# Vazio se não definido: atrás do nginx a UI é de mesma origem e dispensa CORS.
 origins: list[str] = [
     origin.strip() for origin in os.getenv("ALLOWED_ORIGINS", "").split(",") if origin.strip()
 ]
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379")
 
-# Every handler talks to Redis synchronously on the event loop, so a stalled
-# server must fail fast rather than freeze every request behind it.
+# Os handlers chamam o Redis de forma síncrona no laço de eventos: com o Redis
+# fora, o timeout curto impede que travem as demais requisições.
 redis_client = redis.from_url(
     REDIS_URL, decode_responses=True, socket_timeout=2.0, socket_connect_timeout=2.0
 )
 
-# A solve pins a CPU for its whole time budget, so only two run at once.
+# Cada otimização ocupa uma CPU durante todo o orçamento de tempo.
 SOLVER_SLOTS = 2
 solver_semaphore = threading.Semaphore(SOLVER_SLOTS)
 
-# A job waiting for a slot holds a thread of the pool Starlette runs sync work
-# on, so the queue is capped and anything past it is refused with a 429.
+# Cada execução na fila ocupa uma thread do pool do Starlette, então a fila tem
+# teto e o excedente recebe 429.
 MAX_QUEUED_JOBS = 4
 
 
 class JobAdmission:
-    """Counts the jobs admitted but not yet finished, up to a cap.
+    """Conta as execuções admitidas e ainda não concluídas, até um teto.
 
-    Not a semaphore: a release with nothing admitted is a no-op, so a job run
-    outside /solve (the tests do) needs no matching acquire.
+    `release` sem nenhuma admitida não faz nada, então uma execução iniciada
+    fora de /solve (como nos testes) dispensa o `try_acquire`.
     """
 
     def __init__(self, capacity: int) -> None:
@@ -114,7 +114,6 @@ class JobAdmission:
 
 job_admission = JobAdmission(SOLVER_SLOTS + MAX_QUEUED_JOBS)
 
-# How long a finished job stays readable in Redis before expiring (1 hour)
 JOB_TTL_SECONDS = 3600
 
 JOB_NOT_FOUND = "Execução não encontrada: ela não existe ou expirou."
@@ -129,19 +128,18 @@ TOO_MANY_JOBS = (
 
 
 def fail_stale_jobs() -> int:
-    """Marks every job left PENDING or RUNNING by a previous process as FAILED.
+    """Marca como FAILED as execuções PENDING/RUNNING de um processo anterior.
 
-    Redis persists the records, so a crash or restart would otherwise leave the
-    UI polling a job no process is running until its TTL runs out. Assumes a
-    single API process over this Redis: with several, one starting would fail
-    the others' live jobs.
+    Sem isso, após um reinício a UI consultaria até o TTL uma execução que
+    nenhum processo roda. Supõe um único processo da API por Redis: com vários,
+    um que subisse falharia as execuções dos outros.
 
     Returns:
-        How many records were marked
+        Quantos registros foram marcados.
     """
     marked: int = 0
     for key in redis_client.scan_iter(match="job:*"):
-        # Progress, control and watch keys carry a second colon.
+        # Chaves de progresso, controle e acompanhamento têm um segundo ':'.
         if key.count(":") != 1:
             continue
         raw: Any = redis_client.get(key)
@@ -167,10 +165,9 @@ def fail_stale_jobs() -> int:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    """Logs startup and shutdown, and whether Redis answers.
+    """Registra no log a subida, o encerramento e o estado do Redis.
 
-    An unreachable Redis is logged, not raised: the API still starts, and only
-    the solve endpoints, which keep their jobs there, fail.
+    Com o Redis fora a API sobe mesmo assim; só os endpoints de /solve falham.
     """
     try:
         redis_client.ping()
@@ -212,7 +209,6 @@ app.add_middleware(
 )
 
 def problem_payload(problem: Problem) -> dict[str, Any]:
-    """Serializes one problem. `message` travels along, pre-assembled."""
     return {
         "code": problem.code.value,
         "problem": problem.problem,
@@ -222,11 +218,7 @@ def problem_payload(problem: Problem) -> dict[str, Any]:
     }
 
 def error_response(status_code: int, message: str, exc: PDTFModelError) -> JSONResponse:
-    """Builds the one body every domain exception returns.
-
-    `errors` is empty when no sheet is responsible, and the frontend then shows
-    `message` alone.
-    """
+    """Monta a resposta comum a toda exceção de domínio."""
     return JSONResponse(
         status_code=status_code,
         content={
@@ -237,9 +229,6 @@ def error_response(status_code: int, message: str, exc: PDTFModelError) -> JSONR
         },
     )
 
-# 422 for input the user must fix, 409 for a solver in a bad state, 408 for a
-# timeout. Anything else is logged and returned as a bare 500, so internals
-# never reach the client.
 @app.exception_handler(DataValidationError)
 async def data_validation_error_handler(request: Request, exc: DataValidationError) -> JSONResponse:
     return error_response(422, exc.user_message, exc)
@@ -261,9 +250,8 @@ async def solver_time_limit_error_handler(
     log.warning(f"Solver timed out: {exc}")
     return error_response(408, exc.user_message, exc)
 
-# FastAPI's own 422, for a query parameter or upload field that failed its
-# declared type or range. Its message is English, so only the field names are
-# passed on; they are the payload keys the UI already knows.
+# A mensagem do 422 do FastAPI é em inglês; o cliente recebe só os nomes dos
+# campos inválidos.
 @app.exception_handler(RequestValidationError)
 async def request_validation_error_handler(
     request: Request, exc: RequestValidationError
@@ -284,14 +272,14 @@ async def request_validation_error_handler(
         }},
     )
 
+# 500 sem detalhes: nada interno chega ao cliente.
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     log.exception(f"Unexpected error handling {request.method} {request.url.path}")
     return JSONResponse(status_code=500, content={"detail": "Erro interno do servidor."})
 
 
-# Solver entry points, run off the event loop: CP-SAT blocks, so it must not
-# hold it.
+# Rodam fora do laço de eventos, pois o CP-SAT bloqueia.
 
 def solve_model_thread(
     data: Data,
@@ -300,7 +288,6 @@ def solve_model_thread(
     control: SolveControl | None = None,
     fixed: Mapping[int, int] | None = None,
 ) -> tuple[PDTFModel, SolutionReporter]:
-    """Builds and solves the model, returning it beside its reporter."""
     model: PDTFModel = PDTFModel(data, logger, fixed)
     model.build()
     model.solve(settings, control=control)
@@ -312,7 +299,6 @@ def evaluate_solution_thread(
     logger: ExecutionLogger,
     solution_df: pd.DataFrame,
 ) -> tuple[dict[str, Any], SolutionReporter]:
-    """Scores one uploaded solution, returning its metrics and reporter."""
     evaluator: SolutionEvaluator = SolutionEvaluator(data, logger)
     metrics: dict[str, Any] = evaluator.evaluate_solution(solution_df)
     assert evaluator.last_eval_model is not None
@@ -326,29 +312,26 @@ def compare_solutions_thread(
     logger: ExecutionLogger,
     solutions_dict: dict[str, pd.DataFrame],
 ) -> dict[str, pd.DataFrame]:
-    """Benchmarks the uploaded solutions, returning the comparison tables."""
     evaluator: SolutionEvaluator = SolutionEvaluator(data, logger)
     return evaluator.compare_solutions(solutions_dict)
 
 def json_records(df: pd.DataFrame) -> list[dict[str, Any]]:
-    """One dict per row, with every blank as None.
+    """Converte o DataFrame em registros, trocando NaN por None.
 
-    pandas stores a blank as NaN, which JSON has no spelling for: the
-    response would fail to encode and the client would see a 500.
+    NaN não é JSON válido: a resposta falharia ao codificar e viraria um 500.
     """
     return df.astype(object).where(df.notna(), None).to_dict(orient="records")
 
 
 def acquire_solver_slot(control: SolveControl) -> bool:
-    """Waits for a solver slot, giving up if the job is aborted meanwhile.
+    """Espera uma vaga do otimizador, desistindo se a execução for abortada.
 
-    A plain acquire() would ignore an abort, and a lapsed watch lease, until a
-    slot freed, and then take the slot for a client that is gone. A skip sent
-    meanwhile is consumed and dropped: there is no stage to skip yet.
+    Um `acquire()` simples só perceberia o aborto (ou o prazo de
+    acompanhamento vencido) depois de tomar a vaga. Um SKIP recebido na
+    espera é descartado, pois ainda não há etapa.
 
     Returns:
-        True holding a slot, which the caller releases; False when the wait
-        ended in an abort, holding nothing
+        True com a vaga, que o chamador deve liberar; False se abortada.
     """
     while not solver_semaphore.acquire(timeout=PDTFModel.CONTROL_POLL_SECONDS):
         if control.command() == "ABORT":
@@ -359,20 +342,13 @@ def acquire_solver_slot(control: SolveControl) -> bool:
 def run_solver_job(
     job_id: str, data: Data, settings: SolveSettings, fixed: Mapping[int, int] | None = None
 ) -> None:
-    """Runs one solve to completion in a background task.
+    """Executa uma otimização em segundo plano, gravando o status no Redis.
 
-    Records PENDING -> RUNNING -> COMPLETED/FAILED in Redis, which the UI polls
-    through /solve/status/{job_id}, since a solve outlives a normal HTTP
-    request. A failure of the solve is written to the job record, never
-    raised; only a Redis failure while recording the outcome or cleaning up
-    propagates, after the admission the /solve handler took is returned.
+    Uma falha da otimização vai para o registro da execução e não é levantada;
+    só uma falha do próprio Redis se propaga, depois de liberada a admissão.
 
     Args:
-        job_id: Redis key suffix the client polls with
-        data: The validated instance to solve
-        settings: Budget and relaxation factor per stage, plus the debug flag
-        fixed: class id -> professor id, the classes pinned in the solution
-            editor. None or empty solves with nothing pinned.
+        fixed: id da turma -> id do professor, as turmas fixadas no editor.
     """
     key = job_key(job_id)
     logger: ExecutionLogger = ExecutionLogger()
@@ -381,8 +357,7 @@ def run_solver_job(
     control = RedisSolveControl(job_id, redis_client, JOB_TTL_SECONDS)
 
     try:
-        # The job reports RUNNING before it holds a slot, so a queued solve can
-        # be aborted without waiting for its turn just to stop.
+        # RUNNING já na fila, para que um aborto não precise esperar a vaga.
         redis_client.setex(
             key,
             JOB_TTL_SECONDS,
@@ -392,8 +367,8 @@ def run_solver_job(
             raise ModelStateError("Run aborted before it started.", user_message=NOT_STARTED)
 
         try:
-            # An abort can land between the last poll and the acquire. Checked
-            # inside the try: the control can raise, and the slot must still go.
+            # Um aborto pode chegar logo após o acquire. Fica dentro do try
+            # porque `command()` pode levantar e a vaga precisa ser liberada.
             if control.command() == "ABORT":
                 raise ModelStateError(
                     "Run aborted before it started.", user_message=NOT_STARTED
@@ -419,16 +394,12 @@ def run_solver_job(
         redis_client.setex(key, JOB_TTL_SECONDS, json.dumps(payload))
         log.info(f"Job {job_id} finished successfully.")
 
-    # The base class: a job has no status code to map onto, so every domain
-    # failure reports through the record, DataValidationError included.
     except PDTFModelError as exc:
         log.warning(f"Job {job_id} failed with business error: {exc}")
         payload = {
             "status": "FAILED",
             "data": None,
             "error": exc.user_message,
-            # The infeasibility core names professors, so a failed solve
-            # carries jump targets.
             "problems": [problem_payload(problem) for problem in exc.problems],
         }
         redis_client.setex(key, JOB_TTL_SECONDS, json.dumps(payload))
@@ -444,24 +415,22 @@ def run_solver_job(
         redis_client.setex(key, JOB_TTL_SECONDS, json.dumps(payload))
 
     finally:
-        # The admission goes first: Redis can be the very thing that failed,
-        # and six jobs ending that way would leave /solve answering 429.
+        # Libera a admissão antes de tocar no Redis, que pode ser o que falhou:
+        # senão /solve ficaria respondendo 429 para sempre.
         job_admission.release()
-        # However the job ended, the bar is over: leaving the record behind
-        # would have the status endpoint merge a stale one into a finished job.
+        # Progresso que sobrasse seria mesclado ao status da execução concluída.
         clear_progress(redis_client, job_id)
         redis_client.delete(control_key(job_id))
         redis_client.delete(watch_key(job_id))
 
 
-# An exact version: nginx's CSP for /api/docs allows only this path, and an
-# npm version cannot be republished with other contents.
+# A CSP do nginx em /api/docs só permite esta versão exata.
 SWAGGER_UI = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.3"
 
 
 @app.get("/docs", include_in_schema=False)
 async def docs(request: Request) -> HTMLResponse:
-    """Serves Swagger UI, with the OpenAPI URL under the proxy's prefix."""
+    """Swagger UI, com o OpenAPI sob o prefixo do proxy."""
     return get_swagger_ui_html(
         openapi_url=request.scope.get("root_path", "").rstrip("/") + "/openapi.json",
         title=f"{app.title} - Swagger UI",
@@ -472,19 +441,13 @@ async def docs(request: Request) -> HTMLResponse:
 
 @app.get("/")
 async def root() -> dict[str, str]:
-    """Names the API and what it does."""
     return {"message": f"Welcome to {app.title}", "description": f"{app.description}"}
 
-# Sync on purpose: the ping blocks for up to the socket timeout while Redis is
-# down, and a def handler runs on the threadpool instead of the event loop.
+# `def`, não `async def`: com o Redis fora o ping bloqueia até o timeout, e um
+# handler síncrono roda no threadpool, fora do laço de eventos.
 @app.get("/health")
 def health() -> dict[str, str]:
-    """Answers ok while the process is up and Redis answers.
-
-    Raises:
-        HTTPException: 503, Redis is unreachable, so no solve could be queued
-            or polled. The UI shows the API as unavailable.
-    """
+    """Responde ok se a API está no ar e alcança o Redis; senão, 503."""
     try:
         redis_client.ping()
     except redis.RedisError as exc:
@@ -498,42 +461,29 @@ def health() -> dict[str, str]:
 async def solve(
     background_tasks: BackgroundTasks,
     data: Data = Depends(build_data),
-    # Budgets are seconds the stage may spend; inf and nan are not JSON and
-    # would break every later poll of the progress record.
+    # Segundos por etapa. inf e nan não são JSON e quebrariam toda consulta
+    # posterior ao progresso.
     max_time_obj1: float = Query(DEFAULTS.max_time_obj1, gt=0, allow_inf_nan=False),
     max_time_obj2: float = Query(DEFAULTS.max_time_obj2, gt=0, allow_inf_nan=False),
     max_time_obj3: float = Query(DEFAULTS.max_time_obj3, gt=0, allow_inf_nan=False),
     max_time_obj4: float = Query(DEFAULTS.max_time_obj4, gt=0, allow_inf_nan=False),
     solver_debug_mode: bool = DEFAULTS.solver_debug_mode,
-    # Fractions of a maximized optimum later stages must keep: above 1 they
-    # demand more than the optimum and the next stage is INFEASIBLE.
+    # Fração do ótimo que as etapas seguintes devem manter; acima de 1 a etapa
+    # seguinte seria INFEASIBLE.
     relax_obj1: float = Query(DEFAULTS.relax_obj1, ge=0, le=1, allow_inf_nan=False),
     relax_obj2: float = Query(DEFAULTS.relax_obj2, ge=0, le=1, allow_inf_nan=False),
     relax_obj3: int = Query(DEFAULTS.relax_obj3, ge=0),
     no_time_limit: bool = DEFAULTS.no_time_limit,
-    # The solution editor's pins, in the solution CSV layout. Absent, the
-    # solve is exactly the unpinned one.
+    # Turmas fixadas no editor, no formato do CSV de solução.
     fixed: UploadFile | None = File(None),
 ) -> dict[str, Any]:
-    """Queues a solve and returns immediately.
+    """Enfileira uma otimização e devolve o `job_id` na hora (202).
 
-    A job with no time limit can outlive the hour-long record TTL, which the
-    running solve renews on every heartbeat. It runs only while a client keeps
-    polling: the lease seeded here has to be renewed or the job aborts itself.
+    Acompanhe por /solve/status/{job_id}. A execução só continua enquanto um
+    cliente renova o prazo de acompanhamento; senão, ela se aborta.
 
-    The pins are resolved here, before the job is admitted, so a bad one is
-    a 422 rather than a job that fails.
-
-    Returns:
-        The job id and a PENDING status, with HTTP 202. Poll
-        /solve/status/{job_id} for the result.
-
-    Raises:
-        HTTPException: 413, the pins file is larger than MAX_UPLOAD_BYTES;
-            429, the solver slots and the queue behind them are all taken.
-        DataValidationError: The pins file is unreadable (A1), or a pin names
-            an unknown class or professor (A1), repeats a class (A2),
-            contradicts a preassignment (PRE) or has W_cp = 0 (R2).
+    Responde 422 se as turmas fixadas forem inválidas, 413 se o arquivo for
+    grande demais e 429 se as vagas do otimizador e a fila estiverem cheias.
     """
     settings: SolveSettings = build_solve_settings(
         max_time_obj1=max_time_obj1,
@@ -574,7 +524,7 @@ async def solve(
         )
         renew_watch(redis_client, job_id)
     except Exception:
-        # The job will never run, so its admission must not be held.
+        # A execução não vai rodar, então a admissão não pode ficar presa.
         job_admission.release()
         raise
 
@@ -587,24 +537,17 @@ async def solve(
 
 @app.get("/solve/status/{job_id}")
 async def get_solve_status(job_id: str) -> dict[str, Any]:
-    """Returns a job record: its status, its progress, and its data once done.
+    """Status, progresso e, ao fim, o resultado de uma execução.
 
-    `progress` is null until the solve starts publishing, which is also how the
-    UI tells a queued job from a running one.
-
-    Polling is also what keeps a running solve alive: stop, and it aborts
-    rather than hold a solver slot for a client that is gone.
-
-    Raises:
-        HTTPException: 404, the job is unknown or its hour-long TTL expired.
+    `progress` é null enquanto a execução está na fila. Cada consulta renova o
+    prazo de acompanhamento. 404 se a execução não existe ou expirou.
     """
     raw_job = redis_client.get(job_key(job_id))
     if not raw_job:
         raise HTTPException(status_code=404, detail=JOB_NOT_FOUND)
 
     record: dict[str, Any] = json.loads(raw_job)
-    # The worker deletes the lease when the job ends; renewing it then would
-    # only leave a stray key behind for its TTL.
+    # Renovar após o fim recriaria a chave que o worker já apagou.
     if record.get("status") in ("PENDING", "RUNNING"):
         renew_watch(redis_client, job_id)
     record["progress"] = read_progress(redis_client, job_id)
@@ -612,18 +555,11 @@ async def get_solve_status(job_id: str) -> dict[str, Any]:
 
 
 def queue_command(job_id: str, command: str) -> dict[str, str]:
-    """Queues a command for a job, if that job can still take one.
-
-    Args:
-        job_id: The job to command
-        command: "SKIP" or "ABORT"
-
-    Returns:
-        The job id and ACCEPTED
+    """Envia SKIP ou ABORT a uma execução em andamento.
 
     Raises:
-        HTTPException: 404 when the job is unknown or expired, 409 when it has
-            already finished
+        HTTPException: 404 se a execução não existe ou expirou; 409 se já
+            terminou.
     """
     raw_job = redis_client.get(job_key(job_id))
     if not raw_job:
@@ -644,25 +580,22 @@ def queue_command(job_id: str, command: str) -> dict[str, str]:
 
 @app.post("/solve/{job_id}/skip", status_code=202)
 async def skip_objective(job_id: str) -> dict[str, str]:
-    """Ends the objective now running, keeping its best solution."""
+    """Encerra a etapa atual com a melhor solução até agora."""
     return queue_command(job_id, "SKIP")
 
 
 @app.post("/solve/{job_id}/abort", status_code=202)
 async def abort_run(job_id: str) -> dict[str, str]:
-    """Stops the run, keeping whatever solution it has found."""
+    """Interrompe a execução, mantendo a melhor solução até agora."""
     return queue_command(job_id, "ABORT")
 
 
 @app.post("/solve/{job_id}/watch", status_code=202)
 async def watch_run(job_id: str) -> dict[str, str]:
-    """Renews the lease that keeps a running solve from aborting itself.
+    """Renova o prazo de acompanhamento sem consultar o status.
 
-    Polling for the result renews it too; this is for a client that has the UI
-    open on another page and so has stopped polling.
-
-    Raises:
-        HTTPException: 404, the job is unknown or its hour-long TTL expired.
+    Usado pela UI quando está em outra aba e parou de consultar. 404 se a
+    execução não existe ou expirou.
     """
     if not redis_client.exists(job_key(job_id)):
         raise HTTPException(status_code=404, detail=JOB_NOT_FOUND)
@@ -676,11 +609,7 @@ async def evaluate(
     data: Data = Depends(build_data),
     solution: UploadFile = File(...),
 ) -> dict[str, Any]:
-    """Scores one uploaded solution against the base sheets.
-
-    Returns:
-        The objective metrics, the run log and the four report tables
-    """
+    """Avalia uma solução enviada: métricas, log e relatórios."""
     log.info("/evaluate request received.")
 
     filename: str = solution.filename or "solução"
@@ -706,15 +635,7 @@ async def evaluate(
 
 @app.post("/edit/context")
 async def get_edit_context(data: Data = Depends(build_data)) -> dict[str, Any]:
-    """Describes the instance for the solution editor.
-
-    Takes the same base sheets and limits as /solve. Cheap, so it answers
-    in-request with no solver slot.
-
-    Returns:
-        The professors with their resolved bounds and the classes with their
-        positive weights; see edit_context()
-    """
+    """Limites dos professores e pesos positivos das turmas, para o editor."""
     log.info("/edit/context request received.")
     return edit_context(data)
 
@@ -723,16 +644,10 @@ async def compare(
     data: Data = Depends(build_data),
     solutions: list[UploadFile] = File(...),
 ) -> dict[str, Any]:
-    """Benchmarks two or more solutions side by side.
+    """Compara de 2 a MAX_COMPARED_SOLUTIONS soluções lado a lado.
 
-    Each file is named after itself, minus the extension.
-
-    Returns:
-        The global and per-professor comparison tables, plus the run log
-
-    Raises:
-        HTTPException: 400, fewer than two files were uploaded, more than
-            SolutionEvaluator.MAX_COMPARED_SOLUTIONS, or two share a name.
+    Cada solução é identificada pelo nome do arquivo sem a extensão; nomes
+    repetidos dão 400.
     """
     log.info(f"/compare request received. Evaluating {len(solutions)} solution files.")
 
@@ -742,8 +657,8 @@ async def compare(
             detail="Envie ao menos 2 arquivos de solução para compará-los.",
         )
 
-    # Before the files are read, so too many uploads is reported as such rather
-    # than as whatever the sixth file happens to be wrong about.
+    # Antes de ler os arquivos, para que o excesso não apareça como erro no
+    # arquivo que sobrou.
     max_solutions: int = SolutionEvaluator.MAX_COMPARED_SOLUTIONS
     if len(solutions) > max_solutions:
         raise HTTPException(
@@ -755,8 +670,8 @@ async def compare(
     for sol_file in solutions:
         filename: str = sol_file.filename or "solução"
         label: str = os.path.splitext(filename)[0]
-        # The label is the column header of the comparison, so two files that
-        # differ only in extension would silently overwrite each other.
+        # O rótulo vira cabeçalho de coluna: dois arquivos que diferem só na
+        # extensão se sobrescreveriam em silêncio.
         if label in solutions_dict:
             raise HTTPException(
                 status_code=400,

@@ -12,8 +12,8 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 /**
- * The API reports failures by CSV line, counting the header as line 1 (it formats `idx + 2`).
- * Rows stay in import order, so a row's line is its unfiltered index plus two.
+ * A API aponta falhas pela linha do CSV, em que o cabeçalho é a linha 1 (`idx + 2`). Vale
+ * porque as linhas ficam na ordem de importação.
  */
 const CSV_LINE_OFFSET = 2;
 const HIGHLIGHT_MS = 2500;
@@ -21,14 +21,14 @@ const HIGHLIGHT_MS = 2500;
 export interface Column<T> {
   key: keyof T | string;
   label: string;
-  /** Header shared with adjacent columns, so related fields read as one block. */
+  /** Cabeçalho comum a colunas vizinhas, que agrupa campos relacionados */
   group?: string;
   primary?: boolean;
   width?: string;
   align?: 'left' | 'right';
 }
 
-/** One icon button in a row's action cell. Hidden until the row is hovered or focused. */
+/** Botão de ícone das ações da linha, oculto até a linha receber hover ou foco */
 function RowActionButton({
   label,
   icon,
@@ -49,7 +49,7 @@ function RowActionButton({
       className={alwaysVisible ? undefined : 'row-actions'}
       size="xs"
       variant="ghost"
-      // The button's own min height, not the cell padding, sets the row height.
+      // A altura da linha vem deste botão, não do padding da célula.
       boxSize="22px"
       minW="22px"
       aria-label={label}
@@ -66,7 +66,7 @@ function RowActionButton({
   );
 }
 
-/** A search hit, with its index in the unfiltered data */
+/** Resultado da busca, com o índice nos dados sem filtro */
 interface FilteredRow<T> {
   row: T;
   index: number;
@@ -90,29 +90,29 @@ function buildHeaderGroups<T>(columns: Column<T>[]): HeaderGroup[] {
 }
 
 const HEADER_ROW_HEIGHT = '34px';
-/** Height of an unwrapped body row, the starting guess before each row measures itself */
+/** Altura estimada de uma linha sem quebra, até cada linha se medir */
 const ROW_HEIGHT = 35.5;
 
 const LINE_COL_WIDTH = '72px';
-/** Wide enough for the confirm button that replaces the two icons while a delete is armed */
+/** Cabe o botão de confirmar exclusão, que ocupa o lugar dos dois ícones */
 const ACTION_COL_WIDTH = '92px';
-/** An armed delete disarms itself after this long. */
+/** Prazo para confirmar uma exclusão antes que ela seja cancelada */
 const CONFIRM_MS = 5000;
 /**
- * Below this the fixed columns lose legibility, so the container scrolls horizontally
- * instead. Columns without a declared width share what is left over.
+ * Abaixo desta largura a tabela rola na horizontal em vez de espremer as colunas.
+ * Colunas sem largura declarada dividem o que sobra.
  */
 const TABLE_MIN_WIDTH = '900px';
 
 /**
- * A jump from outside the table. Fresh object identity is the trigger, so re-clicking the
- * same line works.
+ * Pedido de salto vindo de fora da tabela. Cada objeto novo dispara o salto, mesmo que a
+ * linha seja a mesma.
  */
 export interface GotoRequest {
   line: number;
 }
 
-/** Lets App steer a page's table to a row. */
+/** Deixa o App levar a tabela de uma página até uma linha */
 export interface DataPageProps {
   goto?: GotoRequest | null;
 }
@@ -125,13 +125,11 @@ export interface FormField {
   placeholder?: string;
 }
 
-/** Reads a form input back as the type the field declares, so numbers stay numbers. */
 function coerceFieldValue(field: FormField, raw: string): unknown {
   if (field.type !== 'number') return raw;
   return raw === '' ? '' : Number(raw);
 }
 
-/** Shared by the add form and the inline row editor, so both coerce values the same way. */
 function FieldInput({
   field,
   value,
@@ -148,8 +146,8 @@ function FieldInput({
   if (field.type === 'select') {
     const current: string = String(value ?? '');
     const options: string[] = (field.options ?? []).map(String);
-    // Options come from another table, so a row can hold a value none of them cover — the
-    // dangling reference the validator flags. Without this the select renders blank.
+    // As opções vêm de outra tabela e podem não ter o valor da linha (a referência quebrada
+    // que o validador aponta). Sem isto o select fica em branco.
     const isOrphan: boolean = current !== '' && !options.includes(current);
 
     return (
@@ -199,7 +197,7 @@ interface DataTableProps<T extends Record<string, unknown>> {
   data: T[];
   onDelete: (index: number) => void;
   onAdd?: (row: T) => void;
-  /** Replaces the row at `index`. Needs `formFields` too, which supply the inputs. */
+  /** Substitui a linha em `index`. Só funciona com `formFields`, que definem os campos. */
   onEdit?: (index: number, row: T) => void;
   columns: Column<T>[];
   renderCell?: (key: string, value: unknown, row: T) => ReactNode;
@@ -211,10 +209,8 @@ interface DataTableProps<T extends Record<string, unknown>> {
 }
 
 /**
- * An input sheet as an editable, searchable table
- *
- * Rows keep their import order, which is what lets `goto` and the API's errors address a row
- * by CSV line.
+ * Planilha de entrada como tabela editável e pesquisável. As linhas ficam na ordem de
+ * importação: `goto` e os erros da API dependem disso para achar a linha do CSV.
  */
 export function DataTable<T extends Record<string, unknown>>({
   data,
@@ -277,8 +273,8 @@ export function DataTable<T extends Record<string, unknown>>({
     }
   };
 
-  // Deleting takes two clicks: rows are 22px tall, the buttons only appear on hover, and
-  // there is no undo.
+  // Excluir exige dois cliques: os botões são pequenos, só aparecem no hover e não há
+  // desfazer.
   const armDelete = (index: number): void => {
     setConfirmingDelete(index);
     window.clearTimeout(confirmTimer.current);
@@ -290,7 +286,7 @@ export function DataTable<T extends Record<string, unknown>>({
     setConfirmingDelete(null);
   };
 
-  // A delete shifts every later index, which would point an open edit at the wrong row.
+  // Excluir desloca os índices seguintes, e uma edição aberta apontaria para a linha errada.
   const handleDelete = (index: number): void => {
     disarmDelete();
     cancelEdit();
@@ -299,7 +295,7 @@ export function DataTable<T extends Record<string, unknown>>({
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const highlightTimer = useRef<number | undefined>(undefined);
-  // A jump while a search is active has to wait for the cleared filter to render the row.
+  // Com busca ativa, o salto espera a tabela sem filtro renderizar a linha.
   const pendingLine = useRef<number | null>(null);
 
   useEffect(() => () => {
@@ -307,8 +303,8 @@ export function DataTable<T extends Record<string, unknown>>({
     window.clearTimeout(confirmTimer.current);
   }, []);
 
-  // Each match carries its index in `data`; looking it up per rendered row instead would be
-  // quadratic on the larger tables.
+  // Cada resultado guarda seu índice em `data`: procurá-lo a cada linha renderizada seria
+  // quadrático.
   const filtered: FilteredRow<T>[] = useMemo(() => {
     const needle: string = search.toLowerCase();
     const matches: FilteredRow<T>[] = [];
@@ -332,18 +328,15 @@ export function DataTable<T extends Record<string, unknown>>({
     }
   };
 
-  // Only the rows in view are mounted: Preferences runs to hundreds of rows, each a styled
-  // Chakra cell per column, enough to stall a tab switch.
-  //
-  // The getters read live measurements, so React Compiler opts this component out of
-  // compilation. Nothing it returns reaches a memoized child, so that is the only effect.
+  // Só as linhas visíveis são montadas: Preferências tem centenas de linhas e travaria a
+  // troca de aba. O React Compiler pula este componente porque os getters leem medições ao
+  // vivo; nada daqui chega a um filho memoizado, então não há outro efeito.
   // eslint-disable-next-line react-hooks/incompatible-library -- see above
   const virtualizer = useVirtualizer({
     count: filtered.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
-    // Measured: even 4 leaves no blank gap under a hard wheel flick, so 12 is buffer to
-    // spare, and a larger window costs cold-mount time on the big tables.
+    // Overscan maior deixa lenta a primeira montagem das tabelas grandes.
     overscan: 12,
   });
   const virtualRows = virtualizer.getVirtualItems();
@@ -352,7 +345,7 @@ export function DataTable<T extends Record<string, unknown>>({
     const target: number = filtered.findIndex(
       (f: FilteredRow<T>) => f.index === line - CSV_LINE_OFFSET
     );
-    // Instant, not smooth: a smooth scroll cannot land while rows are still measuring.
+    // Sem `smooth`: a rolagem suave para antes do destino enquanto as linhas se medem.
     if (target !== -1) virtualizer.scrollToIndex(target, { align: 'center' });
 
     setHighlighted(line);
@@ -380,7 +373,7 @@ export function DataTable<T extends Record<string, unknown>>({
     }
 
     setLineError('');
-    // Clearing the search first guarantees the target row exists in the rendered body.
+    // Limpa a busca antes, para a linha de destino estar renderizada.
     if (search) {
       setSearch('');
       pendingLine.current = line;
@@ -393,10 +386,10 @@ export function DataTable<T extends Record<string, unknown>>({
 
   useEffect(() => {
     if (!goto) return;
-    // The tab switch that mounted this table has just run; wait for the rows to lay out.
+    // A tabela acabou de montar com a troca de aba: espera as linhas entrarem no layout.
     const frame: number = window.requestAnimationFrame(() => goToLine(goto.line));
     return () => window.cancelAnimationFrame(frame);
-    // A new request object, not a new line value, is what asks for a jump.
+    // Quem dispara o salto é um objeto de pedido novo, não uma linha nova.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goto]);
 
@@ -550,12 +543,10 @@ export function DataTable<T extends Record<string, unknown>>({
         </Box>
       )}
 
-      {/* Explicitly the scroll container on both axes: the virtualizer measures against it. */}
+      {/* Contêiner de rolagem nos dois eixos: o virtualizador mede por ele. */}
       <Box overflow="auto" maxH={maxHeight} ref={scrollRef}>
-        {/* No zebra striping: the stripe tone sits too close to the badge fills in the cells
-            and costs them their contrast. Dividers and a hover tint separate rows instead. */}
-        {/* Fixed layout: auto layout sizes a column from the rows currently in the DOM, and
-            virtualization swaps those as you scroll, so columns would jump on longer values. */}
+        {/* Layout fixo: o automático mede as colunas pelas linhas montadas, que a
+            virtualização troca ao rolar, e as colunas pulariam. */}
         <Table.Root size="sm" tableLayout="fixed" minW={TABLE_MIN_WIDTH}>
           <colgroup>
             <col style={{ width: LINE_COL_WIDTH }} />
@@ -678,8 +669,8 @@ export function DataTable<T extends Record<string, unknown>>({
               </Table.Row>
             ) : (
               <>
-              {/* Spacers stand in for the rows outside the window, so the scrollbar reflects
-                  the whole table and not just what is mounted. */}
+              {/* Espaçadores no lugar das linhas não montadas, para a barra de rolagem
+                  refletir a tabela inteira. */}
               {padTop > 0 && <tr aria-hidden="true" style={{ height: padTop }} />}
               {virtualRows.map((virtualRow) => {
                 const { row, index } = filtered[virtualRow.index];
@@ -687,12 +678,12 @@ export function DataTable<T extends Record<string, unknown>>({
                 const isHighlighted = highlighted === csvLine;
                 const isEditing = editingIndex === index;
                 return (
-                // Keyed by CSV line, not filtered position, so a search or delete does not
-                // hand one row's DOM to another.
+                // Chave pela linha do CSV, não pela posição filtrada: assim uma busca ou
+                // exclusão não reaproveita o DOM de outra linha.
                 <Table.Row
                   key={csvLine}
-                  // Rows are not uniform — a long professor name wraps — so each reports its
-                  // real height. Without this a jump lands hundreds of pixels off.
+                  // As alturas variam (nome longo quebra), então cada linha se mede. Sem
+                  // isso um salto erra por centenas de pixels.
                   ref={virtualizer.measureElement}
                   data-index={virtualRow.index}
                   data-csv-line={csvLine}

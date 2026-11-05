@@ -1,9 +1,8 @@
 import { changedIds, type History, type Op } from '@/utils/edit/history';
 
 /**
- * What survives leaving the editor: the edits, not the solution they started
- * from, which comes back from the result. Keyed by the solve's job id in
- * sessionStorage, so a draft lives and dies with the tab and the run it edits.
+ * As edições de uma solução, sem a solução original, que volta do resultado.
+ * Fica no sessionStorage sob o job id: vive e morre com a aba e a execução.
  */
 export interface Draft {
   assign: string[];
@@ -16,8 +15,8 @@ function key(jobId: string): string {
   return `edit_draft_${jobId}`;
 }
 
-// Stored apart from the draft: the setup page reads it on every render, and
-// the draft carries the whole undo stack.
+// Separado do rascunho: `SolverSetupPage` lê o resumo a cada renderização, e o rascunho
+// carrega a pilha de desfazer inteira.
 function summaryKey(jobId: string): string {
   return `edit_draft_summary_${jobId}`;
 }
@@ -27,8 +26,7 @@ function isClassIds(value: unknown, classCount: number): boolean {
     && value.every(id => Number.isInteger(id) && id >= 0 && id < classCount);
 }
 
-// `pinned` and `unpinned` may be absent: drafts saved before ops recorded
-// their pins still load, and their ops undo with no pin change.
+// `pinned` e `unpinned` faltam em rascunhos antigos; essas ops desfazem sem mexer nos pins.
 function isOp(value: unknown, classCount: number, aliases: ReadonlySet<string>): value is Op {
   if (typeof value !== 'object' || value === null) return false;
   const op = value as Partial<Op>;
@@ -40,18 +38,17 @@ function isOp(value: unknown, classCount: number, aliases: ReadonlySet<string>):
     && (op.unpinned === undefined || isClassIds(op.unpinned, classCount));
 }
 
-/** What `readDraft` found */
+/** O resultado de `readDraft` */
 export interface DraftRead {
-  /** Null when there is no draft, or it was discarded */
+  /** Null quando não há rascunho ou ele foi descartado */
   draft: Draft | null;
-  /** A saved draft did not fit this instance and was deleted; the user should be told */
+  /** `true` se um rascunho inválido para esta instância foi apagado; avise o usuário */
   discarded: boolean;
 }
 
 /**
- * The saved draft, if it fits this instance. A draft that cannot be read is
- * discarded rather than trusted, since a bad index would corrupt every figure
- * on screen, and `discarded` says so for the caller to tell the user.
+ * O rascunho salvo, se valer para esta instância. Um rascunho inválido é
+ * apagado, pois um índice errado corromperia todos os valores na tela.
  */
 export function readDraft(
   jobId: string, classCount: number, aliases: ReadonlySet<string>,
@@ -81,8 +78,8 @@ export function readDraft(
 }
 
 /**
- * Saves the draft, or clears it when nothing was done. Returns false when the
- * browser refused the write, so the caller can say the draft is not kept.
+ * Salva o rascunho, ou o apaga quando não há nada a guardar. Retorna false se o
+ * navegador recusou a gravação.
  */
 export function saveDraft(jobId: string, history: History): boolean {
   const empty = !history.past.length && !history.future.length && !history.pins.length;
@@ -110,7 +107,7 @@ export function saveDraft(jobId: string, history: History): boolean {
   }
 }
 
-/** Deletes the run's draft; a storage error is logged, not thrown */
+/** Apaga o rascunho da execução; um erro de armazenamento é registrado, não lançado */
 export function discardDraft(jobId: string): void {
   try {
     sessionStorage.removeItem(key(jobId));
@@ -120,15 +117,15 @@ export function discardDraft(jobId: string): void {
   }
 }
 
-/** The saved draft as a page without the model can read it */
+/** O que uma página sem o modelo lê do rascunho */
 export interface DraftSummary {
-  /** Classes off their original professor; 0 for a draft of pins or undone steps only */
+  /** Turmas fora do professor original; 0 num rascunho só de pins ou de passos desfeitos */
   changed: number;
 }
 
 /**
- * The saved draft's summary, or null when there is no work to lose: no pin,
- * and nothing to undo or redo. Reads only the summary, never the draft.
+ * O resumo do rascunho, ou null quando não há trabalho a perder. Lê só o
+ * resumo, nunca o rascunho.
  */
 export function draftSummary(jobId: string | null): DraftSummary | null {
   if (jobId === null) return null;

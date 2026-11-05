@@ -1,12 +1,11 @@
 import type { EditModel, ModelClass, ModelProfessor } from '@/utils/edit/model';
 
-/** Which professors the list shows */
+/** Filtro da lista de professores */
 export type ProfessorFilter = 'all' | 'open' | 'problems' | 'changed';
 
-/** Most classes the list offers for one query */
 const CLASS_MATCH_LIMIT = 12;
 
-/** Classes whose discipline starts with the first word and whose number is the second, e.g. "BD 2" */
+/** Turmas cuja disciplina começa com a primeira palavra e cujo número é a segunda, p. ex. "BD 2" */
 export function matchClasses(model: EditModel, query: string): ModelClass[] {
   const text = query.trim().toUpperCase();
   if (!text) return [];
@@ -17,7 +16,7 @@ export function matchClasses(model: EditModel, query: string): ModelClass[] {
     .slice(0, CLASS_MATCH_LIMIT);
 }
 
-/** Professors whose alias or name contains the query; all of them for an empty one */
+/** Professores cujo alias ou nome contém a busca; todos para uma busca vazia */
 export function matchProfessors(model: EditModel, query: string): ModelProfessor[] {
   const text = query.trim().toLowerCase();
   return model.professors.filter(
@@ -25,7 +24,7 @@ export function matchProfessors(model: EditModel, query: string): ModelProfessor
   );
 }
 
-/** Everyone who holds, or originally held, a class that has changed hands */
+/** Professores que têm, ou tinham originalmente, uma turma que mudou de professor */
 export function touchedAliases(assign: string[], original: string[]): Set<string> {
   const touched = new Set<string>();
   assign.forEach((alias, id) => {

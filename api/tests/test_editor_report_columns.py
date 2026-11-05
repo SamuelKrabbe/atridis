@@ -1,9 +1,9 @@
-"""The report names the solution editor reads, against the Reporter's
+"""Nomes de relatório que o editor de soluções lê, conferidos no Reporter.
 
-The editor's consistency check (ui/src/utils/edit/consistency.ts) finds its
-figures in the reports by exact header and row name, listed in
-reportColumns.json. A rename on one side alone would not fail any build: the
-editor would flag every professor as absent from the report instead.
+A verificação de consistência do editor (ui/src/utils/edit/consistency.ts)
+busca seus valores nos relatórios pelo cabeçalho e nome de linha exatos,
+listados em reportColumns.json. Renomear de um lado só não quebra nenhum
+build: o editor apenas marcaria todo professor como ausente do relatório.
 """
 import json
 from pathlib import Path

@@ -54,7 +54,7 @@ function CandidateRow({
 interface ClassPanelProps {
   model: EditModel;
   cls: number;
-  /** Of the version on show: who holds the class, and what everyone's classes add up to */
+  /** Da versão exibida: o professor de cada turma */
   assign: string[];
   stats: StatsByProfessor;
   original: string[];
@@ -67,7 +67,7 @@ interface ClassPanelProps {
   onMove: (move: Move) => void;
 }
 
-/** Who could take one class, with what each swap does to the two professors and to the problems */
+/** Quem pode assumir uma turma e o efeito de cada troca nos dois professores e nos problemas */
 export const ClassPanel = memo(function ClassPanel({
   model, cls, assign, stats, original, editing, pinned, onPin, onRevert, onClose, onPreview, onMove,
 }: ClassPanelProps): JSX.Element {
@@ -105,7 +105,7 @@ export const ClassPanel = memo(function ClassPanel({
         </Sub>
         {editing && (
           <Box display="flex" gap="8px" mt="6px" flexWrap="wrap">
-            {/* W_cp already binds a preassigned class to its professor; a pin adds nothing. */}
+            {/* W_cp já prende a turma pré-atribuída ao professor; fixá-la não muda nada. */}
             {(!c.preassigned || pinned) && (
               <ToolButton onClick={() => onPin(cls)}>
                 <Pin /> {pinned ? 'Desafixar' : 'Fixar ao reotimizar'}

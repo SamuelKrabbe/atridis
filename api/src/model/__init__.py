@@ -1,4 +1,4 @@
-"""The CP-SAT model and the tools that report on or score a solution"""
+"""O modelo CP-SAT e as classes que relatam, auditam ou avaliam soluções."""
 from src.model.checker import SolutionChecker
 from src.model.control import NullControl, SolveControl, StagePlan
 from src.model.evaluator import SolutionEvaluator

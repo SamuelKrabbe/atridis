@@ -1,46 +1,45 @@
-/** Binning for the four professor-distribution charts */
+/** Agrupamento em bins dos quatro gráficos de distribuição dos professores */
 import { formatDecimal, formatFixed } from '@/utils/numberFormat';
 
-/** A professor's row of a `professors_results` report, values already parsed */
+/** Linha de um professor em `professors_results`, com valores já convertidos */
 export type ProfessorRow = Record<string, unknown>;
 
 export interface Bin {
-  /** Left edge. The bar spans from here to `end`, and the tick sits under it. */
+  /** Borda esquerda; a barra vai daqui até `end` e a marca do eixo fica sob ela */
   start: number;
-  /** Right edge, or null on a bin holding one exact value rather than a range */
+  /** Borda direita; null em bin de valor exato */
   end: number | null;
-  /** Professors falling in this bin, per series name */
+  /** Professores no bin, por nome de série */
   counts: Record<string, number>;
-  /** Of `counts`, the professors with a PRE or PDS term */
+  /** Dos de `counts`, os que têm termo PRE ou PDS */
   marked: Record<string, number>;
 }
 
 export interface MetricSpec {
   id: string;
   title: string;
-  /** Axis caption, the metric's own symbol included */
+  /** Legenda do eixo, com o símbolo da métrica */
   axisLabel: string;
   /**
-   * The metric's maximum. It is a value in its own right, not the start of a
-   * range, so it gets a bin of its own. Null to follow the data.
+   * Máximo da métrica; é um valor, não início de intervalo, e ganha bin
+   * próprio. null para seguir os dados.
    */
   cap: number | null;
   /**
-   * True when the metric averages out to values between whole numbers, so a
-   * bar stands for the interval [n, n+1) and the axis is ticked at the edges.
-   * A plain count is ticked under its bar instead.
+   * `true` se a métrica é uma média: a barra cobre [n, n+1) e o eixo é marcado
+   * nas bordas. Uma contagem é marcada sob a barra.
    */
   continuous: boolean;
   /**
-   * Adds the PRE and PDS terms to N, which leaves both out, and splits every
-   * bar into the professors with neither and those with either.
+   * Soma pre_p e PDS_p a N_p, que exclui ambos, e divide cada barra entre os
+   * professores sem nenhum dos dois e os com algum.
    */
   addsPreAndPds: boolean;
   caption: string;
 }
 
-// Weight stops at 10 because W_cp does (Constants.WEIGHT_MAX). The rest follow
-// the data: a fixed cap would clip a real professor off the chart.
+// O peso para em 10, o teto de W_cp (Constants.WEIGHT_MAX). Os demais seguem os dados: um
+// teto fixo cortaria um professor real do gráfico.
 export const METRICS: MetricSpec[] = [
   {
     id: 'weight',
@@ -81,15 +80,14 @@ export const METRICS: MetricSpec[] = [
   },
 ];
 
-// `single` is the professors_results column; `compared` is what /compare puts
-// before "[solution name]" (evaluator.py).
+// `single` é a coluna de professors_results; `compared` é o prefixo que /compare põe antes
+// de "[solution name]" (evaluator.py).
 export const METRIC_COLUMNS: Record<string, { single: string; compared: string }> = {
   weight: { single: 'Peso anual médio (W_p)', compared: 'Peso' },
   disciplines: { single: 'Disciplinas diferentes (N_p)', compared: 'Disciplinas' },
   load: { single: 'Carga horária atribuída — média', compared: 'Carga média' },
   overload: { single: 'Carga horária excedente (TO_p)', compared: 'Excedente' },
-  // Read beside `disciplines` rather than charted on their own: what N_p leaves
-  // out, the non-PDS disciplines held only by preassignment and PDS as 0 or 1.
+  // Sem gráfico próprio: somadas a `disciplines`, pois são o que N_p deixa de fora.
   preassigned: { single: 'Disciplinas pré-atribuídas (pre_p)', compared: 'Pré-atribuídas' },
   pds: { single: 'Leciona PDS (PDS_p)', compared: 'PDS' },
 };
@@ -100,20 +98,17 @@ function toNumber(raw: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-/** One named distribution to draw: a solution and the values it produced */
+/** Uma série do gráfico: uma solução e seus valores */
 export interface Series {
   name: string;
   values: number[];
-  /** The values of the professors with a PRE or PDS term, also in `values` */
+  /** Valores dos professores com termo PRE ou PDS, também presentes em `values` */
   marked: number[];
 }
 
 /**
- * Counts each series into shared whole-number bins, so 8.5 lands in bin 8.
- *
- * Empty bins are kept: dropping one would draw a gap in the data as two
- * adjacent bars. `cap` is the top of the scale rather than a range, so it
- * takes a bin holding only itself.
+ * Conta cada série em bins inteiros comuns (8,5 cai no bin 8). Bins vazios
+ * ficam: sem eles, uma lacuna nos dados viraria duas barras adjacentes.
  */
 export function buildBins(series: Series[], cap: number | null): Bin[] {
   const all = series.flatMap(s => s.values);
@@ -145,11 +140,9 @@ export function buildBins(series: Series[], cap: number | null): Bin[] {
 }
 
 /**
- * Pulls one metric's values out of professor rows, skipping the excluded aliases.
- *
- * Each of `addedColumns` is added to the value, and the professors with any
- * of them above 0 are also marked. A result stored before the API reported
- * them lacks the columns, and reads as 0.
+ * Valores de uma métrica nas linhas de professores, sem os aliases excluídos.
+ * Cada coluna de `addedColumns` é somada ao valor e marca o professor se
+ * passar de 0; coluna ausente, de um resultado antigo, conta como 0.
  */
 export function collectValues(
   rows: ProfessorRow[],
@@ -173,24 +166,21 @@ export function collectValues(
 }
 
 /**
- * Positional, not the solution's name: Recharts reads a dotted dataKey as a
- * nested path, and "run 1.2 final.csv" keeps its dots. It would chart as empty.
+ * Posicional, não o nome da solução: o Recharts lê um dataKey com pontos como
+ * caminho aninhado, e com "run 1.2 final.csv" o gráfico ficaria vazio.
  */
 export function seriesKey(index: number): string {
   return `s${index}`;
 }
 
-/** The part of a series' bar standing for professors with a PRE or PDS term */
+/** Parte da barra de uma série com os professores com termo PRE ou PDS */
 export function markedKey(index: number): string {
   return `s${index}p`;
 }
 
 /**
- * Fits a solution's name into a legend entry of at most `maxChars`.
- *
- * The middle goes, not the end: solutions of one run share a prefix and differ
- * only in the timestamp that closes them, so cutting the tail would leave four
- * entries reading the same.
+ * Encurta o nome de uma solução para `maxChars` cortando o meio: as soluções de
+ * uma execução só diferem no timestamp final.
  */
 export function shortenSeriesName(name: string, maxChars: number): string {
   if (name.length <= maxChars) return name;
@@ -200,11 +190,8 @@ export function shortenSeriesName(name: string, maxChars: number): string {
 }
 
 /**
- * What the tooltip calls a bin: an interval when the metric is continuous
- *
- * The interval stops short of its own right edge, which belongs to the next
- * bin. Reported values carry two decimals, so 0.99 is the largest one in
- * [0, 1).
+ * Rótulo do bin na dica; intervalo se a métrica é contínua. Termina em 0,99,
+ * não em 1: os valores têm duas casas e a borda direita é do bin seguinte.
  */
 function binRange(bin: Bin, continuous: boolean): string {
   if (!continuous || bin.end === null) return formatDecimal(bin.start);
@@ -212,9 +199,8 @@ function binRange(bin: Bin, continuous: boolean): string {
 }
 
 /**
- * Right edge of the last bin, which no bar starts at and so gets no tick of
- * its own. Null when there is none to name: a discrete metric ticks under its
- * bars, and a bin holding one exact value has no right edge.
+ * Borda direita do último bin, que não tem marca própria por nenhuma barra
+ * começar nela. null para métrica discreta ou bin de valor exato.
  */
 export function lastEdge(bins: Bin[], continuous: boolean): string | null {
   const last = bins[bins.length - 1];
@@ -223,9 +209,9 @@ export function lastEdge(bins: Bin[], continuous: boolean): string | null {
 }
 
 /**
- * Rows Recharts reads: one per bin, two keys per series. `seriesKey` holds the
- * professors with neither a PRE nor a PDS term and `markedKey` the rest, so
- * the two stack into the bin's total.
+ * Linhas do Recharts: uma por bin, duas chaves por série. `seriesKey` conta os
+ * professores sem termo PRE nem PDS e `markedKey` os demais; empilhadas, dão o
+ * total do bin.
  */
 export function toChartRows(
   bins: Bin[],

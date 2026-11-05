@@ -8,11 +8,11 @@ export type Palette = {
   fg: string;
   fgMuted: string;
   fgSubtle: string;
-  /** Small mono labels and section headings */
+  /** Rótulos pequenos em monoespaçada e títulos de seção */
   fgLabel: string;
   border: string;
   borderEmphasized: string;
-  /** Text on a solid accent */
+  /** Texto sobre um destaque sólido */
   onAccent: string;
   brand: string;
   red: string;
@@ -21,15 +21,15 @@ export type Palette = {
   orange: string;
   purple: string;
   yellow: string;
-  /** Yellow as text: the solid yellow is too light to read on the light background */
+  /** Amarelo para texto: o sólido fica ilegível no fundo claro */
   yellowFg: string;
-  /** Text on the solid yellow, which is too light for `onAccent` in the light theme */
+  /** Texto sobre o amarelo sólido, onde `onAccent` fica ilegível no tema claro */
   onYellow: string;
 };
 
 /**
- * Every accent reaches 4.5:1 both as text on `bg`/`bgSubtle` and under its
- * `onAccent` text. Keep that when changing one.
+ * Todo destaque atinge 4,5:1 tanto como texto sobre `bg`/`bgSubtle` quanto sob
+ * seu texto `onAccent`. Mantenha isso ao alterar um.
  */
 export const PALETTES: Record<ColorMode, Palette> = {
   light: {
@@ -99,7 +99,7 @@ function accentNode(solid: string, contrast: string, fg: string = solid): ColorN
   };
 }
 
-/** Chakra's semantic color tokens for one theme */
+/** Tokens semânticos de cor do Chakra para um tema */
 export function colorTree(mode: ColorMode): ColorTree {
   const p = PALETTES[mode];
   return {

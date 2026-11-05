@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Starts the overnight batch: brings the already built stack up without
-# rebuilding it, so the runs use the images tested before the batch was
-# scheduled, then runs every solve with sleep blocked.
+# Inicia o lote noturno: sobe os contêineres já construídos sem reconstruí-los,
+# para as execuções usarem as imagens testadas antes de o lote ser agendado, e
+# roda tudo com a suspensão bloqueada.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"

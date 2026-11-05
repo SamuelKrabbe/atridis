@@ -7,13 +7,13 @@ interface ConfirmDialogProps {
   children: ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
-  /** Paints the confirm button red, for an action that throws work away */
+  /** Botão de confirmar em vermelho, para ação que descarta trabalho */
   destructive?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-/** An in-app yes/no question, used where `window.confirm` would break the page's look and its tests */
+/** Pergunta de sim/não dentro do app; use no lugar de `window.confirm` */
 export function ConfirmDialog({
   open, title, children, confirmLabel, cancelLabel = 'Cancelar', destructive = false,
   onConfirm, onCancel,

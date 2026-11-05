@@ -1,8 +1,7 @@
-"""Tests for the professor categories a run leaves out of the objectives
+"""Testes das categorias de professor excluídas dos objetivos.
 
-The category is a column of the Professors sheet, but which categories are
-left out is a setting of the run, so the same professor can be in `P_otm` on
-one run and out of it on the next.
+A categoria vem da planilha, mas a lista de excluídas é configuração da
+execução: o mesmo professor pode estar em `P_otm` numa execução e não na outra.
 """
 from collections.abc import Iterable, Sequence
 from typing import Any
@@ -24,10 +23,10 @@ def objective_aliases(
     profs: Sequence[Sequence[Any]],
     excluded_categories: Iterable[str] = DEFAULTS.excluded_categories,
 ) -> set[str]:
-    """Aliases of the professors the objectives range over
+    """Aliases dos professores em `P_otm`.
 
-    Every professor carries a minimum load and has a class of their own to
-    meet it with, so the category is the only thing that can leave one out.
+    Cada professor tem carga mínima e uma turma para cumpri-la, então só a
+    categoria pode deixá-lo de fora.
     """
     data = make_data(
         profs=[list(row) for row in profs],
@@ -51,7 +50,7 @@ def test_the_default_leaves_out_substitutes_volunteers_and_externals() -> None:
 
 
 def test_the_alias_plays_no_part() -> None:
-    """An alias holding "SUBST" names no substitute unless the category does."""
+    """Um alias com "SUBST" não nomeia substituto se a categoria não o faz."""
     assert objective_aliases([professor("SUBST1", category="Q", min_load=(4, 0))]) == {
         "SUBST1"
     }
@@ -110,7 +109,7 @@ def test_a_blank_category_is_reported_at_its_row() -> None:
 
 
 def category_problems(category: str) -> list[Problem]:
-    """The S4 problems a second professor holding this category raises"""
+    """Problemas S4 gerados por um segundo professor com esta categoria."""
     with pytest.raises(DataValidationError) as excinfo:
         make_data(
             profs=[professor("A"), professor("B", category=category)],
@@ -123,14 +122,15 @@ def category_problems(category: str) -> list[Problem]:
 
 @pytest.mark.parametrize("category", ["NA", "Na", "null", " None ", "n/a", "#N/A"])
 def test_a_category_spelled_like_an_empty_cell_is_reported(category: str) -> None:
-    """pandas reads these as a blank cell, some of them only in one case."""
+    """O pandas lê estes valores como célula vazia, alguns só com uma
+    combinação exata de maiúsculas e minúsculas."""
     (problem,) = category_problems(category)
 
     assert problem.targets == (ErrorTarget(sheet=Sheet.PROFESSORS, line=3),)
 
 
 def test_a_category_holding_a_comma_is_reported() -> None:
-    """The excluded categories reach the API as one comma-separated value."""
+    """As categorias excluídas chegam à API separadas por vírgula."""
     (problem,) = category_problems("S,V")
 
     assert "vírgula" in problem.problem
@@ -151,7 +151,7 @@ def test_the_reserved_spellings_are_the_ones_pandas_reads_as_empty() -> None:
     ],
 )
 def test_the_query_parameter_splits_on_commas(query: str, expected: list[str]) -> None:
-    """An empty string has to mean "none": a repeated list parameter sent
-    with no values would fall back to the default instead.
+    """String vazia significa "nenhuma"; um parâmetro de lista repetido sem
+    valores cairia no padrão.
     """
     assert split_categories(query) == expected

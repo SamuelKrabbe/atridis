@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Runs every solve of the experiment in order, one at a time, skipping runs
-# that already completed so an interrupted batch can resume.
+# Roda as execuções do experimento em ordem, uma por vez, pulando as já
+# concluídas, para retomar um lote interrompido.
 #
-# Usage: run-all.sh [run-id ...]   (no ids runs them all)
+# Uso: run-all.sh [id-da-execução ...]   (sem ids, roda todas)
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -10,13 +10,13 @@ ROOT="$(dirname "$HERE")"
 LOG="$ROOT/runs.log"
 export NODE_PATH="${NODE_PATH:-$HOME/.local/share/playwright-driver/node_modules}"
 
-# All three keep the 5:1:5:1 split of the default 50/10/50/10.
+# As três mantêm a divisão 5:1:5:1 do padrão 50/10/50/10.
 SHORT="50 10 50 10"
 MEDIUM="150 30 150 30"
 LONG="375 75 375 75"
 
-# A1 and A2 are the 5.2 runs. The 5.3 repetitions follow, the three durations
-# interleaved so drift in the machine over the night hits each one alike.
+# A1 e A2 são as execuções da 5.2. Seguem as repetições da 5.3, com as três
+# durações intercaladas para a deriva da máquina na noite atingir todas igual.
 RUNS=("A1 $SHORT" "A2 $LONG")
 for i in $(seq 1 15); do
   RUNS+=("$(printf 'S%02d' "$i") $SHORT")
@@ -26,8 +26,8 @@ done
 
 log() { echo "$(date -Is) $*" | tee -a "$LOG"; }
 
-# Share of CPU time spent busy over a 3 s sample, in percent. The load
-# average lags a finished run by minutes; this does not.
+# Porcentagem do tempo de CPU ocupada numa amostra de 3 s. O load average
+# demora minutos para refletir o fim de uma execução; esta medida não.
 cpu_busy() {
   local -a a b
   read -r -a a < <(grep '^cpu ' /proc/stat)
@@ -39,7 +39,7 @@ cpu_busy() {
   echo $((100 * (total - idle) / total))
 }
 
-# CP-SAT takes every thread, so a busy machine skews the run it shares.
+# O CP-SAT usa todas as threads: máquina ocupada distorce a execução que a divide.
 wait_for_idle() {
   local waited=0 busy
   while busy=$(cpu_busy); (( busy >= 10 )); do

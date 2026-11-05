@@ -1,8 +1,7 @@
-"""Tests for the guards on the professors the objectives range over
+"""Testes da guarda contra `P_otm` vazio.
 
-All four objectives act on `P_otm`. If it comes out empty the model asks
-CP-SAT for the extreme of an empty set, so the build has to stop first, with a
-message rather than an unexplained INFEASIBLE at objective 1.
+Sem ela, o CP-SAT otimizaria sobre um conjunto vazio e a etapa 1 terminaria em
+um INFEASIBLE sem explicação.
 """
 import pytest
 
@@ -33,9 +32,7 @@ def test_no_professor_with_a_positive_minimum_load_is_reported() -> None:
 
 
 def test_a_positive_load_held_only_by_an_excluded_category_is_reported_too() -> None:
-    """Substitutes are out of the objectives, so a load of theirs leaves them
-    just as empty as no load at all.
-    """
+    """Substitutos ficam fora de `P_otm`, então a carga deles não conta."""
     with pytest.raises(DataValidationError) as excinfo:
         build_model([professor("A", category="S", min_load=(4, 0))])
 

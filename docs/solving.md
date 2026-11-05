@@ -1,116 +1,106 @@
-# Solving
+# Resolução
 
-A solve runs for as long as its budget allows, so `/solve` does not answer with a result. It
-validates the uploaded sheets, queues the run and returns `202` with a `job_id`; the client
-polls for the outcome.
+`/solve` valida as planilhas, coloca a execução na fila e responde `202` com um `job_id`; o
+cliente consulta o resultado, pois a execução dura até esgotar seu orçamento.
 
 ## Endpoints
 
-| Endpoint | Does |
-| -------- | ---- |
-| `POST /solve` | Queues a run. `202` with a `job_id`. An optional `fixed` file pins classes ([Editing a solution](#editing-a-solution)) |
-| `GET /solve/status/{job_id}` | The job record: status, live progress, and the result once it is `COMPLETED` |
-| `POST /solve/{job_id}/skip` | Ends the stage now running, keeping its best solution |
-| `POST /solve/{job_id}/abort` | Ends the whole run, keeping whatever solution it has |
-| `POST /solve/{job_id}/watch` | Renews the lease that keeps the run alive |
-| `POST /evaluate` | Scores one uploaded solution. Answers in-request |
-| `POST /compare` | Benchmarks two to four uploaded solutions. Answers in-request |
-| `POST /edit/context` | What the solution editor needs from the uploaded sheets. Answers in-request |
-| `GET /health` | `200` when the API reaches Redis, `503` when it does not |
+| Endpoint | Faz |
+| -------- | --- |
+| `POST /solve` | Enfileira uma execução; `202` com `job_id`. Um arquivo `fixed` opcional fixa turmas ([Edição de solução](#edição-de-solução)) |
+| `GET /solve/status/{job_id}` | Status, progresso ao vivo e, quando `COMPLETED`, o resultado |
+| `POST /solve/{job_id}/skip` | Encerra a etapa em andamento, mantendo sua melhor solução até agora |
+| `POST /solve/{job_id}/abort` | Encerra a execução, mantendo a solução que houver |
+| `POST /solve/{job_id}/watch` | Renova o prazo de acompanhamento |
+| `POST /evaluate` | Pontua uma solução enviada |
+| `POST /compare` | Compara de duas a quatro soluções enviadas |
+| `POST /edit/context` | O que o editor de solução precisa das planilhas enviadas |
+| `GET /health` | `200` se a API alcança o Redis, `503` se não |
 
-`/evaluate`, `/compare` and `/edit/context` also run off the event loop, without the
-semaphore below. `/compare` serializes its tables through `json_records`, because NaN is not
+`/evaluate`, `/compare` e `/edit/context` respondem na própria requisição, fora do event loop e
+sem passar pela fila. `/compare` serializa suas tabelas por `json_records` porque NaN não é
 JSON.
 
-## The job lifecycle
+## Ciclo de vida de uma execução
 
-CP-SAT blocks, so a run happens off the event loop, behind a semaphore that admits two at a
-time: each pins a CPU for its whole budget. Up to four more wait behind them (`JobAdmission`);
-past that `/solve` answers `429` rather than queue a run nobody would wait for.
+O CP-SAT bloqueia, então a execução roda fora do event loop. Há duas vagas do otimizador, pois
+cada execução ocupa uma CPU durante todo o orçamento, e uma fila de quatro (`JobAdmission`);
+com a fila cheia, `/solve` responde `429`.
 
-Redis holds four keys per job:
+O Redis guarda quatro chaves por execução:
 
-| Key | Holds | TTL |
-| --- | ----- | --- |
-| `job:{id}` | the record: `PENDING`, `RUNNING`, `COMPLETED` or `FAILED`, and the result | 1 h |
-| `job:{id}:progress` | live progress | 1 h |
-| `job:{id}:control` | the pending skip or abort | 1 h |
-| `job:{id}:watch` | the watch lease | 2 min |
+| Chave | Guarda | TTL |
+| ----- | ------ | --- |
+| `job:{id}` | status (`PENDING`, `RUNNING`, `COMPLETED`, `FAILED`) e resultado | 1 h |
+| `job:{id}:progress` | progresso ao vivo, separado para não disputar a escrita com `COMPLETED` | 1 h |
+| `job:{id}:control` | o skip ou abort pendente | 1 h |
+| `job:{id}:watch` | o prazo de acompanhamento | 2 min |
 
-Progress has a key of its own because the solve thread and the code that writes `COMPLETED`
-would otherwise read-modify-write the same value, and one of the two would lose.
+A UI consulta o status uma vez por segundo. `progress` é `null` até a execução começar a
+publicar, o que distingue uma execução na fila de uma em andamento.
 
-The frontend polls the status endpoint once a second and draws a band per stage. `progress` is
-`null` until the run starts publishing, which is how a queued job is told from a running one.
+### Prazo de acompanhamento
 
-### The watch lease
+A execução só continua enquanto algum cliente renova o prazo. Consultar o status renova (se a
+execução está `PENDING` ou `RUNNING`), assim como `POST /solve/{job_id}/watch`, que a UI chama
+a cada 30 s para que trocar de página não encerre a execução. Quando o prazo vence, a execução
+se aborta e libera a vaga, mesmo se ainda estiver na fila. Sem isso, duas execuções
+abandonadas sem limite de tempo ocupariam as vagas até provar otimalidade.
 
-A run continues only while a client renews its lease. Polling the status endpoint renews it
-while the job is `PENDING` or `RUNNING`, and so does `POST /solve/{job_id}/watch`, which the
-frontend calls every 30 s so that opening another page does not end the run. Once the lease
-lapses, the solve aborts itself and frees its slot, even while still queued. Without this, a run with no time limit would hold its slot
-until it proved optimality, and two abandoned ones would take the API's last slot for good.
+### Pular e abortar
 
-### Skip and abort
+Os dois são cooperativos. `PDTFModel` roda cada etapa em uma thread e consulta a chave de
+controle enquanto espera, então o comando age no meio da busca. Um skip vale só para a etapa
+em que chegou; um abort vale pelo resto da execução, inclusive na fila. Os dois mantêm a
+melhor solução até agora; se ainda não há solução, a execução falha.
 
-Both are cooperative. `PDTFModel` runs each stage in a worker thread and polls the control key
-while it waits, so a command lands mid-search instead of at the next stage boundary. A skip is
-consumed by the one stage it applies to. An abort holds for the rest of the run, and is
-honoured while the job is still queued. Both keep the best solution found so far; a command
-that lands before any solution exists fails the job, since there is nothing to keep.
+`SolveControl` (`api/src/model/control.py`) é um `Protocol`, para manter o Redis fora do
+modelo. A API passa a implementação com Redis; a CLI usa `NullControl`, que nunca comanda. Os
+testes passam controles roteirizados para fazer um skip cair no momento escolhido.
 
-`SolveControl` (`api/src/model/control.py`) is a `Protocol`, which keeps Redis out of the
-model. The API passes the publishing implementation; the CLI takes the default, `NullControl`,
-which discards everything and never commands. Tests pass scripted ones, the only way to make a
-skip land at a chosen moment.
+### Reinicializações
 
-### Restarts
+Os registros sobrevivem ao processo que os criou. Na inicialização, `fail_stale_jobs` marca
+como `FAILED` todo registro `PENDING` ou `RUNNING`, para que o cliente de uma execução que
+morreu com o processo receba resposta. Isso supõe um único processo da API (um segundo
+processo falharia as execuções vivas do primeiro), garantido por `--workers 1` em
+`api/Dockerfile`.
 
-Job records outlive the process that made them. At startup `fail_stale_jobs` marks every
-record still `PENDING` or `RUNNING` as `FAILED`, saying the API restarted, so a client polling
-a run that died with the process gets an answer. The sweep assumes a single API process (a
-second one starting would fail the first one's live runs), which `api/Dockerfile` pins with
-`--workers 1`.
+## Edição de solução
 
-## Editing a solution
+O editor move turmas entre professores e reotimiza em torno das turmas fixadas. O lado da UI
+está em [ui/README.md](../ui/README.md#editor-de-solução).
 
-The solution editor moves classes between professors and re-solves around the ones the user
-pinned. The UI side is in [ui/README.md](../ui/README.md#solution-editor).
+### O que o editor lê
 
-### What the editor reads
+`POST /edit/context` (`api/src/edit.py`) entrega o necessário para recalcular R3–R7 e os
+quatro objetivos no navegador:
 
-The editor never asks the API to score a move. `POST /edit/context` (`api/src/edit.py`) sends
-everything needed to recompute R3–R7 and the four objectives in the browser:
+* os limites de cada professor e se ele está em `P_otm` (`in_objectives`);
+* de cada turma: turno, flag PDS, pré-atribuição, `line` no CSV de Turmas e os `W_cp`
+  positivos (`weights`; par ausente tem peso 0);
+* `scale`, o fator em que `W_p` é truncado.
 
-* each professor's resolved bounds, and whether they are in `P_otm` (`in_objectives`);
-* each class's shift, PDS flag, preassignment and positive `W_cp` (`weights`; a pair left out
-  has weight 0);
-* `scale`, the factor by which `W_p` is truncated.
+### Turmas fixadas
 
-The figures have to match the model's, so the browser reads them here and never derives them
-from the sheets.
+"Reotimizar o resto" envia as turmas fixadas em `fixed`, um arquivo multipart ao lado das
+cinco planilhas, no layout do CSV de solução e lido por posição. Fixar força `x_cp = 1` e nada
+mais. Não é pré-atribuição: `W_cp`, `y_pd`, `N_p` e `P_otm` ficam como estariam sem ela, a
+turma fixada conta em `N_p`, e fixar uma turma em professor sem carga mínima não o coloca nos
+objetivos. Sem `fixed`, o modelo é o de sempre. A CLI não aceita turmas fixadas.
 
-### Pins
+Uma turma fixada inválida por si só é recusada com `422` antes de entrar na fila. Todas as
+linhas ruins são reportadas juntas, com a linha do arquivo `fixed` mas sem alvo, pois o
+arquivo não é uma planilha:
 
-A re-solve sends the pins as `fixed`, a multipart file alongside the five sheets, in the
-solution CSV layout and read by position like any uploaded solution. A pin forces its `x_cp`
-to 1 and does nothing else. It is not a preassignment: `W_cp`, `y_pd`, `N_p` and `P_otm` stay
-what they would be without it. The pinned class still counts in `N_p`, and pinning a class on
-a professor with no minimum load does not put them in the objectives. A request without
-`fixed` builds the same model as before. The CLI takes no pins.
+| Código | Quando |
+| ------ | ------ |
+| `A1` | arquivo ilegível ou sem linhas, mais linhas que turmas, célula vazia ou não inteira, disciplina, professor ou turma inexistente |
+| `A2` | turma fixada duas vezes |
+| `PRE` | turma pré-atribuída fixada em outro professor |
+| `R2` | par com `W_cp = 0`; o motivo nomeia o semestre inativo ou a falta de aptidão |
 
-A pin that cannot hold on its own is refused with `422` before the job is queued. Every bad
-line is reported at once, naming the line of the `fixed` file but with no target, since the
-file is no sheet:
-
-| Code | Pin |
-| ---- | --- |
-| `A1` | unreadable file, no rows, more rows than the instance has classes, a blank or non-integer cell, or a discipline, professor or class that does not exist |
-| `A2` | a class pinned twice |
-| `PRE` | a preassigned class pinned to someone else |
-| `R2` | a pair with `W_cp = 0`; the reason names the inactive semester or the missing eligibility |
-
-Pins that each hold but together contradict the bounds surface as a `FAILED` job. The
-infeasibility core names each pin it needs as a `FIX` problem, targeting the class and the
-professor, next to the R3–R7 bounds it collides with. Each class in `/edit/context` carries
-its Turmas CSV `line`, and the editor finds the blamed class by that line.
+Turmas fixadas válidas uma a uma, mas que juntas contradizem os limites, fazem a execução
+terminar `FAILED`: o núcleo de inviabilidade nomeia cada uma como problema `FIX` (alvo na
+turma e no professor), ao lado dos limites R3–R7 com que colidem. O editor acha a turma pela
+`line` que `/edit/context` entregou.

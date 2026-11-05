@@ -1,4 +1,3 @@
-"""Tests for the CLI flags that choose a run's input and excluded categories"""
 from pathlib import Path
 
 import pytest

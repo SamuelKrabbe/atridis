@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import path from 'path'
 
-// Opt-in: it writes stats.html and opens a browser, which is noise in a Docker build
+// Opcional: grava stats.html e abre um navegador, ruído inútil no build do Docker
 const analyze = process.env.ANALYZE === 'true'
 
 export default defineConfig({
@@ -30,7 +30,7 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('node_modules/@chakra-ui')) return 'chakra';
           if (id.includes('node_modules/react-dom')) return 'react';
-          // Only the result panels chart anything, and they are lazy-loaded
+          // Só os painéis de resultado usam gráficos, e eles carregam sob demanda
           if (id.includes('node_modules/recharts')) return 'charts';
           if (id.includes('node_modules/d3-')) return 'charts';
           if (id.includes('node_modules/victory-vendor')) return 'charts';

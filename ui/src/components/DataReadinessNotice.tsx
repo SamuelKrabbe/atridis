@@ -5,11 +5,11 @@ import type { ReadinessIssue } from '@/utils/dataReadiness';
 
 type DataReadinessNoticeProps = {
   issues: ReadinessIssue[];
-  /** What the run would be, e.g. "a otimização" — used in the banner title */
+  /** Nome da ação no título do aviso, ex.: "a otimização" */
   action: string;
 };
 
-/** Lists what the dataset lacks, or renders nothing when it lacks nothing */
+/** Lista o que falta nos dados; não renderiza nada se não falta nada */
 export function DataReadinessNotice({
   issues,
   action,

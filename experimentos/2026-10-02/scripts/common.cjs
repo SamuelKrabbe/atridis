@@ -1,4 +1,4 @@
-// Browser setup shared by solve.cjs and compare.cjs.
+// Configuração do navegador compartilhada por solve.cjs e compare.cjs.
 const path = require('path');
 const { chromium } = require('playwright');
 
@@ -21,7 +21,6 @@ async function launch() {
   return { browser, page: await context.newPage() };
 }
 
-/** Opens the app and loads the default instance through "Importar tudo". */
 async function importData(page) {
   await page.goto(BASE_URL);
   await page.getByRole('button', { name: 'Importar tudo' }).first().click();
@@ -30,11 +29,10 @@ async function importData(page) {
 }
 
 /**
- * Grows the viewport until the main panel no longer scrolls.
+ * Aumenta a janela até o painel principal parar de rolar.
  *
- * The page scrolls an inner panel, not the document, so a fullPage
- * screenshot stops at the viewport and boxes measured after a scroll do not
- * match a clip. With nothing scrolled, a bounding box is a page coordinate.
+ * A página rola um painel interno, não o documento; sem rolagem, um
+ * boundingBox é coordenada de página e serve de clip.
  */
 async function fitViewport(page) {
   const height = await page.evaluate(() => {
@@ -47,11 +45,10 @@ async function fitViewport(page) {
     return tallest + 80;
   });
   await page.setViewportSize({ width: WIDTH, height: Math.max(1000, Math.ceil(height)) });
-  // Recharts re-measures on resize
+  // O Recharts remede ao redimensionar
   await page.waitForTimeout(1500);
 }
 
-/** The page's content column, which every figure is cropped to. */
 async function contentColumn(page, heading) {
   return page.getByRole('heading', { name: heading }).locator('xpath=..').boundingBox();
 }

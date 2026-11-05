@@ -1,7 +1,7 @@
 export type Professor = {
   "Nome": string;
   "Abreviação": string;
-  /** Q, S, V or E so far, but open-ended: any code the sheet uses is valid. */
+  /** Hoje Q, S, V ou E, mas qualquer código da planilha é válido */
   "Categoria": string;
   "Ativo semestre 1": number;
   "Ativo semestre 2": number;
@@ -35,5 +35,5 @@ export type Preference = {
   "Preferência": number;
 }
 
-/** { profAbbr: { discAbbr: 1 } } — absence means 0. */
+/** { profAbbr: { discAbbr: 1 } }; ausência significa 0. */
 export type EligibilityMatrix = Record<string, Record<string, 1>>;

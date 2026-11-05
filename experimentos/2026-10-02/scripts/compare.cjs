@@ -1,8 +1,8 @@
-// Compares solutions on the UI's comparison page and saves its screenshots
-// and the /compare response.
+// Compara soluções na página de comparação da UI e salva as capturas de tela e
+// a resposta de /compare.
 //
-// Usage: node compare.cjs <comparison-id> <label>=<csv> <label>=<csv> [...]
-// Each label becomes the solution's column header, through the file name.
+// Uso: node compare.cjs <id-da-comparação> <rótulo>=<csv> <rótulo>=<csv> [...]
+// Cada rótulo vira o cabeçalho de coluna da solução, pelo nome do arquivo.
 const fs = require('fs');
 const path = require('path');
 const { ROOT, launch, importData, fitViewport, contentColumn } = require('./common.cjs');

@@ -2,7 +2,7 @@ import type {
   ApiProblem, FastApiErrorDetail, FastApiErrorResponse
 } from '@/types/solver';
 
-/** A failure with problems to jump to, or one with only a message */
+/** Falha com problemas para saltar, ou só uma mensagem */
 export type ApiFailure =
   | { kind: 'validation'; problems: ApiProblem[] }
   | { kind: 'error'; message: string };
@@ -26,7 +26,7 @@ function statusMessage(status: number, statusText: string): string {
   return STATUS_MESSAGES[status] ?? `Resposta inesperada da API (HTTP ${status} ${statusText}).`;
 }
 
-/** Reads a problem, or a bare message with nowhere to jump to, as a problem. */
+/** Normaliza um problema, ou uma mensagem solta, em `ApiProblem` */
 export function asProblem(value: ApiProblem | string): ApiProblem {
   if (typeof value === 'string') {
     return { code: '', problem: value, fix: null, message: value, targets: [] };
@@ -45,8 +45,8 @@ export function asProblems(values: (ApiProblem | string)[]): ApiProblem[] {
 }
 
 /**
- * Turns a non-OK Response into problems or one message, covering every shape FastAPI puts
- * in `detail`.
+ * Converte uma resposta de erro em problemas ou em uma mensagem, para todo
+ * formato de `detail` do FastAPI.
  */
 export async function readApiError(res: Response): Promise<ApiFailure> {
   let payload: FastApiErrorResponse;
@@ -62,7 +62,7 @@ export async function readApiError(res: Response): Promise<ApiFailure> {
     if ('errors' in detail && Array.isArray(detail.errors) && detail.errors.length > 0) {
       return { kind: 'validation', problems: asProblems(detail.errors) };
     }
-    // Nowhere to send the user, e.g. a solver left in a bad state
+    // Sem destino de salto, p. ex. otimizador em estado inválido
     if ('message' in detail && typeof detail.message === 'string') {
       return { kind: 'error', message: detail.message };
     }
@@ -77,7 +77,7 @@ export async function readApiError(res: Response): Promise<ApiFailure> {
   }
 
   if (typeof detail === 'string' && detail.trim()) {
-    // The API's catch-all string; the status-based message says more.
+    // A string genérica da API; a mensagem por status diz mais.
     if (detail === 'Erro interno do servidor.') {
       return { kind: 'error', message: statusMessage(res.status, res.statusText) };
     }
@@ -87,14 +87,14 @@ export async function readApiError(res: Response): Promise<ApiFailure> {
   return { kind: 'error', message: statusMessage(res.status, res.statusText) };
 }
 
-/** The one-line summary of a failure, for a toast or a thrown Error */
+/** Resumo da falha em uma linha, para um toast ou um Error lançado */
 export function failureText(failure: ApiFailure): string {
   return failure.kind === 'validation'
     ? failure.problems.map(problem => problem.message).join('; ')
     : failure.message;
 }
 
-/** Describes a thrown value from a fetch call, naming the offline-API case explicitly. */
+/** Descreve um erro de fetch, tratando à parte a API fora do ar */
 export function describeException(e: unknown): string {
   if (e instanceof TypeError) {
     return 'Não foi possível falar com a API. Verifique se o serviço está em execução e se o '

@@ -36,7 +36,7 @@ import type { ErrorLocation } from '@/utils/errorLocation';
 import type { ComparisonResponse, GlobalComparisonRecord } from '@/types/solver';
 import { formatCell, formatFixed } from '@/utils/numberFormat';
 
-// Read down the transposed table, one row each
+// Linhas da tabela transposta, de cima para baixo
 const GLOBAL_METRICS = [
   "Status",
   "Motivo",
@@ -46,7 +46,7 @@ const GLOBAL_METRICS = [
   "Equilíbrio da fragmentação (Obj 4)",
 ] as const satisfies readonly (keyof GlobalComparisonRecord)[];
 
-/** Printed under the metric name, as the objective ladder prints it */
+/** Exibido sob o nome da métrica, como na escada de objetivos */
 const METRIC_SENSE: Partial<Record<keyof GlobalComparisonRecord, string>> = {
   "Satisfação global (Obj 1)": "maximizar",
   "Equilíbrio da satisfação (Obj 2)": "maximizar",
@@ -56,7 +56,7 @@ const METRIC_SENSE: Partial<Record<keyof GlobalComparisonRecord, string>> = {
 
 type Sense = 'max' | 'min';
 
-// Carga média is left out: neither more nor less load is better for everyone.
+// Sem carga média: nem mais nem menos carga é melhor para todos.
 const PROFESSOR_METRIC_SENSE: Record<string, Sense> = {
   Peso: 'max',
   Disciplinas: 'min',
@@ -64,22 +64,21 @@ const PROFESSOR_METRIC_SENSE: Record<string, Sense> = {
   Desbalanceamento: 'min',
 };
 
-// One hue for fill, outline and text keeps the value readable in both themes.
-// A literal yellow: the theme's own is amber and washes out to beige.
+// Amarelo fixo: o do tema é âmbar e desbota para bege.
 const WORST_VALUE_STYLE: BoxProps = {
   bg: { _light: '#fff1b8', _dark: 'rgba(250, 204, 21, 0.14)' },
   borderColor: { _light: '#f2cc4b', _dark: 'rgba(250, 204, 21, 0.4)' },
   color: { _light: '#5c4600', _dark: '#fde68a' },
 };
 
-// Values arrive as numbers or as CSV strings; a failed solution's null is not compared.
+// Chega número ou string de CSV; o null de uma solução que falhou fica de fora.
 function numeric(raw: unknown): number | null {
   if (raw === null || raw === undefined || raw === '') return null;
   const value = Number(raw);
   return Number.isFinite(value) ? value : null;
 }
 
-/** Best and worst of the values compared, or null when fewer than two can be */
+/** Melhor e pior valor, ou null com menos de dois valores numéricos */
 function extremes(values: unknown[], sense: Sense): { best: number; worst: number } | null {
   const numbers = values.map(numeric).filter((v): v is number => v !== null);
   if (numbers.length < 2) return null;
@@ -88,15 +87,13 @@ function extremes(values: unknown[], sense: Sense): { best: number; worst: numbe
   return sense === 'max' ? { best: highest, worst: lowest } : { best: lowest, worst: highest };
 }
 
-// Spares the round trip; /compare enforces the same bound in
-// SolutionEvaluator.MAX_COMPARED_SOLUTIONS.
+// O mesmo limite de SolutionEvaluator.MAX_COMPARED_SOLUTIONS, que /compare impõe.
 const MAX_SOLUTIONS = 4;
 
-// Prefixed so a file called "Metric.csv" cannot take over the column holding
-// the row labels
+// O prefixo impede que um arquivo "Métrica.csv" tome a coluna dos rótulos de linha
 const SOLUTION_KEY_PREFIX = 'solution:';
 
-// The uploaded Files do not survive a reload, so their results must not either.
+// Os File enviados não sobrevivem a um recarregamento, então seus resultados também não.
 if (typeof window !== 'undefined') {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
   if (nav?.type === 'reload') {
@@ -106,10 +103,8 @@ if (typeof window !== 'undefined') {
   }
 }
 
-// The negative margin keeps a marked row as tall as the others, and the
-// minimum width makes every mark in a column the same size. IBM Plex Mono's
-// digits sit about 0.07em above the middle of its line box, so the uneven
-// padding moves them back to the centre without changing the height.
+// Os dígitos da IBM Plex Mono ficam ~0,07em acima do centro da linha; o padding desigual
+// os recentraliza sem mudar a altura.
 function WorstValue({ children }: { children: ReactNode }): JSX.Element {
   return (
     <Box
@@ -148,14 +143,14 @@ function ClassLabel({ children }: { children: ReactNode }): JSX.Element {
   );
 }
 
-// /compare keys solutions by the filename minus its last extension (app.py),
-// so two files sharing one collapse there. Deduplicated by the same name here.
+// O nome pelo qual /compare indexa as soluções (app.py): dois arquivos com o mesmo nome
+// colidiriam lá, então a página deduplica por ele.
 function solutionLabel(file: File): string {
   return file.name.replace(/\.[^./\\]*$/, '');
 }
 
-// The API names professor-comparison columns "<Metric> [<solution name>]" (evaluator.py).
-// A solution name may itself hold a "[", so the split keys on the metric.
+// A API nomeia as colunas da comparação de professores "<Metric> [<solution name>]" (evaluator.py).
+// O nome de uma solução pode conter "[", então a divisão se guia pela métrica.
 const PROFESSOR_METRICS = [...Object.values(METRIC_COLUMNS).map(c => c.compared), 'Desbalanceamento'];
 const PROFESSOR_COLUMN = new RegExp(
   `^(${PROFESSOR_METRICS.map(m => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')}) \\[(.*)\\]$`,
@@ -173,7 +168,7 @@ interface ComparisonPageProps {
   pendingJump: PendingJump;
 }
 
-/** Benchmarks two to four uploaded solutions side by side */
+/** Compara de duas a quatro soluções enviadas, lado a lado */
 export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JSX.Element {
   const dataset = useData();
 
@@ -230,7 +225,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
       }
       reset();
     }
-    // Reset so re-picking a file that was removed still fires a change event
+    // Zerado para que escolher de novo um arquivo removido dispare `change`
     input.value = '';
   };
 
@@ -275,13 +270,12 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     }
   };
 
-  // Only global_comparison lists every solution; professors_comparison omits the failures.
+  // Só global_comparison lista todas as soluções; professors_comparison omite as que falharam.
   const solutionNames: string[] = useMemo(
     () => result?.global_comparison.map(r => r["Solução"]) ?? [],
     [result]
   );
 
-  // Solutions across the columns, since they are read against each other
   const globalRows: Record<string, unknown>[] = useMemo(() => {
     if (!result) return [];
     return GLOBAL_METRICS.map(metric => {
@@ -293,8 +287,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     });
   }, [result]);
 
-  // Solutions tied for best are all ticked, but a row where every solution
-  // agrees has no better one to point at and gets no tick.
+  // Todo empate no melhor valor é marcado; uma linha em que todas concordam fica sem marca.
   const bestByMetric: Map<string, number> = useMemo(() => {
     const map = new Map<string, number>();
     globalRows.forEach(row => {
@@ -322,15 +315,14 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     [solutionNames]
   );
 
-  // A failed solution has a row in global_comparison but no professor columns.
+  // Uma solução que falhou tem linha em global_comparison, mas nenhuma coluna de professor.
   const statusOf: Map<string, string> = useMemo(() => {
     const map = new Map<string, string>();
     result?.global_comparison.forEach(r => map.set(r["Solução"], r.Status));
     return map;
   }, [result]);
 
-  // All share the one professors_comparison table, differing only in which
-  // "<Metric> [<solution>]" column each reads.
+  // Todas leem professors_comparison, cada uma pela sua coluna "<Metric> [<solution>]".
   const chartSources: ChartSource[] = useMemo(() => {
     const rows = result?.professors_comparison ?? [];
     if (!rows.length) return [];
@@ -347,7 +339,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     const keys = result?.professors_comparison[0]
       ? Object.keys(result.professors_comparison[0])
       : [];
-    // A solution's PRE and PDS terms are shown inside its discipline cell.
+    // Os termos PRE e PDS de uma solução aparecem dentro da sua célula de disciplinas.
     const inCell = new Set([METRIC_COLUMNS.preassigned.compared, METRIC_COLUMNS.pds.compared]);
     const shown = keys.filter(key =>
       !HIDDEN_COLUMNS.has(key) && !inCell.has(splitProfessorColumn(key).metric)
@@ -366,7 +358,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     const { metric, solution } = splitProfessorColumn(column.key);
     const sense = PROFESSOR_METRIC_SENSE[metric];
     if (solution === null || !sense) return false;
-    // The discipline cell shows N + PRE + PDS, so that total is what is compared.
+    // A célula de disciplinas mostra N + PRE + PDS, então esse total é o comparado.
     const valueOf = (name: string): unknown => {
       const value = row[`${metric} [${name}]`];
       if (metric !== METRIC_COLUMNS.disciplines.compared || numeric(value) === null) return value;
@@ -375,7 +367,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
         + (numeric(row[`${METRIC_COLUMNS.pds.compared} [${name}]`]) ?? 0);
     };
     const found = extremes(solutionNames.map(valueOf), sense);
-    // When every solution agrees there is no worse one to point at.
+    // Quando todas as soluções concordam, não há pior a apontar.
     if (!found || found.best === found.worst) return false;
     return numeric(valueOf(solution)) === found.worst;
   };
@@ -558,7 +550,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                   }
                   const value = row[column.key];
                   if (value === null || value === undefined) return '—';
-                  // The one prose cell: a nowrap cell would push it off-screen.
+                  // Única célula de prosa: sem quebra de linha, sairia da tela.
                   if (row['Métrica'] === 'Motivo') {
                     return <Text whiteSpace="normal" minW="320px" maxW="560px">{String(value)}</Text>;
                   }
@@ -621,8 +613,6 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                     <Icon as={Users} boxSize={5} color="brand.500" />
                     <VStack align="start" gap={0}>
                       <Text fontWeight="600" fontSize="sm">Comparação dos resultados por professor</Text>
-                      {/* Inline and middle-aligned, so the swatch centres on the
-                          lowercase letters rather than on the line box. */}
                       <Text fontSize="xs" color="fg.muted">
                         <Box
                           as="span" display="inline-block" verticalAlign="middle"

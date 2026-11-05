@@ -1,8 +1,8 @@
-"""Builders for the small in-memory instances the unit tests run on
+"""Fábricas de instâncias pequenas, em memória, para os testes unitários.
 
-Column names are irrelevant (DataLoader renames by position), but the count and
-order must match Constants. Defaults are set so V1-V5 pass without the caller
-thinking about them.
+Os nomes de coluna não importam (o DataLoader renomeia por posição), mas a
+quantidade e a ordem têm de bater com Constants. Os valores padrão passam em
+V1-V5.
 """
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
@@ -26,10 +26,10 @@ def professor(
     max_DELTA: Any = 8,
     max_DR: Any = 2,
 ) -> list[Any]:
-    """One Professors row, in CSV order
+    """Uma linha de Professores, na ordem do CSV.
 
-    Nome, Abreviação, Categoria, Ativo <s>*, CH mínima <s>*, CH excedente,
-    Desbalanceamento, Repetição
+    Nome, Abreviação, Categoria, Ativo por semestre, CH mínima por semestre,
+    CH excedente, Desbalanceamento, Repetição
     """
     return [
         f"Professor {alias}", alias, category,
@@ -71,11 +71,10 @@ def make_data(
     max_PDS: int = 2,
     excluded_categories: Iterable[str] = DEFAULTS.excluded_categories,
 ) -> Data:
-    """Builds a Data over frames assembled in memory.
+    """Monta um Data a partir de DataFrames em memória.
 
-    `eligibility` maps a professor alias to the disciplines they may teach. The
-    matrix is filled out for every professor and discipline, so an omitted one
-    teaches nothing.
+    `eligibility` mapeia o alias do professor às disciplinas que ele pode
+    lecionar; professor ausente do mapa não leciona nada.
     """
     prof_aliases: list[str] = [str(row[1]) for row in profs]
     disc_aliases: list[str] = [str(row[1]) for row in discs]
@@ -92,8 +91,8 @@ def make_data(
     )
 
     def frame(rows: Iterable[Sequence[Any]], width: int) -> pd.DataFrame:
-        # Width is explicit because validate_structure() counts columns on
-        # empty sheets too.
+        # Largura explícita: validate_structure() conta colunas mesmo em
+        # planilha vazia.
         return pd.DataFrame(list(rows), columns=pd.Index(range(width)))
 
     loader = DataLoader(

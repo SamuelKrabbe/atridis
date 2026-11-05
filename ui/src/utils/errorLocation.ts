@@ -1,6 +1,6 @@
 import type { ApiTarget } from '@/types/solver';
 
-/** The input tabs an error can send the user to */
+/** Abas de entrada para onde um erro pode levar o usuário */
 export type DataTabId =
   | 'professors' | 'disciplines' | 'classes' | 'preferences' | 'eligibility';
 
@@ -12,7 +12,7 @@ export const DATA_TAB_LABELS: Record<DataTabId, string> = {
   eligibility: 'Elegibilidade',
 };
 
-/** A target the UI knows how to open */
+/** Um destino que a UI sabe abrir */
 export interface ErrorLocation {
   tab: DataTabId;
   line: number | null;
@@ -25,7 +25,7 @@ function isDataTab(sheet: string): sheet is DataTabId {
   return sheet in DATA_TAB_LABELS;
 }
 
-/** Null for a target naming a sheet this build has no tab for */
+/** null se o destino nomeia uma planilha sem aba nesta versão */
 export function toLocation(target: ApiTarget): ErrorLocation | null {
   if (!target || typeof target.sheet !== 'string' || !isDataTab(target.sheet)) return null;
   return {
@@ -37,7 +37,7 @@ export function toLocation(target: ApiTarget): ErrorLocation | null {
   };
 }
 
-/** The targets the UI can open, dropping any on a sheet this build has no tab for */
+/** Os destinos que a UI sabe abrir; descarta planilhas sem aba */
 export function toLocations(targets: ApiTarget[] | undefined): ErrorLocation[] {
   if (!Array.isArray(targets)) return [];
   return targets
@@ -45,7 +45,7 @@ export function toLocations(targets: ApiTarget[] | undefined): ErrorLocation[] {
     .filter((location): location is ErrorLocation => location !== null);
 }
 
-/** `Turmas L7`, `Elegibilidade L4 C7`, or `Abrir Professores` when no row is named */
+/** `Turmas L7`, `Elegibilidade L4 C7`, ou `Abrir Professores` quando nenhuma linha é nomeada */
 export function locationLabel(location: ErrorLocation): string {
   const sheet: string = DATA_TAB_LABELS[location.tab];
   if (location.line === null) return `Abrir ${sheet}`;
@@ -53,7 +53,7 @@ export function locationLabel(location: ErrorLocation): string {
   return `${sheet} L${location.line} C${location.column}`;
 }
 
-/** The jump button's tooltip: `locationLabel` spelled out */
+/** Dica do botão de salto: `locationLabel` por extenso */
 export function locationTitle(location: ErrorLocation): string {
   const sheet: string = DATA_TAB_LABELS[location.tab];
   if (location.line === null) return `Abrir ${sheet}`;
@@ -61,7 +61,7 @@ export function locationTitle(location: ErrorLocation): string {
   return `Abrir ${sheet} na linha ${location.line} do CSV, coluna ${location.column}`;
 }
 
-/** Identifies a pending jump, so only the button clicked shows a spinner. */
+/** Identifica um salto pendente, para só o botão clicado mostrar carregamento */
 export function locationKey(location: ErrorLocation): string {
   return [location.tab, location.line, location.column, location.rowKey, location.colKey]
     .join('|');

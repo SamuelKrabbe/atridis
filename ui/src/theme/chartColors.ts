@@ -1,14 +1,7 @@
 /**
- * Categorical colors for the distribution charts
- *
- * Not the theme's status accents, which are picked for text contrast and not
- * to stay apart under color-vision deficiency. These pass the lightness,
- * chroma and color-vision checks between neighbouring bars, the order a bin
- * lays them out in, on both theme backgrounds. Slots 2 and 4 are close when
- * compared apart, so the legend must stay whenever a chart has four series.
- *
- * Assigned in order, never cycled, so removing a solution does not repaint the
- * ones that remain.
+ * Cores das séries dos gráficos de distribuição, validadas para daltonismo na
+ * ordem em que um bin as dispõe. As cores 2 e 4 são próximas isoladamente: com
+ * quatro séries, a legenda é obrigatória.
  */
 export const CHART_SERIES_COLORS: Record<'light' | 'dark', string[]> = {
   light: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100'],

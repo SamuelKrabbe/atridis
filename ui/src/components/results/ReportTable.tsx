@@ -6,12 +6,12 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { formatCell } from '@/utils/numberFormat';
 
 export interface ResultColumn {
-  /** Column name as returned by the API */
+  /** Nome da coluna como a API o retorna */
   key: string;
   label: string;
-  /** Header shared with adjacent columns, so related metrics read as one block. */
+  /** Cabeçalho comum a colunas vizinhas, que agrupa métricas relacionadas */
   group?: string;
-  /** Set on a header the user wrote, such as a filename, to keep its own case */
+  /** Mantém a caixa de um cabeçalho vindo do usuário, como um nome de arquivo */
   verbatim?: boolean;
 }
 
@@ -20,7 +20,7 @@ interface HeaderGroup {
   span: number;
   grouped: boolean;
   verbatim: boolean;
-  /** First column of a group that follows another one, so a rule opens it */
+  /** Primeira coluna de um grupo depois de outro; leva a linha vertical que o separa */
   boundary: boolean;
 }
 
@@ -37,7 +37,7 @@ function buildHeaderGroups(columns: ResultColumn[]): HeaderGroup[] {
         label,
         span: 1,
         grouped: Boolean(c.group),
-        // A group label is always a solution's name; a plain one only when said so.
+        // Rótulo de grupo é sempre nome de solução; o de coluna simples, só se marcado.
         verbatim: Boolean(c.group) || Boolean(c.verbatim),
         boundary: Boolean(c.group) && grouped > 1,
       });
@@ -46,8 +46,8 @@ function buildHeaderGroups(columns: ResultColumn[]): HeaderGroup[] {
   return groups;
 }
 
-// Groups sit side by side with nothing but alignment telling them apart, so the
-// column opening each one carries a rule down the whole table.
+// Sem separação, grupos lado a lado só se distinguem pelo alinhamento, então a coluna que
+// abre cada um leva uma linha vertical pela tabela toda.
 function groupBoundaryKeys(columns: ResultColumn[]): Set<string> {
   const keys = new Set<string>();
   let grouped = 0;
@@ -67,7 +67,7 @@ const HEADER_ROW_HEIGHT = '30px';
 interface ReportTableProps {
   rows: Record<string, unknown>[];
   columns: ResultColumn[];
-  /** Overrides one cell's content. Returning undefined falls back to the plain value. */
+  /** Substitui o conteúdo de uma célula; `undefined` mantém o valor simples */
   cellRender?: (row: Record<string, unknown>, column: ResultColumn) => ReactNode | undefined;
   maxHeight?: string;
 }
@@ -75,7 +75,7 @@ interface ReportTableProps {
 export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: ReportTableProps) {
   const [search, setSearch] = useState<string>('');
 
-  // Matched against the raw values: a cell rendered as a badge has no text.
+  // Compara os valores brutos: a célula renderizada como badge não tem texto.
   const display = useMemo(() => {
     const query = search.trim().toLowerCase();
     if (!query) return rows;
@@ -132,8 +132,6 @@ export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: 
       </HStack>
 
       <Box maxH={maxHeight} overflow="auto" border="1px solid" borderColor="border" borderRadius="md">
-        {/* No striping, like the input tables: its tone sits too close to the
-            status badge fills and costs them their contrast. */}
         <Table.Root size="sm" variant="line">
           <Table.Header>
             <Table.Row>

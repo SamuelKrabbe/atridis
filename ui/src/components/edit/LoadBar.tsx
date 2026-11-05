@@ -6,23 +6,23 @@ import type { ModelProfessor } from '@/utils/edit/model';
 import type { ProfStats } from '@/utils/edit/stats';
 import { placeTickLabels } from '@/utils/edit/tickLabels';
 
-/** Room past the longest of the bar, the limit and the preview, as a share */
+/** Fator de folga do eixo sobre o maior valor entre carga, limite e pré-visualização */
 const HEADROOM = 1.08;
 
 let measuring: CanvasRenderingContext2D | null | undefined;
 
-/** Width in px of a caption set in the bar's label type */
+/** Largura em px de um rótulo na fonte da barra */
 function textWidth(text: string): number {
   if (measuring === undefined) {
     measuring = document.createElement('canvas').getContext('2d');
     if (measuring) measuring.font = `${FONT_SIZE.xs} "IBM Plex Sans", sans-serif`;
   }
-  // A canvas the browser refuses leaves a rough width: captions may then sit a
-  // few px off their ticks, never lose their text.
+  // Sem canvas a largura é estimada: os rótulos podem sair uns px do tique, mas o texto
+  // nunca some.
   return measuring ? measuring.measureText(text).width : text.length * 6;
 }
 
-/** Stripes in a semester's color, for the preview bar */
+/** Listras na cor do semestre, para a barra de pré-visualização */
 function hatch(semester: number): string {
   const color = `var(--chakra-colors-semester-s${semester})`;
   return `repeating-linear-gradient(135deg, ${color} 0 4px, transparent 4px 7px)`;
@@ -60,15 +60,14 @@ function Segments({ semesters, stats, toPercent, ghost = false }: SegmentsProps)
 interface LoadBarProps {
   professor: ModelProfessor;
   stats: ProfStats;
-  /** Where a hovered move would leave the load. Drawn thinner, under the bar. */
+  /** Carga com a troca em hover, desenhada mais fina sob a barra */
   preview: ProfStats | null;
   semesters: number[];
 }
 
 /**
- * A professor's annual load as one bar, a segment per semester, with ticks at
- * the minimum and at the maximum. The preview, when there is one, is a hatched
- * bar beneath it on the same scale.
+ * Carga anual do professor, um segmento por semestre, com tiques no mínimo e no máximo. A
+ * pré-visualização é uma barra hachurada logo abaixo, na mesma escala.
  */
 export function LoadBar({ professor, stats, preview, semesters }: LoadBarProps): JSX.Element {
   const [barRef, width] = useElementWidth();

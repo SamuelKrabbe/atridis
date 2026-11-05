@@ -1,4 +1,4 @@
-"""Writing of the CLI's output tables to data/solutions"""
+"""Grava as tabelas de saída da CLI em data/solutions."""
 import time
 from pathlib import Path
 
@@ -8,24 +8,17 @@ from src.utils.logger import ExecutionLogger
 
 
 class SolutionExporter:
-    """Writes the CLI's output DataFrames to data/solutions.
-
-    Also prints them to the run log.
-    """
+    """Grava DataFrames com timestamp em data/solutions e os registra no log."""
 
     def __init__(self, logger: ExecutionLogger) -> None:
         self.logger: ExecutionLogger = logger
 
     def print_dataframe(self, df: pd.DataFrame) -> None:
-        """Logs a DataFrame as a formatted table."""
+        """Registra o DataFrame no log como tabela."""
         self.logger.log("\n" + df.to_string(index=False))
 
     def export_to_csv(self, df: pd.DataFrame, prefix: str = "solution") -> Path:
-        """Writes a DataFrame to a timestamped CSV under data/solutions.
-
-        Returns:
-            The path written, which includes the timestamp
-        """
+        """Grava em CSV e devolve o caminho."""
         folder: Path = self._get_solutions_dir()
         date_string: str = time.strftime("%Y_%m_%d_%H%M%S")
         file_path: Path = folder / f"{prefix}_{date_string}.csv"
@@ -35,11 +28,7 @@ class SolutionExporter:
         return file_path
 
     def export_to_json(self, df: pd.DataFrame, prefix: str = "solution") -> Path:
-        """Writes a DataFrame to a timestamped JSON file under data/solutions.
-
-        Returns:
-            The path written, which includes the timestamp
-        """
+        """Grava em JSON e devolve o caminho."""
         folder: Path = self._get_solutions_dir()
         date_string: str = time.strftime("%Y_%m_%d_%H%M%S")
         file_path: Path = folder / f"{prefix}_{date_string}.json"
@@ -51,11 +40,7 @@ class SolutionExporter:
     def export_comparison(
         self, comparison_results: dict[str, pd.DataFrame], prefix: str = "comp"
     ) -> dict[str, Path]:
-        """Writes SolutionEvaluator.compare_solutions' tables as CSVs.
-
-        Returns:
-            "global_path" and "professors_path", the two files written
-        """
+        """Grava as tabelas de SolutionEvaluator.compare_solutions em CSV."""
         folder: Path = self._get_solutions_dir()
         date_string: str = time.strftime("%Y_%m_%d_%H%M%S")
         

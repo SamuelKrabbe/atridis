@@ -1,4 +1,4 @@
-"""Rule-by-rule audit of an assignment produced outside the solver"""
+"""Audita, regra a regra, uma solução produzida fora do otimizador."""
 from typing import Any
 
 import pandas as pd
@@ -9,47 +9,35 @@ from src.utils.problems import Code, ErrorTarget, Problem
 
 
 def parse_solution_row(data: Data, row: pd.Series) -> tuple[int, int]:
-    """Reads one row of a solution CSV as a (class_id, prof_id) pair.
+    """Converte uma linha de um CSV de solução em (class_id, prof_id).
 
-    Columns are taken by position (Constants.SOLUTION_*_IDX), never by header
-    text. Shared by SolutionChecker and SolutionEvaluator so both reject the
-    same rows.
-
-    Args:
-        data: The instance the aliases are resolved against
-        row: One row of the uploaded solution
-
-    Returns:
-        The class and professor ids the row names
+    Lê as colunas pela posição (Constants.SOLUTION_*_IDX), não pelo cabeçalho.
+    SolutionChecker e SolutionEvaluator usam esta função para rejeitarem as
+    mesmas linhas.
 
     Raises:
-        IndexError: The row has fewer columns than the layout expects.
-        KeyError: An alias or class triple is not part of the instance.
-        ValueError: Turma or Semestre does not read as a number.
+        IndexError: A linha tem menos colunas que o esperado.
+        KeyError: Um alias ou a tripla da turma não existe na instância.
+        ValueError: Turma ou Semestre não é um número.
     """
     prof_id: int = data.prof_to_id[str(row.iloc[Constants.SOLUTION_PROF_ASSIGNED_IDX]).strip()]
     disc_id: int = data.disc_to_id[str(row.iloc[Constants.SOLUTION_DISC_IDX]).strip()]
-    # via float(): pandas turns an int column with blanks into floats, so the
-    # same class number arrives as "1" or "1.0".
+    # O pandas converte coluna int com vazios em float: "1" pode chegar "1.0".
     class_num: int = int(float(str(row.iloc[Constants.SOLUTION_CLASS_NUM_IDX]).strip()))
     semester: int = int(float(str(row.iloc[Constants.SOLUTION_SEM_IDX]).strip()))
     class_id: int = data.class_to_id[(class_num, disc_id, semester)]
     return class_id, prof_id
 
 def unresolved_row_problem(idx: Any, exc: Exception) -> Problem:
-    """Describes a solution row parse_solution_row() could not resolve.
+    """Monta o A1 de uma linha que parse_solution_row() não converteu.
 
     Args:
-        idx: The row's frame index, converted to the CSV line the user sees
-        exc: What parse_solution_row() raised. A KeyError over a single alias
-            names it; the exception's own text is English and is not shown.
-
-    Returns:
-        An A1 problem naming the line and, where known, the alias
+        exc: O erro de parse_solution_row(). Um KeyError com um alias passa a
+            nomeá-lo; o texto da exceção, em inglês, nunca é exibido.
     """
     unknown: str = ""
     if isinstance(exc, KeyError) and exc.args and isinstance(exc.args[0], str):
-        # A blank cell reaches the lookup as the string "nan".
+        # Uma célula vazia chega à consulta como a string "nan".
         if exc.args[0] == "nan":
             unknown = " Uma de suas células está vazia."
         else:
@@ -65,26 +53,21 @@ def unresolved_row_problem(idx: Any, exc: Exception) -> Problem:
 
 
 class SolutionChecker:
-    """Checks a finished assignment against R1-R7 without CP-SAT.
+    """Confere uma solução pronta contra R1-R7 sem o CP-SAT.
 
-    The assignment is fixed, so each rule is recomputed arithmetically. That is
-    what lets the report list every violation at once, with its value, instead
-    of one "INFEASIBLE".
+    Recalcula cada regra à mão para listar todas as violações com seus
+    valores, em vez de um único "INFEASIBLE".
     """
 
     def __init__(self, data: Data) -> None:
         self._data: Data = data
 
     def check(self, solution: pd.DataFrame) -> list[Problem]:
-        """Audits an assignment.
-
-        Args:
-            solution: The assignment to check, one class per row
+        """Audita uma solução, uma turma por linha.
 
         Returns:
-            Every violation found, in rule order. Empty when the assignment is
-            legal. Unreadable rows are reported and skipped, so a broken row
-            does not stop the remaining checks.
+            As violações na ordem das regras; vazia se a solução é válida.
+            Uma linha ilegível vira um A1 e é pulada, sem parar o resto.
         """
         data: Data = self._data
         problems: list[Problem] = []
@@ -110,7 +93,7 @@ class SolutionChecker:
 
             assignment[class_id] = prof_id
 
-        # (R1) every class assigned exactly once; duplicates were caught above.
+        # (R1) duplicatas já viraram A2 acima.
         for class_id in data.classes.index:
             if class_id not in assignment:
                 class_num, disc_id, semester = data.id_to_class[class_id]
@@ -121,9 +104,9 @@ class SolutionChecker:
                     targets=(data.class_target(class_id),),
                 ))
 
-        # (R2) the pair must carry a positive weight. A zero has three causes
-        # (Data._build_params); the preassigned one is PRE's below, the other
-        # two point the user somewhere else each.
+        # (R2) W_cp zero tem três causas (Data._build_params): a pré-atribuição
+        # fica com o PRE abaixo; as outras duas apontam para planilhas
+        # diferentes.
         for class_id, prof_id in assignment.items():
             if data.W_cp.get((class_id, prof_id), 0) <= Constants.WEIGHT_ZERO:
                 if class_id in data.preassigned:
@@ -151,8 +134,8 @@ class SolutionChecker:
                     )
                 problems.append(Problem(code=Code.R2, problem=reason, targets=targets))
 
-        # Preassignments reach the model only through W_cp, so an outside
-        # solution has to be checked against the Classes sheet directly.
+        # O modelo só vê a pré-atribuição via W_cp; uma solução externa precisa
+        # ser conferida direto na planilha de Turmas.
         for class_id in data.classes.index:
             preassigned = data.classes.loc[class_id, Constants.CLASS_PREASSIGNED]
             if is_empty_optional(preassigned):

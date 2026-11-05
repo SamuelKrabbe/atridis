@@ -1,4 +1,4 @@
-"""Read-only Drive client: the folders and spreadsheets under one root"""
+"""Cliente Drive somente leitura: as pastas e planilhas sob uma raiz"""
 from typing import Any
 
 from google.oauth2.service_account import Credentials
@@ -9,7 +9,7 @@ from scripts.sync.models import GoogleFolder, GoogleSpreadsheet
 
 
 class GoogleDriveClient:
-    """Lists what sits under GOOGLE_DRIVE_ROOT_FOLDER_ID."""
+    """Lista o que há sob GOOGLE_DRIVE_ROOT_FOLDER_ID."""
 
     def __init__(self, credentials: Credentials) -> None:
         self.service = build("drive", "v3", credentials=credentials)
@@ -20,11 +20,10 @@ class GoogleDriveClient:
         parent_id: str,
         mime_type: str,
     ) -> list[dict[str, Any]]:
-        """Returns every untrashed child of one folder, of one MIME type.
+        """Devolve os filhos de uma pasta com o tipo MIME dado, fora da lixeira.
 
-        Drive answers one page at a time, so the pages are walked to the end
-        before returning. The all-drives flags are what make a folder on a
-        shared drive list its children instead of coming back empty.
+        Percorre todas as páginas da resposta. Sem as flags de all-drives, uma
+        pasta de drive compartilhado volta vazia.
         """
         query = (
             f"'{parent_id}' in parents "
@@ -57,7 +56,6 @@ class GoogleDriveClient:
         return files
 
     def list_folders(self) -> list[GoogleFolder]:
-        """Returns the folders directly under the root, by name."""
         files = self._list_files(
             parent_id=GOOGLE_DRIVE_ROOT_FOLDER_ID,
             mime_type="application/vnd.google-apps.folder",
@@ -65,7 +63,6 @@ class GoogleDriveClient:
         return [GoogleFolder(id=file["id"], name=file["name"]) for file in files]
 
     def list_spreadsheets(self, folder: GoogleFolder) -> list[GoogleSpreadsheet]:
-        """Returns the spreadsheets directly inside one folder, by name."""
         files = self._list_files(
             parent_id=folder.id,
             mime_type="application/vnd.google-apps.spreadsheet",

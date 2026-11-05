@@ -2,15 +2,15 @@ import { useEffect } from 'react';
 import { useStableCallback } from '@/hooks/useStableCallback';
 
 interface Shortcuts {
-  /** False while a dialog owns the keyboard */
+  /** `false` enquanto um diálogo controla o teclado */
   enabled: boolean;
   undo: () => void;
   redo: () => void;
-  /** Escape: closes the side pane */
+  /** Escape: fecha o painel lateral */
   escape: () => void;
 }
 
-/** Ctrl+Z, Ctrl+Shift+Z and Escape in the editor, except while typing in a field */
+/** Ctrl+Z, Ctrl+Shift+Z e Escape no editor, exceto ao digitar em um campo */
 export function useEditorShortcuts(shortcuts: Shortcuts): void {
   const onKeyDown = useStableCallback((event: KeyboardEvent): void => {
     if (!shortcuts.enabled) return;

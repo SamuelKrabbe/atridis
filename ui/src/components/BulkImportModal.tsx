@@ -23,8 +23,8 @@ type ImportStatus = {
 };
 
 /**
- * Imports several sheets at once. Each file is routed by a keyword in its name: prof, disc,
- * class or turm, pref, eligib or elegib. A file matching none is skipped.
+ * Importa várias planilhas de uma vez. A planilha de cada arquivo sai de uma palavra do
+ * nome: prof, disc, class ou turm, pref, eligib ou elegib; os demais são ignorados.
  */
 export function BulkImportModal(): JSX.Element {
   const [open, setOpen] = useState<boolean>(false);
@@ -91,12 +91,11 @@ export function BulkImportModal(): JSX.Element {
 
       setStatus(newStatus);
 
-      // Held open so the last checklist row is seen flipping to Loaded
+      // Espera a última linha da lista mostrar Carregado antes de fechar
       if (Object.values(newStatus).every(Boolean)) {
         closeTimer.current = window.setTimeout(() => setOpen(false), 900);
       }
 
-      // Files are routed by filename; nothing recognised means nothing loaded.
       if (importCount === 0) {
         toaster.create({
           title: "Nenhum arquivo reconhecido",
@@ -141,7 +140,7 @@ export function BulkImportModal(): JSX.Element {
     <Dialog.Root
       open={open} placement="center"
       onOpenChange={(e) => {
-        // A pending auto-close must not fire onto a dialog the user just reopened.
+        // Senão o fechamento automático pendente fecharia o diálogo recém-reaberto.
         window.clearTimeout(closeTimer.current);
         setOpen(e.open);
       }}
@@ -166,7 +165,7 @@ export function BulkImportModal(): JSX.Element {
       </Dialog.Trigger>
       <Portal>
         <Dialog.Backdrop />
-        {/* A file dropped beside the zone would have the browser open it, losing every sheet. */}
+        {/* Soltar fora da zona faz o navegador abrir o arquivo, e todas as planilhas se perdem. */}
         <Dialog.Positioner onDragOver={(e) => e.preventDefault()} onDrop={(e) => e.preventDefault()}>
           <Dialog.Content maxW="560px" bg="bg.panel" p={6} borderRadius="xl">
             <Dialog.Header p={0} mb={5} flexDir="column" alignItems="start" gap={1}>

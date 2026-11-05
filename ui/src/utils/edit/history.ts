@@ -1,4 +1,4 @@
-/** One class changing hands */
+/** Uma turma que troca de professor */
 export interface Move {
   /** `ModelClass.id` */
   cls: number;
@@ -6,49 +6,48 @@ export interface Move {
   to: string;
 }
 
-/** One undoable step: a move, or every move an accepted proposal makes */
+/** Um passo desfazível: uma mudança, ou todas as de uma proposta aceita */
 export interface Op {
-  /** pt-BR, shown in the toast and the history */
+  /** pt-BR, exibido no aviso e no histórico */
   label: string;
   changes: Move[];
   /**
-   * Made by a reoptimization. It moves only classes nobody pinned, and must not
-   * pin them: the next run would then freeze what the optimizer chose.
+   * `true` se veio de uma reotimização. Não fixa as turmas que move: a próxima
+   * execução congelaria o que o otimizador escolheu.
    */
   byOptimizer?: boolean;
   /**
-   * Classes this op pinned, recorded by the reducer when applied so undo
-   * removes exactly these. Absent on a draft saved before it existed: none.
+   * Turmas que esta op fixou, registradas pelo reducer, para o desfazer
+   * desafixar exatamente estas. Ausente em rascunhos antigos.
    */
   pinned?: number[];
-  /** Classes this op unpinned, which undo pins again. Absent: none. */
+  /** Turmas que esta op desafixou; o desfazer as fixa de novo */
   unpinned?: number[];
 }
 
-/** An assignment with its undo stack. Persisted by `draft.ts`, minus `original`. */
+/** Uma atribuição com sua pilha de desfazer; `draft.ts` a persiste sem `original` */
 export interface History {
-  /** The solution as the solver produced it; never edited */
+  /** A solução do otimizador; nunca editada */
   original: string[];
   assign: string[];
   past: Op[];
   future: Op[];
-  /** Classes the next reoptimization keeps where they are, by `ModelClass.id` */
+  /** Turmas fixadas, por `ModelClass.id`: a próxima reotimização as mantém */
   pins: number[];
 }
 
-/** What `historyReducer` takes */
 export type HistoryAction =
   | { type: 'apply'; op: Op }
   | { type: 'undo' }
   | { type: 'redo' }
   | { type: 'togglePin'; cls: number };
 
-/** The solver's solution, untouched, with nothing to undo and nothing pinned */
+/** Histórico vazio sobre a solução do otimizador */
 export function initialHistory(original: string[]): History {
   return { original, assign: original.slice(), past: [], future: [], pins: [] };
 }
 
-/** The op that takes an assignment back, its pins included, to before `op` */
+/** A op inversa de `op`, pins incluídos */
 export function invertOp(op: Op): Op {
   return {
     label: op.label,
@@ -60,15 +59,15 @@ export function invertOp(op: Op): Op {
 }
 
 /**
- * True when `op` is the step undo would take back. The reducer stores a copy
- * of an applied op, with its pins recorded, so `past.at(-1) === op` fails; the
- * copy keeps `changes` by reference.
+ * `true` se `op` é o passo que o desfazer reverteria. O reducer guarda uma cópia
+ * da op, com os pins registrados, então compara-se `changes`, que a cópia
+ * mantém por referência.
  */
 export function isLastOp(state: History, op: Op): boolean {
   return state.past.at(-1)?.changes === op.changes;
 }
 
-/** Classes whose professor differs from the original */
+/** Turmas cujo professor difere do original */
 export function changedIds(assign: string[], original: string[]): number[] {
   return assign.flatMap((alias, id) => (alias !== original[id] ? [id] : []));
 }
@@ -78,10 +77,9 @@ function sorted(ids: Iterable<number>): number[] {
 }
 
 /**
- * A new op pins each class it moves and unpins one back on its original
- * professor, so a reoptimization keeps what the user did by hand. A class
- * already pinned stays out of `pinned`, so undoing the move cannot drop a pin
- * the user set before it.
+ * Fixa cada turma movida e desafixa a que volta ao professor original, para a
+ * reotimização manter o que o usuário fez à mão. Uma turma já fixada fica fora
+ * de `pinned`, então desfazer não remove um pin anterior do usuário.
  */
 function recordPins(state: History, op: Op): Op {
   if (op.byOptimizer) return op;
@@ -103,7 +101,7 @@ function recordPins(state: History, op: Op): Op {
   };
 }
 
-/** Moves the classes and pins and unpins exactly what the op recorded */
+/** Aplica as mudanças e os pins registrados na op */
 function applyOp(state: History, op: Op): Pick<History, 'assign' | 'pins'> {
   const assign = state.assign.slice();
   for (const c of op.changes) assign[c.cls] = c.to;
@@ -114,8 +112,8 @@ function applyOp(state: History, op: Op): Pick<History, 'assign' | 'pins'> {
 }
 
 /**
- * Applies, undoes and redoes ops, and toggles pins. A toggled pin is not an
- * op: undo never takes it back.
+ * Aplica, desfaz e refaz ops e alterna pins. Alternar um pin não é uma op: o
+ * desfazer nunca o reverte.
  */
 export function historyReducer(state: History, action: HistoryAction): History {
   switch (action.type) {

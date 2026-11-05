@@ -1,15 +1,13 @@
-"""Rebuilds the test datasets derived from data/default
+"""Reconstrói os conjuntos de teste derivados de data/default
 
-Run as `python -m scripts.build_test_datasets` from api/. Each dataset is
-data/default with one change, written to data/tests/<name>/. The name states
-the outcome tests/test_datasets.py expects: `infeasible_R4` must pass V1-V5 and
-fail on R4 once CP-SAT runs, `malformed_S1_...` must fail with S1.
+Rode `python -m scripts.build_test_datasets` a partir de api/. Cada conjunto é
+data/default com uma alteração, gravado em data/tests/<name>/; o nome diz a
+falha que tests/test_datasets.py espera.
 
-Every change first checks the value it replaces, so an import that moved the
-data stops this script instead of producing a dataset that no longer breaks
-what its name says. The invalid_* datasets and
-malformed_S6_preference_unknown_class are small hand-written instances, not
-derived from data/default, and this script leaves them alone.
+Cada alteração confere o valor antigo antes de trocá-lo: se uma importação
+mudou os dados, o script para em vez de gerar um conjunto que já não falha
+como o nome diz. Os invalid_* e malformed_S6_preference_unknown_class são
+escritos à mão; o script não os toca.
 """
 import csv
 import io
@@ -50,7 +48,7 @@ def column(rows: Rows, header: str) -> int:
 
 
 def row_of(rows: Rows, alias: str) -> list[str]:
-    """The data row whose second column (the alias) is `alias`"""
+    """A linha de dados cujo alias (segunda coluna) é `alias`"""
     matches: Rows = [row for row in rows[1:] if row[1] == alias]
     if len(matches) != 1:
         raise SystemExit(f"expected one row for {alias}, found {len(matches)}")
@@ -104,10 +102,10 @@ def duplicate_first_row(sheet: str) -> Callable[[Sheets], None]:
 
 
 def blank_discipline_of_an_unreferenced_class(sheets: Sheets) -> None:
-    """Blanks the discipline of the first class no preference names.
+    """Esvazia a disciplina da primeira turma que nenhuma preferência cita.
 
-    A class some preference names would also fail S6 once its discipline is
-    gone, and the dataset has to fail S3 alone.
+    Se uma preferência citasse a turma, o conjunto falharia também em S6, e
+    ele deve falhar só em S3.
     """
     classes: Rows = sheets["classes"]
     named: set[tuple[str, str, str]] = {
@@ -127,18 +125,18 @@ def text_in_first_hours_cell(sheets: Sheets) -> None:
 
 
 DATASETS: dict[str, Callable[[Sheets], None]] = {
-    # 28 h takes every class PROF45 may teach, three of them FTC, and the
-    # repetition cap of 2 leaves 24 h at most: R3 fails through R7.
+    # 28 h exige toda turma que PROF45 pode lecionar, três delas FTC, mas o
+    # limite de repetição 2 deixa no máximo 24 h: R3 falha por causa de R7.
     "infeasible_R3": set_professor("PROF45", "CH mínima semestre 2", "8", "28"),
-    # VOLUNT2 holds 12 h of preassigned classes and has no minimum load.
+    # VOLUNT2 tem 12 h de turmas pré-atribuídas e carga mínima zero.
     "infeasible_R4": set_professor("VOLUNT2", "CH excedente ano máxima", "12", "8"),
-    # SUBST1's preassigned classes are 14 h in semester 1 and 16 h in
-    # semester 2, and SUBST1 can be given nothing else.
+    # As turmas pré-atribuídas de SUBST1 somam 14 h no semestre 1 e 16 h no 2,
+    # e SUBST1 não pode receber mais nada.
     "infeasible_R5": set_professor("SUBST1", "Desbalanceamento máximo", "2", "0"),
-    # PROF40 already holds PDS1 classes 2 and 4; this makes three in
-    # semester 1, over the limit of 2.
+    # PROF40 já tem as turmas 2 e 4 de PDS1; isso faz três no semestre 1, acima
+    # do limite de 2.
     "infeasible_R6": move_preassignment("PDS1", "5", "PROF06", "PROF40"),
-    # SUBST4 holds four preassigned PROGWEB classes.
+    # SUBST4 tem quatro turmas de PROGWEB pré-atribuídas.
     "infeasible_R7": set_professor("SUBST4", "Repetição ano máxima", "4", "3"),
     "malformed_S1_duplicate_column": duplicate_column("classes", "Disciplina"),
     "malformed_S3_empty_required_cell": blank_discipline_of_an_unreferenced_class,

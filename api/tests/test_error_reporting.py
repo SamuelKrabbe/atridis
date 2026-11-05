@@ -1,10 +1,8 @@
-"""Tests for how a failure is stated and where it points
+"""Como uma falha é descrita e para onde aponta.
 
-Every failure is a Problem: a rule code, prose, a fix, and the targets the UI
-turns into jump buttons. Two things can go wrong and stay silent. A problem
-built without the field its family requires reaches the user as an error they
-cannot act on, and a target with the wrong line or column sends them to a cell
-where the mistake is not -- neither of which an assertion on the prose catches.
+Dois erros escapam de asserções sobre o texto: um Problem sem o campo que sua
+família exige chega ao usuário sem ação possível, e um alvo com linha ou
+coluna errada o leva a uma célula onde o erro não está.
 """
 import pandas as pd
 import pytest
@@ -17,20 +15,20 @@ from tests.builders import SEMESTERS, discipline, klass, make_data, professor
 
 
 def test_an_input_problem_without_a_fix_is_rejected() -> None:
-    """An S/V error describes data the user edits, so it must name the edit."""
+    """Erro S/V trata de dados que o usuário edita, então indica a correção."""
     with pytest.raises(ValueError, match="must name a fix"):
         Problem(code=Code.S3, problem="A coluna 'Nome' está sem valor.")
 
 
 def test_an_audit_problem_may_omit_the_fix() -> None:
-    """An audit of someone else's solution names no edit to make."""
+    """A auditoria de uma solução não tem edição a sugerir."""
     problem = Problem(code=Code.R3, problem="Professor 'A': ATL=12, abaixo do mínimo de 16.")
 
     assert problem.fix is None
 
 
 def test_an_eligibility_target_must_carry_the_aliases() -> None:
-    """The UI grid is keyed by alias; the indices only label the button."""
+    """A grade da UI é indexada por alias; os índices só rotulam o botão."""
     with pytest.raises(ValueError, match="col_key"):
         ErrorTarget(sheet=Sheet.ELIGIBILITY, line=4, column=7, row_key="A")
 
@@ -81,7 +79,7 @@ def test_sheets_without_a_line_read_as_a_list() -> None:
 
 
 def test_an_empty_required_cell_points_at_its_own_row() -> None:
-    """CSV lines are what the user sees: the header occupies line 1."""
+    """A linha é a que o usuário vê no CSV: o cabeçalho é a linha 1."""
     with pytest.raises(DataValidationError) as excinfo:
         make_data(
             profs=[professor("A"), professor("")],
@@ -96,7 +94,7 @@ def test_an_empty_required_cell_points_at_its_own_row() -> None:
 
 
 def test_a_non_binary_eligibility_cell_points_at_the_cell() -> None:
-    """The matrix follows the same convention on both axes, aliases included."""
+    """A matriz usa a mesma numeração nos dois eixos e leva os aliases."""
     with pytest.raises(DataValidationError) as excinfo:
         DataLoader(
             default_max_TO=100,
@@ -113,7 +111,7 @@ def test_a_non_binary_eligibility_cell_points_at_the_cell() -> None:
             ),
             classes=pd.DataFrame([klass("DA")], columns=pd.Index(range(6))),
             prefs=pd.DataFrame([], columns=pd.Index(range(5))),
-            # make_data takes eligibility as ticks, so it cannot state a 5.
+            # make_data só gera 0 e 1; o 5 exige montar o DataFrame à mão.
             eligibility=pd.DataFrame(
                 [[1, 1], [1, 5]],
                 index=pd.Index(["A", "B"]),
@@ -124,8 +122,7 @@ def test_a_non_binary_eligibility_cell_points_at_the_cell() -> None:
 
     problem: Problem = next(p for p in excinfo.value.problems if p.code is Code.S7)
 
-    # 'B' is the second row (CSV line 3) and 'DB' the second column, after the
-    # alias column.
+    # 'B' está na linha 3 do CSV e 'DB' na coluna 3, depois da coluna de alias.
     assert problem.targets == (
         ErrorTarget(
             sheet=Sheet.ELIGIBILITY, line=3, column=3, row_key="B", col_key="DB"

@@ -33,22 +33,25 @@ import type { ErrorLocation } from '@/utils/errorLocation';
 import { downloadText, timestamp } from '@/utils/solverResult';
 
 /**
- * How long the pointer must rest on a candidate before its move is previewed.
- * Sweeping across the list, or scrolling it under a still pointer, would
- * otherwise recompute and repaint the cards for every row passed.
+ * Tempo de hover num candidato antes da pré-visualização. Sem ele, passar o ponteiro pela
+ * lista (ou rolá-la sob ele) recalcularia os cards a cada linha.
  */
 const PREVIEW_DELAY_MS = 90;
 
-/** What the side pane shows; 'none' closes it. 'overview' needs an open card: without one, the home view holds it. */
+/**
+ * O que o painel lateral mostra; 'none' o fecha. 'overview' exige um card aberto: sem card,
+ * a visão inicial já mostra a visão geral.
+ */
 type Panel = 'none' | 'overview' | 'class' | 'take';
 
-// Static: Emotion inserts a new rule for every distinct value, restyling the page on each open and close.
+// Objetos estáticos: o Emotion cria uma regra por valor distinto e reestilizaria a página a
+// cada abertura e fechamento.
 const WORKSPACE_GRID = {
   [SPLIT]: {
     overflow: 'hidden',
-    // Five tracks open or closed: grid tracks only interpolate between lists of one length.
+    // Cinco trilhas, aberto ou fechado: a transição só interpola listas do mesmo tamanho.
     gridTemplateColumns: `var(--left) ${GUTTER}px minmax(0, 1fr) var(--right-gutter) var(--right)`,
-    // Only while opening or closing, so a dragged gutter follows the pointer.
+    // Só ao abrir ou fechar, para a divisória arrastada acompanhar o ponteiro.
     '&[data-slide=in]': { transition: `grid-template-columns ${MOTION.enter}` },
     '&[data-slide=out]': { transition: `grid-template-columns ${MOTION.exit}` },
   },
@@ -61,10 +64,10 @@ const SIDE_PANE = {
 } as const;
 const SIDE_CONTENT = { [STACKED]: { width: 'auto', height: 'auto', overflow: 'visible' } } as const;
 
-/** What the side pane holds, once the state behind `Panel` is resolved */
+/** Conteúdo do painel lateral, já resolvido a partir de `Panel` */
 type SideView = { kind: 'class'; cls: number } | { kind: 'take'; alias: string } | { kind: 'overview' };
 
-/** Remount key of a side view, so a new subject fades in instead of swapping in place */
+/** Chave de remontagem: um assunto novo entra com fade-in em vez de trocar no lugar */
 function sideKey(view: SideView): string {
   if (view.kind === 'class') return `class-${view.cls}`;
   return view.kind === 'take' ? `take-${view.alias}` : 'overview';
@@ -75,7 +78,7 @@ interface WorkspaceProps {
   original: string[];
   jobId: string;
   snapshot: SolveSnapshot;
-  /** Where the editor's reading of `original` departs from the solver's reports */
+  /** Onde os números do editor para `original` divergem dos relatórios do otimizador */
   discrepancies: Discrepancy[];
   notify: (message: SnackbarMessage) => void;
   onClose: () => void;
@@ -83,10 +86,10 @@ interface WorkspaceProps {
 }
 
 /**
- * Every piece of the editor's state, and the three-pane layout. The panes are
- * memoized and every handler handed to them is stable, so a hovered move
- * re-renders only the top bar and the cards it touches; keep it that way when
- * adding a prop, or the editor lags on slow machines.
+ * Todo o estado do editor e o layout de três painéis. Os painéis são memoizados e todo
+ * handler passado a eles é estável, então uma troca em hover re-renderiza só a barra do
+ * topo e os cards afetados. Mantenha assim ao criar uma prop, ou o editor trava em máquinas
+ * lentas.
  */
 export function EditorWorkspace({
   model, original, jobId, snapshot, discrepancies, notify, onClose, onGoTo,
@@ -106,8 +109,8 @@ export function EditorWorkspace({
   const editing = view === 'edit';
   const originalStats = useMemo(() => allStats(model, original), [model, original]);
   const originalObjectives = useMemo(() => objectives(model, originalStats), [model, originalStats]);
-  // Each assignment's figures reuse the last one's, so only the professors a move touched get new
-  // objects and the memoized rows and cards of everyone else skip the render.
+  // Os números de cada atribuição reaproveitam os da anterior: só os professores afetados
+  // ganham objetos novos, e as linhas e cards memoizados dos demais não re-renderizam.
   const [lastEdit, setLastEdit] = useState(() => ({
     assign: history.assign, stats: allStats(model, history.assign, originalStats),
   }));
@@ -135,7 +138,8 @@ export function EditorWorkspace({
   useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
   const previewMove = useStableCallback((next: Move | null): void => {
     window.clearTimeout(hoverTimer.current);
-    // Leaving waits too, so gliding from one candidate to the next swaps the preview in one render.
+    // Sair também espera: ir de um candidato a outro troca a pré-visualização numa só
+    // renderização.
     hoverTimer.current = window.setTimeout(() => setHover(next), PREVIEW_DELAY_MS);
   });
   const clearPreview = (): void => {
@@ -143,7 +147,7 @@ export function EditorWorkspace({
     setHover(null);
   };
 
-  // The preview renders at low priority, so a click or a scroll never waits for it.
+  // Pré-visualização em baixa prioridade: clique e rolagem nunca esperam por ela.
   const shownHover = useDeferredValue(hover);
   const preview = useMemo(() => {
     if (!shownHover || !editing) return null;
@@ -162,9 +166,10 @@ export function EditorWorkspace({
     open.includes(alias) ? open : [alias, ...open]
   ));
 
-  // A candidate removed under the pointer fires no mouseleave, so whatever swaps the panel drops the preview.
+  // Um candidato removido sob o ponteiro não dispara mouseleave, então toda troca de painel
+  // descarta a pré-visualização.
   const closeSupport = useStableCallback((): void => {
-    // The closed pane turns inert, which would drop focus to <body>.
+    // O painel fechado fica inerte, e o foco cairia no <body>.
     if (aside.current?.contains(document.activeElement)) {
       const chip = workspace.current?.querySelector<HTMLElement>('[data-card] button[aria-pressed="true"]');
       (chip ?? workspace.current?.closest<HTMLElement>('[role="dialog"]'))?.focus();
@@ -173,7 +178,7 @@ export function EditorWorkspace({
     setPanel('none');
     setSelected(null);
   });
-  // With no card open the home view already shows the overview, and a side copy would double it.
+  // Sem card aberto a visão inicial já mostra a visão geral; no painel lateral, duplicaria.
   const showOverview = useStableCallback((): void => {
     clearPreview();
     setPanel(focus.length ? 'overview' : 'none');
@@ -183,7 +188,6 @@ export function EditorWorkspace({
   const move = useStableCallback(({ cls, from, to }: Move): void => {
     const c = model.classes[cls];
     clearPreview();
-    // Both ends of the move stay in view.
     setFocus(open => [from, to, ...open.filter(alias => alias !== from && alias !== to)]);
     commit({ label: `${c.label} (S${c.semester}): ${from} → ${to}`, changes: [{ cls, from, to }] });
   });
@@ -191,7 +195,7 @@ export function EditorWorkspace({
   const switchView = useStableCallback((next: EditorView): void => {
     setView(next);
     clearPreview();
-    // The take panel exists only in Editada; left open, it would come back on the return trip.
+    // O painel de assumir só existe em Editada; aberto, ele reapareceria ao voltar para ela.
     if (next !== 'edit' && panel === 'take') setPanel('none');
   });
 
@@ -222,7 +226,8 @@ export function EditorWorkspace({
     setPanel('take');
     openFirst(alias);
   });
-  // Back home, an overview left in the side pane would pop out again with the next card.
+  // Na volta à visão inicial, a visão geral deixada no painel lateral reapareceria com o
+  // próximo card.
   const closeCard = useStableCallback((alias: string): void => {
     const rest = focus.filter(a => a !== alias);
     setFocus(rest);
@@ -291,7 +296,8 @@ export function EditorWorkspace({
   else if (panel === 'overview' && focus.length) side = { kind: 'overview' };
   const sideOpen = side !== null;
 
-  // A closing pane slides out with its last content, so that content outlives the state that chose it.
+  // O painel desliza ao fechar ainda mostrando o último conteúdo, que por isso sobrevive ao
+  // estado que o escolheu.
   const [lastSide, setLastSide] = useState<SideView | null>(side);
   if (side && sideKey(side) !== (lastSide && sideKey(lastSide))) setLastSide(side);
   const [wasOpen, setWasOpen] = useState<boolean>(sideOpen);
@@ -411,7 +417,8 @@ export function EditorWorkspace({
             )}
           </Box>
         )}
-        {/* Kept mounted while closed, at zero width, so the pane can slide; inert keeps it out of reach. */}
+        {/* Fechado, continua montado com largura zero para poder deslizar; `inert` o tira do
+            alcance do teclado. */}
         <Box display="contents" inert={!sideOpen}>
           <PaneResizer
             side="right" width={widths.right} min={PANE_LIMITS.right[0]} max={PANE_LIMITS.right[1]}
@@ -422,8 +429,8 @@ export function EditorWorkspace({
             ref={aside} as="aside" aria-label="Painel de apoio" bg="bg.panel" minH={0} overflow="hidden"
             display="flex" justifyContent="flex-end" data-empty={sideOpen ? undefined : ''} css={SIDE_PANE}
           >
-            {/* At full width from the first frame and pinned right, so the opening track uncovers it from
-                the edge instead of reflowing it every frame. */}
+            {/* Largura total desde o primeiro quadro, presa à direita: a trilha que abre o
+                revela pela borda em vez de refazer o layout a cada quadro. */}
             <Box flexShrink={0} w="var(--side-width)" h="100%" overflow="auto" css={SIDE_CONTENT}>
               {shownSide && (
                 <Box key={sideKey(shownSide)} animation="edit-fade-in 140ms ease-out">{support}</Box>

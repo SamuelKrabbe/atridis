@@ -1,10 +1,10 @@
 import type { ApiProblem } from '@/types/solver';
 import type { EditModel } from '@/utils/edit/model';
 
-/** Rule code of a problem that blames the pinned classes for an infeasible run */
+/** Problema que culpa as turmas fixadas por uma execução inviável */
 const PIN_CONFLICT = 'FIX';
 
-/** The pinned classes a pin-conflict problem names, through the Turmas rows it points at */
+/** Turmas fixadas que um problema FIX aponta, pelas linhas de Turmas */
 export function conflictingPins(
   model: EditModel, problems: ApiProblem[] | null, pins: ReadonlySet<number>,
 ): number[] {

@@ -4,15 +4,15 @@ import { FOCUS_RING, FONT_SIZE } from '@/components/edit/style';
 import type { Move } from '@/utils/edit/history';
 
 interface CandidateButtonProps {
-  /** The name and the weight line */
+  /** Nome e linha do peso */
   head: ReactNode;
-  /** What the button does, shown on hover and focus: "Passar para PROF03" */
+  /** Ação do botão, mostrada no hover e no foco: "Passar para PROF03" */
   apply: string;
-  /** What the move does to the figures, one fragment each */
+  /** Efeitos da troca nos números, um fragmento cada */
   facts: ReactNode[];
-  /** Breaches the move would create */
+  /** Violações que a troca criaria */
   issues?: ReactNode;
-  /** The move shown as a preview while the button is hovered or focused */
+  /** Troca pré-visualizada enquanto o botão tem hover ou foco */
   move: Move;
   disabled?: boolean;
   onPreview: (move: Move | null) => void;
@@ -20,9 +20,8 @@ interface CandidateButtonProps {
 }
 
 /**
- * One way out of the support panel's question, "who takes this class": its
- * effect in text, and in the cards behind it while the pointer or focus rests
- * here.
+ * Uma resposta a "quem assume esta turma?" no painel de apoio: mostra o efeito em texto
+ * e, durante hover ou foco, nos cards.
  */
 export function CandidateButton({
   head, apply, facts, issues, move, disabled = false, onPreview, onApply,

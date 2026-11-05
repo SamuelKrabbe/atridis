@@ -1,20 +1,16 @@
-"""Solver and data defaults shared by app.py, main.py and the tests"""
+"""Valores padrão do otimizador e dos dados."""
 from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
 class StageSettings:
-    """Run-time controls for one lexicographic stage
+    """Orçamento e fator de relaxação de uma etapa.
 
     Attributes:
-        budget: Seconds this stage may spend. Whatever it does not use passes
-            to the stages after it, so a run is bounded by the sum of the
-            budgets rather than by each one.
-        relaxation: How far the stages after it may move this stage's result.
-            Stages 1 and 2 maximize, so it is the fraction of the optimum the
-            later stages must still reach; stage 3 minimizes, so it is absolute
-            slack in disciplines. Ignored on the last stage, which has none
-            after it.
+        budget: Segundos da etapa; o que sobrar passa às etapas seguintes.
+        relaxation: Nas etapas 1 e 2 (maximização), fração do ótimo que as
+            seguintes devem manter. Na etapa 3 (minimização), folga absoluta
+            em disciplinas. Ignorado na última etapa.
     """
 
     budget: float
@@ -23,14 +19,12 @@ class StageSettings:
 
 @dataclass(frozen=True)
 class SolveSettings:
-    """Everything one run of PDTFModel.solve() is steered by
+    """Parâmetros de uma execução de PDTFModel.solve().
 
     Attributes:
-        stages: One entry per lexicographic stage, in run order
-        debug: Enables CP-SAT's own search log
-        no_time_limit: Lets every stage run until it proves optimality. The
-            per-stage budgets are ignored, and skip and abort become the only
-            way to end a stage early.
+        debug: Ativa o log de busca do CP-SAT.
+        no_time_limit: Cada etapa roda até provar a otimalidade; só pular ou
+            abortar a encerram antes.
     """
 
     stages: tuple[StageSettings, ...]
@@ -39,35 +33,32 @@ class SolveSettings:
 
     @property
     def total_budget(self) -> float:
-        """Seconds the whole run may spend, or 0 when it may spend any"""
+        """Segundos que a execução pode gastar, ou 0 sem limite de tempo."""
         return 0.0 if self.no_time_limit else sum(stage.budget for stage in self.stages)
 
 
 @dataclass(frozen=True)
 class SolverDefaults:
-    """The solver and data defaults the CLI, the API and the tests share
+    """Padrões da CLI, da API e dos testes.
 
-    ui/src/defaults.json repeats them for the UI, and tests/test_ui_defaults.py
-    fails when the two drift apart.
+    ui/src/defaults.json repete estes valores; tests/test_ui_defaults.py falha
+    se divergirem.
     """
     max_TO: int = 4
     max_DELTA: int = 4
     max_DR: int = 2
     max_PDS: int = 2
-    # Professor categories the objectives leave out: substitutes, volunteers
-    # and externals. Only substitutes need it, since the other two have no
-    # minimum load anyway.
+    # Substitutos, voluntários e externos ficam fora dos objetivos.
     excluded_categories: tuple[str, ...] = ("S", "V", "E")
-    # Six minutes in all: the 2026 runs gained little beyond it. Objectives 1
-    # and 3 span every professor and get most of it; time the last stage leaves
-    # unused is lost, so the balance stages get little.
+    # O tempo que a última etapa não usa se perde, então as etapas de
+    # equilíbrio recebem pouco.
     max_time_obj1: float = 150.0
     max_time_obj2: float = 30.0
     max_time_obj3: float = 150.0
     max_time_obj4: float = 30.0
     solver_debug_mode: bool = False
     no_time_limit: bool = False
-    # No slack: each stage keeps exactly what the stages before it reached.
+    # Sem folga: cada etapa mantém exatamente o valor das anteriores.
     relax_obj1: float = 1.0
     relax_obj2: float = 1.0
     relax_obj3: int = 0
@@ -86,27 +77,9 @@ def build_solve_settings(
     relax_obj3: int,
     no_time_limit: bool = DEFAULTS.no_time_limit,
 ) -> SolveSettings:
-    """Bundles the flat per-objective values into one SolveSettings.
+    """Monta um SolveSettings a partir das flags da CLI ou da query de /solve.
 
-    The CLI flags and the /solve query parameters are flat and numbered, and
-    have to stay that way; this is the one place they become the object the
-    solver actually runs on.
-
-    Args:
-        max_time_obj1: Seconds budgeted for objective 1
-        max_time_obj2: The same for objective 2
-        max_time_obj3: The same for objective 3
-        max_time_obj4: The same for objective 4
-        solver_debug_mode: Enables CP-SAT's own search log
-        relax_obj1: Fraction of objective 1's stage value later stages must
-            still reach
-        relax_obj2: The same for objective 2
-        relax_obj3: Absolute slack on objective 3, in disciplines
-        no_time_limit: Runs every stage to optimality, ignoring the budgets
-            above
-
-    Returns:
-        The four stages in run order, objective 4 carrying no relaxation
+    Ver StageSettings para o significado de `relax_obj*`.
     """
     return SolveSettings(
         stages=(

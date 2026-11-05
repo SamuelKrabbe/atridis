@@ -1,9 +1,4 @@
-"""Tests for what a stage records about its own optimality
-
-A stage reports the bound it proved, how far its value stayed from it, and that
-distance as a share of the bound. FEASIBLE says optimality went undemonstrated;
-these numbers say by how much.
-"""
+"""Testes do limite e dos gaps (absoluto e relativo) que cada etapa registra."""
 import math
 
 import pandas as pd
@@ -26,7 +21,7 @@ def test_a_closed_gap_is_zero_whatever_the_bound() -> None:
 
 
 def test_a_gap_over_a_zero_bound_is_total() -> None:
-    # The minimizing objectives run toward zero, so this is reachable.
+    # Os objetivos de minimização tendem a zero, então o caso acontece.
     assert relative_gap(3.0, 0.0) == 100.0
 
 
@@ -67,7 +62,8 @@ def test_a_mean_over_professors_keeps_two_decimals() -> None:
 
 
 def test_an_unproved_bound_leaves_the_value_but_no_gap() -> None:
-    """What the running ladder shows before CP-SAT has proved anything"""
+    """O que a UI mostra durante a execução, antes de o CP-SAT provar um
+    limite."""
     values = measure_stage("1", scale=100, raw_value=43945, raw_bound=math.inf)
 
     assert values.stage_value == 439.45
@@ -77,7 +73,7 @@ def test_an_unproved_bound_leaves_the_value_but_no_gap() -> None:
 
 
 def build_model() -> PDTFModel:
-    """A four-professor instance, proved optimal in well under a second"""
+    """Instância de quatro professores, ótima em menos de um segundo."""
     profs = [professor(alias, min_load=(4, 4)) for alias in ("A", "B", "C", "D")]
     discs = [discipline(alias, hours=4) for alias in ("DA", "DB", "DC", "DD")]
     classes = [
@@ -116,8 +112,7 @@ def test_every_stage_records_its_bound_and_both_gaps() -> None:
         assert model.metrics[f"bound_obj_{key}"] is not None
         assert model.metrics[f"abs_gap_obj_{key}"] is not None
         assert model.metrics[f"gap_obj_{key}"] is not None
-        # This instance is small enough that every stage proves optimality, and
-        # a proved stage has met its bound.
+        # Instância pequena: toda etapa termina OPTIMAL, com gap zero.
         assert model.stage_statuses[key] == "OPTIMAL"
         assert model.metrics[f"abs_gap_obj_{key}"] == 0
         assert model.metrics[f"gap_obj_{key}"] == 0
@@ -131,8 +126,8 @@ def test_every_stage_keeps_the_solutions_it_visited() -> None:
         relax_obj1=1.0, relax_obj2=1.0, relax_obj3=0,
     ))
 
-    # What the finished run's ladder reads: the progress record it came from
-    # while running is deleted with the job.
+    # A UI lê daqui depois da execução, porque o registro de progresso é
+    # apagado quando ela termina.
     assert set(model.stage_solutions) == {"1", "2", "3", "4"}
     for key in ("1", "2", "3", "4"):
         assert model.stage_solutions[key] > 0
@@ -166,7 +161,7 @@ def test_an_evaluated_solution_reports_the_same_means() -> None:
         columns=pd.Index(range(4)),
     ))
 
-    # A teaches two disciplines and B one.
+    # A leciona duas disciplinas e B uma.
     assert metrics["result_obj_3"] == 1.5
     model = evaluator.last_eval_model
     assert model is not None

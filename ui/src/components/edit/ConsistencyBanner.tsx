@@ -4,16 +4,16 @@ import { AlertTriangle } from 'lucide-react';
 import { FONT_SIZE } from '@/components/edit/style';
 import type { Discrepancy } from '@/utils/edit/consistency';
 
-/** How many differences the banner spells out; the console has them all */
+/** Quantas diferenças o aviso lista; o console tem todas */
 const SHOWN = 4;
 
 interface ConsistencyBannerProps {
   discrepancies: Discrepancy[];
-  /** The user read it: the banner goes away until the editor is opened again */
+  /** Esconde o aviso até o editor ser reaberto */
   onAcknowledge: () => void;
 }
 
-/** Warns that the editor's figures differ from the optimizer's for this solution */
+/** Avisa que os números do editor diferem dos do otimizador para esta solução */
 export function ConsistencyBanner({
   discrepancies, onAcknowledge,
 }: ConsistencyBannerProps): JSX.Element {

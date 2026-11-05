@@ -1,20 +1,15 @@
-"""The two Drive objects the sync addresses"""
+"""Pastas e planilhas do Drive que a sincronização lê"""
 from dataclasses import dataclass
 
 
 @dataclass(slots=True, frozen=True)
 class GoogleFolder:
-    """A Drive folder
-
-    Attributes:
-        id: Drive file id, which is what the API queries take
-        name: Display name, which is what the menus show
-    """
+    """Uma pasta do Drive"""
     id: str
     name: str
 
 @dataclass(slots=True, frozen=True)
 class GoogleSpreadsheet:
-    """A Drive spreadsheet, identified the same way as a folder"""
+    """Uma planilha do Drive"""
     id: str
     name: str

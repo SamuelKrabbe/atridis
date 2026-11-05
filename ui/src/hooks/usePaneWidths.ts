@@ -5,9 +5,8 @@ import { describeException } from '@/utils/apiError';
 
 const PANES_KEY = 'atridis-editar-paineis';
 
-/** Width limits and defaults of the editor's side panes, in px */
+/** Largura mínima e máxima dos painéis laterais do editor, em px */
 export const PANE_LIMITS = { left: [240, 480], right: [280, 600] } as const;
-/** The left default fits the four filter chips on one line */
 const PANE_DEFAULTS = { left: 350, right: 360 } as const;
 
 export type PaneSide = keyof typeof PANE_LIMITS;
@@ -29,9 +28,9 @@ function clampPane(side: PaneSide, px: number): number {
 }
 
 /**
- * The side panes' widths, kept per browser in localStorage. Only a width the
- * user dragged to is stored, so a later change to the defaults reaches
- * everyone who never resized.
+ * Larguras dos painéis laterais, no localStorage. Só a largura que o usuário
+ * arrastou é gravada, para uma mudança nos padrões chegar a quem nunca
+ * redimensionou.
  */
 export function usePaneWidths(): {
   widths: Record<PaneSide, number>;

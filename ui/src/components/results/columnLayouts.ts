@@ -2,8 +2,8 @@ import type { ResultColumn } from '@/components/results/ReportTable';
 import { METRIC_COLUMNS } from '@/utils/histograms';
 import { formatCell } from '@/utils/numberFormat';
 
-// API column names are too long for a readable table. Keys must match SolutionReporter's
-// output (api/src/model/reporter.py).
+// Rótulos curtos para os nomes de coluna da API. As chaves precisam bater com a saída de
+// SolutionReporter (api/src/model/reporter.py).
 const PROFESSORS_RESULTS: ResultColumn[] = [
   { key: 'Professor', label: 'Professor' },
   { key: 'Carga horária mínima — semestre 1', group: 'Carga horária mínima (STL_min)', label: 'S1' },
@@ -19,18 +19,17 @@ const PROFESSORS_RESULTS: ResultColumn[] = [
 ];
 
 /**
- * Columns the charts read but a reader has no use for, so no table shows them.
- * The PRE and PDS terms are shown inside the N cell instead.
+ * Colunas que os gráficos leem mas nenhuma tabela mostra. PRE e PDS aparecem dentro da
+ * célula N.
  */
 export const HIDDEN_COLUMNS: ReadonlySet<string> = new Set([
   'Categoria', METRIC_COLUMNS.preassigned.single, METRIC_COLUMNS.pds.single,
 ]);
 
 /**
- * A discipline count as "N + PRE + PDS", each term shown only when it adds
- * something. PDS is named rather than written as 1, or "3 + 1" could be either
- * term. Undefined leaves the cell as it is: a blank N has nothing to add to,
- * and a result stored before the API reported the terms has none.
+ * Contagem de disciplinas como "N + PRE + PDS", cada termo só quando não é zero. PDS
+ * aparece pelo nome, não como 1, senão "3 + 1" seria ambíguo. `undefined` deixa a célula
+ * como está: N em branco, ou resultado guardado antes de a API enviar os termos.
  */
 export function withPreAndPds(
   row: Record<string, unknown>, key: string, preKey: string, pdsKey: string,
@@ -49,8 +48,9 @@ const LAYOUTS: Record<string, ResultColumn[]> = {
 };
 
 /**
- * Grouped layout for a report, or a flat column per key. A layout naming columns the
- * payload lacks is dropped, so an API rename degrades to the flat table.
+ * Layout agrupado de um relatório, ou uma coluna plana por chave. Layout que cita coluna
+ * ausente do payload é descartado: renomear uma coluna na API cai em silêncio na tabela
+ * plana.
  */
 export function resolveColumns(reportKey: string, keys: string[]): ResultColumn[] {
   keys = keys.filter(key => !HIDDEN_COLUMNS.has(key));

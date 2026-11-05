@@ -10,12 +10,12 @@ import {
   type ErrorLocation,
 } from '@/utils/errorLocation';
 
-/** The location a jump is rendering, so the button that asked for it can wait */
+/** Destino do salto em andamento, para o botão que o pediu mostrar espera */
 export type PendingJump = ErrorLocation | null;
 
 interface ProblemListProps {
   problems: ApiProblem[];
-  /** Omit to render the list without jump buttons. */
+  /** Omita para renderizar a lista sem botões de salto. */
   onGoTo?: (location: ErrorLocation) => void;
   pendingJump?: PendingJump;
 }
@@ -56,7 +56,7 @@ function JumpButtons({
   );
 }
 
-/** Rule code, what is wrong, how to fix it, and a button per place to jump to */
+/** Código da regra, o erro, a correção e um botão de salto para cada local */
 export function ProblemList({
   problems,
   onGoTo,

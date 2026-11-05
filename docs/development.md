@@ -1,82 +1,59 @@
-# Development
+# Desenvolvimento
 
-## Running the stack
-
-```bash
-./run.sh              # build and start, same as ./run.sh up
-./run.sh dev up       # Vite dev server and both source trees mounted, for hot reload
-./run.sh status       # what is running, and whether the interface answers
-./run.sh logs api     # follow one service's logs
-./run.sh down         # stop and remove the containers
-./run.sh help         # every command and option
-```
-
-Each step shows one progress line. Build and server output goes to `atridis-run-<uid>.log` in
-the temp directory, and a failed step prints its last lines; `-v` streams everything to the
-terminal instead.
-
-There are three services: `redis` (backs the async `/solve` jobs), `api` and `ui`. Only `ui`
-publishes a host port, `:8000` (`docker-compose.yaml`) or `:8080` (`docker-compose.dev.yaml`).
-Its nginx serves the built frontend and reverse-proxies `/api/` to the API container, so the
-browser only talks to one origin. The same `ui/nginx.conf` caps a request at 10 MB and sends
-hardening headers (`X-Frame-Options`, a `Content-Security-Policy` allowing only the app's own
-origin plus Google Fonts, and so on). The dev compose file also publishes Redis for
-inspection, bound to `127.0.0.1`.
-
-The API must run as a single process (`--workers 1` in `api/Dockerfile`); see
-[Solving](solving.md#restarts).
-
-## Without containers
+## Rodando a stack
 
 ```bash
-cd api
-pip install -r requirements-dev.txt     # pulls in requirements.txt
-uvicorn app:app --reload --port 8000 --root-path /api    # API; /solve needs Redis
-python main.py                          # one-off CLI solve of data/default
-python main.py -i data/tests/invalid_V1 # ...of another directory of CSVs
-python main.py -e S V                   # exclude only these categories; bare -e excludes none
-
-cd ui
-npm install
-npm run dev                             # :8080, proxies /api/* to :8000
+./run.sh              # constrói e sobe, igual a ./run.sh up
+./run.sh dev up       # Vite e os fontes montados, para hot reload
+./run.sh status       # o que está rodando e se a interface responde
+./run.sh logs api     # acompanha os logs de um serviço
+./run.sh down         # para e remove os contêineres
+./run.sh help         # todos os comandos e opções
 ```
 
-`api/README.md` and `ui/README.md` describe each side's layout and commands.
+A saída de build e dos servidores vai para `atridis-run-<uid>.log` no diretório temporário;
+`-v` mostra no terminal.
 
-## Checks
+São três serviços: `redis` (guarda as execuções de `/solve`), `api` e `ui`. Só `ui` publica
+porta no host: `:8000` (`docker-compose.yaml`) ou `:8080` (`docker-compose.dev.yaml`). O nginx
+dela serve o frontend e faz proxy de `/api/` para a API, então o navegador vê uma única origem.
+`ui/nginx.conf` também limita a requisição a 10 MB e envia os cabeçalhos de segurança
+(`X-Frame-Options`, um `Content-Security-Policy` que só admite a própria origem e o Google
+Fonts, entre outros). O compose de dev publica ainda o Redis em `127.0.0.1`, para inspeção.
 
-```bash
-cd api && ruff check . && mypy src app.py main.py && pytest
-cd ui  && npm run lint && npm test && npm run build
-```
+A API precisa rodar em um único processo (`--workers 1` em `api/Dockerfile`); ver
+[Resolução](solving.md#reinicializações).
 
-All run in CI on pull requests and on pushes to `main`. See [Testing](testing.md).
+## Sem contêineres
 
-## Comments and docstrings
+Os comandos estão em [api/README.md](../api/README.md#desenvolvimento) e
+[ui/README.md](../ui/README.md#desenvolvimento). Suba um Redis local para usar `/solve`.
+As verificações estão no [README da raiz](../README.md#verificações) e os testes em
+[Testes](testing.md).
 
-Both sides follow Google's style guides:
-[Python §3.8](https://google.github.io/styleguide/pyguide.html#s3.8-comments-and-docstrings)
-and [TypeScript](https://google.github.io/styleguide/tsguide.html#comments-and-documentation).
-Python documents the API; TypeScript leans on the type system.
+## Comentários e docstrings
 
-**Both.** A comment says only what the code cannot: a constraint, a trap, an invariant a
-reader would break, a measured constant. Never narrate the line below, and never how the code
-got this way. Some comments are load-bearing whatever their length: the thesis notation
-markers in `model.py` and `data.py` (`R1`–`R7`, `V1`–`V5`) map the monografia to the code, as
-do the `+2` CSV line convention, why `R2` is structural, why `W_min`/`N_max` are equalities,
-the `W_cp` rule order and the CP-SAT `SCALE` factor. No licence boilerplate.
+Comentários, docstrings e documentação são pt-BR ([Idioma](language.md)) e seguem os guias do
+Google: [Python §3.8](https://google.github.io/styleguide/pyguide.html#s3.8-comments-and-docstrings)
+e [TypeScript](https://google.github.io/styleguide/tsguide.html#comments-and-documentation).
 
-**`api/`.** Every file opens with a module docstring, its summary on the same line as the
-opening `"""`. Comments and docstrings stay within 80 columns (ruff `W505`, `max-doc-length`);
-code keeps the project's 100. A docstring goes on public API, on large functions and on
-non-obvious logic, in Google style. `Args:`, `Returns:` and `Raises:` give meaning and
-constraints, never types (mypy has those), and `Raises:` matches what the function raises.
-Stateful classes carry `Attributes:`, except `Data`, whose parameters are documented at their
-assignments in `_build_params()` in the thesis notation.
+**Ambos.** Um comentário diz só o que o código não diz: uma restrição, uma armadilha, uma
+invariante que o leitor quebraria, uma constante medida. Nunca narre a linha de baixo nem a
+história do código. Não apague: os marcadores de notação da monografia em `model.py` e
+`data.py` (`R1`–`R7`, `V1`–`V5`), a convenção de linha CSV `+2`, por que `R2` é estrutural, por
+que `W_min`/`N_max` são igualdades, a ordem das regras de `W_cp` e o fator `SCALE`. Sem texto
+de licença.
 
-**`ui/`.** No column limit; follow the file's width. `/** JSDoc */` is for what a caller of the
-code should read, `//` for implementation notes. No types in JSDoc. A JSDoc goes on an export,
-or on an interface field, only where the name and signature do not already say it.
+**`api/`.** Todo arquivo abre com uma docstring de módulo, com o resumo na linha do `"""`.
+Comentários e docstrings em até 80 colunas (ruff `W505`); código em até 100. Docstring no
+estilo Google na API pública, em funções grandes e em lógica não óbvia. `Args:`, `Returns:` e
+`Raises:` dão significado e restrições, nunca tipos, e `Raises:` lista o que a função de fato
+lança. Classes com estado levam `Attributes:`, exceto `Data`, cujos parâmetros são
+documentados nas atribuições de `_build_params()`, na notação da monografia.
 
-**Tests.** Names are full sentences and serve as the documentation, so test functions take no
-docstring. Module docstrings stay, as do function docstrings recording why a case matters.
+**`ui/`.** Sem limite de coluna; siga a largura do arquivo. `/** JSDoc */` para quem chama,
+`//` para notas de implementação, sem tipos no JSDoc. JSDoc só em export ou campo de interface
+cujo nome e assinatura não bastam.
+
+**Testes.** Os nomes são frases completas, então funções de teste não levam docstring, salvo
+para registrar por que um caso importa. Docstrings de módulo ficam.

@@ -1,13 +1,7 @@
-"""Tests for the CSV parsers every endpoint reads its uploads through
+"""Parsers de CSV por onde todo endpoint lê seus uploads.
 
-A sheet comes from one of the five tabs and its problems point there; a
-solution is uploaded by filename, which is user input, so it never becomes a
-target, however it is named.
-
-The four rejections are told apart by what actually reaches pandas: anything
-whitespace-only is stopped before the parse, so only content pandas finds no
-columns in can raise EmptyDataError. Decoding fails before parsing, which is
-why a spreadsheet saved in a local codepage is its own case.
+Problema de planilha aponta para a aba dela; problema de solução cita o nome
+do arquivo, que é entrada do usuário e nunca vira alvo, seja qual for.
 """
 import asyncio
 import io
@@ -109,13 +103,13 @@ def test_an_unparseable_solution_upload_is_reported_rather_than_propagated() -> 
     problem: Problem = only_problem(excinfo)
     assert problem.code is Code.A1
     assert "não é um CSV válido" in problem.problem
-    # pandas' own text names tokenizer internals, in English.
+    # A mensagem do pandas expõe o tokenizador, em inglês.
     assert "Error tokenizing" not in problem.problem
     assert "Expected" not in problem.problem
 
 
 def test_a_solution_named_after_a_sheet_is_still_a_solution() -> None:
-    """The filename is user input: "professors" is not the Professors tab."""
+    """O nome do arquivo é entrada do usuário: "professors" não é a aba."""
     with pytest.raises(DataValidationError) as excinfo:
         read_solution_csv(b'a,"b\n', "professors")
 

@@ -109,9 +109,9 @@ function ColumnLabel({ children }: { children: ReactNode }): JSX.Element {
 }
 
 type CategorySelectProps = {
-  /** Category codes to offer, in menu order */
+  /** Códigos de categoria a oferecer, na ordem do menu */
   options: string[];
-  /** Codes currently excluded */
+  /** Códigos atualmente excluídos */
   value: string[];
   onChange: (value: string[]) => void;
 };
@@ -160,13 +160,13 @@ function CategorySelect({ options, value, onChange }: CategorySelectProps): JSX.
 
 type StageRowProps = {
   label: string;
-  /** Direction the stage optimizes in, worded as the results tables word it */
+  /** Sentido da otimização, com o texto das tabelas de resultados */
   sense: 'maximizar' | 'minimizar';
   time: number;
   onTimeChange: (value: number) => void;
-  /** Greys out the time field: the run ignores every budget. */
+  /** `true` sem limite de tempo: a execução ignora os orçamentos */
   timeDisabled: boolean;
-  /** Null for the last stage: nothing runs after it, so nothing is relaxed. */
+  /** Null na última etapa, que não tem fator de relaxação */
   relaxation: NumberFieldProps | null;
 };
 
@@ -183,7 +183,7 @@ function StageRow({
         {relaxation
           ? <NumberField {...relaxation} />
           : (
-            // 40px is a number input's height, so the dash keeps their line.
+            // 40px é a altura de um NumberField
             <HStack width={FIELD_WIDTH} height="40px" justify="flex-end">
               <Text fontSize="sm" color="fg.subtle">—</Text>
             </HStack>
@@ -201,15 +201,15 @@ function StageRow({
 }
 
 type DefaultsBarProps = {
-  /** What the panel's defaults are, or what its values add up to */
+  /** Resumo dos valores do painel ou dos seus padrões */
   children: ReactNode;
-  /** The panel already holds its defaults, or holds nothing they apply to. */
+  /** `true` se o painel já está no padrão ou não há a que aplicá-lo */
   restoreDisabled: boolean;
   onRestore: () => void;
   onEdit: () => void;
 };
 
-/** The foot of a panel whose starting values come from the settings dialog */
+/** Rodapé de um painel cujos valores iniciais vêm do diálogo de configurações */
 function DefaultsBar({
   children, restoreDisabled, onRestore, onEdit,
 }: DefaultsBarProps): JSX.Element {
@@ -238,7 +238,7 @@ const CATEGORY_LIST = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 interface SolverSetupPageProps {
   onGoTo: (location: ErrorLocation) => void;
   pendingJump: PendingJump;
-  /** Opens the settings dialog on the given tab */
+  /** Abre o diálogo de configurações na aba indicada */
   onEditDefaults: (tab: SettingsTab) => void;
 }
 
@@ -273,20 +273,19 @@ export function SolverSetupPage({
   const [activeJobId, setActiveJobId] = usePersistentState<string | null>('solver_job_id', null);
   const [progress, setProgress] = useState<SolveProgress | null>(null);
 
-  // Which run the stored result belongs to: its job id keys the edit draft, its
-  // fingerprint says whether today's tables are the ones it was solved on.
+  // Execução do resultado guardado: o job id indexa o rascunho de edição, e a impressão digital
+  // diz se as tabelas atuais são as que ela usou.
   const [runMeta, setRunMeta] = usePersistentState<RunMeta | null>('solver_run_meta', null);
   const [editorOpen, setEditorOpen] = useState<boolean>(false);
   const [confirmingRun, setConfirmingRun] = useState<boolean>(false);
-  // Read per render, not memoized: the editor writes the draft behind React's back.
-  // The summary is a few bytes, kept apart from the draft for this read.
+  // Lido a cada renderização, sem memo: o editor grava o rascunho às costas do React.
   const draft: DraftSummary | null = result ? draftSummary(runMeta?.jobId ?? null) : null;
   const editChanges: number = draft?.changed ?? 0;
 
   const [issued, setIssued] = useState<IssuedCommand | null>(null);
   const pending: SolveCommand | null = pendingCommand(issued, progress);
 
-  // A job id left in storage means a solve is still running: come back up loading, not idle.
+  // Um job id guardado indica execução em andamento: a página volta carregando.
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       const stored = sessionStorage.getItem('solver_job_id');
@@ -316,7 +315,7 @@ export function SolverSetupPage({
   );
 
   const slackHint = (v: number): string => `${formatFixed((1 - v) * 100, 1)}% de folga`;
-  // Indexed as STAGES; null for the last stage, which has nothing after it to relax for.
+  // Indexado como STAGES; null na última etapa, que não tem fator de relaxação.
   const relaxations: (NumberFieldProps | null)[] = [
     {
       value: obj1Relaxation, onChange: setObj1Relaxation,
@@ -346,15 +345,15 @@ export function SolverSetupPage({
         succeed(data.data);
         endRun();
       } else if (data.status === 'FAILED') {
-        // A failed job reports through its record, not through an HTTP error.
+        // Um job que falhou reporta pelo seu registro, não por erro HTTP.
         const { message, problems: core } = failedJob(data);
         failWith(message, core);
         endRun();
       }
     },
     (e: unknown): void => {
-      // The page stops waiting, so the run must not hold a solver slot until
-      // its lease lapses. Best effort: the API is likely what failed.
+      // A página parou de esperar: a execução não pode ocupar a vaga do otimizador até o prazo
+      // de acompanhamento expirar. Melhor esforço, pois a API provavelmente caiu.
       if (activeJobId) {
         commandSolve(activeJobId, 'abort').catch((error: unknown) => {
           console.error(`Error aborting solve job ${activeJobId} after its polls failed:`, error);
@@ -365,10 +364,9 @@ export function SolverSetupPage({
     },
   );
 
-  // The bar sits at the foot of a form taller than the viewport, so a run would
-  // start off screen. Two traps: a sticky element counts as in view and never
-  // scrolls itself, hence the anchor below it; and a queued bar is one line that
-  // grows by its own height, so the scroll waits for the first progress.
+  // Rola até a barra, que fica no fim de um formulário mais alto que a janela. Armadilhas: um
+  // elemento sticky conta como visível e nunca rola, daí a âncora abaixo dele; e a barra cresce
+  // enquanto está na fila, então a rolagem espera o primeiro progresso.
   const barIsLive: boolean = loading && progress !== null;
 
   const [runSpot, setRunSpot] = useState<HTMLDivElement | null>(null);
@@ -415,8 +413,8 @@ export function SolverSetupPage({
     try {
       const payload: DatasetPayload = serializeDataset(dataset);
       const stages: StageParams[] = stageParams();
-      // A refused submit (queue full, network) must leave the result and its
-      // draft in place: nothing would be running to replace them.
+      // Um envio recusado (fila cheia, rede) mantém o resultado e o rascunho: nada vai
+      // substituí-los.
       const submitted = await submitSolve(payload, stages, noTimeLimit);
       if (runMeta) discardDraft(runMeta.jobId);
       reset();
@@ -425,7 +423,7 @@ export function SolverSetupPage({
       setRunMeta({
         jobId: submitted.job_id, fingerprint: payloadFingerprint(payload), stages, noTimeLimit,
       });
-      // Loading stays on: the poll below owns it until the job ends.
+      // O carregamento continua: a consulta abaixo o controla até o job terminar.
       setActiveJobId(submitted.job_id);
     } catch (e: unknown) {
       fail(e);
@@ -448,7 +446,7 @@ export function SolverSetupPage({
       return;
     }
 
-    // A new solve replaces the result its edits were made on.
+    // Uma nova execução substitui o resultado que o rascunho edita.
     if (draft) {
       setConfirmingRun(true);
       return;
@@ -456,11 +454,12 @@ export function SolverSetupPage({
     await startRun();
   };
 
-  // Stable, like the logs toggle, so the memoized results panel skips the editor's open and close.
+  // Estável, para o painel de resultados memoizado não re-renderizar ao abrir e fechar o editor.
   const openEditor = useStableCallback((): void => {
     if (!runMeta || !result) return;
     if (!recallSnapshot(runMeta.jobId)) {
-      // After a reload the sent data is gone: only today's tables, if unchanged, can stand in.
+      // Após recarregar, o payload enviado se perdeu: só as tabelas atuais, se inalteradas,
+      // o substituem.
       const current: DatasetPayload = serializeDataset(dataset);
       if (payloadFingerprint(current) !== runMeta.fingerprint) {
         toaster.create({
@@ -565,7 +564,6 @@ export function SolverSetupPage({
             </Checkbox.Label>
           </Checkbox.Root>
         </HStack>
-        {/* pr matches Panel's px, which is what puts a caption over its field. */}
         <HStack gap={4} pr={4}>
           <ColumnLabel>Fator de relaxação</ColumnLabel>
           <ColumnLabel>Tempo máximo [s]</ColumnLabel>
@@ -610,9 +608,8 @@ export function SolverSetupPage({
         />
       ) : (
         <>
-          {/* Floats over the form until its own spot scrolls into view, where
-              the progress bar will take its place. The row spans the page, so
-              only the button may catch clicks. */}
+          {/* Flutua sobre o formulário até seu lugar aparecer, onde a barra de progresso assume.
+              A linha ocupa a largura toda: só o botão recebe cliques. */}
           <Flex justify="flex-end" mb={5} position="sticky" bottom={6} zIndex={2} pointerEvents="none">
             <Button
               colorPalette="brand"

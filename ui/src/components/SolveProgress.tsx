@@ -8,25 +8,21 @@ import { LiveObjectiveLadder } from '@/components/results/ObjectiveLadder';
 import { objectiveAt, objectiveColor } from '@/utils/progressBar';
 import type { SolveProgress } from '@/types/solver';
 
-/** Square plus its gap, in px. The bar fits as many as its width allows. */
+/** Lado do quadrado mais o espaçamento, em px */
 const SQUARE_PITCH = 18;
 
-/** Fewer than this and the bar stops reading as a scale. */
 const MIN_SQUARES = 8;
 
-/** How often the drawn time advances between polls */
+/** Passo da animação do tempo entre duas consultas ao servidor */
 const TICK_MS = 100;
 
-/** A run with no time limit reports no budget: nothing to fill towards. */
 function isUnlimited(progress: SolveProgress): boolean {
   return progress.total_budget <= 0;
 }
 
 /**
- * The elapsed seconds to draw, advanced between polls by this browser's clock
- *
- * Only the delta since the last poll comes from it: the two clocks never agree,
- * so the server's elapsed stays the baseline.
+ * Tempo decorrido exibido, que avança pelo relógio do navegador entre consultas. A base é
+ * sempre o tempo do servidor; do navegador vem só o delta, pois os relógios não coincidem.
  */
 function useDrawnElapsed(progress: SolveProgress | null): number {
   const [drawn, setDrawn] = useState<number>(progress?.elapsed ?? 0);
@@ -44,16 +40,13 @@ function useDrawnElapsed(progress: SolveProgress | null): number {
   }, [progress]);
 
   if (!progress) return 0;
-  // A fresh poll can report more than the last tick drew, and the bar must
-  // never step backwards.
+  // A consulta nova pode estar à frente do último tick, e a barra nunca anda para trás.
   return Math.max(drawn, progress.elapsed);
 }
 
 /**
- * How many squares fit the bar at its measured width
- *
- * Taking the count from the width is what keeps the squares square in a
- * full-width bar: a wide screen gets more of them, not wider ones.
+ * Quantos quadrados cabem na largura medida: tela larga ganha mais quadrados, não
+ * quadrados maiores.
  */
 function useSquareCount(): [(node: HTMLDivElement | null) => void, number] {
   const [node, setNode] = useState<HTMLDivElement | null>(null);
@@ -80,11 +73,10 @@ function Bar({ progress, elapsed }: { progress: SolveProgress; elapsed: number }
   return (
     <HStack ref={ref} gap="4px" align="stretch" w="100%">
       {Array.from({ length: count }, (_, index) => {
-        // Midpoint, so a square is never half-filled nor split between two
-        // objectives.
+        // Ponto médio: nenhum quadrado fica meio preenchido nem dividido entre dois objetivos.
         const at = (index + 0.5) * perSquare;
-        // With no budget every square is filled: the wave says the solver is
-        // alive, never how far along it is.
+        // Sem limite de tempo todo quadrado fica preenchido: a onda mostra que o otimizador
+        // está vivo, não quanto falta.
         const filled = unlimited || at <= elapsed;
         const objective = unlimited ? progress.stage_index : objectiveAt(endings, at);
 
@@ -105,7 +97,7 @@ function Bar({ progress, elapsed }: { progress: SolveProgress; elapsed: number }
 }
 
 interface SolveProgressBarProps {
-  /** Null while the job is queued, before a solver slot comes free */
+  /** `null` enquanto a execução espera na fila por uma vaga do otimizador */
   progress: SolveProgress | null;
   onSkip: () => void;
   onAbort: () => void;
@@ -121,8 +113,6 @@ export function SolveProgressBar({
   const elapsed = useDrawnElapsed(progress);
 
   return (
-    // Sticky: the form above is taller than the viewport, and a run outlives
-    // the scroll position it started at.
     <Box
       position="sticky"
       bottom={4}
@@ -179,8 +169,8 @@ export function SolveProgressBar({
               content="Nenhuma solução encontrada nesta etapa ainda"
               disabled={progress.solutions > 0}
             >
-              {/* The Box takes the hover: a disabled button fires no pointer
-                  events, so the tooltip explaining the disable would never open. */}
+              {/* O hover fica na Box: botão desabilitado não dispara eventos de ponteiro,
+                  e a dica que explica o bloqueio nunca abriria. */}
               <Box width={{ base: '100%', md: 'auto' }}>
                 <Button
                   size="sm"

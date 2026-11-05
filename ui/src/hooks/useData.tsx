@@ -3,7 +3,7 @@ import { type DataContextValue } from '@/DataContext'
 
 export const DataContext = createContext<DataContextValue | null>(null);
 
-/** The shared input sheets and bounds. Throws outside DataProvider. */
+/** Os dados de entrada compartilhados. Lança erro fora de `DataProvider`. */
 export function useData(): DataContextValue {
   const ctx = useContext(DataContext);
   if (!ctx) throw new Error('useData must be used inside DataProvider');

@@ -1,4 +1,4 @@
-"""CP-SAT formulation of the class assignment problem (R1-R7)"""
+"""Formulação CP-SAT do problema de atribuição de turmas (R1-R7)."""
 import math
 import threading
 import time
@@ -36,53 +36,34 @@ from src.utils.problems import Code, ErrorTarget, Problem, Sheet
 
 
 def format_objective(key: str, value: float) -> float | int:
-    """Rounds an objective value for reporting.
-
-    Args:
-        key: Objective number, "1" to "4"
-        value: The value already divided by its scale
+    """Arredonda o valor de um objetivo, já dividido pela escala.
 
     Returns:
-        An int for objective 4, which counts one professor's disciplines; the
-        value rounded to 2 decimals otherwise
+        Um int no objetivo 4 (conta disciplinas); 2 casas decimais nos demais.
     """
     return int(value) if key == "4" else round(value, 2)
 
 
 def relative_gap(abs_gap: float | None, bound: float | None) -> float | None:
-    """Reads the absolute gap as a share of the bound.
-
-    The bound, not the stage value: the gap measures how much of what the bound
-    still allows went undemonstrated.
-
-    Args:
-        abs_gap: Distance from the bound, in the objective's own units, or None
-            where no bound has been proved
-        bound: The bound that was proved, in the same units
+    """Gap relativo ao limite (não ao valor da etapa), em percentual.
 
     Returns:
-        The gap as a percentage, or None where no bound was proved
+        None se nenhum limite foi provado.
     """
     if abs_gap is None or bound is None:
         return None
     if bound == 0.0:
-        # No denominator: any distance left over a zero bound is total.
+        # Com limite zero, qualquer distância restante conta como 100%.
         return 0.0 if abs_gap == 0.0 else 100.0
     return round(abs(abs_gap) / abs(bound) * 100, 2)
 
 
 def measure_stage(key: str, scale: int, raw_value: float, raw_bound: float) -> StageValues:
-    """Scales one objective's value and bound, and measures the gap between.
+    """Converte valor e limite brutos para a escala do relatório e mede o gap.
 
     Args:
-        key: Objective number, "1" to "4"
-        scale: Divisor undoing SCALE for reporting
-        raw_value: The objective's value in the model's integer units
-        raw_bound: The bound in the same units. Infinite until one is proved.
-
-    Returns:
-        The four numbers the objective's row shows, gaps left None where no
-        bound has been proved
+        raw_bound: Limite nas unidades inteiras do modelo; infinito enquanto
+            nenhum for provado, caso em que os gaps saem None.
     """
     proven: bool = math.isfinite(raw_bound)
     bound: float | None = round(raw_bound / scale, 2) if proven else None
@@ -97,20 +78,17 @@ def measure_stage(key: str, scale: int, raw_value: float, raw_bound: float) -> S
 
 @dataclass(frozen=True)
 class Stage:
-    """One lexicographic objective, as the solve runs it
+    """Uma etapa da otimização lexicográfica.
 
     Attributes:
-        key: Objective number, "1" to "4"
-        label: Human name, e.g. "Satisfação global"
-        scale: Divisor turning the model's integer expression into the
-            reported value: SCALE * |P_otm| for mean(W_p), SCALE for W_min,
-            |P_otm| for mean(N_p), 1 for N_max.
-        sense: "max" or "min"
-        expr: Builds the objective's expression over the model's variables.
-            Called again after the run to re-read the final value.
-        budget: Seconds configured for this stage
-        bound: Posts this stage's result as a constraint on the stages after
-            it, already relaxed. None on the last stage: nothing follows it.
+        scale: Divisor da expressão inteira até o valor do relatório:
+            SCALE * |P_otm| para mean(W_p), SCALE para W_min, |P_otm| para
+            mean(N_p), 1 para N_max.
+        expr: Monta a expressão do objetivo; chamada de novo no fim da
+            execução para reler o valor final.
+        budget: Segundos configurados para a etapa.
+        bound: Impõe o resultado da etapa, já com o fator de relaxação, às
+            etapas seguintes. None na última.
     """
 
     key: str
@@ -123,11 +101,9 @@ class Stage:
 
 
 class _IncumbentCounter(CpSolverSolutionCallback):
-    """Counts a stage's solutions, reporting each one to the control.
+    """Conta as soluções de uma etapa e envia cada uma, com valor e limite.
 
-    Also reports the value and bound reached. CP-SAT exposes a bound mid-search
-    only from inside a solution callback, so this is the one place the running
-    ladder can read them.
+    Durante a busca, o CP-SAT só expõe o limite dentro deste callback.
     """
 
     def __init__(self, control: SolveControl, key: str, scale: int) -> None:
@@ -138,7 +114,6 @@ class _IncumbentCounter(CpSolverSolutionCallback):
         self._scale: int = scale
 
     def on_solution_callback(self) -> None:
-        # CP-SAT waits on this, so count and numbers go out in one report.
         self.count += 1
         self._control.solution_found(
             self.count,
@@ -149,42 +124,36 @@ class _IncumbentCounter(CpSolverSolutionCallback):
 
 
 class PDTFModel:
-    """CP-SAT formulation of the class assignment problem
+    """Formulação CP-SAT do problema de atribuição de turmas.
 
-    Solves the 4 objectives lexicographically:
+    Resolve os 4 objetivos em ordem lexicográfica:
 
-      1. max mean(W_p)  global satisfaction
-      2. max W_min      satisfaction balance
-      3. min mean(N_p)  global fragmentation
-      4. min N_max      fragmentation balance
+      1. max mean(W_p)  satisfação global
+      2. max W_min      equilíbrio da satisfação
+      3. min mean(N_p)  fragmentação global
+      4. min N_max      equilíbrio da fragmentação
 
-    Each stage fixes its own stage value as a constraint on the stages after
-    it, relaxed by its relaxation factor, so a lower-priority objective cannot
-    undo a higher-priority one.
+    O resultado de cada etapa, com seu fator de relaxação, restringe as
+    seguintes.
 
     Attributes:
-        data: The validated instance the model is built over
-        solved_successfully: False until every stage has finished
-        final_status: OPTIMAL only when all four stages proved optimality
-        stage_statuses: CP-SAT status per objective, keyed "1".."4"
-        stage_solutions: Solutions each objective visited, keyed the same way
-        metrics: Times, statuses and objective values, keyed for the reporter
-        x_cp, y_pd, STL_ps, ATL_p, TO_p, DELTA_p, N_p, W_p: Decision
-            variables, keyed by id. Empty until build().
-        P_otm: Professors the four objectives range over, in sheet order
-        fixed: class id -> professor id, the classes the user pinned in the
-            solution editor. Hard, but not preassignments: W_cp, y_pd, N_p and
-            P_otm are what they would be without the pin.
+        final_status: OPTIMAL só se as quatro etapas provaram otimalidade.
+        stage_statuses: Status do CP-SAT por etapa, chaves "1" a "4".
+        stage_solutions: Soluções encontradas por etapa, mesmas chaves.
+        metrics: Tempos, status e valores das etapas, com as chaves que o
+            Reporter lê.
+        x_cp, y_pd, STL_ps, ATL_p, TO_p, DELTA_p, N_p, W_p: Variáveis por id;
+            vazias até build().
+        P_otm: Professores que entram nos objetivos, na ordem da planilha.
+        fixed: Turmas fixadas no editor (id da turma -> id do professor).
+            Não são pré-atribuições: W_cp, y_pd, N_p e P_otm não mudam.
     """
 
-    # CP-SAT is integer-only; W_p is a ratio, scaled to keep 2 decimals.
+    # O CP-SAT só opera com inteiros; W_p é escalado para manter 2 decimais.
     SCALE: int = 100
-    # Short enough that a click lands as one, cheap enough to keep up all run
     CONTROL_POLL_SECONDS: float = 0.25
-    # The formulation fixes the four objectives, so a SolveSettings that
-    # describes any other number cannot be run.
     STAGE_COUNT: int = 4
-    # A blank time-budget cell would read as a missing measurement.
+    # Uma célula de tempo vazia pareceria medição ausente.
     NO_LIMIT_LABEL: str = "No limit"
 
     def __init__(
@@ -200,15 +169,12 @@ class PDTFModel:
         self.solver_total_time: float = 0.0
         self.solved_successfully: bool = False
         self.final_status: str = "Model has not been solved yet."
-        # Keyed "1".."4". A FEASIBLE stage means that objective was never
-        # proved optimal, and final_status has to keep reporting it.
         self.stage_statuses: dict[str, str] = {}
-        # Keyed the same. The progress record is deleted the moment the job
-        # ends, so a finished run has nowhere else to report the count from.
+        # O registro de progresso some quando a execução termina; esta é a
+        # única fonte da contagem depois disso.
         self.stage_solutions: dict[str, int] = {}
         self.metrics: dict[str, Any] = {}
 
-        # Populated by build()
         self.x_cp: dict[tuple[Any, Any], IntVar] = {}
         self.y_pd: dict[tuple[Any, Any], IntVar] = {}
         self.STL_ps: dict[tuple[Any, Any], IntVar] = {}
@@ -222,14 +188,12 @@ class PDTFModel:
         self.N_max: IntVar = cast(IntVar, None)
 
     def build(self) -> None:
-        """Declares the variables and posts constraints R1-R7 and the pins.
-
-        Must run before solve().
+        """Cria as variáveis e as restrições R1-R7 e das turmas fixadas.
 
         Raises:
-            DataValidationError: No professor takes part in the objectives.
-            ModelStateError: A pin names a pair with no x_cp, which
-                fixed_assignments() should have refused.
+            DataValidationError: Nenhum professor entra nos objetivos.
+            ModelStateError: Uma turma fixada num par sem x_cp, que
+                fixed_assignments() deveria ter recusado.
         """
         self._build_variables()
         self._build_constraints()
@@ -237,28 +201,15 @@ class PDTFModel:
     def _run_stage(
         self, control: SolveControl, stage: Stage
     ) -> tuple[CpSolverStatus | None, int, str | None]:
-        """Solves the current objective while watching for a command.
+        """Resolve a etapa numa thread e consulta os comandos enquanto isso.
 
-        The solve runs in its own thread so the caller can stop it. CP-SAT only
-        calls back on an improved solution, so a stage that finds nothing would
-        otherwise ignore an abort for as long as it runs. stop_search() is
-        re-issued every poll because it is a no-op until CpSolver.solve() has
-        built the wrapper it talks to, and a command landing in that gap would
-        be lost.
-
-        A command already pending when the stage starts is honoured without
-        searching at all: between two stages there is no watchdog running, and
-        a click landing there would otherwise be dropped.
-
-        Args:
-            control: Where progress goes and commands come from
-            stage: The objective being solved, whose key and scale the live
-                value and bound are reported under
+        O callback do CP-SAT só dispara com solução nova, então não serve para
+        ouvir um ABORT. stop_search() é repetido a cada consulta porque não faz
+        nada até CpSolver.solve() montar o wrapper interno.
 
         Returns:
-            The CP-SAT status, how many solutions the stage found, and the
-            command that cut it short, if any. The status is None when a
-            pending command stopped the stage from running.
+            Status do CP-SAT, soluções encontradas e o comando recebido, se
+            houve. Status None: um comando já pendente impediu a etapa.
         """
         pending: str | None = control.command()
         if pending is not None:
@@ -288,9 +239,8 @@ class PDTFModel:
                 else:
                     control.heartbeat(time.perf_counter() - self.start_time)
         finally:
-            # The control can raise (Redis gone, say) while the search is still
-            # running; left alone, the worker would burn a CPU for the rest of
-            # its budget after this stage has already reported a failure.
+            # Se o control levantar (Redis fora, por exemplo), a busca seguiria
+            # ocupando uma CPU até o fim do tempo da etapa.
             while worker.is_alive():
                 self.solver.stop_search()
                 worker.join(self.CONTROL_POLL_SECONDS)
@@ -301,22 +251,15 @@ class PDTFModel:
         return outcome["status"], counter.count, command
 
     def _build_stages(self, settings: SolveSettings) -> list[Stage]:
-        """Pairs the four objectives with one run's budgets and relaxations.
-
-        Args:
-            settings: Per-stage controls, in run order
-
-        Returns:
-            The stages in lexicographic order
-        """
+        """Monta as etapas com o tempo e o fator de relaxação de cada uma."""
         model: CpModel = self.model
         relax_obj1: float = settings.stages[0].relaxation
         relax_obj2: float = settings.stages[1].relaxation
-        # Posted on the raw sum, so the slack counts disciplines over all of
-        # P_otm and must land on an integer.
+        # Aplicada à soma, não à média: a folga conta disciplinas em todo P_otm
+        # e precisa ser inteira.
         relax_obj3: int = int(settings.stages[2].relaxation)
-        # The means are optimized as sums: |P_otm| is fixed, so dividing only
-        # when reporting keeps the optimum and the model integer.
+        # As médias são otimizadas como somas (|P_otm| é fixo); a divisão só
+        # acontece no relatório.
         professor_count: int = len(self.P_otm)
 
         return [
@@ -354,19 +297,15 @@ class PDTFModel:
 
     @staticmethod
     def _stage_time_budget(remaining_budgets: Sequence[float], time_left: float) -> float:
-        """Splits the time left over the stages still to run.
-
-        A stage that ends early leaves time behind, so the share is worked out
-        again at every stage rather than fixed before the run.
+        """Reparte o tempo restante proporcionalmente aos tempos configurados.
 
         Args:
-            remaining_budgets: Configured budgets of the stage about to run and
-                of the ones after it, that stage first
-            time_left: Seconds left in the whole run
+            remaining_budgets: Tempos configurados da próxima etapa e das
+                seguintes, nessa ordem.
 
         Returns:
-            Seconds for the stage about to run, never below 1: CP-SAT returns
-            UNKNOWN immediately on a zero budget.
+            Segundos da próxima etapa, no mínimo 1: com tempo zero o CP-SAT
+            devolve UNKNOWN na hora.
         """
         total_remaining: float = sum(remaining_budgets)
         if total_remaining <= 0:
@@ -374,7 +313,6 @@ class PDTFModel:
         return max(1.0, time_left * remaining_budgets[0] / total_remaining)
 
     def _mark_remaining_skipped(self, stages: Sequence[Stage], from_index: int) -> None:
-        """Records every stage from `from_index` on as SKIPPED."""
         for later in stages[from_index:]:
             self.stage_statuses[later.key] = "SKIPPED"
             self.metrics[f"status_obj_{later.key}"] = "SKIPPED"
@@ -382,24 +320,19 @@ class PDTFModel:
     def _raise_for_stage_status(
         self, stage: Stage, status: CpSolverStatus, command: str | None, stage_time: float
     ) -> NoReturn:
-        """Raises for a stage that ended with no solution to hand on.
+        """Levanta o erro de uma etapa que terminou sem solução.
 
         Args:
-            stage: The stage that ended
-            status: Its CP-SAT status, known to be neither OPTIMAL nor FEASIBLE
-            command: The command that cut it short, if any. A stopped search
-                reports UNKNOWN, which is not the timeout it would otherwise
-                be read as.
-            stage_time: Seconds the stage was given, for the timeout message,
-                or infinity on a run with no time limit
+            command: O comando que parou a etapa, se houve. Uma busca parada
+                também dá UNKNOWN, que não pode virar erro de tempo esgotado.
+            stage_time: Segundos dados à etapa; infinito sem limite de tempo.
 
         Raises:
-            ModelStateError: The run was aborted, the search stopped with no
-                solution on a run that had no time limit, or the status is one
-                nothing else accounts for.
-            SolverTimeLimitError: The stage was skipped, or ran out of time.
-            ModelInfeasibleError: The stage proved the model infeasible.
-                Carries the bounds behind the conflict as problems.
+            ModelStateError: Execução interrompida, busca parada sem limite de
+                tempo ou status inesperado.
+            SolverTimeLimitError: A etapa foi pulada ou esgotou o tempo.
+            ModelInfeasibleError: A etapa provou o modelo inviável; traz os
+                limites em conflito como problemas.
         """
         if command == "ABORT":
             msg = f"Run aborted during stage {stage.key} before any solution was found."
@@ -419,8 +352,6 @@ class PDTFModel:
         if status == INFEASIBLE:
             diagnosis, violations = self._diagnose_infeasibility()
             msg = f"Stage {stage.key} failed: Model is INFEASIBLE."
-            # The bounds ride along as problems; the log has no structure
-            # for them.
             self.logger.log(
                 msg + "".join(f"\n  - {v.message}" for v in violations), level="ERROR"
             )
@@ -432,7 +363,7 @@ class PDTFModel:
             )
 
         if status == UNKNOWN:
-            # The 408 tells the user to raise a budget that is not in force.
+            # Sem limite de tempo, um 408 mandaria aumentar um tempo que não há.
             if math.isinf(stage_time):
                 msg = f"Stage {stage.key} failed: Solver stopped before finding a solution."
                 self.logger.log(msg, level="ERROR")
@@ -458,28 +389,22 @@ class PDTFModel:
         )
 
     def solve(self, settings: SolveSettings, control: SolveControl | None = None) -> None:
-        """Runs the 4 objectives in priority order, each on its own budget.
-
-        Each stage's value becomes a constraint on the stages after it,
-        relaxed by its relaxation factor: a strict lock often leaves the
-        lower-priority objectives no room at all, so the caller trades a little
-        satisfaction for balance.
+        """Roda as 4 etapas; o resultado de cada uma restringe as seguintes.
 
         Args:
-            settings: Budget and relaxation factor per stage, plus the debug
-                and no-time-limit flags. Must carry exactly STAGE_COUNT stages.
-                With no time limit the budgets are ignored and every stage runs
-                until it proves optimality.
-            control: Progress sink and command source. Defaults to a control
-                that discards everything, which is what the CLI uses.
+            settings: Tempo e fator de relaxação de exatamente STAGE_COUNT
+                etapas. Sem limite de tempo, cada etapa roda até provar a
+                otimalidade.
+            control: Recebe o progresso e envia comandos; o padrão (CLI)
+                descarta tudo.
 
         Raises:
-            ModelStateError: `settings` does not describe every stage, a stage
-                was aborted before it solved anything, or one ended in a status
-                nothing else accounts for.
-            ModelInfeasibleError: A stage proved the model infeasible. Carries
-                the bounds behind the conflict as problems.
-            SolverTimeLimitError: A stage ran out of time with no solution.
+            ModelStateError: `settings` não tem STAGE_COUNT etapas, a execução
+                foi interrompida antes de qualquer solução ou uma etapa
+                terminou com status inesperado.
+            ModelInfeasibleError: Uma etapa provou o modelo inviável; traz os
+                limites em conflito como problemas.
+            SolverTimeLimitError: Uma etapa esgotou o tempo sem solução.
         """
         model: CpModel = self.model
         solver: CpSolver = self.solver
@@ -504,8 +429,8 @@ class PDTFModel:
         self.final_status = "Model has not been solved yet."
         self.stage_statuses = {}
         self.stage_solutions = {}
-        # The units the results tables print: a percentage given up for the two
-        # that maximize, absolute slack in disciplines for the one that does not
+        # Nas unidades das tabelas de resultado: folga em percentual nos
+        # objetivos 1 e 2, em disciplinas no objetivo 3.
         self.metrics = {
             "relax_obj1": round((1 - settings.stages[0].relaxation) * 100, 2),
             "relax_obj2": round((1 - settings.stages[1].relaxation) * 100, 2),
@@ -562,7 +487,6 @@ class PDTFModel:
 
             if status is None:
                 if stage_index == 0:
-                    # Nothing is solved yet, so there is no solution to keep.
                     msg = (
                         f"Run {'aborted' if command == 'ABORT' else 'skipped'} before "
                         f"any solution was found."
@@ -612,7 +536,7 @@ class PDTFModel:
             stage_value: int = solver.value(expression)
             result: float = stage_value / stage.scale
 
-            # The bound can tighten after the last solution the callback saw.
+            # O limite pode apertar depois da última solução que o callback viu.
             values: StageValues = measure_stage(
                 stage.key, stage.scale, stage_value, solver.best_objective_bound
             )
@@ -646,18 +570,16 @@ class PDTFModel:
 
         self.solved_successfully = True
 
-        # Later stages may move an objective anywhere its relaxation allows, so
-        # the final values are re-read from the solution instead of taken from
-        # the stage records.
+        # As etapas seguintes movem cada objetivo dentro da folga; o valor
+        # final precisa ser relido da solução.
         for stage in stages:
             final_value: float = solver.value(stage.expr()) / stage.scale
             self.metrics[f"result_obj_{stage.key}"] = format_objective(
                 stage.key, final_value
             )
 
-        # One FEASIBLE stage means part of the lexicographic order was decided
-        # under a time limit, so the whole run is only FEASIBLE. An aborted run
-        # holds a real solution; it is the order that is incomplete.
+        # Basta uma etapa FEASIBLE para a execução toda ser FEASIBLE. ABORTED
+        # ainda tem solução válida; só faltaram etapas.
         self.final_status = (
             "ABORTED" if aborted
             else solver.status_name(OPTIMAL)
@@ -686,10 +608,7 @@ class PDTFModel:
         self.logger.log(f"Total execution time : {total_duration:.2f}s")
 
     def _add_current_solution_as_hint(self) -> None:
-        """Warm-starts the next stage with the current assignment.
-
-        Without a hint the next stage restarts the search cold.
-        """
+        """Passa a solução atual como ponto de partida da próxima etapa."""
         self.model.clear_hints()
         for _, variable in self.x_cp.items():
             self.model.add_hint(variable, self.solver.value(variable))
@@ -699,13 +618,12 @@ class PDTFModel:
         stage: Stage, diagnosis: CpSolverStatus, violations: list[Problem],
         pinned: bool = False,
     ) -> str:
-        """The headline for an INFEASIBLE stage, saying where to look.
+        """Mensagem de uma etapa INFEASIBLE, dizendo onde procurar o conflito.
 
         Args:
-            stage: The stage that proved the model infeasible
-            diagnosis: How _diagnose_infeasibility() ended
-            violations: The bounds and pins it blamed, possibly none
-            pinned: Whether the run had classes pinned in the solution editor
+            diagnosis: Status com que _diagnose_infeasibility() terminou.
+            violations: Limites e turmas fixadas no conflito; pode ser vazia.
+            pinned: True se a execução tinha turmas fixadas.
         """
         head: str = f"A etapa {stage.key} ({stage.label}) provou que o modelo é inviável."
         if any(problem.code is Code.FIX for problem in violations):
@@ -720,16 +638,15 @@ class PDTFModel:
                 "ao menos um deles e execute de novo. Outro conflito pode aparecer depois "
                 "deste."
             )
-        # The bounds alone admit a solution, so what is left is the value an
-        # earlier stage pinned.
+        # Os limites sozinhos têm solução: o conflito é com uma etapa anterior.
         if diagnosis in (OPTIMAL, FEASIBLE):
             return (
                 f"{head} Os limites por professor podem ser atendidos, mas não junto com "
                 "os valores que as etapas anteriores fixaram. Aumente o fator de relaxação "
                 "das etapas anteriores e execute de novo."
             )
-        # Out of time, or infeasible with nothing to blame, which V3 should
-        # have ruled out: either way there is no bound to name.
+        # Diagnóstico sem tempo, ou R1/R2 sozinhas inviáveis (V3 deveria ter
+        # barrado): não há limite a apontar.
         return (
             f"{head} O diagnóstico não conseguiu apontar quais limites estão em conflito. "
             "Confira se a carga horária mínima de cada professor cabe nas turmas para as "
@@ -739,19 +656,17 @@ class PDTFModel:
         )
 
     def _diagnose_infeasibility(self) -> tuple[CpSolverStatus, list[Problem]]:
-        """Names the bounds and pins that make the model INFEASIBLE.
+        """Aponta os limites e as turmas fixadas que tornam o modelo INFEASIBLE.
 
-        CP-SAT reports only "INFEASIBLE", never the guilty constraint. A
-        throwaway model with R1/R2 plus one assumption literal per bound and
-        per pinned class gives an unsat core over those literals.
+        O CP-SAT não diz qual restrição falhou. Este modelo auxiliar tem R1/R2
+        e uma suposição (assumption) por limite e por turma fixada; o núcleo
+        de inviabilidade sobre elas aponta os culpados.
 
         Returns:
-            The diagnostic solve's status, and one problem per bound in the
-            core (R3, R4, R5, R6 or R7), each targeting a professor's row,
-            plus one FIX problem per pinned class in it, targeting the class
-            and the professor. The list is empty when the bounds admit a
-            solution, when R1/R2 alone are infeasible, or when the 10s
-            diagnostic budget ran out; the status tells those apart.
+            O status do diagnóstico e um problema por item do núcleo: R3-R7
+            apontando o professor, FIX apontando turma e professor. Lista
+            vazia se os limites têm solução, se R1/R2 sozinhas são inviáveis
+            ou se os 10 s acabaram; o status distingue os casos.
         """
         data: Data = self.data
         diag_model = CpModel()
@@ -762,7 +677,7 @@ class PDTFModel:
                 if data.W_cp.get((class_id, prof_id), 0) > 0:
                     x[class_id, prof_id] = diag_model.new_bool_var(f"x[{class_id},{prof_id}]")
 
-        # (R1/R2) Same assignment core as the main model
+        # (R1/R2) iguais às do modelo principal
         for class_id in data.classes.index:
             diag_model.add_exactly_one(
                 x[class_id, prof_id] for prof_id in data.profs.index if (class_id, prof_id) in x
@@ -784,7 +699,7 @@ class PDTFModel:
                 code=code, problem=problem, fix=fix, targets=targets
             )
 
-        # build() has already refused a pin with no x_cp, so each one indexes.
+        # build() já recusou turma fixada sem x_cp: o índice sempre existe.
         for class_id, prof_id in self.fixed.items():
             class_num, disc_id, semester = data.id_to_class[class_id]
             pin_lit: IntVar = diag_model.new_bool_var(f"fix[{class_id}]")
@@ -798,8 +713,8 @@ class PDTFModel:
                 class_id,
             )
 
-        # A professor's own cell overrides the default, so either may be the
-        # bound in force.
+        # A célula do professor sobrepõe o padrão; qualquer um pode estar em
+        # vigor.
         def raise_limit(column: str, symbol: str) -> str:
             return (
                 f"Aumente a coluna '{column}' deste professor na planilha Professores, ou o "
@@ -848,9 +763,9 @@ class PDTFModel:
                     for class_id in data.classes.index
                     if data.s_c[class_id] == 2 and (class_id, prof_id) in x
                 )
-                # Over p's classes, as the main model bounds DELTA_p: a sum over
-                # disciplines falls short once one has several classes, and a
-                # domain too small is a constraint no assumption can switch off.
+                # Soma por turma, como DELTA_p no modelo principal: por
+                # disciplina o teto fica curto, e um domínio curto é uma
+                # restrição que nenhuma suposição desliga.
                 delta_ub = sum(
                     data.H_d[data.d_c[class_id]]
                     for class_id in data.classes.index if (class_id, prof_id) in x
@@ -907,9 +822,8 @@ class PDTFModel:
         diag_solver.parameters.max_time_in_seconds = 10.0
         diagnosis: CpSolverStatus = diag_solver.solve(diag_model)
         if diagnosis != INFEASIBLE:
-            # Either the conflict is in something not reproduced here (a
-            # relaxation constraint from an earlier stage, say), or 10s ran out.
-            # Blaming the wrong rule is worse.
+            # O conflito está fora deste modelo (a restrição de uma etapa
+            # anterior, por exemplo) ou o tempo acabou: melhor não culpar nada.
             return diagnosis, []
 
         core = diag_solver.sufficient_assumptions_for_infeasibility()
@@ -918,27 +832,22 @@ class PDTFModel:
         ]
 
     def _build_variables(self) -> None:
-        """Declares x_cp, y_pd and the variables derived from them.
+        """Cria x_cp, y_pd e as variáveis derivadas.
 
-        R2 is enforced structurally: x_cp exists only where W_cp > 0, so
-        ineligible, inactive or blocked pairs are absent from the model rather
-        than fixed to 0.
+        R2 vale por construção: x_cp só existe onde W_cp > 0.
 
         Raises:
-            DataValidationError: No professor takes part in the objectives, so
-                no stage would optimize anything.
+            DataValidationError: Nenhum professor entra nos objetivos.
         """
         data: Data = self.data
         model: CpModel = self.model
 
         PDS_ids: frozenset[int] = data.PDS_disc_ids
-        # N_p leaves the PDS disciplines out, so the ceiling drops by them.
         N_p_upper_bound: int = len(data.discs) - len(PDS_ids)
 
         P_atrib: frozenset[int] = data.P_atrib
         self.P_otm = [prof_id for prof_id in data.profs.index if prof_id in data.P_otm]
-        # Every objective ranges over this list, and CP-SAT reads W_min or N_max
-        # over an empty one as infeasible.
+        # Com P_otm vazio, o CP-SAT trata W_min e N_max como inviáveis.
         if not self.P_otm:
             excluded: str = ", ".join(sorted(data.excluded_categories)) or "none"
             raise DataValidationError([Problem(
@@ -956,7 +865,6 @@ class PDTFModel:
                 targets=(ErrorTarget(sheet=Sheet.PROFESSORS),),
             )])
 
-        # W_p is an average of W_cp, so it never exceeds a single weight.
         W_p_upper_bound_scaled: int = Constants.WEIGHT_MAX * self.SCALE
         classes_by_semester: dict[int, list[int]] = defaultdict(list)
         for class_id, semester in data.s_c.items():
@@ -999,9 +907,8 @@ class PDTFModel:
                 == LinearExpr.sum([self.STL_ps[prof_id, s] for s in data.semesters])
             )
 
-            # The [0, TO_max_p] domain already encodes R3 and R4; the
-            # explicit constraints in _build_constraints() restate them for
-            # readability.
+            # O domínio [0, TO_max_p] já impõe R3 e R4; _build_constraints()
+            # as repete explicitamente.
             self.TO_p[prof_id] = model.new_int_var(0, data.TO_max_p[prof_id], f"TO_p[{prof_id}]")
             model.add(self.TO_p[prof_id] == self.ATL_p[prof_id] - data.ATL_min_p[prof_id])
 
@@ -1010,13 +917,11 @@ class PDTFModel:
                 self.DELTA_p[prof_id], self.STL_ps[prof_id, 1] - self.STL_ps[prof_id, 2]
             )
 
-            # Distinct disciplines assigned to p. A professor active
-            # in no semester takes no class, so there is nothing to count.
+            # Professor inativo nos dois semestres não tem N_p.
             if any(data.A_ps[prof_id, semester] for semester in data.semesters):
-                # y_pd = 1 exactly when p teaches a class of d that was not
-                # preassigned. Preassigned classes are fixed, so counting them
-                # would let one professor's floor set N_max and stop objective 4
-                # from improving everyone else.
+                # y_pd = 1 se p leciona turma de d que não é pré-atribuída.
+                # Contar pré-atribuídas deixaria um piso fixo definir N_max, e
+                # o objetivo 4 não melhoraria os demais.
                 for disc_id in data.discs.index:
                     self.y_pd[prof_id, disc_id] = model.new_bool_var(
                         f"y_pd[{prof_id}, {disc_id}]"
@@ -1032,8 +937,7 @@ class PDTFModel:
                     else:
                         model.add(self.y_pd[prof_id, disc_id] == 0)
 
-                # PDS disciplines are left out of the count, as the formulation
-                # defines N_p; the per-professor report adds them back as PDS_p.
+                # N_p exclui PDS por definição; o relatório as mostra em PDS_p.
                 self.N_p[prof_id] = model.new_int_var(0, N_p_upper_bound, f"N_p[{prof_id}]")
                 model.add(
                     self.N_p[prof_id]
@@ -1043,11 +947,11 @@ class PDTFModel:
                     ])
                 )
 
-            # W_p = sum(W_cp * x_cp) / sum(x_cp), scaled to survive integer
-            # division. Outside P_atrib the denominator can be 0.
+            # W_p = sum(W_cp * x_cp) / sum(x_cp), escalado por causa da divisão
+            # inteira. Fora de P_atrib o denominador pode ser 0.
             if prof_id in P_atrib:
-                # R3/R4 cap p's load at ATL_min + TO_max, and the shortest class
-                # they may teach fills the least of it, so nothing fits more.
+                # Teto de turmas: R3/R4 limitam a carga a ATL_min + TO_max, e
+                # cada turma ocupa ao menos a carga da mais curta.
                 eligible_classes: list[int] = [
                     class_id for class_id in data.classes.index
                     if (class_id, prof_id) in self.x_cp
@@ -1055,9 +959,9 @@ class PDTFModel:
                 eligible_H: list[int] = [
                     data.H_d[data.d_c[class_id]] for class_id in eligible_classes
                 ]
-                # P_atrib always has an eligible class: V4 where ATL_min_p > 0,
-                # V3 for a preassignment. The floor hits 0 only where R3 and R4
-                # conflict, and an empty domain would hide that.
+                # P_atrib sempre tem turma elegível (V4 se ATL_min_p > 0, V3 na
+                # pré-atribuição). O teto só chega a 0 se R3 e R4 conflitam, e
+                # o max(1, ...) evita que um domínio vazio esconda o conflito.
                 max_classes: int = max(1, min(
                     len(eligible_H),
                     (data.ATL_min_p[prof_id] + data.TO_max_p[prof_id]) // min(eligible_H),
@@ -1066,8 +970,8 @@ class PDTFModel:
                 numerator_scaled: IntVar = model.new_int_var(
                     0, Constants.WEIGHT_MAX * max_classes * self.SCALE, f"W_p_num[{prof_id}]"
                 )
-                # add_division_equality rejects a domain containing 0, hence
-                # the lower bound of 1. Safe: P_atrib has a class forced.
+                # add_division_equality rejeita domínio com 0; P_atrib sempre
+                # tem ao menos uma turma.
                 denominator: IntVar = model.new_int_var(
                     1, max_classes, f"W_p_den[{prof_id}]"
                 )
@@ -1089,9 +993,8 @@ class PDTFModel:
                     self.W_p[prof_id], numerator_scaled, denominator
                 )
 
-        # The extremes objectives 2 and 4 act on. Equalities, not one-sided
-        # bounds: a bound leaves the variable slack in the three stages that do
-        # not optimize it, and the reports read it directly.
+        # Igualdades, não desigualdades: nas etapas que não otimizam W_min ou
+        # N_max a variável ficaria solta, e os relatórios a leem direto.
         self.W_min = model.new_int_var(0, W_p_upper_bound_scaled, "W_min")
         model.add_min_equality(self.W_min, [self.W_p[prof_id] for prof_id in self.P_otm])
 
@@ -1099,20 +1002,20 @@ class PDTFModel:
         model.add_max_equality(self.N_max, [self.N_p[prof_id] for prof_id in self.P_otm])
 
     def _build_constraints(self) -> None:
-        """Posts hard rules R1-R7 and the pins on the variables.
+        """Impõe R1-R7 e as turmas fixadas.
 
-        The same R-tags label the equivalent checks in SolutionChecker. R2 is
-        absent on purpose: it holds by construction of x_cp.
+        R2 não aparece: vale por construção de x_cp. SolutionChecker usa as
+        mesmas tags R.
 
         Raises:
-            ModelStateError: A pin names a pair with no x_cp.
+            ModelStateError: Uma turma fixada num par sem x_cp.
         """
         data: Data = self.data
         model: CpModel = self.model
 
         PDS_ids: frozenset[int] = data.PDS_disc_ids
 
-        # (R1) Every class goes to exactly one professor.
+        # (R1)
         for class_id in data.classes.index:
             model.add_exactly_one([
                 self.x_cp[class_id, prof_id]
@@ -1120,17 +1023,16 @@ class PDTFModel:
             ])
 
         for prof_id in data.profs.index:
-            # (R3) Minimum annual teaching load
+            # (R3)
             model.add(self.ATL_p[prof_id] >= data.ATL_min_p[prof_id])
-            # (R4) Maximum annual teaching overload
+            # (R4)
             model.add(self.TO_p[prof_id] <= data.TO_max_p[prof_id])
 
-            # (R5) Imbalance cap. Skipped for a one-semester professor, whose
-            # whole load sits on one side and makes DELTA_p trivially large.
+            # (R5) Só vale para quem está ativo nos dois semestres.
             if data.A_ps[prof_id, 1] and data.A_ps[prof_id, 2]:
                 model.add(self.DELTA_p[prof_id] <= data.DELTA_max_p[prof_id])
 
-            # (R6) Cap on PDS classes per professor per semester
+            # (R6)
             for semester in data.semesters:
                 PDS_classes = [
                     self.x_cp[c_id, prof_id] for c_id in data.classes.index
@@ -1139,8 +1041,7 @@ class PDTFModel:
                 ]
                 model.add(LinearExpr.sum(PDS_classes) <= data.PDS_max_def)
 
-            # (R7) Cap on classes of the same discipline per year. PDS
-            # disciplines are excluded: R6 already caps them, per semester.
+            # (R7) PDS fica de fora: R6 já a limita por semestre.
             for disc_id in data.discs.index:
                 if disc_id in PDS_ids:
                     continue
@@ -1150,9 +1051,8 @@ class PDTFModel:
                 ]
                 model.add(LinearExpr.sum(disc_classes) <= data.DR_max_p[prof_id])
 
-        # Classes pinned in the solution editor. Only x_cp is forced: unlike a
-        # preassignment the class still counts in y_pd and N_p, so the
-        # objectives score the user's choice like the solver's own.
+        # Só x_cp é forçado: ao contrário da pré-atribuição, a turma fixada
+        # continua contando em y_pd e N_p.
         for class_id, prof_id in self.fixed.items():
             if (class_id, prof_id) not in self.x_cp:
                 raise ModelStateError(

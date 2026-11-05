@@ -1,8 +1,8 @@
-"""Builds the result tables of the experiment from the saved runs.
+"""Monta as tabelas de resultado do experimento a partir das execuções salvas.
 
-Reads runs/*/status.json, runs/*/meta.json and the 5.2 comparison, and writes
-tabelas.md (pt-BR, ready for the monografia) and runs.csv (one row per run).
-Standard library only, so it runs with any Python 3.
+Lê runs/*/status.json, runs/*/meta.json e a comparação da 5.2 e escreve
+tabelas.md (pt-BR, para a monografia) e runs.csv (uma linha por execução).
+Só biblioteca padrão.
 """
 import csv
 import io
@@ -24,14 +24,14 @@ OBJECTIVES = (
 )
 SHORT_IDS = [f"S{i:02d}" for i in range(1, 11)]
 LONG_IDS = ["L1", "L2", "L3"]
-# Each long run against the three shorts that ran just before it, so every
-# pair spends the same 360 s.
+# Cada longa contra as três curtas que rodaram logo antes, para todo par gastar
+# os mesmos 360 s.
 PAIRS = [(["S01", "S02", "S03"], "L1"), (["S04", "S05", "S06"], "L2"),
          (["S07", "S08", "S09"], "L3")]
 
 
 def metric_table(content: str) -> dict[str, str]:
-    """Reads a two-column "Métrica,Valor" report into a dict."""
+    """Lê um relatório de duas colunas "Métrica,Valor" como dict."""
     return {row["Métrica"]: row["Valor"] for row in csv.DictReader(io.StringIO(content))}
 
 
@@ -67,7 +67,7 @@ def load_run(run_dir: Path) -> dict | None:
 
 
 def lex_key(values: list[float]) -> tuple[float, ...]:
-    """Sort key under which the lexicographically best solution is largest."""
+    """Chave de ordenação em que a melhor solução lexicográfica é a maior."""
     return tuple(v if sense == "max" else -v for v, (_, sense) in zip(values, OBJECTIVES))
 
 
@@ -136,13 +136,10 @@ def describe(runs: list[dict], k: int) -> list[str]:
 
 
 def mann_whitney_exact(low: list[float], high: list[float]) -> tuple[int, float]:
-    """Exact one-sided Mann–Whitney test that `high` tends above `low`.
-
-    Small samples, so the p-value comes from every split of the pooled values
-    rather than from the normal approximation.
+    """Teste de Mann–Whitney exato, unilateral: `high` tende a ficar acima.
 
     Returns:
-        U (pairs where the `high` value wins, ties counting half) and p
+        U (pares em que o valor de `high` vence, empate vale meio) e p
     """
     def u_stat(a: list[float], b: list[float]) -> float:
         return sum(1.0 if y > x else 0.5 if y == x else 0.0 for x in a for y in b)

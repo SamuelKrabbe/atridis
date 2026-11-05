@@ -123,19 +123,19 @@ function Proposal({
 interface ReoptimizeDialogProps {
   model: EditModel;
   reoptimization: ReoptimizationControls;
-  /** The Editada assignment the run started from */
+  /** Atribuição Editada de onde a execução partiu */
   assign: string[];
   pins: ReadonlySet<number>;
   current: { stats: StatsByProfessor; objectives: Objectives };
   onAccept: (changes: Move[]) => void;
   onUnpin: (cls: number) => void;
-  /** Leaves the editor for the sheet a problem points at */
+  /** Sai do editor e vai à planilha que um problema aponta */
   onGoTo: (location: ErrorLocation) => void;
 }
 
 /**
- * Everything between "Reotimizar o resto" and the user's answer: the running
- * solve, its failure, and the proposal to accept or discard.
+ * Tudo entre "Reotimizar o resto" e a resposta do usuário: a execução em andamento, a
+ * falha e a proposta a aceitar ou descartar.
  */
 export function ReoptimizeDialog({
   model, reoptimization, assign, pins, current, onAccept, onUnpin, onGoTo,
@@ -159,8 +159,8 @@ export function ReoptimizeDialog({
                 <Dialog.Header>
                   <Dialog.Title>Reotimizando o resto</Dialog.Title>
                 </Dialog.Header>
-                {/* minmax(0, …): a grid track otherwise grows to the stage
-                    table's min width and pushes the panel past the dialog. */}
+                {/* minmax(0, …): senão a trilha da grade cresce até a largura mínima da tabela de
+                    etapas e empurra o painel para fora do diálogo. */}
                 <Dialog.Body display="grid" gridTemplateColumns="minmax(0, 1fr)" gap="10px">
                   <Text fontSize={FONT_SIZE.sm} color="fg.muted">
                     As {countLabel(pins.size, 'turma fixada fica', 'turmas fixadas ficam')} com o professor de

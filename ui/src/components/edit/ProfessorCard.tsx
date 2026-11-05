@@ -10,7 +10,7 @@ import type { EditModel, ModelClass, ModelProfessor } from '@/utils/edit/model';
 
 const DIGITS = ROUNDING.decimals;
 
-/** The figure a hover would move a metric to, when it would change what is shown */
+/** Valor de uma métrica com a troca em hover, quando muda o que é exibido */
 function Preview({ children }: { children: string }): JSX.Element {
   return <chakra.span color="brand.fg" fontWeight="650"> → {children}</chakra.span>;
 }
@@ -71,9 +71,9 @@ interface ProfessorCardProps {
   model: EditModel;
   professor: ModelProfessor;
   stats: ProfStats;
-  /** The professor after the hovered move, or null when it would not touch them */
+  /** O professor após a troca em hover; `null` se ela não o afeta */
   preview: ProfStats | null;
-  /** The version is Editada, where chips show pins and changes and classes can be moved */
+  /** `true` na versão Editada: chips mostram fixações e mudanças, e as turmas podem ser movidas */
   editing: boolean;
   original: string[];
   selected: number | null;
@@ -83,7 +83,7 @@ interface ProfessorCardProps {
   onTake: (alias: string) => void;
 }
 
-/** One professor's load, figures and classes, with a way to see what else they could take */
+/** Carga, números e turmas de um professor, com acesso ao que mais ele pode assumir */
 export const ProfessorCard = memo(function ProfessorCard({
   model, professor, stats, preview, editing, original, selected, pins, onPick, onClose, onTake,
 }: ProfessorCardProps): JSX.Element {

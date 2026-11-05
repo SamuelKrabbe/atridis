@@ -1,41 +1,18 @@
 /**
- * "Editar solução": a full-screen workspace for adjusting a finished solution by
- * hand and, optionally, handing the rest back to the optimizer.
+ * "Editar solução": tela cheia para ajustar à mão uma solução pronta e, se quiser, devolver
+ * o resto ao otimizador.
  *
- * Pieces, outermost first:
- * - `SolutionEditor` (this file) is the overlay. It asks the API for the
- *   instance (`POST /edit/context`, cached per data fingerprint), builds an
- *   `EditModel` from it and parses the solution CSV into the original
- *   assignment, then mounts `EditorWorkspace`, or says why it cannot. It also
- *   holds the `Snackbar`, where the editor's info notices (a move, an undo)
- *   go; errors and warnings use the app's toaster.
- * - `EditorWorkspace` owns every piece of state and lays out the panes. The
- *   assignment lives in a `History` (`utils/edit/history.ts`), driven by
- *   `useEditorHistory`: the untouched original, the current assignment, undo
- *   and redo stacks of `Op`s, and the pinned classes. It is saved to
- *   sessionStorage under the solve's job id after every change
- *   (`utils/edit/draft.ts`), so leaving the editor keeps the draft.
- *   `usePaneWidths` and `useEditorShortcuts` hold the pane sizes and the keys.
- * - Figures are never stored: `allStats` / `objectives` (`utils/edit/stats.ts`)
- *   derive them from the assignment on each change, for the version on show
- *   (Original or Editada) and for a hovered move, which is applied to a copy of
- *   the assignment so the cards and the top bar can show it as a preview.
- *   `allStats` keeps the object of every professor a change did not touch, and
- *   the panes are memoized on it; that is what keeps the editor responsive.
- * - The panes: `ProfessorList` (search and filters) opens `ProfessorCard`s in
- *   `FocusPane`, each with a `LoadBar`. With no card open, the center shows
- *   `OverviewPanel` (breaches and edits) instead. The side pane opens on demand
- *   with `ClassPanel` (who could take one class), `TakePanel` (what one
- *   professor could take) or, from the problem count, `OverviewPanel`. The
- *   class and take panels' buttons are `CandidateButton`s: hover or focus
- *   previews a move, click applies it as one `Op`. `EditorTopBar` shows the
- *   version switch, undo/redo, the actions and the objectives. `PaneResizer`
- *   sizes the side panes.
- * - "Reotimizar o resto" runs `useReoptimization`: it re-submits the original
- *   solve's data (`SolveSnapshot`, kept at submit) to `/solve` with the pinned
- *   classes as the `fixed` CSV, polls like Solver Setup does, and hands the
- *   result to `ReoptimizeDialog` as a proposal. Accepting it applies the
- *   changed classes as a single undoable `Op`; discarding drops it.
+ * - `SolutionEditor` (este arquivo) busca a instância (`POST /edit/context`, em cache pelo
+ *   fingerprint dos dados), monta o `EditModel` e abre o `EditorWorkspace`.
+ * - `EditorWorkspace` guarda o estado e os painéis. A atribuição fica num `History`
+ *   (`utils/edit/history.ts`), salvo no sessionStorage pelo job id a cada mudança
+ *   (`utils/edit/draft.ts`).
+ * - Os números não são guardados: `allStats` / `objectives` (`utils/edit/stats.ts`) os
+ *   derivam da atribuição. `allStats` reaproveita o objeto de cada professor que a mudança
+ *   não afetou, e os painéis memoizados dependem disso para o editor continuar ágil.
+ * - "Reotimizar o resto" chama `useReoptimization`: reenvia os dados da solução original
+ *   (`SolveSnapshot`) a `/solve` com as turmas fixadas no CSV `fixed` e entrega o resultado
+ *   ao `ReoptimizeDialog` como proposta. Aceitá-la vira uma única `Op`, que se desfaz.
  */
 import { useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
 import { Box, Button, Spinner, Text } from '@chakra-ui/react';
@@ -53,11 +30,11 @@ import type { EditContext } from '@/utils/edit/types';
 import type { ApiProblem, Content } from '@/types/solver';
 import type { ErrorLocation } from '@/utils/errorLocation';
 
-/** The full-screen frame every state of the editor sits in */
+/** Quadro em tela cheia que contém todo o estado do editor */
 function EditorFrame({ children }: { children: ReactNode }): JSX.Element {
   const frame = useRef<HTMLDivElement>(null);
 
-  // Keyboard focus moves in, and returns to the button that opened the editor.
+  // O foco do teclado entra e volta ao botão que abriu o editor.
   useEffect(() => {
     const opener = document.activeElement;
     frame.current?.focus();
@@ -74,7 +51,7 @@ function EditorFrame({ children }: { children: ReactNode }): JSX.Element {
       fontVariantNumeric="tabular-nums" animation="edit-fade-in 140ms ease-out"
       css={{
         '@media (prefers-reduced-motion: reduce)': {
-          // The spinner keeps turning: a frozen one reads as a hung page.
+          // O spinner continua girando: parado, parece que a página travou.
           '&, & *:not(.edit-spinner)': { animation: 'none !important', transition: 'none !important' },
         },
       }}
@@ -84,7 +61,7 @@ function EditorFrame({ children }: { children: ReactNode }): JSX.Element {
   );
 }
 
-/** Shown until the workspace has mounted, which takes a moment on a slow machine */
+/** Exibido até o workspace montar, o que demora um pouco em máquina lenta */
 function Opening({ onClose }: { onClose: () => void }): JSX.Element {
   return (
     <Box gridRow="1 / -1" display="grid" placeItems="center" p={6}>
@@ -112,25 +89,24 @@ type Load =
   | { status: 'ready'; context: EditContext };
 
 interface SolutionEditorProps {
-  /** The solve's job id: the key of its draft */
+  /** Job id da solução, chave do rascunho */
   jobId: string;
-  /** The solution CSV the solve produced */
   solution: string;
-  /** The solve's Global Results table, which the editor's objectives are checked against */
+  /** Resultados globais da execução, para conferir os objetivos do editor */
   globalResults: Content;
-  /** The solve's professor report, which the editor's per-professor figures are checked against */
+  /** Relatório de professores da execução, para conferir os números do editor */
   professorResults: Content;
-  /** What the solve was sent: the instance the solution is edited against */
+  /** Dados enviados à execução: a instância em que a solução é editada */
   snapshot: SolveSnapshot;
-  /** Fingerprint of `snapshot`'s data, under which the instance is cached */
+  /** Fingerprint dos dados de `snapshot`, chave do cache da instância */
   fingerprint: string;
-  /** Closes the editor; the draft stays */
+  /** Fecha o editor; o rascunho continua salvo */
   onClose: () => void;
-  /** Leaves the editor for the sheet a problem points at */
+  /** Sai do editor e vai à planilha que um problema aponta */
   onGoTo: (location: ErrorLocation) => void;
 }
 
-/** The editor's overlay: loads the instance, then hands over to the workspace */
+/** Overlay do editor: carrega a instância e a passa ao workspace */
 export function SolutionEditor({
   jobId, solution, globalResults, professorResults, snapshot, fingerprint, onClose, onGoTo,
 }: SolutionEditorProps): JSX.Element {
@@ -162,8 +138,8 @@ export function SolutionEditor({
     };
   }, [fingerprint, snapshot]);
 
-  // The workspace's first render blocks the page for a while on a slow machine,
-  // so it waits until the spinner has been painted.
+  // A primeira renderização do workspace trava a página em máquina lenta, então ela espera o
+  // spinner aparecer.
   const [painted, setPainted] = useState<boolean>(false);
   useEffect(() => {
     let timer: number | undefined;

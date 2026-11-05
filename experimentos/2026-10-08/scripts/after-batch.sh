@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds the tables and the best-of-each-duration comparison once the batch
-# ends, so the figure does not wait for anyone to pick the runs by hand.
+# Ao fim do lote, gera as tabelas e a comparação das melhores de cada duração,
+# para a figura não depender de alguém escolher as execuções à mão.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"

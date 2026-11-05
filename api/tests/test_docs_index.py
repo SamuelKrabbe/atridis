@@ -1,8 +1,7 @@
-"""Guards the index of this suite in docs/testing.md against drift.
+"""Mantém docs/testing.md em dia com os módulos desta pasta.
 
-docs/testing.md documents the tests file by file, so a module added, renamed or
-removed here has to be added, renamed or removed there too. Nothing else
-notices when the two disagree.
+O doc lista os testes arquivo a arquivo; módulo criado, renomeado ou removido
+aqui tem de mudar lá também, e só este teste percebe a diferença.
 """
 import re
 from pathlib import Path
@@ -10,8 +9,8 @@ from pathlib import Path
 TESTS_DIR: Path = Path(__file__).resolve().parent
 INDEX: Path = TESTS_DIR.parent.parent / "docs" / "testing.md"
 
-# The index always writes a module as the path "tests/<name>.py". Requiring the
-# extension keeps "api/data/tests/", the fixture directory, out of the matches.
+# O índice cita cada módulo como "tests/<nome>.py"; exigir a extensão deixa
+# de fora "api/data/tests/", o diretório de fixtures.
 NAMED_IN_INDEX = re.compile(r"tests/(\w+\.py)")
 
 

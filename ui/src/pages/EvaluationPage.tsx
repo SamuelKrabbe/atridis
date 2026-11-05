@@ -18,7 +18,7 @@ import type { EvaluationResponse } from '@/types/solver';
 import { EvaluationResultPanel } from '@/components/results/EvaluationResultPanel';
 import { formatFixed } from '@/utils/numberFormat';
 
-// The uploaded File does not survive a reload, so its results must not either.
+// O File enviado não sobrevive a um recarregamento, então seus resultados também não.
 if (typeof window !== 'undefined') {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
   if (nav?.type === 'reload') {
@@ -28,7 +28,7 @@ if (typeof window !== 'undefined') {
   }
 }
 
-// The picker re-delivers a file from an earlier pick, so identity cannot be by object.
+// O seletor devolve um File novo para um arquivo já escolhido; comparar por referência falha.
 function fileIdentity(file: File): string {
   return `${file.name}:${file.size}:${file.lastModified}`;
 }
@@ -46,7 +46,7 @@ interface EvaluationPageProps {
   pendingJump: PendingJump;
 }
 
-/** Scores one uploaded solution. Picking the file starts the evaluation; there is no button. */
+/** Avalia uma solução enviada. Escolher o arquivo inicia a avaliação; não há botão. */
 export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
   const dataset = useData();
 
@@ -60,7 +60,7 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
   const readiness = useDatasetReadiness('eval_run_attempted');
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  // Identity of the file already sent, so the auto-run fires once per pick.
+  // Arquivo já avaliado: a avaliação automática dispara uma vez por escolha.
   const evaluatedKeyRef = useRef<string | null>(null);
   const runRef = useRef<(file: File) => void>(() => {});
 
@@ -71,8 +71,8 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
       setSolutionFile(input.files[0]);
       reset();
 
-      // Not from an effect: a toast raised during the commit phase makes React
-      // flush mid-render.
+      // Aqui e não num efeito: um toast criado na fase de commit faz o React dar flush no meio da
+      // renderização.
       if (readiness.incomplete) {
         toaster.create({
           title: "Faltam dados de entrada",
@@ -85,7 +85,7 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
         });
       }
     }
-    // Reset so re-picking the file that was just removed still fires a change event
+    // Zerado para que escolher de novo o arquivo removido dispare `change`
     input.value = '';
   };
 
@@ -108,14 +108,13 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
     }
   };
 
-  // Declared before the trigger effect so the ref is current when that one runs
+  // Antes do efeito que dispara a avaliação, para o ref estar atualizado quando ele rodar
   useEffect(() => {
     runRef.current = (file: File) => { void runEvaluation(file); };
   });
 
-  // Picking the file is the whole gesture; there is no Evaluate button. One
-  // picked before the data waits for it, but only while this page stays
-  // mounted — App.tsx unmounts it on a tab switch and the pick is lost.
+  // Um arquivo escolhido antes dos dados espera por eles, mas só enquanto a página está
+  // montada: App.tsx a desmonta na troca de aba e a escolha se perde.
   useEffect(() => {
     if (!solutionFile || readiness.incomplete) return;
     const key = fileIdentity(solutionFile);

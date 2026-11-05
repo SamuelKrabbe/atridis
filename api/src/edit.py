@@ -1,4 +1,4 @@
-"""What the solution editor needs from the API, and the classes it pins"""
+"""Suporte ao editor de solução: contexto da instância e turmas fixadas."""
 import math
 from typing import Any
 
@@ -10,28 +10,20 @@ from src.model import PDTFModel
 from src.utils.exceptions import DataValidationError
 from src.utils.problems import Code, Problem
 
-# How the CSV prose names the upload: the editor builds it, so the user never
-# sees a file of her own.
+# O editor gera o upload, então o texto não cita nome de arquivo.
 FIXED_SOURCE: str = "das turmas fixadas"
 
 
 def edit_context(data: Data) -> dict[str, Any]:
-    """The instance as the solution editor needs it.
+    """Limites por professor e W_cp positivos por turma, para o editor.
 
-    The editor recomputes loads, R3-R7 and the four objectives itself as the
-    user moves classes, so it needs every bound by professor and W_cp by class.
-    The weight rules live in Data._build_params; the editor only reads W_cp.
-
-    Args:
-        data: The validated instance
+    O editor recalcula cargas, R3-R7 e os objetivos com esses dados, então suas
+    fórmulas precisam acompanhar o PDTFModel e o Reporter.
 
     Returns:
-        The PDS cap, the W_p scale, the professors with their resolved bounds
-        and objective membership, and the classes with the positive weights of
-        the professors who may take each one. Classes are listed in
-        `data.classes` index order, and the editor uses the position as the
-        class id; each carries its Turmas CSV line, which is how the editor
-        finds the class a FIX problem's target names.
+        As turmas seguem a ordem de `data.classes.index`, e o editor usa a
+        posição como id. `line` é a linha no CSV de Turmas, por onde o editor
+        acha a turma de um problema FIX.
     """
     professors: list[dict[str, Any]] = [
         {
@@ -85,10 +77,10 @@ def edit_context(data: Data) -> dict[str, Any]:
 
 
 def _whole_number(text: str) -> int:
-    """Reads "2" or "2.0" as 2, the way pandas writes an int column with blanks.
+    """Lê "2" ou "2.0" como 2: o pandas grava assim uma coluna int com vazios.
 
     Raises:
-        ValueError: The text is not a whole number.
+        ValueError: O texto não é um número inteiro.
     """
     value: float = float(text)
     if not math.isfinite(value) or not value.is_integer():
@@ -97,27 +89,18 @@ def _whole_number(text: str) -> int:
 
 
 def fixed_assignments(data: Data, frame: pd.DataFrame) -> dict[int, int]:
-    """Resolves the classes pinned in the solution editor.
+    """Resolve as turmas fixadas, lidas no formato do CSV de solução.
 
-    The frame has the layout of a solution CSV, read by position
-    (Constants.SOLUTION_*_IDX), with one row per pinned class. Every problem
-    is collected before raising, so one round trip names them all. No problem
-    carries a target: the upload is not one of the five sheets, so each names
-    its CSV line instead.
-
-    Args:
-        data: The instance the aliases are resolved against
-        frame: The parsed upload, as read_solution_csv() returns it
+    Os problemas não têm alvo, pois o upload não é uma das planilhas; cada um
+    cita sua linha no texto.
 
     Returns:
-        class id -> professor id, one entry per row
+        id da turma -> id do professor.
 
     Raises:
-        DataValidationError: A1 for a file with no rows, with more rows
-            than the instance has classes, or with a row that does not
-            resolve to a class and a professor of the instance; A2 for a
-            class pinned twice; PRE for a preassigned class pinned to another
-            professor; R2 for a professor with W_cp = 0 for the class.
+        DataValidationError: A1 para arquivo vazio, grande demais ou com linha
+            que não resolve; A2 para turma repetida; PRE para conflito com
+            pré-atribuição; R2 para W_cp = 0.
     """
     width: int = Constants.SOLUTION_PROF_ASSIGNED_IDX + 1
     if frame.shape[1] < width:
@@ -130,8 +113,7 @@ def fixed_assignments(data: Data, frame: pd.DataFrame) -> dict[int, int]:
             ),
             fix="Gere o arquivo novamente pelo editor de solução.",
         )])
-    # A file that pins nothing would run unpinned without a word, while its
-    # sender meant to keep some classes where they are.
+    # Sem isto, a execução rodaria sem nenhuma fixação e sem aviso.
     if frame.empty:
         raise DataValidationError([Problem(
             code=Code.A1,
@@ -141,8 +123,8 @@ def fixed_assignments(data: Data, frame: pd.DataFrame) -> dict[int, int]:
                 "arquivo."
             ),
         )])
-    # Refused before the row loop: a 10 MB upload of extra rows would hold a
-    # worker for tens of seconds and answer with one problem per row.
+    # Antes do laço: um upload de 10 MB prenderia o worker por dezenas de
+    # segundos e geraria um problema por linha.
     class_count: int = len(data.class_to_id)
     if len(frame) > class_count:
         raise DataValidationError([Problem(

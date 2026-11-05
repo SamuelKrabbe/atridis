@@ -1,9 +1,9 @@
-"""Tests for the instance description the solution editor works from
+"""Contexto da instância que /edit/context entrega ao editor de soluções.
 
-The editor recomputes R3-R7 and the objectives on its own, so every bound and
-weight it reads here has to be the one the model would use. A weight of 0 is
-left out rather than sent, and the professors the objectives range over are
-named outright so the client never re-derives them.
+O editor recalcula R3-R7 e os objetivos sozinho, então cada limite e peso
+daqui tem de ser o que o modelo usaria. Peso 0 não é enviado, e os
+professores que entram nos objetivos vêm nomeados para o cliente não ter de
+deduzi-los.
 """
 import asyncio
 import json
@@ -18,9 +18,9 @@ from tests.builders import discipline, klass, make_data, professor
 
 
 def small_data() -> Data:
-    """A has a minimum load, B is a substitute, C only teaches in semester 1.
+    """A tem carga mínima, B é substituto e C só está ativo no semestre 1.
 
-    DA 1 is preassigned to A; PDS1 is eligible to A and C.
+    DA 1 é pré-atribuída a A; PDS1 é elegível para A e C.
     """
     return make_data(
         profs=[
@@ -80,7 +80,7 @@ def test_objective_membership_follows_the_model() -> None:
 def test_classes_carry_only_positive_weights() -> None:
     classes = edit_context(small_data())["classes"]
 
-    # Preassigned: 10 to A, 0 to everyone else.
+    # Pré-atribuída: 10 para A, 0 para os demais.
     assert classes[0]["weights"] == {"A": 10}
     assert classes[1]["weights"] == {"A": 1, "B": 1}
     assert classes[2]["weights"] == {"A": 1, "C": 1}
@@ -100,7 +100,7 @@ def test_classes_name_their_preassignment_and_pds() -> None:
 
 
 def test_the_shift_is_read_by_position_whatever_its_header() -> None:
-    """DataLoader keeps the source header on the descriptive columns."""
+    """O DataLoader mantém o cabeçalho original nas colunas descritivas."""
     data: Data = small_data()
     assert "Turno" not in data.classes.columns
 

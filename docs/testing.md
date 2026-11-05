@@ -1,121 +1,118 @@
-# Testing
+# Testes
 
 ```bash
-cd api && pytest      # no Redis and no long solver run needed
-cd ui  && npm test    # Vitest, in Node, no browser
+cd api && pytest      # sem Redis e sem resolução longa
+cd ui  && npm test    # Vitest, em Node, sem navegador
 ```
 
-Both run in CI. The API suite has two styles: datasets, which run the whole pipeline on real
-CSVs, and unit tests on small in-memory instances. The UI suite covers the solution editor's
-pure logic.
+A suíte da API tem datasets, que rodam o pipeline inteiro sobre CSVs reais, e testes unitários
+sobre instâncias pequenas em memória.
 
 ## Datasets
 
-`tests/test_datasets.py` is parametrized over every directory in `api/data/tests/`, each a
-complete input (five CSVs). The name, `<kind>_<code>[_detail]`, declares the outcome, so
-**adding a directory adds a test case**:
+`tests/test_datasets.py` roda cada diretório de `api/data/tests/` (cinco CSVs). O nome,
+`<tipo>_<código>[_detalhe]`, declara o resultado esperado, então **adicionar um diretório
+adiciona um caso de teste**:
 
-| Prefix | Must |
-| ------ | ---- |
-| `invalid_V*` | fail logical validation with that code and no other |
-| `malformed_S*` | fail structural or referential validation with that code and no other |
-| `infeasible_R*` | pass V1–V5 on purpose, then make `solve()` raise naming that rule |
-| anything else | load and build cleanly |
+| Prefixo | Deve |
+| ------- | ---- |
+| `invalid_V*` | falhar na validação lógica com esse código e nenhum outro |
+| `malformed_S*` | falhar na validação estrutural ou referencial com esse código e nenhum outro |
+| `infeasible_R*` | passar em V1–V5 e então fazer `solve()` lançar nomeando essa regra |
+| qualquer outro | carregar e construir sem erro |
 
-`api/data/default` must load and build as well. The `infeasible_*` datasets and the
-`malformed_*` ones for S1, S3, S4 and S5 are `data/default` with one change each, written by
-`python -m scripts.build_test_datasets` (from `api/`). Rerun it after importing new data; each
-change checks the value it replaces and stops if the import moved it. The `invalid_*` datasets
-and `malformed_S6_preference_unknown_class` are small and hand-written. The Drive sync never
-writes to `data/tests`. S2, S7, S8 and S9 have no dataset; unit tests cover them.
+`api/data/default` também precisa carregar e construir. Os datasets `infeasible_*` e os
+`malformed_*` de S1, S3, S4 e S5 são `data/default` com uma alteração cada, gerados por
+`python -m scripts.build_test_datasets` (em `api/`). Rode-o de novo após importar dados novos;
+ele para se a importação mudou algum valor que uma alteração substitui. Os `invalid_*` e
+`malformed_S6_preference_unknown_class` são escritos à mão. A sincronização com o Drive nunca
+escreve em `data/tests`. S2, S7, S8 e S9 não têm dataset; testes unitários os cobrem.
 
-## Unit tests
+## Testes unitários
 
-They build their instances with the row and `Data` factories in `tests/builders.py`, imported
-explicitly. It is not `conftest.py` because it defines no pytest fixtures. Test names are full
-sentences; read them for the cases.
+As instâncias vêm das fábricas de `tests/builders.py`, importadas explicitamente (não é
+`conftest.py` porque não define fixtures). Os nomes dos testes descrevem os casos.
 
-### The model
+### O modelo
 
-* `tests/test_weight_matrix.py` — one test per rung of the `W_cp` ladder
-  ([The model](model.md#the-weight-matrix)), since a wrong weight never raises.
-* `tests/test_solution_checker.py` — one test per rule, each breaking exactly that rule, plus
-  a legal solution that must report nothing. It overlaps `test_datasets.py` on purpose: R3–R7
-  reached from both sides cross-validate the model against the checker.
-* `tests/test_discipline_count.py` — `N_p` leaves preassigned and PDS classes out; the
-  per-professor table adds them back as `pre_p` and `PDS_p`.
-* `tests/test_objective_guards.py` — with no ordinary professor guaranteed a class, no stage
-  would optimize anything, so the build stops with S9.
-* `tests/test_infeasibility_messages.py` — what an `INFEASIBLE` stage tells the user: the
-  bounds in the unsat core, each with its fix, and a different headline when there is no core.
-* `tests/test_fixed_classes.py` — the pins a re-solve sends as `fixed`: honoured without
-  becoming preassignments, refused by line before anything is queued, a file with no rows
-  refused, an empty set builds the same model, and pins the bounds cannot hold are named by
-  the core, on the class whose `/edit/context` line the editor matches.
-* `tests/test_edit_formulas.py` — the tripwire for the formulas the editor repeats in
-  TypeScript (`ui/src/utils/edit/`). A Python reference computes loads, `W_p`, the
-  `N + PRE + PDS` cell, R3–R7 and the objectives from `edit_context()` alone, and must equal
-  the reporter, the checker on every single move and seeded chains of moves, and the evaluator
-  on the legal ones. When it fails, update the editor's twin and the reference together.
+* `tests/test_weight_matrix.py` — um teste por regra de `W_cp`
+  ([O modelo](model.md#a-matriz-de-pesos)).
+* `tests/test_solution_checker.py` — um teste por regra, cada um violando só ela, mais uma
+  solução válida sem nenhum achado. Junto de `test_datasets.py`, confere o modelo contra o
+  checker em R3–R7.
+* `tests/test_discipline_count.py` — `N_p` exclui turmas pré-atribuídas e PDS; a tabela por
+  professor as mostra em `pre_p` e `PDS_p`.
+* `tests/test_objective_guards.py` — sem professor algum em `P_otm`, a construção para com S9.
+* `tests/test_infeasibility_messages.py` — o que uma etapa `INFEASIBLE` diz: os limites do
+  núcleo, cada um com sua correção, e outro título quando não há núcleo.
+* `tests/test_fixed_classes.py` — turmas fixadas: respeitadas sem virar pré-atribuição,
+  recusadas por linha antes da fila, conjunto vazio igual ao modelo de sempre, e as que os
+  limites não comportam nomeadas pelo núcleo na linha que o editor reconhece.
+* `tests/test_edit_formulas.py` — o alarme das fórmulas que o editor repete em TypeScript
+  (`ui/src/utils/edit/`). Uma referência em Python calcula cargas, `W_p`, `N + PRE + PDS`,
+  R3–R7 e objetivos só a partir de `edit_context()` e deve bater com Reporter, Checker e
+  Evaluator. Quando falhar, atualize o editor e a referência juntos.
 
-### Input and validation
+### Entrada e validação
 
-* `tests/test_preference_integrity.py` — a preference naming a class not offered is refused;
-  it used to be dropped silently while the run still reported `OPTIMAL`.
-* `tests/test_unassignable_classes.py` — V3, including its own message for a class
-  preassigned to an inactive professor.
-* `tests/test_alias_uniqueness.py` — the order of the alias checks: a duplicate discipline
-  alias also duplicates an eligibility column, and the Disciplines row is the one to fix.
-* `tests/test_value_ranges.py` — the numeric ranges the model's variable domains assume, each
-  refused at the cell as S4 or V4 rather than failing inside the model.
-* `tests/test_professor_categories.py` — the category column and the excluded categories: the
-  category alone decides, trimmed and case-insensitive; a value pandas reads as empty, or one
-  holding a comma, is refused.
-* `tests/test_csv_uploads.py` — `read_sheet_csv` and `read_solution_csv`: `S8` with a tab to
-  jump to, `A1` naming the file, the 10 MB cap before reading, and no pandas message leaking.
-* `tests/test_error_reporting.py` — which codes carry a fix, how targets render into a
-  location clause, and that structural failures point at the right row, sheet or cell.
+* `tests/test_preference_integrity.py` — preferência por turma não ofertada é recusada.
+* `tests/test_unassignable_classes.py` — V3, com a mensagem própria para turma pré-atribuída a
+  professor inativo.
+* `tests/test_alias_uniqueness.py` — um alias de disciplina duplicado também duplica uma
+  coluna de aptidão; o erro aponta a linha de Disciplinas.
+* `tests/test_value_ranges.py` — as faixas numéricas que o modelo supõe, recusadas na célula
+  como S4 ou V4.
+* `tests/test_professor_categories.py` — categoria de professor e categorias excluídas: sem
+  espaços nas pontas, sem diferenciar maiúsculas; valor lido como vazio ou com vírgula é
+  recusado.
+* `tests/test_csv_uploads.py` — `read_sheet_csv` e `read_solution_csv`: `S8` com a aba de
+  destino, `A1` nomeando o arquivo, o limite de 10 MB antes da leitura, nenhuma mensagem do
+  pandas vazando.
+* `tests/test_error_reporting.py` — quais códigos exigem correção, como os alvos viram a frase
+  de localização e se as falhas estruturais apontam a linha, planilha ou célula certa.
 
-### Solving and the API
+### Resolução e API
 
-* `tests/test_solver_control.py` — skip and abort in `PDTFModel`, driven by scripted
-  controls, and a control that raises (Redis gone) ending the search instead of orphaning it.
-* `tests/test_solve_queue.py` — the two slots: a queued job aborted or unwatched gives up its
-  place, the admission counter behind the `429` survives a Redis failure in cleanup, the
-  startup sweep fails what a dead process left, and polling renews the lease of a live job
-  only.
-* `tests/test_solve_progress.py` — what `RedisSolveControl` publishes and how it consumes a
-  command, against a dict-backed stub.
-* `tests/test_solve_job_failures.py` — a domain failure in a background job arrives as FAILED
-  with its problems, not as an internal error.
-* `tests/test_stage_reporting.py` — the bound and the two gaps a stage records, including a
-  zero or negative bound.
-* `tests/test_professor_report.py` — the per-professor table's blanks (a zero there would read
-  as a result) and categories, and the global table opening with the four default limits.
-* `tests/test_comparison.py` — `/compare` with one bad file among good ones: its row says why,
-  a blank encodes as `null`, names differing only in extension are refused, and an evaluator
-  bug is not filed as FAILED.
-* `tests/test_edit_context.py` — what `/edit/context` hands the editor: the model's own
-  bounds, weights and objective membership, and the shift read by position.
-* `tests/test_cli_parser.py` — `main.py`'s `-i` and `-e`; a missing input directory is a usage
-  error.
+* `tests/test_solver_control.py` — skip e abort em `PDTFModel` com controles roteirizados, e
+  um controle que lança (Redis fora) encerrando a busca.
+* `tests/test_solve_queue.py` — as vagas do otimizador: execução na fila abortada ou sem
+  acompanhamento cede o lugar, o contador do `429` sobrevive a falha do Redis, a varredura de
+  inicialização falha o que um processo morto deixou, e a consulta só renova o prazo de
+  execução viva.
+* `tests/test_solve_progress.py` — o que `RedisSolveControl` publica e como consome um
+  comando, contra um stub em dict.
+* `tests/test_solve_job_failures.py` — uma falha de domínio numa execução chega como `FAILED`
+  com seus problemas, não como erro interno.
+* `tests/test_stage_reporting.py` — o limite e os dois gaps de cada etapa, inclusive limite
+  zero ou negativo.
+* `tests/test_professor_report.py` — células em branco da tabela por professor (um zero
+  pareceria resultado), as categorias, e a tabela global começando pelos quatro limites
+  padrão.
+* `tests/test_comparison.py` — `/compare` com um arquivo ruim entre os bons: a linha dele diz o
+  motivo, branco vira `null`, nomes que diferem só na extensão são recusados, e um bug do
+  Evaluator não aparece como `FAILED`.
+* `tests/test_edit_context.py` — o que `/edit/context` entrega: limites, pesos e participação
+  nos objetivos iguais aos do modelo, e o turno lido por posição.
+* `tests/test_cli_parser.py` — `-i` e `-e` de `main.py`; diretório de entrada ausente é erro de
+  uso.
 
-### Guards on drift
+### Guardas contra divergência
 
-* `tests/test_ui_defaults.py` — `ui/src/defaults.json` must equal `SolverDefaults`, so a run
-  is the same from the CLI and the UI.
-* `tests/test_editor_report_columns.py` — every report header and row name the editor's
-  consistency check reads (`ui/src/utils/edit/reportColumns.json`) must exist in the
-  Reporter's tables, or the editor would flag every professor as missing.
-* `tests/test_docs_index.py` — this page must name every module in `api/tests/`, and none that
-  is gone.
+* `tests/test_ui_defaults.py` — `ui/src/defaults.json` deve igualar `SolverDefaults`.
+* `tests/test_editor_report_columns.py` — todo cabeçalho e nome de linha que a checagem de
+  consistência do editor lê (`ui/src/utils/edit/reportColumns.json`) deve existir nas tabelas
+  do Reporter.
+* `tests/test_docs_index.py` — esta página deve citar todo módulo de `api/tests/`, e nenhum que
+  não exista mais.
 
 ## UI
 
-Vitest runs the `*.test.ts` files beside the code, in Node with no DOM. They cover what the
-formula tripwire cannot: `ui/src/utils/edit/history.test.ts` (undo, redo, and which pins an
-op records, so undoing a move never drops a pin set before it), `draft.test.ts` (a saved
-draft that no longer fits the instance is discarded and reported, an older draft still loads,
-the setup page's summary is read without the draft), `pins.test.ts` (a `FIX` problem names its
-class by line) and `ui/src/utils/solveJob.test.ts` (which command is still pending, and what a
-`FAILED` record reports).
+O Vitest roda todo `*.test.ts` de `ui/src`, em Node sem DOM:
+
+* `utils/edit/history.test.ts` — desfazer e refazer; desfazer um movimento nunca solta uma
+  turma fixada antes;
+* `utils/edit/draft.test.ts` — rascunho que não cabe mais na instância é descartado e
+  reportado, rascunho antigo ainda carrega, o resumo é lido sem o rascunho;
+* `utils/edit/pins.test.ts` — um problema `FIX` encontra sua turma pela linha;
+* `utils/solveJob.test.ts` — qual comando está pendente e o que uma execução `FAILED` reporta;
+* `utils/chartExport.test.ts`, `utils/dataReadiness.test.ts`, `utils/histograms.test.ts`.

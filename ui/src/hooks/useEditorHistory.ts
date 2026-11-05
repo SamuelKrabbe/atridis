@@ -9,31 +9,31 @@ import type { EditModel } from '@/utils/edit/model';
 import type { SnackbarMessage } from '@/hooks/useSnackbar';
 import { useStableCallback } from '@/hooks/useStableCallback';
 
-/** The edit history, with the commands that change it and tell the user so */
+/** O histórico de edições e os comandos que o alteram */
 export interface EditorHistory {
   history: History;
-  /** Applies one undoable step and says so, with a way to undo it */
+  /** Aplica um passo desfazível e mostra um aviso com Desfazer */
   commit: (op: Op) => void;
   undo: () => void;
   redo: () => void;
-  /** Sends one class back to its original professor */
+  /** Devolve uma turma ao professor original */
   revert: (cls: number) => void;
-  /** Sends every changed class back, as one step */
+  /** Devolve todas as turmas alteradas em um só passo */
   restoreAll: () => void;
-  /** Applies an accepted reoptimization proposal, as one step */
+  /** Aplica uma proposta de reotimização aceita em um só passo */
   acceptProposal: (changes: Move[]) => void;
   togglePin: (cls: number) => void;
 }
 
 /**
- * The editor's assignment and its undo stack, restored from and saved to the
- * solve's draft (`utils/edit/draft.ts`) on every change. Every returned
- * function is stable, so passing one to a memoized pane costs no re-render.
+ * A atribuição do editor e sua pilha de desfazer, restauradas do rascunho
+ * (`utils/edit/draft.ts`) e salvas nele a cada mudança. Toda função retornada
+ * tem identidade estável.
  */
 export function useEditorHistory(
   model: EditModel, original: string[], jobId: string, notify: (message: SnackbarMessage) => void,
 ): EditorHistory {
-  // Read once: reading deletes a draft that no longer fits, so a second read would not report it.
+  // Lido uma só vez: ler apaga um rascunho inválido, e uma segunda leitura não o reportaria.
   const [draftRead] = useState(
     () => readDraft(jobId, model.classes.length, new Set(model.professors.map(p => p.alias))),
   );
@@ -58,7 +58,7 @@ export function useEditorHistory(
     });
   }, [draftRead]);
 
-  // Written after render so an Undo clicked on a notice reads the history as it is then.
+  // Atualizado após cada renderização: o Desfazer de um aviso antigo precisa do histórico atual.
   const latest = useRef<History>(history);
   useEffect(() => {
     latest.current = history;

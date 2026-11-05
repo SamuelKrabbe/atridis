@@ -20,7 +20,6 @@ body {
     font-family: 'IBM Plex Mono', monospace !important;
 }
 
-/* Matrix table */
 .matrix-wrap {
     overflow: auto;
     height: 100%;
@@ -107,8 +106,7 @@ body {
     color: var(--chakra-colors-fg-muted);
 }
 
-/* The cell, row or column an error jump landed on. Fades out on its own, so the
-   matrix is not left permanently marked. */
+/* Célula, linha ou coluna em que um salto de erro parou; some sozinha. */
 .cell-flagged {
     box-shadow: inset 0 0 0 2px var(--chakra-colors-red-500);
     animation: cell-flash 2s ease-out forwards;
@@ -119,7 +117,6 @@ body {
     100% { background: transparent; }
 }
 
-/* Preference bar */
 .pref-bar-track {
     height: 6px;
     width: 60px;
@@ -135,7 +132,6 @@ body {
     transition: width 0.3s;
 }
 
-/* Squares arrive left to right, the direction the fill will travel. */
 .solve-square {
     animation: solve-square-in 160ms ease-out backwards;
 }
@@ -145,7 +141,6 @@ body {
     to { opacity: 1; transform: scale(1); }
 }
 
-/* Nothing to fill towards, so the squares fade in turn instead. */
 .solve-square-wave {
     animation: solve-square-wave 1.6s ease-in-out infinite;
 }
@@ -160,8 +155,8 @@ body {
         animation: none;
     }
 
-    /* Every square is filled here, so without the wave a running bar reads as
-       a finished one. The hatch says "running" instead. */
+    /* Sem a onda, os quadrados preenchidos fariam a barra parecer concluída; o
+       hachurado indica que a execução continua. */
     .solve-square-wave {
         animation: none;
         opacity: 0.6;
@@ -173,8 +168,7 @@ body {
     }
 }
 
-/* Theme switch crossfade (ColorModeProvider). Browsers without view
-   transitions, and reduced motion, switch at once. */
+/* Troca de tema (ColorModeProvider) */
 ::view-transition-old(root),
 ::view-transition-new(root) {
     animation-duration: 260ms;

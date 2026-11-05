@@ -1,8 +1,7 @@
-"""The collaborator a running solve reports progress to and takes orders from
+"""Recebe o progresso de uma execução e devolve comandos a ela.
 
-Keeping this a protocol is what stops the model importing Redis: the API passes
-an implementation that publishes to a job record, the CLI and the tests pass
-one that does nothing.
+É um Protocol para o modelo não depender de Redis: a API publica no registro
+da execução; a CLI e os testes usam NullControl.
 """
 from dataclasses import dataclass
 from typing import Protocol
@@ -10,11 +9,11 @@ from typing import Protocol
 
 @dataclass(frozen=True)
 class StagePlan:
-    """One lexicographic objective, as announced before the run starts
+    """Uma etapa, anunciada antes de a execução começar.
 
     Attributes:
-        key: Objective number, "1" to "4"
-        label: Human name, e.g. "Satisfação global"
+        key: Número do objetivo, de "1" a "4".
+        label: Nome exibido, ex.: "Satisfação global".
     """
 
     key: str
@@ -23,13 +22,11 @@ class StagePlan:
 
 @dataclass(frozen=True)
 class StageValues:
-    """How far one objective has got, in the units its report prints
+    """Valores de uma etapa, já na escala do relatório.
 
     Attributes:
-        stage_value: The best value the objective has reached
-        bound: The best bound proved for it, or None where none is finite yet
-        abs_gap: Distance between the two, in the objective's own units
-        rel_gap: That distance as a share of the bound, in percent
+        bound: Melhor limite provado, ou None enquanto nenhum for finito.
+        rel_gap: Gap relativo ao limite, em percentual.
     """
 
     stage_value: float | int
@@ -39,65 +36,57 @@ class StageValues:
 
 
 class SolveControl(Protocol):
-    """Progress sink and command source for one solve"""
+    """Recebe o progresso de uma execução e devolve comandos a ela."""
 
     def run_started(self, total_budget: float, stages: list[StagePlan]) -> None:
-        """Announces the whole plan before the first stage runs.
+        """Anuncia todas as etapas antes de a primeira rodar.
 
         Args:
-            total_budget: Seconds the run may spend, or 0 when it has no time
-                limit and the progress bar has nothing to fill towards
-            stages: The objectives, in the order they will run
+            total_budget: Segundos da execução, ou 0 se não há limite de
+                tempo (a barra de progresso fica sem alvo).
         """
         ...
 
     def stage_started(self, index: int, key: str) -> None:
-        """Reports which objective is now running."""
         ...
 
     def stage_finished(self, key: str, status: str, elapsed: float) -> None:
-        """Reports the status an objective ended on and when it ended.
+        """Informa o fim de uma etapa.
 
         Args:
-            key: Objective number
-            status: CP-SAT status name, or "SKIPPED"
-            elapsed: Seconds since the run started, at the moment it ended.
-                This is where the objective's band ends on the progress bar.
+            status: Status do CP-SAT, ou "SKIPPED".
+            elapsed: Segundos desde o início da execução; marca o fim da
+                faixa da etapa na barra de progresso.
         """
         ...
 
     def solution_found(self, count: int, values: StageValues) -> None:
-        """Reports an improved solution, and what it moved the numbers to.
+        """Informa uma nova melhor solução até agora.
 
         Args:
-            count: Solutions the running objective has found
-            values: Its value, bound and gaps, already scaled for reporting
+            count: Soluções já encontradas na etapa em curso.
         """
         ...
 
     def stage_values(self, key: str, values: StageValues) -> None:
-        """Reports an objective's final numbers, once its stage has ended.
+        """Informa os valores finais de uma etapa.
 
-        The bound can tighten after the last improved solution, so these
-        supersede whatever solution_found last reported.
-
-        Args:
-            key: Objective number
-            values: Its value, bound and gaps, already scaled for reporting
+        Substituem os do último solution_found: o limite pode apertar depois
+        da última solução encontrada.
         """
         ...
 
     def heartbeat(self, elapsed: float) -> None:
-        """Reports seconds since the solve started, every poll."""
+        """Informa os segundos desde o início da execução, a cada consulta."""
         ...
 
     def command(self) -> str | None:
-        """Returns "SKIP", "ABORT", or None when nothing is pending."""
+        """Devolve "SKIP", "ABORT" ou None se não há comando pendente."""
         ...
 
 
 class NullControl:
-    """Discards everything and never commands. The default for solve()."""
+    """Descarta o progresso e nunca envia comandos. Padrão de solve()."""
 
     def run_started(self, total_budget: float, stages: list[StagePlan]) -> None:
         return None

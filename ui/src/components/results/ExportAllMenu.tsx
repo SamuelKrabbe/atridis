@@ -8,14 +8,14 @@ import { buildZip, type ZipEntry } from '@/utils/zip';
 
 interface ExportAllMenuProps<F extends string> {
   formats: { value: F; label: string }[];
-  /** Names the zip, before the format and the timestamp */
+  /** Nome do zip, antes do formato e do timestamp */
   archiveName: string;
-  /** Every file of one format. Throws when one cannot be produced. */
+  /** Todos os arquivos de um formato; lança erro se algum não pode ser gerado */
   collect: (format: F) => Promise<ZipEntry[]>;
   disabled?: boolean;
 }
 
-/** One zip of every chart or sheet on the panel, in the format picked */
+/** Zip com todos os gráficos ou planilhas do painel, no formato escolhido */
 export function ExportAllMenu<F extends string>({
   formats,
   archiveName,

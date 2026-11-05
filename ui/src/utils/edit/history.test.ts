@@ -57,7 +57,7 @@ describe('historyReducer', () => {
   });
 
   it('undoes an op saved before ops recorded their pins without touching the pins', () => {
-    // A draft from before `pinned`/`unpinned` existed: the class was pinned by the move itself.
+    // Um rascunho anterior a `pinned`/`unpinned`: a turma era fixada pela própria mudança.
     const legacy: History = {
       original: ORIGINAL, assign: ['B', 'A', 'B', 'B'], past: [move(0, 'A', 'B')], future: [], pins: [0],
     };

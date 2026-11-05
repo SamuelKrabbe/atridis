@@ -4,7 +4,7 @@ import {
   formatDecimal, normalizePastedNumber, NUMBER_FORMAT_OPTIONS, NUMBER_LOCALE,
 } from '@/utils/numberFormat';
 
-/** Width of a number field, for captions and placeholders that must line up with one */
+/** Largura do campo numérico, para alinhar legendas e placeholders com ele */
 export const FIELD_WIDTH = '140px';
 
 export type NumberFieldProps = {
@@ -14,13 +14,13 @@ export type NumberFieldProps = {
   max?: number;
   step?: number;
   disabled?: boolean;
-  /** Line under the field that reads the value back, e.g. as a percentage */
+  /** Linha sob o campo que mostra o valor interpretado, ex.: em porcentagem */
   formatHint?: (value: number) => string;
   'aria-label'?: string;
 };
 
-// pt-BR reads a point as a thousands separator: "0.95" would become 95 and be
-// clamped silently. Inserted as text so the field's own input handling runs.
+// Em pt-BR o ponto separa milhar: "0.95" viraria 95 e seria cortado sem aviso. A vírgula
+// entra como texto digitado para o próprio campo tratá-la.
 function insertText(text: string): void {
   document.execCommand('insertText', false, text);
 }
@@ -36,7 +36,7 @@ function pasteAsNumber(e: ClipboardEvent<HTMLInputElement>): void {
   insertText(normalizePastedNumber(e.clipboardData.getData('text')));
 }
 
-/** A pt-BR number input: decimal comma, no grouping, a typed point taken as the comma */
+/** Campo numérico pt-BR: vírgula decimal, sem agrupamento, ponto digitado vira vírgula */
 export function NumberField({
   value,
   onChange,
@@ -50,7 +50,7 @@ export function NumberField({
   return (
     <VStack align="end" gap={1} width={FIELD_WIDTH}>
       <NumberInput.Root
-        // An emptied field holds NaN, which would print into the input as "NaN".
+        // Campo vazio vale NaN, que o input mostraria como "NaN".
         value={Number.isNaN(value) ? '' : formatDecimal(value)}
         onValueChange={(e) => onChange(e.valueAsNumber)}
         locale={NUMBER_LOCALE}

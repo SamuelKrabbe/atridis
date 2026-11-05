@@ -17,23 +17,23 @@ const OBJECTIVES: { key: string; label: string; sense: Sense }[] = [
   { key: '4', label: 'Equilíbrio da fragmentação', sense: 'min' },
 ];
 
-/** One objective's row, however the numbers were sourced */
+/** Linha de um objetivo, venham os números de onde vierem */
 interface Stage {
   key: string;
   label: string;
   sense: Sense;
   status: string | null;
-  /** Best bound proved for this objective, in its own units */
+  /** Melhor limite provado para o objetivo, na unidade dele */
   bound: number | null;
-  /** Distance from that bound, in the same units */
+  /** Distância até esse limite, na mesma unidade */
   absGap: number | null;
-  /** The same distance as a share of the bound */
+  /** A mesma distância como fração do limite */
   relGap: number | null;
-  /** The value reached while this objective was the one being optimized */
+  /** Valor alcançado na etapa deste objetivo */
   stageValue: number | null;
-  /** Where it settled once every later objective had run. Null mid-run. */
+  /** Valor final, depois das etapas seguintes; `null` durante a execução */
   final: number | null;
-  /** Solutions found. Null when the run that produced these never reported it. */
+  /** Soluções encontradas; `null` se a execução não informou */
   solutions: number | null;
 }
 
@@ -55,7 +55,7 @@ function pct(value: number | null): string {
   return `${formatDecimal(Number(value.toFixed(digits)))}%`;
 }
 
-/** The ladder of a finished run, read back from its Global Results table */
+/** Escada de uma execução terminada, lida da tabela de Resultados globais */
 function stagesFromReport(
   globalResults: Content,
   statuses: Record<string, string>,
@@ -80,7 +80,7 @@ function stagesFromReport(
   }));
 }
 
-/** The ladder of a running solve, as the server last published it */
+/** Escada de uma execução em andamento, conforme o último envio do servidor */
 function stagesFromProgress(progress: SolveProgress): Stage[] {
   return progress.stages.map((stage, index) => ({
     key: stage.key,
@@ -91,7 +91,7 @@ function stagesFromProgress(progress: SolveProgress): Stage[] {
     absGap: stage.abs_gap,
     relGap: stage.rel_gap,
     stageValue: stage.stage_value,
-    // A later objective may still move it, so it is only known at the end.
+    // As etapas seguintes ainda podem mudá-lo; só se sabe no fim.
     final: null,
     solutions: stage.solutions,
   }));
@@ -123,8 +123,7 @@ function StatusCell({ stage }: { stage: Stage }): JSX.Element {
           {statusLabel(status)}
         </Text>
       </HStack>
-      {/* pl clears the icon and its gap, so the count sits under the status word. */}
-      {solutions !== null && solutions > 0 && (
+            {solutions !== null && solutions > 0 && (
         <Text fontSize="xs" color="fg.muted" pl="22px">
           {solutions} {solutions === 1 ? 'solução' : 'soluções'}
         </Text>
@@ -133,7 +132,7 @@ function StatusCell({ stage }: { stage: Stage }): JSX.Element {
   );
 }
 
-/** The gap, tooltipped so it is not read as a shortfall */
+/** O gap, com tooltip para não ser confundido com uma falha */
 function GapCell({ stage }: { stage: Stage }): JSX.Element {
   const { absGap, relGap, status } = stage;
 
@@ -194,7 +193,7 @@ function HeaderCell({
 
 interface LadderProps {
   stages: Stage[];
-  /** Short summary shown opposite the title, e.g. "3 de 4 com otimalidade provada" */
+  /** Resumo curto ao lado do título, ex.: "3 de 4 com otimalidade provada" */
   summary: string;
 }
 
@@ -281,14 +280,14 @@ interface ObjectiveLadderProps {
   globalResults: Content;
   statuses: Record<string, string>;
   /**
-   * Solutions each objective visited, keyed as the stages are. No report
-   * carries the count, so it comes from the run record itself; omitted for a
-   * result stored before the API sent it, which leaves the line off.
+   * Soluções encontradas em cada etapa, com as mesmas chaves das etapas. Vem do registro da
+   * execução, pois nenhum relatório traz a contagem; ausente em resultado guardado antes de
+   * a API enviá-la, e então a linha some.
    */
   solutions?: Record<string, number>;
 }
 
-/** Where a finished run's four objectives landed */
+/** Onde chegaram os quatro objetivos de uma execução terminada */
 export function ObjectiveLadder({
   globalResults,
   statuses,
@@ -303,7 +302,7 @@ export function ObjectiveLadder({
   return <Ladder stages={stages} summary={`${proved} de ${stages.length} com otimalidade provada`} />;
 }
 
-/** The same ladder mid-run, so a stage can be skipped once its gap stalls */
+/** A mesma escada durante a execução, para pular uma etapa cujo gap estagnou */
 export function LiveObjectiveLadder({ progress }: { progress: SolveProgress }): JSX.Element {
   const stages = stagesFromProgress(progress);
   return (

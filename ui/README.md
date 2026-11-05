@@ -1,169 +1,131 @@
 # Atridis — Frontend
 
-React 19 + TypeScript + Chakra UI 3, built with Vite. Single page, tab-switched, no router.
+React 19 + TypeScript + Chakra UI 3, com Vite. Página única com abas, sem router. Modelo e API
+estão em [docs/](../docs/).
 
-See the [root README](../README.md) for what the system does and how to run the whole stack,
-and [docs/](../docs/) for how the model and the API work.
-
-## Layout
+## Estrutura
 
 ```text
 src/
-├── App.tsx           single page, switches between tabs
-├── DataContext.tsx   shared state across tabs
-├── main.tsx          entry point
-├── api/client.ts     every call to the API, and the shapes they take
-├── components/       shared widgets; results/ holds the report tables and charts, edit/ the solution editor
-├── pages/            one per tab
-├── hooks/            useData, usePersistentState, useColorMode, useRunOutcome, useDatasetReadiness,
-│                     useSolveJobPolling, useReoptimization, useElementWidth, useStableCallback,
-│                     and the editor's useEditorHistory, usePaneWidths, useEditorShortcuts, useSnackbar
+├── App.tsx           página única, alterna entre abas
+├── DataContext.tsx   estado compartilhado entre abas
+├── main.tsx          ponto de entrada
+├── api/client.ts     toda chamada à API e seus tipos
+├── components/       widgets compartilhados; results/ tabelas e gráficos, edit/ o editor de solução
+├── pages/            uma por aba
+├── hooks/
 ├── theme/
 ├── types/
 ├── utils/
 └── assets/
 ```
 
-`@` is aliased to `src/`.
+`@` é alias de `src/`.
 
-## The three run pages
+## Páginas de execução
 
-`SolverSetupPage`, `EvaluationPage` and `ComparisonPage` all do the same three things: send
-the five sheets somewhere, wait, then show a result or a list of problems to jump to. Each
-part of that lives in one place rather than three.
+`SolverSetupPage`, `EvaluationPage` e `ComparisonPage` enviam as cinco planilhas, esperam e
+mostram um resultado ou uma lista de problemas com atalhos para a célula. `api/client.ts`
+serializa as planilhas e os limites das restrições igual para os três endpoints (uma sexta
+planilha entra em um só lugar) e transforma toda resposta não-OK em `ApiError` com os
+problemas da API.
 
-`api/client.ts` owns every request. It serializes the five sheets and the constraint bounds
-the same way for all three endpoints, so a sixth sheet is added once. A non-OK response
-becomes an `ApiError` carrying the API's own problems, which is what lets a page treat a
-network drop and a rejected upload through one `catch`.
+Trocar de aba desmonta a página, então o que precisa sobreviver vai para o `sessionStorage`:
+`useRunOutcome(prefix)` guarda resultado e falha, e `SolverSetupPage` guarda o id da
+execução, para que voltar à aba ou recarregar retome a consulta. Avaliação e Comparação
+descartam suas chaves no reload, porque os arquivos enviados não sobrevivem a ele.
 
-`useRunOutcome(prefix)` holds the result, the failure and the scroll-to-result behaviour,
-keyed in `sessionStorage` so a tab switch — which unmounts the page — does not throw away a
-finished run. `useDatasetReadiness(key)` answers whether the loaded data is complete enough
-to send, and whether the notice about it should be on screen yet.
+`SolverSetupPage` consulta `fetchSolveStatus` uma vez por segundo; `SolveProgress` interpola a
+barra entre as consultas e envia pular/abortar por `commandSolve`.
 
-## Solver run
+## Editor de solução
 
-`SolverSetupPage` submits through `submitSolve`, gets a `job_id` back and polls
-`fetchSolveStatus` once a second — often enough that a stage boundary never sits stale on
-screen, while `SolveProgress` interpolates the bar between polls and gives each objective a
-band of its own. The same component carries the skip and abort buttons, which go through
-`commandSolve`; see [Solving](../docs/solving.md) for what the API does with them.
+"Editar solução", em uma execução concluída, abre `components/edit/SolutionEditor.tsx`; o
+comentário no topo do arquivo mapeia os componentes e onde fica cada parte do estado. O lado
+da API está em [Edição de solução](../docs/solving.md#edição-de-solução).
 
-The job id lives in `sessionStorage`, so switching to another tab and back, or reloading,
-rejoins a solve still running rather than losing it — App.tsx unmounts the page on every
-switch. Evaluation and Comparison drop their own storage keys on a reload instead, since the
-files they were given do not survive one.
+O editor não chama a API para pontuar um movimento: `utils/edit/` recalcula tudo no navegador
+a partir do contexto. `stats.ts` faz cargas, `W_p`, a célula `N + PRE + PDS`, R3–R7 e os
+quatro objetivos; `candidates.ts` diz quem pode assumir uma turma; `history.ts` cuida de
+desfazer e das turmas fixadas. São funções puras; mantenha o React fora de `utils/edit/`, cujos
+testes rodam em Node sem DOM.
 
-## Solution editor
+Cada regra existe duas vezes, no otimizador e aqui, e duas guardas mantêm as cópias iguais:
 
-"Editar solução", on a finished solve, opens `components/edit/SolutionEditor.tsx`. Start with
-its top-of-file comment: it maps every component and where each piece of state lives. The
-state itself is in `EditorWorkspace.tsx` and the `useEditor*` hooks it calls. What
-the API side does (`POST /edit/context`, the `fixed` upload, the `FIX` problem) is in
-[Editing a solution](../docs/solving.md#editing-a-solution).
+* `api/tests/test_edit_formulas.py` transcreve `stats.ts` em Python e compara com Reporter,
+  Checker e Evaluator; falha no CI quando o lado do otimizador muda.
+* `utils/edit/consistency.ts` roda ao abrir o editor: se os números do navegador para a solução
+  intocada não baterem com os relatórios da execução, mostra um aviso vermelho e loga a
+  divergência no console.
 
-The editor never asks the API to score a move. `utils/edit/` recomputes everything in the
-browser from the context and the current assignment: `stats.ts` the loads, `W_p`, the
-`N + PRE + PDS` cell, R3–R7 and the four objectives; `candidates.ts` who could take a class;
-`history.ts` the undo stack and the pins. These are plain functions with no React in them,
-so they are the place to read, and to change, a rule.
+Mudar uma regra, limite ou objetivo exige três edições no mesmo commit: o otimizador,
+`utils/edit/` e `reference()` em `test_edit_formulas.py`. Arredonde com `roundHalfEven`
+(`format.ts`), igual ao `round` do Python; `Math.round` e `toFixed` divergem dos relatórios.
 
-Every rule therefore exists twice, once in the solver (`PDTFModel`, `SolutionReporter`,
-`SolutionChecker`) and once here, and two guards keep the copies equal:
+O editor usa os dados que a execução recebeu, mesmo que as planilhas tenham mudado depois. No
+envio, `SolverSetupPage` guarda em memória um `SolveSnapshot` do payload e grava `RunMeta` (id
+da execução, impressão digital do payload, configurações das etapas) em `solver_run_meta`.
+Após um reload, o editor reconstrói o snapshot das planilhas atuais e só abre se a impressão
+digital bater. Chaves de armazenamento:
 
-* `api/tests/test_edit_formulas.py` holds a Python transcription of `stats.ts` equal to the
-  reporter, the checker and the evaluator on hundreds of perturbed solutions. It fails in CI
-  when the solver's side changes.
-* `utils/edit/consistency.ts` runs on every editor opening: the browser's figures for the
-  untouched solution must equal the solve's own reports, or a red banner says the editor's
-  numbers cannot be trusted, and the mismatch goes to the console.
+| Chave | Onde | Guarda |
+| ----- | ---- | ------ |
+| `solver_run_meta` | `sessionStorage` | `RunMeta` da última execução |
+| `edit_draft_<jobId>` | `sessionStorage` | o rascunho; sobrevive a sair do editor |
+| `edit_draft_summary_<jobId>` | `sessionStorage` | resumo do rascunho para a página de configuração |
+| `atridis-editar-paineis` | `localStorage` | larguras dos painéis |
 
-So changing a rule, a bound or an objective is three edits in one commit: the solver, the
-TypeScript in `utils/edit/`, and `reference()` in the tripwire test. Rounding follows
-Python's `round` (`roundHalfEven` in `format.ts`); `Math.round` or `toFixed` alone disagree
-with the reports on a few values in a thousand.
+"Reotimizar o resto" (`hooks/useReoptimization.ts`) reenvia o snapshot com as turmas fixadas
+no CSV `fixed` e consulta pelo mesmo `useSolveJobPolling`. O resultado aparece como proposta
+(`ReoptimizeDialog`); aceitá-la aplica todas as mudanças como um único passo desfazível.
 
-The editor edits the solution of one run against the data that run was sent, however the
-tables have changed since. At submit, `SolverSetupPage` keeps a `SolveSnapshot` of the
-payload in memory and writes `RunMeta` (job id, a fingerprint of the payload, the stage
-settings) to `sessionStorage` as `solver_run_meta`. After a reload the snapshot is gone, so
-the editor rebuilds it from the current tables and opens only if their fingerprint still
-matches. Other keys: the draft is `edit_draft_<jobId>` in `sessionStorage`, so leaving the
-editor keeps it and a new solve starts fresh, with its few-byte summary for the setup page
-beside it as `edit_draft_summary_<jobId>`; the pane widths are `atridis-editar-paineis`
-in `localStorage`.
+O editor redesenha a cada candidato sob o cursor. Quebrar uma destas regras deixa ele lento,
+sem falhar nenhum teste:
 
-"Reotimizar o resto" (`hooks/useReoptimization.ts`) re-submits that snapshot with the pinned
-classes as the `fixed` CSV and polls through the same `useSolveJobPolling` the setup page
-uses. The result is a proposal (`ReoptimizeDialog`); accepting it applies every changed
-class as one undoable step.
+* `allStats` reaproveita o objeto de todo professor que a mudança não tocou, e painéis e
+  linhas são `memo`izados nesses objetos;
+* todo handler passado a um painel é estável (`useStableCallback`), senão o `memo` não serve;
+* linhas de listas longas (`ProfessorList`) são elementos simples estilizados por um bloco
+  `css`, sem props de estilo do Chakra.
 
-Speed matters here: the users include slower machines, and the editor redraws on every
-hovered candidate. Three habits keep it responsive, and a change that breaks one shows up as
-lag rather than as a failure. `allStats` reuses the object of every professor a change did
-not touch, and the panes and rows are `memo`ized on those objects, so a move re-renders only
-what it moved; a card or row handed the whole assignment would re-render on every move.
-Every handler a pane receives is stable (`useStableCallback`), since a new function each
-render defeats the `memo`. Long lists (`ProfessorList`'s rows) are plain
-elements styled by one `css` block, because resolving Chakra style props per row is the
-dominant cost. Info notices go to the editor's own `Snackbar`, one at a time; errors and
-warnings use the app's toaster.
+Avisos informativos vão ao `Snackbar` do editor, um por vez; erros e alertas usam o toaster do
+app.
 
-The tripwire covers the formulas only. The undo and pin logic in `history.ts` and the draft
-validation in `draft.ts` have Vitest tests beside them (`*.test.ts`), which run in Node with
-no DOM (`draft.test.ts` stubs `sessionStorage`), so keep React out of `utils/edit/`.
+## Comparação
 
-## Comparison
+`ComparisonPage` nomeia cada solução pelo nome do arquivo sem extensão; a API recusa dois
+nomes iguais. A tabela global é transposta, uma métrica por linha, na ordem de
+`GLOBAL_METRICS`. Uma solução que viola uma regra rígida mostra `FAILED`, o motivo na linha
+`Motivo`, e fica fora da tabela por professor. As colunas dessa tabela chegam como
+`<Métrica> [<solução>]`; `splitProfessorColumn` as separa casando pelos nomes de métrica
+conhecidos, então colchetes no nome da solução não atrapalham.
 
-`ComparisonPage` names each solution after its file, minus the extension, and the API
-refuses two that share a name. The global table is transposed, one metric per row, read
-down `GLOBAL_METRICS`; a solution that broke a hard rule shows `FAILED` and, in the `Motivo`
-row, why, and is left out of the per-professor table. That table's columns arrive as
-`<Métrica> [<solução>]` and are split back by `splitProfessorColumn`, which matches on the
-known metric names so a solution name holding a bracket survives.
+## Padrões
 
-## Defaults
+`src/defaults.json` é o ponto de partida de um navegador novo: limites das restrições,
+orçamentos e fatores de relaxação das etapas e categorias de professor. Repete `SolverDefaults`
+de `api/src/config.py`; `api/tests/test_ui_defaults.py` falha se os dois divergirem.
 
-`src/defaults.json` holds what a fresh browser starts with: the constraint bounds, the stage
-budgets and relaxation factors, and the professor categories. It repeats `SolverDefaults`
-from `api/src/config.py`, which the UI cannot import, and `api/tests/test_ui_defaults.py`
-fails when the two drift apart, so the CLI and the UI run alike.
+A configuração de uma execução fica no `sessionStorage`, uma cópia por aba do navegador. A
+exceção é o `SettingsDialog`: categorias e orçamentos salvos ali vão ao `localStorage` e valem
+para toda aba nova. Um orçamento salvo igual ao padrão é guardado como ausente, para que uma
+mudança futura no padrão chegue a esse navegador.
 
-Everything a run is set up with lives in `sessionStorage`, one copy per browser tab. The
-settings dialog (`SettingsDialog`) is the exception: the categories and the stage budgets
-saved there go to `localStorage` and become what every new tab starts with. A saved budget
-equal to the system's is stored as none, so a later change to the system default still
-reaches that browser.
-
-## Development
+## Desenvolvimento
 
 ```bash
 npm install
-npm run dev
+npm run dev        # Vite com HMR em :8080
+npm run build      # tsc -b e build de produção em dist/
+npm run lint
+npm test           # Vitest, uma vez
+npm run preview    # serve o dist/
 ```
 
-Serves on `http://localhost:8080` — the port is pinned in `vite.config.ts` with
-`strictPort`, so startup fails rather than sliding to another port. `/api/*` is proxied to
-`VITE_API_PROXY_TARGET`, defaulting to `http://localhost:8000`, with the `/api` prefix
-stripped before forwarding.
+A porta 8080 é fixa (`strictPort` em `vite.config.ts`): se estiver ocupada, a subida falha.
+`/api/*` vai por proxy para `VITE_API_PROXY_TARGET` (padrão `http://localhost:8000`) sem o
+prefixo `/api`. `ANALYZE=true` inclui no build o visualizador de bundle, que grava
+`stats.html` e abre um navegador.
 
-Set `ANALYZE=true` to add the rollup bundle visualizer to a build; it's opt-in because it
-writes `stats.html` and opens a browser.
-
-## Commands
-
-| Command | Does |
-| ------- | ---- |
-| `npm run dev` | Vite dev server with HMR |
-| `npm run build` | `tsc -b` then a production build into `dist/` |
-| `npm run lint` | ESLint over the project |
-| `npm test` | Vitest, once, over every `*.test.ts` |
-| `npm run preview` | Serve the built `dist/` locally |
-
-`lint`, `test` and `build` run in CI on pull requests and pushes to `main`.
-
-## Production
-
-`Dockerfile` builds `dist/` and serves it from nginx, which also reverse-proxies `/api/` to
-the API container (`nginx.conf`). The container listens on port 80; compose publishes it.
+Em produção, o `Dockerfile` constrói `dist/` e o serve pelo nginx na porta 80, que também faz
+proxy de `/api/` para a API (`nginx.conf`).

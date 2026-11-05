@@ -1,8 +1,7 @@
-"""Tests for the job lifecycle around the solver slots
+"""Testes da fila e das vagas do otimizador.
 
-Two slots run at once and a bounded queue waits behind them. A job in that
-queue must still answer an abort, the API must refuse what the queue cannot
-hold, and a restart must not leave records that no process is running.
+Uma execução na fila ainda atende a um aborto, a API recusa o que não cabe na
+fila e um reinício marca como FAILED os registros que ninguém mais executa.
 """
 import asyncio
 import json
@@ -34,7 +33,7 @@ SETTINGS = build_solve_settings(
 
 
 class ScanningStubRedis(StubRedis):
-    """StubRedis plus the key scan the startup sweep uses"""
+    """StubRedis com o `scan_iter` que `fail_stale_jobs` usa."""
 
     def scan_iter(self, match: str) -> list[str]:
         prefix: str = match.rstrip("*")
@@ -50,7 +49,6 @@ def stub_redis(monkeypatch: pytest.MonkeyPatch) -> ScanningStubRedis:
 
 @pytest.fixture
 def both_slots_taken() -> Any:
-    """Holds both solver slots for the test, releasing them afterwards."""
     for _ in range(api.SOLVER_SLOTS):
         api.solver_semaphore.acquire()
     yield
@@ -101,7 +99,7 @@ def test_a_queued_job_nobody_watches_gives_up_its_place(
     time.sleep(0.3)
     assert worker.is_alive(), "the job did not wait for a slot while watched"
 
-    # The client that queued it is gone.
+    # O cliente que a enfileirou foi embora.
     stub_redis.delete(watch_key("orphan"))
     worker.join(3.0)
 
@@ -122,7 +120,8 @@ def test_the_admission_counter_refuses_past_its_capacity() -> None:
 
 
 def test_releasing_an_admission_that_was_never_taken_is_harmless() -> None:
-    """run_solver_job always releases, and the tests call it without /solve."""
+    """run_solver_job sempre libera, mesmo chamado fora de /solve, como nos
+    testes."""
     admission = api.JobAdmission(1)
 
     admission.release()
@@ -225,7 +224,8 @@ def test_polling_a_live_job_renews_its_lease(stub_redis: ScanningStubRedis, stat
 def test_polling_a_finished_job_leaves_no_lease_behind(
     stub_redis: ScanningStubRedis, status: str
 ) -> None:
-    """The lease dies with the job; a late poll must not bring it back."""
+    """O prazo de acompanhamento acaba com a execução; uma consulta tardia
+    não pode recriá-lo."""
     stub_redis.setex(job_key("done"), 3600, json.dumps({"status": status}))
 
     assert asyncio.run(api.get_solve_status("done"))["status"] == status

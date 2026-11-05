@@ -10,17 +10,17 @@ import {
 
 export interface DatasetReadiness {
   issues: ReadinessIssue[];
-  /** The API would reject this dataset, so the run is stopped before it starts. */
+  /** `true` se a API rejeitaria os dados; a execução nem começa */
   incomplete: boolean;
-  /** Whether to show the notice: an untouched session is missing everything by definition. */
+  /** `true` se o aviso deve aparecer: após uma tentativa ou com algo carregado */
   show: boolean;
-  /** Records that a run was attempted, which un-hides the notice for good. */
+  /** Registra uma tentativa de execução, o que passa a exibir o aviso */
   markRunAttempted: () => void;
 }
 
 /**
- * What the three run pages need to know about the loaded dataset. `storageKey`
- * is where the run-attempted flag is kept, one per page.
+ * O estado dos dados carregados que as três páginas de execução usam.
+ * `storageKey` guarda, por página, se já houve tentativa de execução.
  */
 export function useDatasetReadiness(storageKey: string): DatasetReadiness {
   const { professors, disciplines, classes, preferences, eligibility } = useData();

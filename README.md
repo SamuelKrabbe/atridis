@@ -1,26 +1,25 @@
 # Atridis
 
-Assigns classes to professors for the FACOM/UFMS coordination. A CP-SAT model (Google
-OR-Tools) respects each professor's load limits and the institution's rules, then maximizes
-satisfaction with the assignment and keeps the number of distinct disciplines per professor
-low. The interface is in Portuguese; the code and these docs are in English.
+Atribui turmas a professores para a coordenação da FACOM/UFMS. Um modelo CP-SAT (Google
+OR-Tools) respeita as regras da instituição e os limites de carga de cada professor, maximiza a
+satisfação com a atribuição e mantém baixo o número de disciplinas diferentes por professor.
 
-## Quick start
+## Início rápido
 
 ```bash
-./run.sh              # build and start everything, then open http://localhost:8000
-./run.sh dev up       # same with hot reload, on http://localhost:8080
-./run.sh help         # every command
+./run.sh              # constrói e sobe tudo, depois abra http://localhost:8000
+./run.sh dev up       # igual, com hot reload, em http://localhost:8080
+./run.sh help         # todos os comandos
 ```
 
-Linux (apt, dnf, yum, zypper, pacman or apk) or macOS (Homebrew). Nothing else to install:
-the script installs Docker or Podman if neither is there, and asks which one to use if both are.
+Funciona em Linux (apt, dnf, yum, zypper, pacman ou apk) e macOS (Homebrew). O script instala
+Docker ou Podman se faltar e pergunta qual usar se houver os dois.
 
-In the browser, load the five sheets (or *Importar tudo*), then *Executar otimizador*. A
-finished run can be exported, compared with other solutions, or edited by hand and
-re-optimized around the classes you pin.
+No navegador, carregue as cinco planilhas (ou use *Importar tudo*) e clique em *Executar
+otimizador*. O resultado pode ser exportado, comparado com outras soluções ou editado à mão e
+reotimizado em torno das turmas fixadas.
 
-## How it works
+## Como funciona
 
 ```text
 CSV sheets ──▶ DataLoader ──▶ Data ──▶ PDTFModel ──┬──▶ Reporter    output tables
@@ -28,37 +27,36 @@ CSV sheets ──▶ DataLoader ──▶ Data ──▶ PDTFModel ──┬─�
                                                    └──▶ Evaluator   scores an external solution
 ```
 
-`Data` validates the sheets and derives the model's parameters, notably `W_cp`, the weight of
-giving class `c` to professor `p`. `PDTFModel` enforces the hard rules R1–R7 and optimizes four
-objectives in order: satisfaction, satisfaction balance, fragmentation, fragmentation balance.
-The details are in [The model](docs/model.md).
+`Data` valida as planilhas e calcula os parâmetros do modelo, em especial `W_cp`, o peso de
+atribuir a turma `c` ao professor `p`. `PDTFModel` impõe R1–R7 e otimiza quatro objetivos em
+ordem. Detalhes em [O modelo](docs/model.md).
 
-## Layout
+## Estrutura
 
 ```text
 api/          FastAPI + OR-Tools, Python 3.13         api/README.md
 ui/           React 19 + TypeScript + Chakra UI 3     ui/README.md
-docs/         how the system works, in depth          (index below)
-experimentos/ chapter 5 experiment runs               experimentos/README.md
-run.sh        build, start and stop the stack (Docker or Podman)
+docs/         como o sistema funciona                 (índice abaixo)
+experimentos/ execuções dos experimentos do cap. 5    experimentos/README.md
+run.sh        constrói, sobe e para a stack (Docker ou Podman)
 ```
 
-## Documentation
+## Documentação
 
-| Read | When you need |
-| ---- | ------------- |
-| [The model](docs/model.md) | the rules R1–R7, the objectives, the stages and their relaxation factors |
-| [Language](docs/language.md) | to write any text a user reads (pt-BR), and the glossary |
-| [Solving](docs/solving.md) | the API endpoints, the async job lifecycle, skip and abort, and editing a solution |
-| [Validation and errors](docs/validation.md) | the rule codes, what each layer checks, and how an error reaches the screen |
-| [Testing](docs/testing.md) | to run the tests, add a dataset, or find which test covers what |
-| [Development](docs/development.md) | to run the services without containers, deploy, or follow the comment rules |
+| Leia | Para |
+| ---- | ---- |
+| [O modelo](docs/model.md) | regras R1–R7, objetivos, etapas e fatores de relaxação |
+| [Idioma](docs/language.md) | o que fica em pt-BR e o que fica em inglês; glossário |
+| [Resolução](docs/solving.md) | endpoints, ciclo de vida de uma execução, pular/abortar, edição de solução |
+| [Validação e erros](docs/validation.md) | códigos de regra, o que cada camada verifica, como um erro chega à tela |
+| [Testes](docs/testing.md) | rodar os testes, adicionar um dataset, achar o teste de cada coisa |
+| [Desenvolvimento](docs/development.md) | rodar sem contêineres, deploy, regras de comentário |
 
-## Checks
+## Verificações
 
 ```bash
 cd api && ruff check . && mypy src app.py main.py && pytest
 cd ui  && npm run lint && npm test && npm run build
 ```
 
-All run in CI on pull requests and on pushes to `main`.
+Todas rodam no CI em pull requests e em pushes para `main`.

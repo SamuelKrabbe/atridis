@@ -1,10 +1,10 @@
 import type { Class, Discipline, EligibilityMatrix, Preference, Professor } from '@/types';
 
 export type ReadinessIssue = {
-  /** Sidebar tab where the user fixes this */
+  /** Aba do menu lateral onde o usuário corrige isto */
   tab: string;
   message: string;
-  /** Blocking issues fail server-side, so the run is stopped before it starts. */
+  /** `true` se a API rejeitaria os dados; a execução nem começa */
   blocking: boolean;
 };
 
@@ -28,8 +28,8 @@ function countEligibilityMarks(
 }
 
 /**
- * Rows loaded per sheet. Eligibility counts only marks between loaded
- * professors and disciplines, the ones the readiness check counts.
+ * Registros carregados por planilha. Na elegibilidade, conta só as marcas entre
+ * professores e disciplinas carregados, como a checagem de prontidão.
  */
 export function datasetCounts(data: ReadinessInput): Record<keyof ReadinessInput, number> {
   const profKeys = data.professors.map(p => p.Abreviação).filter(Boolean);
@@ -44,8 +44,9 @@ export function datasetCounts(data: ReadinessInput): Record<keyof ReadinessInput
 }
 
 /**
- * What the dataset lacks for a run. Anything the API would reject is blocking; no
- * preferences only warns, since every eligible assignment then weighs the same.
+ * O que falta aos dados para uma execução. Tudo que a API rejeitaria bloqueia;
+ * faltar preferências só gera alerta, pois toda atribuição elegível passa a
+ * pesar o mesmo.
  */
 export function getReadinessIssues(data: ReadinessInput): ReadinessIssue[] {
   const { professors, disciplines, classes, preferences, eligibility } = data;
@@ -125,8 +126,8 @@ export function getReadinessIssues(data: ReadinessInput): ReadinessIssue[] {
 }
 
 /**
- * Nothing loaded at all. On a fresh session, listing everything missing reads as an error
- * the user caused.
+ * `true` se nada foi carregado. Numa sessão nova, listar tudo o que falta
+ * pareceria um erro do usuário.
  */
 export function isDatasetEmpty(data: ReadinessInput): boolean {
   const { professors, disciplines, classes, preferences, eligibility } = data;

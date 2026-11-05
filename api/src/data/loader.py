@@ -1,4 +1,4 @@
-"""Reading of the five input sheets, and the entry point to validation"""
+"""Leitura e validação das cinco planilhas de entrada."""
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Protocol
@@ -10,7 +10,7 @@ from src.data.validator import DataValidator
 
 
 class IDataLoader(Protocol):
-    """The attributes Data reads off a loader"""
+    """Atributos que Data lê de um loader."""
     default_max_TO: int
     default_max_DELTA: int
     default_max_DR: int
@@ -25,17 +25,15 @@ class IDataLoader(Protocol):
     semesters: list[int]
 
 class DataLoader:
-    """Holds the five input sheets as DataFrames and validates them.
+    """As cinco planilhas como DataFrames, já validadas e limpas.
 
-    Callers either build it from DataFrames (the API path, which reads uploads)
-    or from a directory of CSVs (from_csvs, the CLI path).
+    A API constrói a partir dos uploads; a CLI, por from_csvs.
 
     Attributes:
-        discs, profs, classes, prefs, eligibility: The input frames, renamed to
-            the canonical labels and with blanks filled
-        semesters: Semester numbers the instance covers
-        excluded_categories: Professor categories the objectives leave out,
-            normalized like the sheet's own category cells
+        discs, profs, classes, prefs, eligibility: Com os nomes de coluna de
+            Constants e vazios preenchidos.
+        excluded_categories: Categorias fora dos objetivos, já passadas por
+            normalize_category.
     """
 
     def __init__(
@@ -91,28 +89,18 @@ class DataLoader:
         default_max_PDS: int,
         excluded_categories: Iterable[str],
     ) -> "DataLoader":
-        """Builds a loader from a directory of CSVs, matched by filename.
+        """Lê um diretório de CSVs, cada um achado por palavra no nome.
 
-        A sheet is recognised by a keyword anywhere in its filename:
-        "professor", "discipline", "class", "preference", "eligibility" and,
-        optionally, "viable_solution".
+        As palavras são "professor", "discipline", "class", "preference",
+        "eligibility" e, opcional, "viable_solution".
 
         Args:
-            data_dir: Directory holding the sheets
-            default_max_TO: Annual overload cap for a professor whose own cell
-                is blank
-            default_max_DELTA: Semester imbalance cap, on the same terms
-            default_max_DR: Repetitions of one discipline per year, likewise
-            default_max_PDS: PDS classes allowed per professor per semester
-            excluded_categories: Professor categories the objectives leave
-                out
-
-        Returns:
-            A loader over the parsed frames, already validated
+            default_max_TO: Limite para o professor com a célula em branco;
+                idem para DELTA e DR.
 
         Raises:
-            FileNotFoundError: One of the five required sheets is missing.
-            DataValidationError: The sheets failed S1-S7.
+            FileNotFoundError: Falta uma das cinco planilhas obrigatórias.
+            DataValidationError: As planilhas falharam em S1-S7.
         """
         csv_files: list[Path] = list(data_dir.glob("*.csv"))
 
@@ -150,18 +138,11 @@ class DataLoader:
         )
 
     def _rename_columns_by_position(self) -> None:
-        """Renames columns to the canonical labels by position, never by header.
-
-        A typo or a reworded header in the source spreadsheet is therefore
-        harmless. Safe to index blindly: validate_structure() has already
-        checked the column counts. Eligibility is skipped because its columns
-        are discipline aliases, that is, data.
-        """
+        """Seguro só depois de validate_structure(), que confere a contagem."""
         self.discs.columns = list(Constants.DISC_COLUMN_LABELS)
         self.profs.columns = Constants.prof_column_labels(self.semesters)
 
-        # The descriptive columns keep the source header: nothing reads them,
-        # and it is the only trace of the original spreadsheet left.
+        # As colunas descritivas mantêm o cabeçalho original.
         class_columns: list[str] = list(self.classes.columns)
         class_columns[0] = Constants.CLASS_SEM
         class_columns[1] = Constants.CLASS_DISC
@@ -177,12 +158,7 @@ class DataLoader:
         default_max_DELTA: int,
         default_max_DR: int
     ) -> None:
-        """Fills blank cells and normalizes the professor categories.
-
-        The per-professor caps fall back to the run-wide defaults, so an empty
-        cell there means "use the default", not zero. Everywhere else a blank
-        becomes zero. A category is never blank here: validate() requires it.
-        """
+        """Limite por professor vazio vira o padrão da execução; o resto, 0."""
         for attr in ["discs", "classes", "prefs"]:
             setattr(self, attr, getattr(self, attr).fillna(0))
 

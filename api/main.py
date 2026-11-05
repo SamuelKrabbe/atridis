@@ -1,4 +1,4 @@
-"""CLI entry point: solve an instance read from CSVs and write the results"""
+"""CLI: resolve uma instância a partir dos CSVs e grava o resultado."""
 from argparse import Namespace
 from pathlib import Path
 
@@ -18,11 +18,10 @@ DATA_DIR: Path = BASE_DIR / "data" / "default"
 SOLUTIONS_DIR: Path = BASE_DIR / "data" / "solutions"
 
 def main() -> None:
-    """Solves the instance in the input directory and writes the results.
+    """Resolve a instância e grava a solução em data/solutions.
 
-    The input directory is data/default unless -i names another. The
-    assignment goes to data/solutions. When the input directory also holds a
-    viable_solution CSV, the new solution is benchmarked against it.
+    Se o diretório de entrada tiver um CSV viable_solution, compara a nova
+    solução com ele.
     """
     parser: Parser = Parser(DEFAULTS, DATA_DIR)
     args: Namespace = parser.parse_args()
@@ -108,8 +107,7 @@ def main() -> None:
         for error in e.errors:
             logger.log(error, level="ERROR")
 
-    # An infeasible model or a timed-out stage is a normal outcome of a CLI run,
-    # so it is reported rather than raised as a traceback.
+    # Inviabilidade e falta de tempo são desfechos esperados: sem traceback.
     except PDTFModelError as e:
         logger.header("Solve Failed")
         logger.log(str(e), level="ERROR")

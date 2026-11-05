@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react';
 
-/**
- * A callback ref and the width of the element it is attached to, in px.
- * Zero until the element has been measured.
- */
+/** Um callback ref e a largura do elemento ligado a ele, em px; 0 até a medição */
 export function useElementWidth(): [(node: HTMLElement | null) => void, number] {
   const [node, setNode] = useState<HTMLElement | null>(null);
   const [width, setWidth] = useState<number>(0);

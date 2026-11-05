@@ -6,41 +6,40 @@ import type { EditModel } from '@/utils/edit/model';
 import { OBJECTIVES, ROUNDING, allStats, objectives, type ProfStats } from '@/utils/edit/stats';
 
 /*
- * The editor recomputes loads, W_p, N_p, the four objectives and the R3-R7
- * rules in TypeScript, while the solver defines them in Python. Two copies of
- * a rule drift apart without anyone touching either, and a drifted editor
- * would show a coordinator numbers the optimizer never produced. This module
- * is the runtime guard: it scores the solution the solver returned with the
- * editor's own functions and compares the outcome with the solver's reports.
+ * Guarda em tempo de execução: o editor recalcula cargas, W_p, N_p, os quatro
+ * objetivos e R3–R7 em TypeScript, e uma cópia que divirja do Python mostraria
+ * números que o otimizador nunca produziu. Aqui a solução do otimizador é
+ * pontuada pelo editor e comparada com os relatórios dele.
  *
- * Its server-side counterpart is api/tests/test_edit_formulas.py. When either
- * fails, fix ui/src/utils/edit/* and the Python side together.
+ * Contraparte no servidor: api/tests/test_edit_formulas.py. Se uma das duas
+ * falhar, corrija ui/src/utils/edit/* e o lado Python juntos.
  */
 
-/** One figure the editor and the optimizer report differently */
+/** Um valor em que editor e otimizador discordam */
 export interface Discrepancy {
-  /** pt-BR: what was compared, naming the professor where there is one */
+  /** pt-BR: o que foi comparado, nomeando o professor se houver */
   what: string;
-  /** The editor's value as shown */
+  /** Valor do editor, como exibido */
   editor: string;
-  /** The optimizer's value as its report shows it */
+  /** Valor do relatório do otimizador, como exibido */
   solver: string;
 }
 
-// Exact report headers and row names, in JSON so api/tests/test_editor_report_columns.py
-// can hold the Reporter to them: a rename on one side alone would flag every professor.
+// Cabeçalhos e nomes de linha exatos do relatório. Ficam em JSON para que
+// api/tests/test_editor_report_columns.py prenda o Reporter a eles: renomear só um lado
+// acusaria divergência em todo professor.
 const COLUMN = REPORT.professorColumns;
 
 const ABSENT = 'ausente no relatório';
 
-/** A cell as a number, null when blank, NaN when it is not a number */
+/** Célula como número: null se vazia, NaN se ausente ou não numérica */
 function cellNumber(raw: string | undefined): number | null {
   if (raw === undefined) return Number.NaN;
   if (raw.trim() === '') return null;
   return Number(raw);
 }
 
-/** Pushes a discrepancy when the two figures read differently with `digits` decimals */
+/** Registra divergência quando os valores diferem com `digits` casas decimais */
 function compare(
   found: Discrepancy[], what: string, editor: number | null, reported: string | undefined,
   digits: number,
@@ -57,7 +56,7 @@ function compare(
   });
 }
 
-/** The figures the professor report carries, as the editor computes them */
+/** As colunas do relatório de professores, calculadas pelo editor */
 function expectedRow(
   model: EditModel, alias: string, s: ProfStats,
 ): Record<Exclude<keyof typeof COLUMN, 'professor'>, [number | null, number]> {
@@ -69,7 +68,7 @@ function expectedRow(
     loadMean: [s.total / 2, ROUNDING.decimals],
     delta: [s.delta, 0],
     weight: [s.W, ROUNDING.decimals],
-    // The solver builds no N_p for a professor active in no semester.
+    // O otimizador não define N_p para um professor inativo nos dois semestres.
     disciplines: [active ? s.N : null, 0],
     preassigned: [s.pre, 0],
     pds: [s.pds ? 1 : 0, 0],
@@ -77,15 +76,14 @@ function expectedRow(
 }
 
 /**
- * Differences between the editor's reading of the original solution and the
- * solver's reports, empty when they agree.
+ * Divergências entre o editor e os relatórios do otimizador para a solução
+ * original; vazio quando concordam.
  *
- * Compares what each report shows, rounded as shown: the four
- * `Valor final obj N (...)` rows of the global results (objective 4 as an
- * integer), and for every professor the loads per semester and their mean,
- * Δ_p, W_p, N_p, pre_p and PDS_p of the professor report. The solver's
- * output satisfies every hard rule, so any R3-R7 breach the editor finds in it
- * is a difference too. A missing row or column counts as a difference.
+ * Compara valores arredondados como exibidos: as quatro linhas `Valor final obj
+ * N (...)` dos resultados globais e, por professor, as colunas de
+ * `reportColumns.json`. A saída do otimizador cumpre toda regra rígida, então
+ * qualquer violação R3–R7 que o editor ache nela também conta. Linha ou coluna
+ * ausente conta como divergência.
  */
 export function checkConsistency(
   model: EditModel,

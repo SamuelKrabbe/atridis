@@ -1,4 +1,4 @@
-"""Service-account credentials the Drive and Sheets clients share"""
+"""Credenciais da conta de serviço compartilhadas pelos clientes Drive/Sheets"""
 from pathlib import Path
 
 from google.auth.exceptions import GoogleAuthError
@@ -6,7 +6,7 @@ from google.oauth2.service_account import Credentials
 
 from scripts.config import GOOGLE_CREDENTIALS
 
-# Read-only on both APIs, so the sync cannot alter anything in Drive.
+# Somente leitura nas duas APIs: a sincronização não altera nada no Drive.
 SCOPES: tuple[str, ...] = (
     "https://www.googleapis.com/auth/drive.readonly",
     "https://www.googleapis.com/auth/spreadsheets.readonly",
@@ -14,20 +14,15 @@ SCOPES: tuple[str, ...] = (
 
 
 class SyncSetupError(Exception):
-    """A sync that cannot start, with a message saying what to set up"""
+    """A sincronização não pode começar; a mensagem diz o que configurar."""
 
 
 def load_credentials(path: Path = GOOGLE_CREDENTIALS) -> Credentials:
-    """Loads the service-account key both clients authenticate with.
-
-    Args:
-        path: The JSON key file
-
-    Returns:
-        Credentials scoped to read Drive and Sheets
+    """Carrega a chave da conta de serviço usada pelos dois clientes.
 
     Raises:
-        SyncSetupError: A missing file, or one holding no service-account key
+        SyncSetupError: O arquivo não existe ou não é uma chave de conta de
+            serviço
     """
     if not path.is_file():
         raise SyncSetupError(

@@ -1,9 +1,5 @@
-"""Tests for what an INFEASIBLE solve tells the user
-
-A bare "the constraints cannot all hold" leaves the user nowhere to look, so
-the message says which kind of conflict it found, and every bound blamed names
-the edit that would relax it.
-"""
+"""Testes da mensagem de uma otimização INFEASIBLE: tipo de conflito e, para
+cada limite acusado, a edição que o corrige."""
 import pytest
 from ortools.sat.python.cp_model import FEASIBLE, INFEASIBLE, UNKNOWN, LinearExpr
 
@@ -17,10 +13,9 @@ from tests.builders import discipline, klass, make_data, professor
 
 
 def conflicting_model() -> PDTFModel:
-    """A needs both DA classes to reach its minimum, but may repeat DA once.
+    """A precisa das duas turmas de DA para o mínimo, mas só repete DA uma vez.
 
-    Passes V1-V5: the totals fit and every class has a professor. Only R3 and
-    R7 on A clash.
+    Passa em V1-V5; só R3 e R7 de A entram em conflito.
     """
     profs = [
         professor("A", min_load=(8, 0), max_DR=1),
@@ -109,10 +104,10 @@ def test_a_found_core_reads_differently_from_an_empty_one() -> None:
 
 
 def test_an_imbalance_beyond_one_disciplines_hours_is_still_blamed_on_R5() -> None:
-    """Three DA classes in one semester put Δ at 12, past DA's own 4 hours.
+    """Três turmas de DA num semestre levam Δ a 12, acima das 4 horas de DA.
 
-    A delta bounded by the disciplines' hours rather than the classes' would
-    make the diagnosis infeasible on its own, with no bound left to blame.
+    Se Δ fosse limitado pelas horas da disciplina, e não das turmas, o próprio
+    diagnóstico ficaria inviável, sem limite a acusar.
     """
     data = make_data(
         profs=[professor("A", min_load=(4, 0), max_DELTA=0, max_DR=3)],

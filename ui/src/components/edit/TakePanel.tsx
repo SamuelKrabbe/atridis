@@ -21,7 +21,7 @@ interface TakePanelProps {
   onMove: (move: Move) => void;
 }
 
-/** The classes one professor could take over, the ones that break nothing first */
+/** Turmas que um professor pode assumir, primeiro as que não violam nada */
 export const TakePanel = memo(function TakePanel({
   model, alias, assign, stats, onClose, onPreview, onMove,
 }: TakePanelProps): JSX.Element {

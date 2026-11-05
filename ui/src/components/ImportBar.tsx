@@ -6,14 +6,14 @@ import { toaster } from '@/components/ui/toaster-instance';
 
 interface ImportBarProps<T> {
   onImport: (rows: T[]) => void;
-  /** The sheet's column keys in CSV order, which cells are read into by position */
+  /** Chaves das colunas na ordem do CSV; as células são lidas por posição */
   columns: readonly string[];
   label?: string;
   extra?: ReactNode;
   activeCount?: number;
 }
 
-/** Imports one sheet's CSV by position into `columns`, refusing one whose column count differs */
+/** Importa o CSV de uma planilha por posição de coluna; recusa outro número de colunas */
 export function ImportBar<T>({
   onImport,
   columns,

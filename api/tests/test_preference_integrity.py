@@ -1,8 +1,7 @@
-"""Regression tests for the referential check on Preferences
+"""Testes de regressão: preferência por turma inexistente é rejeitada.
 
-A preference for a class that is not offered, dropped without a word, would
-leave the pair on the bare eligibility weight while the run still reports
-OPTIMAL.
+Descartada em silêncio, deixaria o par só com o peso de elegibilidade e a
+execução ainda reportaria OPTIMAL.
 """
 import pytest
 
@@ -42,10 +41,7 @@ def test_preference_for_an_unknown_class_number_is_rejected() -> None:
 
 
 def test_preference_for_the_wrong_semester_is_rejected() -> None:
-    """The discipline and the turma number both exist.
-
-    Just not together, in semester 2
-    """
+    """Disciplina e número da turma existem, mas não juntos no semestre 2."""
     with pytest.raises(DataValidationError) as excinfo:
         build([preference("A", "DA", semester=2, number=1, value=7)])
 
@@ -53,7 +49,7 @@ def test_preference_for_the_wrong_semester_is_rejected() -> None:
 
 
 def test_unknown_discipline_is_reported_once_not_twice() -> None:
-    """An unknown discipline cannot also be looked up in the class list."""
+    """A disciplina desconhecida não gera também um erro de turma."""
     with pytest.raises(DataValidationError) as excinfo:
         build([preference("A", "DB", semester=1, number=1, value=7)])
 

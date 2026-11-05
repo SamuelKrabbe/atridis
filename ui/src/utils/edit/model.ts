@@ -1,37 +1,34 @@
 import type { EditClass, EditContext, EditProfessor } from '@/utils/edit/types';
 
-/** Shift codes as the Turmas sheet writes them, spelled out */
+/** Nome por extenso de cada código de turno da planilha Turmas */
 export const SHIFT_LABELS: Record<string, string> = {
   M: 'Manhã', T: 'Tarde', N: 'Noite', I: 'Integral',
 };
 
-/** A professor from /edit/context, with the bounds the screens derive */
+/** Um professor de /edit/context, com os limites derivados para as telas */
 export interface ModelProfessor extends EditProfessor {
-  /** Minimum load over both semesters, in hours (STL_min summed) */
+  /** Soma de STL_min nos dois semestres, em horas */
   annualMin: number;
-  /** Annual minimum plus the overload allowance */
+  /** Mínimo anual mais TO_max, em horas */
   maxLoad: number;
-  /**
-   * In P_otm, the professors the four objectives range over: `in_objectives`
-   * from /edit/context, never re-derived here
-   */
+  /** `true` se está em P_otm; vem de `in_objectives`, nunca recalculado aqui */
   inObjectives: boolean;
 }
 
-/** A class from /edit/context, with its id and display label */
+/** Uma turma de /edit/context, com id e rótulo */
 export interface ModelClass extends EditClass {
-  /** Position in the context, which is how an assignment indexes classes */
+  /** Posição no contexto, pela qual uma atribuição indexa as turmas */
   id: number;
-  /** Discipline and number, e.g. "BD 2" */
+  /** Disciplina e número, p. ex. "BD 2" */
   label: string;
 }
 
 /**
- * The instance with what the screens derive from it. An assignment is a
- * `string[]` of professor aliases indexed by `ModelClass.id`.
+ * A instância indexada para as telas. Uma atribuição é um `string[]` de
+ * aliases de professor indexado por `ModelClass.id`.
  */
 export interface EditModel {
-  /** The solver's integer scale for W_p */
+  /** Escala inteira do otimizador para W_p */
   scale: number;
   semesters: number[];
   maxPds: number;
@@ -41,12 +38,12 @@ export interface EditModel {
   classByKey: ReadonlyMap<string, ModelClass>;
 }
 
-/** How a solution row finds its class */
+/** Chave pela qual uma linha de solução encontra sua turma */
 export function classKey(semester: number, discipline: string, number: number): string {
   return `${semester}|${discipline}|${number}`;
 }
 
-/** The instance from /edit/context, indexed and with what the screens derive from it */
+/** Indexa o contexto de /edit/context e deriva o que as telas usam */
 export function buildModel(context: EditContext): EditModel {
   const professors: ModelProfessor[] = context.professors.map(p => {
     const annualMin = p.min_load.reduce((sum, hours) => sum + hours, 0);

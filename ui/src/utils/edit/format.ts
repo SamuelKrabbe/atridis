@@ -1,12 +1,10 @@
 import { formatFixed } from '@/utils/numberFormat';
 
 /**
- * Rounds to `digits` decimals as the reports do (Python's `round`), which
- * works on the exact binary value: 2.675 is stored just below the tie, so it
- * reads 2.67. `toFixed` rounds that exact value too; scaling by 10^digits
- * first would round in floating point and invent ties (1/40 would read 0.02).
- * An exact tie is only possible when value·2^(digits+1) is an odd integer,
- * and there Python goes to the even neighbour where `toFixed` goes up.
+ * Arredonda como o `round` do Python, que os relatórios usam. Ele opera sobre o
+ * valor binário exato (2,675 vira 2,67), como `toFixed`; multiplicar antes por
+ * 10^digits inventaria empates (1/40 viraria 0,02). Num empate exato, quando
+ * value·2^(digits+1) é inteiro ímpar, o Python vai ao par e `toFixed` sobe.
  */
 export function roundHalfEven(value: number, digits: number): number {
   const halves = value * 2 ** (digits + 1);
@@ -17,7 +15,7 @@ export function roundHalfEven(value: number, digits: number): number {
   return Number(value.toFixed(digits));
 }
 
-/** A number as the reports show it, with a decimal comma, or a dash where there is none */
+/** Número como os relatórios exibem, com vírgula decimal; traço quando não há valor */
 export function fmt(value: number | null, digits: number = 2): string {
   return value === null || Number.isNaN(value)
     ? '—'

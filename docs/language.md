@@ -1,68 +1,75 @@
-# Language
+# Idioma
 
-Everything a user reads is pt-BR. Everything a developer reads is English.
+Tudo que o usuário lê é pt-BR, assim como comentários, docstrings e documentação. O que o
+código usa para rotear fica em inglês.
 
-| pt-BR | English |
-| ----- | ------- |
-| screen text, buttons, table headers, chart labels | identifiers, comments, docstrings, log lines, CLI `--help` |
-| validation and solver messages (`user_message`, `Problem` prose) | exception `message`s |
-| report column names, headers of every exported CSV or JSON | API payload keys and query parameters |
-| status labels (`ótima`, `inviável`…) | every enum value the code routes on |
+| pt-BR | Inglês |
+| ----- | ------ |
+| texto de tela, botões, cabeçalhos de tabela, rótulos de gráfico | identificadores, linhas de log, `--help` da CLI |
+| comentários, docstrings, `README`s e `docs/` | palavras-chave das docstrings Google (`Args:`, `Returns:`, `Raises:`, `Attributes:`), mensagens de commit |
+| mensagens de validação e do otimizador (`user_message`, prosa de `Problem`) | `message` das exceções |
+| nomes de coluna dos relatórios, cabeçalhos de todo CSV ou JSON exportado | chaves de payload da API e parâmetros de query |
+| rótulos de status (`ótima`, `inviável`…) | todo valor de enum em que o código roteia |
 
-The enum values that stay English include `Code` (`S1`–`S9`, `V1`–`V5`, `R1`–`R7`, `A1`–`A3`,
-`PRE`, `FIX`, `GEN`), `Sheet` (its values are UI tab ids), `ErrorTarget` fields, and the CP-SAT
-statuses `OPTIMAL`, `FEASIBLE`, `INFEASIBLE`, `UNKNOWN`, `MODEL_INVALID`. `utils/statusLabels.ts`
-maps the statuses for display.
+Ficam em inglês, entre outros, `Code` (`S1`–`S9`, `V1`–`V5`, `R1`–`R7`, `A1`–`A3`, `PRE`,
+`FIX`, `GEN`), `Sheet` (seus valores são ids de aba da UI), os campos de `ErrorTarget` e os
+status do CP-SAT `OPTIMAL`, `FEASIBLE`, `INFEASIBLE`, `UNKNOWN`, `MODEL_INVALID`;
+`utils/statusLabels.ts` traduz os status para exibição.
 
-There is no i18n library and no language switcher: one audience, one language. Write new
-strings in Portuguese directly, in the file that uses them. Portuguese runs 20–30% longer than
-English, so a new string is also a layout change: check it at 1366px.
+Não há biblioteca de i18n: escreva o texto em português direto no arquivo que o usa. Português
+é 20–30% mais longo que inglês, então confira o layout em 1366px.
 
-## Report column names are keys
+## Nomes de coluna dos relatórios são chaves
 
-`SolutionReporter` (`api/src/model/reporter.py`) emits the column names, the UI indexes the
-exact strings (`ui/src/components/results/columnLayouts.ts`, `utils/histograms.ts`,
-`pages/ComparisonPage.tsx`), and they become the exported file's headers. When one key does
-not match, `resolveColumns` silently falls back to a flat, ungrouped table.
+`SolutionReporter` (`api/src/model/reporter.py`) gera os nomes de coluna, a UI os indexa pela
+string exata (`ui/src/components/results/columnLayouts.ts`, `utils/histograms.ts`,
+`pages/ComparisonPage.tsx`) e eles viram os cabeçalhos do arquivo exportado. Se uma chave não
+bate, `resolveColumns` cai em silêncio numa tabela plana, sem agrupamento.
 
-Rename a column on both sides in the same commit. The same holds for the metric names in the
-global-results table, which `ObjectiveLadder.tsx` rebuilds by template
-(`Limite obj 1 (Satisfação global)`), and for the per-solution comparison prefixes
-(`Peso [nome]`), which `histograms.ts` splits on.
+Renomeie nos dois lados no mesmo commit. Vale também para os nomes de métrica da tabela
+global, que `ObjectiveLadder.tsx` remonta por template (`Limite obj 1 (Satisfação global)`), e
+para os prefixos da comparação por solução (`Peso [nome]`), que `histograms.ts` separa.
 
-## Glossary
+## Glossário
 
-One concept, one term, everywhere. The terms come from the monografia, which is the
-authority; look a missing term up there before inventing one.
+Um conceito, um termo. A monografia é a autoridade; procure nela antes de inventar um termo.
 
-| Concept | pt-BR | Note |
+| Conceito | pt-BR | Nota |
 |---|---|---|
-| teaching load, per semester | carga horária atribuída por semestre | report shows `(STL_p1)`, `(STL_p2)` |
-| minimum teaching load | carga horária mínima | group heading shows `(STL_min)` |
-| annual average load | carga horária atribuída — média | annual figure divided by 2 |
-| teaching overload | carga horária excedente | report shows `(TO_p)`, bound `(TO_max)` |
-| imbalance | desbalanceamento | report shows `(Δ_p)`, bound `(Δ_max)`; `Δ` is U+0394 |
-| distinct disciplines | disciplinas diferentes | report shows `(N_p)`; preassigned classes and PDS left out |
-| preassigned disciplines | disciplinas pré-atribuídas | report shows `(pre_p)`: non-PDS ones reached only through a preassignment |
-| teaches PDS | leciona PDS | report shows `(PDS_p)`, 1 or 0; `N + PRE + PDS`, as the UI shows it, counts each discipline once |
+| teaching load, per semester | carga horária atribuída por semestre | o relatório mostra `(STL_p1)`, `(STL_p2)` |
+| minimum teaching load | carga horária mínima | o título do grupo mostra `(STL_min)` |
+| annual average load | carga horária atribuída — média | valor anual dividido por 2 |
+| teaching overload | carga horária excedente | o relatório mostra `(TO_p)`, limite `(TO_max)` |
+| imbalance | desbalanceamento | o relatório mostra `(Δ_p)`, limite `(Δ_max)`; `Δ` é U+0394 |
+| distinct disciplines | disciplinas diferentes | o relatório mostra `(N_p)`; sem turmas pré-atribuídas e PDS |
+| preassigned disciplines | disciplinas pré-atribuídas | o relatório mostra `(pre_p)`: as não-PDS alcançadas só por pré-atribuição |
+| teaches PDS | leciona PDS | o relatório mostra `(PDS_p)`, 1 ou 0; `N + PRE + PDS`, como a UI exibe, conta cada disciplina uma vez |
 | assignment weight, per class | peso da atribuição | `(W_cp)` |
-| average assignment weight | peso anual médio | report shows `(W_p)` |
-| preassignment | pré-atribuição | the class's `Professor pré-atribuído` cell |
-| objective 1 | satisfação global | stage label, `model.py` |
+| average assignment weight | peso anual médio | o relatório mostra `(W_p)` |
+| class | turma | |
+| held / assigned class | turma atribuída | nunca "detida" |
+| preassignment | pré-atribuição | a célula `Professor pré-atribuído` da turma |
+| pin, pinned class | fixar, turma fixada | não é pré-atribuição ([Resolução](solving.md#turmas-fixadas)) |
+| objective 1 | satisfação global | rótulo de etapa, `model.py` |
 | objective 2 | equilíbrio da satisfação | |
 | objective 3 | fragmentação global | |
 | objective 4 | equilíbrio da fragmentação | |
 | solver | otimizador | |
+| solver slot | vaga do otimizador | uma de duas execuções simultâneas |
 | stage | etapa | |
-| run | execução | |
+| run / job | execução | `job_id` e as chaves `job:*` continuam em inglês |
+| queue | fila | |
+| watch lease | prazo de acompanhamento | `job:{id}:watch` |
+| incumbent / best so far | melhor solução até agora | |
 | bound | limite | |
-| gap | gap | kept in English, as the monografia does |
-| relaxation factor | fator de relaxação | never "relaxamento" |
+| gap | gap | fica em inglês, como na monografia |
+| relaxation factor | fator de relaxação | nunca "relaxamento" nem "afrouxar" |
+| slack | folga | o quanto uma etapa pode ceder, `1 - fator` |
 | sheet | planilha | |
+| tab | aba | |
 | record / row | registro | |
-| slack | folga | the share a stage may give up, `1 - fator` |
-| bulk import | Importar tudo | the header button and its dialog |
-| solver status | ótima, viável, inviável, avaliada, interrompida, pulada, pendente, em execução | display only; the values stay English |
+| bulk import | Importar tudo | o botão do cabeçalho e seu diálogo |
+| solver status | ótima, viável, inviável, avaliada, interrompida, pulada, pendente, em execução | só exibição; os valores continuam em inglês |
 
-A model symbol already shown in a label stays exactly as it is: never translated, never
-re-lettered (`TO_p` does not become `CHE_p`). Labels that carry no symbol do not gain one.
+Um símbolo do modelo exibido em um rótulo fica exatamente como está, nunca traduzido nem
+renomeado (`TO_p` não vira `CHE_p`). Rótulos sem símbolo não ganham um.

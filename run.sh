@@ -2,10 +2,10 @@
 
 set -uo pipefail
 
-# The compose files, api/ and ui/ are all found relative to the repository root
+# O compose, api/ e ui/ são buscados a partir da raiz do repositório
 cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 
-# Catppuccin Mocha palette (truecolor ANSI)
+# Paleta Catppuccin Mocha (ANSI truecolor)
 RESET=$'\033[0m'
 BOLD=$'\033[1m'
 ROSEWATER=$'\033[38;2;245;224;220m'
@@ -20,47 +20,44 @@ LAVENDER=$'\033[38;2;180;190;254m'
 SUBTEXT=$'\033[38;2;186;194;222m'
 SURFACE=$'\033[38;2;88;91;112m'
 
-# Global Runtime Variables (populated by detect_runtime)
 RUNTIME=""
 COMPOSE_CMD=""
 COMPOSE_FILES=""
 SELECTED_RUNTIME=""
 
-# Compose would otherwise take the checkout's directory name, which the label
-# filters below and `clean`'s image names could not match.
+# Sem isto o compose usaria o nome do diretório do clone, e os filtros de label
+# abaixo e os nomes de imagem do `clean` não casariam.
 PROJECT_NAME="${COMPOSE_PROJECT_NAME:-atridis}"
 export COMPOSE_PROJECT_NAME="$PROJECT_NAME"
 
-# Host ports the compose file publishes, checked before starting. Follows the
-# compose file in use, like UI_PORT.
+# Portas que o compose publica no host; acompanha o arquivo em uso, como UI_PORT.
 REQUIRED_PORTS=(8000)
 
-# How the messages name this script, so their advice works in dev mode too
+# Como as mensagens chamam este script, para as dicas valerem também no modo dev
 RUNNER="./run.sh"
 
-# Browser launch. UI_PORT follows the compose file in use: nginx publishes 8000,
-# the Vite dev server 8080.
+# UI_PORT acompanha o compose em uso: nginx na 8000, servidor do Vite na 8080.
 UI_PORT=8000
 OPEN_BROWSER=1
 WATCH_PID=""
 BROWSER_TIMEOUT=120
-# Identifies the served page as ours rather than any listener on the port. Kept
-# in step with the <title> in ui/index.html.
+# Distingue a nossa página de outro servidor qualquer na porta. Acompanha o
+# <title> de ui/index.html.
 UI_TITLE_MARKER="<title>Atridis"
 INTERRUPTED=0
-# The port binds before the first page is served: nginx accepts connections
-# while starting, Vite answers with a half-built bundle
+# A porta abre antes de a página ficar pronta: o nginx aceita conexões ao
+# iniciar e o Vite serve um bundle pela metade.
 BROWSER_DELAY="${BROWSER_DELAY:-5}"
 
 VERBOSE=0
-# Build and container output, rewritten on every up; -v sends it to the
-# terminal instead. Per user, since another user's log in a shared /tmp can be
-# neither truncated nor appended to.
+# Saída do build e dos contêineres, sobrescrita a cada up (-v a mostra no
+# terminal). Um arquivo por usuário: num /tmp compartilhado não dá para
+# truncar nem acrescentar ao log de outro.
 RUN_LOG="${TMPDIR:-/tmp}/atridis-run-${UID}.log"
 PROGRESS_PID=""
 
-# Docker Hub stalls or drops a token or manifest request now and then. These are
-# the messages a retry clears, unlike a Dockerfile or code error.
+# Falhas passageiras do Docker Hub (token ou manifesto) que uma nova tentativa
+# resolve; erro de Dockerfile ou de código não entra aqui.
 TRANSIENT_REGISTRY_ERRORS='DeadlineExceeded|context deadline exceeded|i/o timeout|TLS handshake timeout|connection reset by peer|Client\.Timeout exceeded|503 Service Unavailable'
 REGISTRY_RETRIES=2
 
@@ -70,7 +67,6 @@ warn()    { echo -e "${YELLOW}${BOLD}⚠${RESET} $*"; }
 error()   { echo -e "${RED}${BOLD}✗${RESET} $*"; exit 1; }
 dim()     { echo -e "${SUBTEXT}$*${RESET}"; }
 
-# Draws a rounded box around a single line of text (Catppuccin-tinted border).
 box() {
   local text="$1" color="${2:-$MAUVE}"
   local line=""
@@ -81,7 +77,7 @@ box() {
   echo -e "${color}╰${line}╯${RESET}"
 }
 
-# Numbered menu prompt. Sets $SELECTED_RUNTIME to "docker" or "podman".
+# Define $SELECTED_RUNTIME como "docker" ou "podman".
 prompt_runtime_choice() {
   local heading="$1"
   echo
@@ -102,7 +98,6 @@ prompt_runtime_choice() {
   echo
 }
 
-# Package manager detection (Linux) / Homebrew (macOS)
 pkg_manager() {
   if command -v apt-get &>/dev/null; then echo "apt"
   elif command -v dnf &>/dev/null; then echo "dnf"
@@ -115,8 +110,8 @@ pkg_manager() {
   fi
 }
 
-# Compose v1 still ships in some apt archives, and on a current Engine it dies
-# with KeyError: 'ContainerConfig' whenever it recreates a container.
+# O Compose v1 ainda vem em alguns repositórios apt e, num Engine atual, falha
+# com KeyError: 'ContainerConfig' ao recriar um contêiner.
 has_compose_v2() {
   docker compose version &>/dev/null && return 0
   local version
@@ -124,7 +119,6 @@ has_compose_v2() {
   [[ ! "$version" =~ [Vv]ersion\ v?1\. ]]
 }
 
-# Install docker (+ compose plugin) using whatever package manager is available.
 install_docker() {
   local pm; pm="$(pkg_manager)"
   info "Installing Docker via ${pm:-<none detected>}..."
@@ -132,8 +126,8 @@ install_docker() {
   case "$pm" in
     apt)
       sudo apt-get update && sudo apt-get install -y docker.io || return 1
-      # Ubuntu's own archive ships Compose v2 as docker-compose-v2;
-      # docker-compose-plugin exists only in Docker's apt repository
+      # O repositório do Ubuntu traz o Compose v2 como docker-compose-v2;
+      # docker-compose-plugin só existe no repositório apt da Docker
       has_compose_v2 || sudo apt-get install -y docker-compose-v2 \
         || sudo apt-get install -y docker-compose-plugin \
         || sudo apt-get install -y docker-compose
@@ -163,18 +157,15 @@ install_docker() {
   esac
 
   if command -v systemctl &>/dev/null; then
-    # Best-effort: enabling the service can fail in non-systemd-PID1
-    # environments (containers, WSL1, chroots) even though the package
-    # installed fine. check_daemon() handles starting/diagnosing the
-    # daemon afterward, so don't let this gate install success.
+    # Melhor esforço: habilitar o serviço pode falhar onde o PID 1 não é systemd
+    # (contêineres, WSL1, chroots) mesmo com o pacote instalado. O check_daemon()
+    # cuida de iniciar e diagnosticar o daemon depois.
     sudo systemctl enable --now docker &>/dev/null || true
   fi
 
   return 0
 }
 
-# Install podman (+ podman-compose) using whatever package manager is available.
-# Podman is preferred as the default choice: rootless, no persistent daemon to babysit.
 install_podman() {
   local pm; pm="$(pkg_manager)"
   info "Installing Podman via ${pm:-<none detected>}..."
@@ -212,9 +203,8 @@ install_podman() {
   esac
 }
 
-# Detect runtime and compose plugin/standalone. Lets the user pick Docker vs Podman
-# whenever there's a real choice to make (both present, or neither present and one
-# must be installed); a non-interactive shell (e.g. CI) silently defaults to Podman.
+# Pergunta Docker ou Podman sempre que há escolha real (ambos instalados, ou
+# nenhum); sem terminal interativo (ex.: CI), assume Podman.
 detect_runtime() {
   local has_podman=0 has_docker=0
   command -v podman &>/dev/null && has_podman=1
@@ -294,7 +284,7 @@ check_daemon() {
       local current_user answer
       current_user="${USER:-$(id -un)}"
       [[ -t 0 ]] || error "Docker needs $current_user in the 'docker' group. Run 'sudo usermod -aG docker $current_user', log out and back in, then run ${RUNNER} again."
-      # Membership is root-equivalent on this machine, so it is the user's call
+      # Quem está no grupo docker tem acesso equivalente a root: a decisão é do usuário
       warn "Docker needs $current_user in the 'docker' group, which grants root-level access to this machine."
       read -rp "$(echo -e "${LAVENDER}${BOLD}❯${RESET} Add $current_user to the group now? ${SUBTEXT}[y/N]${RESET}: ")" answer
       [[ "$answer" =~ ^[yY] ]] || error "Not added. Run ${RUNNER} again once Docker works without sudo."
@@ -325,9 +315,9 @@ check_env() {
 
 ui_url() { echo "http://localhost:${UI_PORT}"; }
 
-# True once something answers on a local TCP port. Uses bash's own /dev/tcp so
-# no extra tool is required, falling back to curl for the builds compiled
-# without net redirections.
+# Sucesso se algo responde na porta TCP local. Usa o /dev/tcp do bash, sem
+# depender de outra ferramenta; recorre ao curl nos bash compilados sem
+# redirecionamento de rede.
 port_open() {
   local port="$1"
   if (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null; then
@@ -337,8 +327,8 @@ port_open() {
     && curl -sS -o /dev/null --max-time 2 "http://127.0.0.1:${port}/" &>/dev/null
 }
 
-# Name of whatever holds a port, for the error message. Best effort: neither
-# tool is guaranteed, and a port owned by another user shows no name at all.
+# Nome de quem ocupa a porta, para a mensagem de erro. Melhor esforço: nenhuma
+# das ferramentas é garantida, e porta de outro usuário não mostra nome.
 port_holder() {
   local port="$1" listener=""
   if command -v ss &>/dev/null; then
@@ -349,16 +339,16 @@ port_holder() {
   echo "$listener" | grep -oE '"[^"]+"' | head -1 | tr -d '"'
 }
 
-# Our own containers already holding the port is what `up` over a running stack
-# looks like; compose replaces them rather than colliding with them.
+# Contêineres do próprio projeto na porta é o caso de `up` sobre uma pilha em
+# execução: o compose os substitui, não há conflito.
 port_owned_by_project() {
   $RUNTIME ps --filter "label=com.docker.compose.project=${PROJECT_NAME}" \
     --format "{{.Ports}}" 2>/dev/null | grep -q ":${1}->"
 }
 
-# Compose reports a taken host port as an opaque rootlessport bind error buried
-# in the container output, and keeps going, so catch it here where the message
-# can name the port and what holds it.
+# O compose trata porta ocupada como um erro opaco de bind do rootlessport no
+# meio da saída e segue em frente; a checagem fica aqui para a mensagem poder
+# nomear a porta e quem a ocupa.
 check_ports() {
   local port holder busy=0
   for port in "${REQUIRED_PORTS[@]}"; do
@@ -372,8 +362,8 @@ check_ports() {
   return 0
 }
 
-# Something answering on the port is not proof our interface is behind it: an
-# unrelated server squatting it would get a browser opened onto the wrong app.
+# Algo respondendo na porta não prova que é a nossa interface: um servidor
+# alheio faria o navegador abrir o app errado.
 serves_ui() {
   if ! command -v curl &>/dev/null; then
     port_open "$UI_PORT"
@@ -382,11 +372,10 @@ serves_ui() {
   curl -sS --max-time 3 "$(ui_url)" 2>/dev/null | grep -q "$UI_TITLE_MARKER"
 }
 
-# Hands a URL to the desktop's own opener.
 open_url() {
   local url="$1"
 
-  # launchd reparents the browser, so this one can be waited on
+  # No macOS o launchd adota o navegador, então `open` pode rodar em primeiro plano
   if [[ "$(uname -s)" == "Darwin" ]]; then
     open "$url" &>/dev/null
     return
@@ -394,8 +383,7 @@ open_url() {
 
   local opener
   if [[ -n "${WSL_DISTRO_NAME:-}" ]]; then
-    # xdg-open exists inside WSL but has no browser of its own to hand the URL
-    # to, so go out to the Windows side instead
+    # O xdg-open existe no WSL mas não tem navegador próprio; usa o lado Windows
     if command -v wslview &>/dev/null; then opener="wslview"; else opener="explorer.exe"; fi
   elif command -v xdg-open &>/dev/null; then
     opener="xdg-open"
@@ -403,8 +391,8 @@ open_url() {
     return 1
   fi
 
-  # Detached mode exits moments later and takes the terminal's session with it;
-  # setsid keeps the browser out of the SIGHUP that follows
+  # No modo detached o script termina logo e leva a sessão do terminal; o setsid
+  # tira o navegador do SIGHUP que vem em seguida
   if command -v setsid &>/dev/null; then
     setsid "$opener" "$url" &>/dev/null &
   else
@@ -412,17 +400,16 @@ open_url() {
   fi
 }
 
-# Waits for the interface to answer, then says so and opens it. Runs as a
-# background job: a foreground `compose up` never returns on its own, so the
-# wait has to happen alongside it rather than after it.
+# Espera a interface responder, avisa e a abre. Roda em segundo plano: o
+# `compose up` em primeiro plano nunca retorna, então a espera tem de ser
+# paralela.
 wait_for_ui() {
   local hint="$1" url; url="$(ui_url)"
   local waited=0 settled=0
   while (( waited < BROWSER_TIMEOUT )); do
     if serves_ui; then
-      # First answer only means the port bound: nginx accepts connections while
-      # starting and Vite serves a half-built bundle, so confirm it once more
-      # after the delay rather than handing that to a browser.
+      # A primeira resposta só prova que a porta abriu (ver BROWSER_DELAY); confirma
+      # de novo após o atraso.
       if (( ! settled )); then
         settled=1
         sleep "$BROWSER_DELAY"
@@ -431,7 +418,7 @@ wait_for_ui() {
       fi
       success "Atridis is running at ${BOLD}${url}${RESET}"
       dim "  ${hint}"
-      # No terminal means no desktop session to open a browser in (CI, cron)
+      # Sem terminal não há sessão de desktop para abrir um navegador (CI, cron)
       if (( OPEN_BROWSER )) && [[ -t 1 ]]; then
         if open_url "$url"; then
           success "Opened it in your browser."
@@ -461,17 +448,16 @@ stop_ready_watch() {
   WATCH_PID=""
 }
 
-# Detached mode returns before the containers are listening, so the watch has to
-# be waited out rather than cut short.
+# O modo detached retorna antes de os contêineres escutarem, então a espera tem
+# de ser concluída, não interrompida.
 wait_ready_watch() {
   [[ -n "$WATCH_PID" ]] || return 0
   wait "$WATCH_PID" &>/dev/null
   WATCH_PID=""
 }
 
-# Redraws one status line with a spinner and the seconds elapsed. Runs as a
-# background job while the step it describes runs in the foreground, so Ctrl+C
-# still reaches that step.
+# Redesenha uma linha de status com spinner e segundos decorridos. Roda em
+# segundo plano enquanto o passo roda em primeiro, para o Ctrl+C alcançá-lo.
 draw_progress() {
   local label="$1" started="$2" i=0
   local frames=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
@@ -491,9 +477,9 @@ stop_progress() {
   printf '\r\033[K'
 }
 
-# Runs one step, reporting it as "doing" while it runs and "done" once it
-# succeeds. Quiet by default: the output goes to the log, and a terminal shows
-# a single line counting the seconds.
+# Executa um passo, mostrando "doing" enquanto roda e "done" ao terminar bem.
+# Por padrão a saída vai para o log e o terminal mostra uma linha com os
+# segundos.
 run_step() {
   local doing="$1" finished="$2"
   shift 2
@@ -517,16 +503,16 @@ run_step() {
   return "$rc"
 }
 
-# A run_step that tries again when its only fault was the registry. Telling
-# that needs the attempt's output in the log, so a verbose run gets one try.
+# Um run_step que repete quando a única falha foi o registry. Saber isso exige
+# a saída da tentativa no log, então com -v roda uma vez só.
 run_registry_step() {
   local attempt=0 mark
   while true; do
     mark=$(wc -c <"$RUN_LOG")
     run_step "$@" && return 0
     (( ! VERBOSE && attempt < REGISTRY_RETRIES )) || return 1
-    # Process substitution, not a pipe: grep -q quitting early would SIGPIPE
-    # tail and pipefail would turn a match into a failure
+    # Substituição de processo, não pipe: se o grep -q sair cedo, o tail recebe
+    # SIGPIPE e o pipefail transformaria o acerto em falha
     grep -qE "$TRANSIENT_REGISTRY_ERRORS" < <(tail -c "+$(( mark + 1 ))" "$RUN_LOG") \
       || return 1
     attempt=$(( attempt + 1 ))
@@ -535,8 +521,8 @@ run_registry_step() {
   done
 }
 
-# A quiet step that fails has printed nothing, so its log is the only account
-# of what went wrong
+# Um passo silencioso que falha não imprimiu nada: o log é o único relato do
+# que deu errado
 show_log_tail() {
   (( VERBOSE )) && return 0
   echo
@@ -545,9 +531,9 @@ show_log_tail() {
   echo
 }
 
-# Ctrl+C reaches compose too — it shares the terminal's process group — and it
-# stops the containers itself. This only keeps the exit quiet and removes what
-# it leaves behind, so the next `up` starts from a clean slate.
+# O Ctrl+C também chega ao compose (mesmo grupo de processos do terminal), que
+# para os contêineres sozinho. Aqui só se silencia a saída e se remove o que
+# sobra, para o próximo `up` partir do zero.
 on_interrupt() {
   INTERRUPTED=1
   trap - INT TERM
@@ -567,27 +553,29 @@ run() {
     esac
   done
 
-  # Every `up` builds first, so it means "start what was just built". Without
-  # this, podman keeps the running container and goes on serving the old bundle
-  # after a source change; docker compose recreates on its own.
+  # Todo `up` faz build antes, então significa "subir o que acabou de ser
+  # construído". Sem isto o podman mantém o contêiner em execução e segue
+  # servindo o bundle antigo após uma mudança no código; o docker compose recria
+  # sozinho.
   local up_opts=("--remove-orphans" "--force-recreate")
 
   (( VERBOSE )) || dim "Build and server output goes to ${RUN_LOG} (-v shows it here)."
   run_registry_step "Building images" "Images built" $COMPOSE_CMD $COMPOSE_FILES build \
     || { show_log_tail; return 1; }
 
-  # The watch starts after the build so its timeout covers only the container
-  # start, not a cold image build that can take minutes
+  # A espera começa depois do build, para o timeout cobrir só a subida dos
+  # contêineres e não um build a frio, que leva minutos
   if (( detach )); then
-    # redis is pulled here, not built, so a first start meets the registry too
+    # o redis é baixado, não construído, então a primeira subida também depende do
+    # registry
     run_registry_step "Starting containers" "Containers started" \
       $COMPOSE_CMD $COMPOSE_FILES up "${up_opts[@]}" -d || { show_log_tail; return 1; }
     start_ready_watch "${RUNNER} down stops it · ${RUNNER} logs follows the server output"
     return
   fi
 
-  # Detached mode leaves the containers up on purpose, so only a foreground
-  # run needs Ctrl+C to take them down
+  # O modo detached deixa os contêineres no ar de propósito; só o primeiro plano
+  # precisa do Ctrl+C para derrubá-los
   trap on_interrupt INT TERM
   if (( VERBOSE )); then
     start_ready_watch "Ctrl+C stops it"
@@ -625,7 +613,7 @@ usage() {
 }
 
 main() {
-  # Covers every exit path, so a failed start never leaves a background job behind
+  # Cobre toda saída, para uma subida que falha nunca deixar tarefa em segundo plano
   trap 'stop_progress; stop_ready_watch' EXIT
 
   local dev=0
@@ -633,13 +621,13 @@ main() {
     dev=1
     COMPOSE_FILES="-f docker-compose.dev.yaml"
     UI_PORT=8080
-    # Dev also publishes redis, which prod keeps to the internal network.
+    # O dev também publica o redis; o prod o mantém na rede interna.
     REQUIRED_PORTS=(8080 6379)
     RUNNER="./run.sh dev"
     shift
   fi
 
-  # Pulled out before the action is read, so `./run.sh --no-open` still means up
+  # Retirados antes de ler a ação, para `./run.sh --no-open` continuar significando up
   local passthrough=()
   for arg in "$@"; do
     case "$arg" in
@@ -650,8 +638,8 @@ main() {
   done
   if (( ${#passthrough[@]} )); then set -- "${passthrough[@]}"; else set --; fi
 
-  # Settled before the runtime is detected, so help or a typo never offers to
-  # install one
+  # Resolvida antes de detectar o runtime, para ajuda ou comando errado nunca
+  # oferecer instalar um
   local action="${1:-up}"
   case "$action" in
     help | --help | -h) usage; return ;;
@@ -679,10 +667,10 @@ main() {
       fi
       ;;
     down | --down | -d)
-      # Some podman-compose builds (the pip/apt-fallback one, unlike the
-      # native `podman compose` plugin) reject --remove-orphans on `down`
-      # even though they accept it on `up`; this project's dev/prod compose
-      # files share service names 1:1, so it has no effect here anyway.
+      # Sem --remove-orphans: alguns podman-compose (o do fallback pip/apt, ao
+      # contrário do plugin nativo `podman compose`) o rejeitam no `down`, embora o
+      # aceitem no `up`. Os compose de dev e prod têm os mesmos serviços, então não
+      # faz falta.
       run_step "Stopping containers" "Containers stopped" $COMPOSE_CMD $COMPOSE_FILES down \
         || { show_log_tail; error "Failed to stop containers."; }
       ;;
@@ -710,7 +698,7 @@ main() {
       ;;
     logs | --logs | -l)
       info "Following logs... ${SUBTEXT}(Ctrl+C to exit)${RESET}"
-      # An empty service name is an argument compose rejects, not a wildcard
+      # Nome de serviço vazio é um argumento que o compose rejeita, não um curinga
       if [[ -n "${2:-}" ]]; then
         $COMPOSE_CMD $COMPOSE_FILES logs -f "$2"
       else
@@ -726,14 +714,14 @@ main() {
         | xargs -r $RUNTIME container rm -f >/dev/null 2>&1
 
       info "Removing project images..."
-      # podman-compose names them localhost/<project>_<service>, Compose v2
-      # <project>-<service>
+      # O podman-compose nomeia as imagens localhost/<projeto>_<serviço>; o Compose
+      # v2, <projeto>-<serviço>
       local ref
       for ref in "localhost/${PROJECT_NAME}_*" "${PROJECT_NAME}_*" "${PROJECT_NAME}-*"; do
         $RUNTIME image ls --filter "reference=${ref}" --format "{{.ID}}" 2>/dev/null
       done | sort -u | xargs -r $RUNTIME image rm -f >/dev/null 2>&1
 
-      # --external is podman's own flag, and buildah only backs podman
+      # --external é flag exclusiva do podman, e o buildah só existe junto com ele
       if [[ "$RUNTIME" == "podman" ]]; then
         info "Wiping intermediate multi-stage build caches..."
         podman image prune --external -f >/dev/null 2>&1

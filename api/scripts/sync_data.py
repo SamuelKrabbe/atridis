@@ -1,8 +1,8 @@
-"""Interactive export of the Drive spreadsheets into api/data
+"""Exportação interativa das planilhas do Drive para api/data
 
-Run as `python -m scripts.sync_data` from api/. It lists the allowed Drive
-folders, takes a folder or a single spreadsheet, and writes every worksheet in
-it as a CSV. Drive is only ever read; nothing is written back.
+Rode `python -m scripts.sync_data` a partir de api/. Lista as pastas
+permitidas do Drive, pergunta que pasta ou planilha exportar e grava cada aba
+como CSV. O Drive só é lido.
 """
 import csv
 import glob
@@ -32,31 +32,23 @@ ROOT_LABEL = "the Drive root folder"
 
 @dataclass
 class SyncReport:
-    """What one export wrote, and the problems it printed along the way
-
-    Attributes:
-        written: CSVs written
-        failures: Things that could not be exported
-        warnings: Things skipped or exported with a caveat
-    """
+    """O que uma exportação gravou e os problemas que encontrou"""
 
     written: list[Path] = field(default_factory=list)
     failures: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
     def fail(self, message: str) -> None:
-        """Records and prints a failure."""
         self.failures.append(message)
         print(f"     [ERROR] {message}")
 
     def warn(self, message: str) -> None:
-        """Records and prints a warning."""
         self.warnings.append(message)
         print(f"     [WARN] {message}")
 
 
 def safe_name(name: str) -> str:
-    """Sanitizes a name for use as a file or directory component."""
+    """Torna um nome do Drive seguro como nome de arquivo ou diretório."""
     cleaned = _INVALID_CHARS.sub("_", name).strip(" .")
     return cleaned or "unnamed"
 
@@ -68,24 +60,20 @@ def with_retry(
     attempts: int = 4,
     base_delay: float = 1.0,
 ) -> T:
-    """Calls func, retrying only the failures a retry can clear.
+    """Chama func, repetindo só as falhas transitórias.
 
-    Throttling, server errors and network drops are retried after a doubling
-    wait. A denied or missing resource is raised at once: asking again cannot
-    change the answer, and would only delay the message saying so.
+    Limite de taxa, erro de servidor e queda de rede são repetidos com uma
+    espera que dobra a cada vez; acesso negado ou recurso inexistente sobem na
+    hora.
 
     Args:
-        func: The call to make, already bound to its arguments
-        label: What is being read, named in the retry notice
-        attempts: Calls in total, not extra calls after the first
-        base_delay: Seconds before the first retry, doubled for each one after
-
-    Returns:
-        Whatever func returned
+        label: O que está sendo lido, citado no aviso de nova tentativa
+        attempts: Total de chamadas, contando a primeira
+        base_delay: Segundos até a primeira repetição
 
     Raises:
-        Exception: Whatever func raised, once the failure proved permanent or
-            the attempts ran out
+        Exception: O que func levantou, se a falha é permanente ou as
+            tentativas acabaram
     """
     for attempt in range(1, attempts):
         try:
@@ -103,15 +91,12 @@ def with_retry(
 
 
 def write_csv_atomic(file_path: Path, values: list[list[str]]) -> None:
-    """Writes a rectangular CSV, replacing the target in a single step.
+    """Grava um CSV retangular, substituindo o destino de uma vez.
 
-    The rows are built beside the target and renamed over it, so an interrupted
-    run leaves either the old file or the new one, never half a sheet for the
-    loader to read. Short rows are padded to the widest one, since a worksheet
-    row stops at its last filled cell.
-
-    Raises:
-        OSError: A failed write, which leaves no temporary file behind
+    Grava num .tmp e o renomeia sobre o destino: uma execução interrompida
+    deixa o arquivo antigo ou o novo, nunca meia planilha. Linhas curtas são
+    completadas até a mais larga, pois cada linha da aba termina na última
+    célula preenchida.
     """
     tmp_path = file_path.with_suffix(file_path.suffix + ".tmp")
     num_cols: int = max((len(row) for row in values), default=0)
@@ -128,15 +113,12 @@ def write_csv_atomic(file_path: Path, values: list[list[str]]) -> None:
 
 
 def unique_by_name(items: list[Named], where: str, report: SyncReport) -> list[Named]:
-    """Drops the items sharing a name, which would overwrite each other's CSVs.
+    """Descarta todo item de nome repetido, que gravaria nos mesmos CSVs.
+
+    Cada nome repetido vira uma falha no relatório.
 
     Args:
-        items: Folders or spreadsheets as Drive listed them
-        where: Where they were listed, as the failure message names it
-        report: Receives one failure per duplicated name
-
-    Returns:
-        The items whose name no other item has
+        where: Onde os itens foram listados, já como a mensagem o nomeia
     """
     counts: Counter[str] = Counter(item.name for item in items)
     for name, count in counts.items():
@@ -154,15 +136,12 @@ def sync_spreadsheet(
     spreadsheet: GoogleSpreadsheet,
     report: SyncReport,
 ) -> None:
-    """Writes every worksheet of one spreadsheet as a CSV under data/.
+    """Grava cada aba de uma planilha como CSV em data/.
 
-    A worksheet of INSTANCE_FOLDER lands flat in data/<folder> as
-    "<spreadsheet> - <sheet>.csv", which is the shape DataLoader.from_csvs globs
-    and matches by keyword. Any other folder gets one directory per
-    spreadsheet.
-
-    A failing worksheet is reported rather than raised, so the rest of the
-    spreadsheet still exports.
+    Em INSTANCE_FOLDER, as abas vão direto para data/<folder> como
+    "<spreadsheet> - <sheet>.csv", o formato que DataLoader.from_csvs procura.
+    As outras pastas ganham um diretório por planilha. Uma aba que falha vai
+    para o relatório e as demais seguem.
     """
     what: str = f"spreadsheet '{spreadsheet.name}'"
     print(f"  -> Synchronizing {what}...")
@@ -224,8 +203,8 @@ def sync_spreadsheet(
         report.written.append(file_path)
         print(f"     [OK] Saved: {file_path.relative_to(DATA_OUTPUT.parent)}")
 
-    # Left in place, not deleted: DataLoader matches sheets by keyword, so an
-    # old copy can still be read, but it may also be a file placed by hand.
+    # Só avisa, sem apagar: pode ser um arquivo posto à mão. Mas o DataLoader
+    # casa abas por palavra-chave e ainda pode ler uma cópia velha.
     if target_dir.is_dir():
         leftovers: list[str] = sorted(
             path.name
@@ -243,10 +222,9 @@ def sync_spreadsheet(
 def list_spreadsheets(
     drive: GoogleDriveClient, folder: GoogleFolder, report: SyncReport
 ) -> list[GoogleSpreadsheet]:
-    """Returns the spreadsheets of a folder that can be exported.
+    """Devolve as planilhas da pasta que podem ser exportadas.
 
-    What keeps the others out, a failed listing or a duplicated name, goes to
-    the report.
+    Falha de listagem e nome repetido vão para o relatório.
     """
     what: str = f"folder '{folder.name}'"
     try:
@@ -262,10 +240,10 @@ def list_spreadsheets(
 
 
 def find_folders(drive: GoogleDriveClient, report: SyncReport) -> list[GoogleFolder]:
-    """Returns the allowed folders the Drive root holds.
+    """Devolve as pastas permitidas que a raiz do Drive contém.
 
     Raises:
-        Exception: The root folder itself could not be listed.
+        Exception: Não foi possível listar a pasta raiz.
     """
     present: list[GoogleFolder] = unique_by_name(
         with_retry(drive.list_folders, label=ROOT_LABEL), "The Drive root folder", report
@@ -283,14 +261,13 @@ def find_folders(drive: GoogleDriveClient, report: SyncReport) -> list[GoogleFol
 
 
 def print_header(title: str) -> None:
-    """Prints a title between two rules, marking a new section of the log."""
     print("\n" + "=" * 60)
     print(f" {title}")
     print("=" * 60)
 
 
 def print_summary(report: SyncReport) -> None:
-    """Repeats every problem at the end, where a long export log leaves off."""
+    """Repete os problemas no fim, para não se perderem num log longo."""
     print_header("SUMMARY")
     print(f" {len(report.written)} CSV(s) written")
     for warning in report.warnings:
@@ -311,15 +288,14 @@ def prompt_selection(
     entity_name: str,
     allow_all: bool = True,
 ) -> int | None:
-    """Asks for one of the items, repeating until the answer is valid.
+    """Pede um dos itens, repetindo até a resposta ser válida.
 
     Args:
-        items: Labels to list, numbered from 1
-        entity_name: What is being chosen, shown in the header and the prompt
-        allow_all: Offers option 0, standing for every item
+        allow_all: Oferece a opção 0, que exporta tudo
 
     Returns:
-        The 1-based index chosen, 0 for "all", or None if the user quit
+        O índice escolhido (a partir de 1), 0 para "todos" ou None se o
+        usuário saiu
     """
     while True:
         print_header(f"SELECT {entity_name.upper()}")
@@ -349,10 +325,10 @@ def prompt_selection(
 
 
 def run_menu(drive: GoogleDriveClient, sheets: GoogleSheetsClient) -> int:
-    """Runs the folder menu until the user leaves it.
+    """Roda o menu de pastas até o usuário sair.
 
     Returns:
-        0 once the user quits, 1 when no allowed folder can be listed
+        0 quando o usuário sai, 1 se nenhuma pasta permitida pôde ser listada
     """
     while True:
         report = SyncReport()
@@ -396,12 +372,12 @@ def run_menu(drive: GoogleDriveClient, sheets: GoogleSheetsClient) -> int:
 
 
 def main() -> int:
-    """Connects to Google, then runs the folder menu.
+    """Conecta ao Google e roda o menu de pastas.
 
     Returns:
-        The exit status: 1 when the sync cannot start or reach any folder, and
-        0 otherwise, Ctrl-C included, since interrupting an export is a normal
-        way to end the session
+        O código de saída: 1 se a sincronização não começa ou não alcança
+        nenhuma pasta; 0 nos outros casos, inclusive Ctrl-C, um jeito normal
+        de encerrar
     """
     try:
         print("Connecting to Google Drive and Sheets...")

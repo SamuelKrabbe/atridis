@@ -1,72 +1,52 @@
 # Atridis — Backend
 
-FastAPI + OR-Tools CP-SAT, Python 3.13. Two entry points over the same `src/`: `app.py` for
-HTTP and `main.py` for a one-off solve from the terminal.
+FastAPI + OR-Tools CP-SAT, Python 3.13. Dois pontos de entrada sobre o mesmo `src/`: `app.py`
+(HTTP) e `main.py` (resolução avulsa pelo terminal). Endpoints e o ciclo de vida de `/solve`
+estão em [Resolução](../docs/solving.md).
 
-How the model, the validation and the solve lifecycle work is in [docs/](../docs/):
-[The model](../docs/model.md), [Validation and errors](../docs/validation.md),
-[Solving](../docs/solving.md) and the [test index](../docs/testing.md).
-
-## Layout
+## Estrutura
 
 ```text
 src/
-├── data/             loading, validation, derived parameters
-│   ├── loader.py     CSVs to DataFrames
-│   ├── validator.py  structural, referential and logical (V1–V5) checks
-│   ├── data.py       the validated instance and its derived params
-│   └── constants.py  every domain string; no hardcoded ones elsewhere
+├── data/
+│   ├── loader.py     CSVs para DataFrames
+│   ├── validator.py  checagens estruturais e referenciais (S1–S7)
+│   ├── data.py       a instância validada, parâmetros derivados, V1–V5
+│   └── constants.py  toda string de domínio; nenhuma fixa em outro lugar
 ├── model/
-│   ├── model.py      the CP-SAT model, R1–R7, the four lexicographic stages
-│   ├── checker.py    recomputes R1–R7 over an external solution
-│   ├── evaluator.py  scores an external solution
-│   ├── reporter.py   the output tables
-│   └── control.py    skip and abort, as CP-SAT callbacks
-├── utils/            exceptions, logging, problems, export, CLI parser
-├── api_deps.py       uploads to a validated Data, shared by the endpoints
-├── config.py         data defaults and the per-stage SolveSettings
-├── edit.py           what the solution editor reads, and the pins it sends
-└── solve_progress.py Redis side of a running solve
-data/default/         the current year's sheets, synced from Drive (scripts/sync_data.py)
-data/solutions/       what the CLI writes
-data/tests/           datasets the suite runs end to end; see docs/testing.md
-scripts/              Drive sync, test dataset generator
-tests/                pytest suite
-app.py                HTTP layer
-main.py               CLI solve
+│   ├── model.py      o modelo CP-SAT, R1–R7, as quatro etapas
+│   ├── checker.py    recalcula R1–R7 sobre uma solução externa
+│   ├── evaluator.py  pontua uma solução externa
+│   ├── reporter.py   as tabelas de saída
+│   └── control.py    pular e abortar, como callbacks do CP-SAT
+├── utils/            exceções, logging, Problem, exportação, parser da CLI
+├── api_deps.py       uploads para um Data validado, comum aos endpoints
+├── config.py         padrões dos dados e o SolveSettings por etapa
+├── edit.py           o contexto do editor de solução e as turmas fixadas
+└── solve_progress.py lado Redis de uma execução em andamento
+data/default/         planilhas do ano corrente, sincronizadas do Drive (scripts/sync_data.py)
+data/solutions/       o que a CLI grava
+data/tests/           datasets da suíte; ver docs/testing.md
+scripts/              sync com o Drive, gerador de datasets de teste
+tests/                suíte pytest
 ```
 
-`/solve` answers `202` with a `job_id`; the result is polled from
-`/solve/status/{job_id}`, and `/solve/{job_id}/skip` and `/abort` steer the run. Two runs
-execute at once and four more may wait; a fuller queue is a `429`. `/evaluate`,
-`/compare` and `/edit/context` are synchronous. The whole lifecycle, the Redis keys and the
-`fixed` pins are in [Solving](../docs/solving.md).
-
-## Development
+## Desenvolvimento
 
 ```bash
-pip install -r requirements-dev.txt     # pulls in requirements.txt
-uvicorn app:app --reload --port 8000    # API; needs Redis for /solve
-python main.py                          # CLI solve of data/default
-python main.py -i data/tests/invalid_V1 # ...of another directory of CSVs
-python main.py -e S V                   # exclude only these categories
+pip install -r requirements-dev.txt     # inclui requirements.txt
+uvicorn app:app --reload --port 8000 --root-path /api   # /solve precisa de Redis
+python main.py                          # resolve data/default pela CLI
+python main.py -i data/tests/invalid_V1 # ...ou outro diretório de CSVs
+python main.py -e S V                   # exclui só estas categorias; -e sozinho não exclui nenhuma
+
+pytest                                  # sem Redis e sem resolução longa
+ruff check .                            # 100 colunas para código, 80 para comentários (W505)
+mypy src app.py main.py
 ```
 
-Copy `example.env` to `.env` to override `ALLOWED_ORIGINS` or `REDIS_URL`.
+`--root-path /api` é o prefixo que o proxy do Vite remove; sem ele o Swagger quebra. Copie
+`example.env` para `.env` para sobrescrever `ALLOWED_ORIGINS` ou `REDIS_URL`.
 
-## Commands
-
-| Command | Does |
-| ------- | ---- |
-| `pytest` | The whole suite; no Redis and no solver run needed |
-| `ruff check .` | Lint, 100 columns for code and 80 for prose (`W505`) |
-| `mypy src app.py main.py` | Type check |
-
-All three run in CI on pull requests and pushes to `main`.
-
-## Language
-
-User-facing strings are pt-BR — validation messages, report column names, exported headers.
-Code, comments, docstrings, log lines and payload keys are English. The rule and the glossary
-are in [docs/language.md](../docs/language.md). Report column names are payload keys the UI
-indexes by exact string: rename both sides in the same commit.
+Nomes de coluna dos relatórios são chaves que a UI indexa pela string exata: renomeie os dois
+lados no mesmo commit ([Idioma](../docs/language.md)).

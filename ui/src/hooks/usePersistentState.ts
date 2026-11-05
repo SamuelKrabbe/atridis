@@ -1,6 +1,6 @@
 import { useState, useEffect, type Dispatch, type SetStateAction } from 'react';
 
-/** Where a value lives: with the tab, or with the browser */
+/** Onde o valor fica: na aba do navegador ou no navegador todo */
 export type StorageArea = 'session' | 'local';
 
 function storageFor(area: StorageArea): Storage {
@@ -8,15 +8,15 @@ function storageFor(area: StorageArea): Storage {
 }
 
 /**
- * useState mirrored to Web Storage as JSON under `key`. Setting null or undefined removes
- * the key; a stored value that cannot be read falls back to `initialValue`.
+ * `useState` espelhado no Web Storage como JSON sob `key`. Atribuir null ou
+ * undefined remove a chave; um valor ilegível volta a `initialValue`.
  */
 export function usePersistentState<T>(
   key: string,
   initialValue: T,
   /**
-   * Called when a write fails — in practice, a full storage quota. Must be referentially
-   * stable: it re-triggers the write.
+   * Chamado quando uma gravação falha (na prática, cota cheia). Precisa de
+   * identidade estável: uma função nova refaz a gravação.
    */
   onWriteError?: (error: unknown) => void,
   area: StorageArea = 'session',

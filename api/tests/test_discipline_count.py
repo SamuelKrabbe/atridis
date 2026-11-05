@@ -1,8 +1,8 @@
-"""Tests for what N_p leaves out of the discipline count
+"""O que N_p deixa fora da contagem de disciplinas.
 
-A preassigned class is fixed, so counting it would let one professor's floor
-set N_max and keep objective 4 from improving anyone else. PDS classes are left
-out, as the formulation defines N_p.
+Turma pré-atribuída é fixa: contá-la deixaria o piso de um professor definir
+N_max e impediria o objetivo 4 de melhorar os demais. Turma de PDS fica fora
+pela definição de N_p na formulação.
 """
 from src.config import build_solve_settings
 from src.model import PDTFModel
@@ -11,7 +11,7 @@ from tests.builders import discipline, klass, make_data, professor
 
 
 def solved_model() -> PDTFModel:
-    """PRE holds two preassigned disciplines and needs two more classes."""
+    """PRE tem duas disciplinas pré-atribuídas e precisa de mais duas turmas."""
     profs = [
         professor("PRE", min_load=(8, 8)),
         professor("A", min_load=(8, 8)),
@@ -52,14 +52,14 @@ def test_preassigned_classes_add_nothing_to_a_professors_count() -> None:
 
 
 def test_the_maximum_follows_the_professors_still_open_to_improvement() -> None:
-    """Counting DP1 and DP2 would put PRE at 3 whatever the others get."""
+    """Contar DP1 e DP2 poria PRE em 3, qualquer que fosse o resto."""
     model = solved_model()
 
     assert model.solver.value(model.N_max) == 2
 
 
 def test_pds_classes_add_nothing_to_a_professors_count() -> None:
-    """R6 caps PDS classes, and the formulation leaves them out of N_p."""
+    """PDS já é limitada por R6, e a formulação a deixa fora de N_p."""
     profs = [professor("A", min_load=(8, 8))]
     discs = [discipline(alias, hours=4) for alias in ("PDS1", "PDS2", "DA")]
     classes = [

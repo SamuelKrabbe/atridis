@@ -1,19 +1,19 @@
 import { asProblems } from '@/utils/apiError';
 import type { ApiProblem, SolveJobStatusResponse, SolveProgress } from '@/types/solver';
 
-/** What a running solve can be told to do */
+/** Comandos aceitos por uma execução em andamento */
 export type SolveCommand = 'skip' | 'abort';
 
-/** A command sent to a run, with the objective it was sent against */
+/** Comando enviado a uma execução, com o objetivo em curso no envio */
 export interface IssuedCommand {
   command: SolveCommand;
   stageKey: string;
 }
 
 /**
- * The command still waiting to take effect, if any. A skip stops pending the
- * moment the solver moves past the objective it was issued against; an abort
- * holds until the job ends, since nothing after it changes.
+ * O comando que ainda não surtiu efeito, se houver. Pular deixa de estar
+ * pendente quando o otimizador passa do objetivo em que foi enviado; abortar
+ * vale até a execução terminar.
  */
 export function pendingCommand(
   issued: IssuedCommand | null, progress: SolveProgress | null | undefined,
@@ -24,8 +24,8 @@ export function pendingCommand(
 }
 
 /**
- * What a FAILED job record reports: the solver's own message as the headline,
- * and the infeasibility core, when there is one, as problems to jump to.
+ * O que uma execução FAILED reporta: a mensagem do otimizador como título e o
+ * núcleo de inviabilidade, se houver, como problemas com destino.
  */
 export function failedJob(status: SolveJobStatusResponse): {
   message: string;

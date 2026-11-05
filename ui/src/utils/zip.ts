@@ -1,9 +1,4 @@
-/**
- * A store-only ZIP writer, for bundling exports into one download
- *
- * No compression: the PNGs already are compressed and the sheets are a few
- * kilobytes, so deflate would buy nothing worth a dependency.
- */
+/** Gravador de ZIP sem compressão, para reunir exportações num só download */
 
 export interface ZipEntry {
   name: string;
@@ -26,7 +21,7 @@ function crc32(bytes: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-/** MS-DOS time and date, the only timestamp a ZIP header has room for */
+/** Hora e data MS-DOS, o único timestamp que cabe em um cabeçalho ZIP */
 function dosDateTime(date: Date): { time: number; date: number } {
   return {
     time: (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2),
@@ -34,7 +29,7 @@ function dosDateTime(date: Date): { time: number; date: number } {
   };
 }
 
-// Bit 11: the name is UTF-8, so an accented filename survives the unzip.
+// Bit 11: nome em UTF-8, para acentos sobreviverem à descompactação.
 const UTF8_FLAG = 0x0800;
 
 export async function buildZip(entries: ZipEntry[]): Promise<Blob> {

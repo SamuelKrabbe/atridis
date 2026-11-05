@@ -1,8 +1,8 @@
-"""Tests for what /compare and compare_solutions report about a bad file
+"""O que /compare e compare_solutions relatam sobre um arquivo ruim.
 
-A solution that breaks a rule is one row of the comparison, not the end of
-it, and the row has to say why. A bug in the evaluator is not a bad file and
-must not be filed under FAILED either.
+Solução que quebra uma regra vira uma linha FAILED com o motivo, sem
+interromper a comparação. Bug no avaliador não é culpa do arquivo: propaga em
+vez de virar FAILED.
 """
 import asyncio
 import io
@@ -25,7 +25,7 @@ from tests.builders import discipline, klass, make_data, professor
 
 
 def solution(rows: Iterable[Sequence[Any]]) -> pd.DataFrame:
-    """Semestre, Disciplina, Turma, Professor atribuído, read by position"""
+    """Semestre, Disciplina, Turma, Professor atribuído, lidos por posição"""
     return pd.DataFrame(list(rows), columns=pd.Index(range(4)))
 
 
@@ -49,7 +49,7 @@ def test_a_failed_solution_carries_its_reason() -> None:
     assert table.loc["good", "Status"] == "EVALUATED"
     assert pd.isna(table.loc["good", "Motivo"])
     assert table.loc["bad", "Status"] == "FAILED"
-    # The row is all the user sees of that file, so it quotes the first problem.
+    # A linha é tudo que o usuário vê do arquivo: cita o primeiro problema.
     assert "rígida" in table.loc["bad", "Motivo"]
     assert "'NOBODY'" in table.loc["bad", "Motivo"]
 
@@ -78,7 +78,7 @@ def upload(filename: str, rows: bytes = b"1,DA,1,A\n") -> UploadFile:
 
 
 def test_a_comparison_with_blanks_still_encodes_as_json() -> None:
-    """A FAILED row has no metrics; pandas holds that as NaN, JSON cannot."""
+    """Linha FAILED sem métricas vira NaN no pandas, que o JSON não codifica."""
     payload: dict[str, Any] = asyncio.run(api.compare(
         data=two_classes_data(),
         solutions=[

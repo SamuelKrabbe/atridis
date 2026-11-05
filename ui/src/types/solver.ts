@@ -3,14 +3,11 @@ export type Content = string | Record<string, unknown>[];
 export type SolverResponse = {
   status: string;
   /**
-   * CP-SAT status per lexicographic objective, keyed "1".."4". `status` is derived from
-   * these: OPTIMAL only when every stage proved optimality.
+   * Status do CP-SAT por etapa, com chaves "1".."4". `status` só é OPTIMAL se
+   * toda etapa provou otimalidade.
    */
   objective_statuses?: Record<string, string>;
-  /**
-   * Solutions each objective visited, keyed the same way. Absent from a result
-   * stored before the API sent them.
-   */
+  /** Soluções encontradas por etapa, mesmas chaves; ausente em resultados antigos */
   stage_solutions?: Record<string, number>;
   solver_time: string;
   log: string[];
@@ -23,7 +20,7 @@ export type SolverResponse = {
     professors_results: Content;
     distribution_results: Content;
   };
-  /** The categories the run left out of the objectives. Absent from a result stored before the API sent them. */
+  /** Categorias deixadas fora dos objetivos; ausente em resultados antigos */
   excluded_categories?: string[];
 };
 
@@ -34,45 +31,41 @@ export type SolveSubmitResponse = {
 
 export type SolveJobStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
 
-/** One lexicographic objective, as the running solver reports it */
+/** Uma etapa lexicográfica, como a execução em andamento a reporta */
 export interface SolveStageProgress {
   key: string;
   label: string;
   /**
-   * Anything but PENDING/RUNNING means the objective is done with: the other
-   * CP-SAT statuses raise rather than reaching a progress record.
+   * Além de PENDING/RUNNING, todo status indica etapa encerrada: os outros
+   * status do CP-SAT lançam erro antes de virar progresso.
    */
   status: 'PENDING' | 'RUNNING' | 'OPTIMAL' | 'FEASIBLE' | 'SKIPPED';
-  /**
-   * Seconds into the run at which this objective ended, null while it has not.
-   * Where its band ends on the bar; set once and never revised.
-   */
+  /** Segundo da execução em que a etapa terminou (fim da faixa na barra); null até lá */
   ended_at: number | null;
-  /** Solutions this objective has found */
+  /** Soluções encontradas nesta etapa */
   solutions: number;
   /**
-   * The best value this objective has reached. Null until it finds a solution.
-   *
-   * CP-SAT exposes a bound only from inside a solution callback, so this and
-   * the three below stand still between two improved solutions.
+   * Melhor valor desta etapa; null até a primeira solução. O CP-SAT só expõe o
+   * limite no callback de solução, então este campo e os três abaixo só mudam
+   * quando surge uma solução melhor.
    */
   stage_value: number | null;
-  /** The best bound proved for it, null until one is */
+  /** Melhor limite provado; null até haver um */
   bound: number | null;
-  /** Distance between the two, in the objective's own units */
+  /** Gap absoluto, nas unidades do objetivo */
   abs_gap: number | null;
-  /** That distance as a share of the bound, in percent */
+  /** Gap relativo ao limite, em porcentagem */
   rel_gap: number | null;
 }
 
-/** Where a running solve has got to. Null until the first objective starts. */
+/** Progresso de uma execução */
 export interface SolveProgress {
   stage_index: number;
   stage_key: string;
   stage_label: string;
-  /** Solutions found in the current objective. Skip needs at least one. */
+  /** Soluções da etapa atual; pular exige ao menos uma */
   solutions: number;
-  /** Seconds since the solve started, on the server's clock */
+  /** Segundos desde o início, pelo relógio do servidor */
   elapsed: number;
   total_budget: number;
   stages: SolveStageProgress[];
@@ -80,17 +73,17 @@ export interface SolveProgress {
 
 export type SolveJobStatusResponse = {
   status: SolveJobStatus;
-  /** Set once the job is COMPLETED */
+  /** Presente quando COMPLETED */
   data?: SolverResponse | null;
-  /** Set once the job has FAILED */
+  /** Presente quando FAILED */
   error?: string | null;
-  /** The infeasibility core names professors, so a failed solve carries jump targets too. */
+  /** Núcleo de inviabilidade de uma execução que falhou, com destinos de salto */
   problems?: ApiProblem[] | null;
-  /** Null while the job is queued: a slot has to come free before a stage can start. */
+  /** Null enquanto o job espera na fila por uma vaga do otimizador */
   progress?: SolveProgress | null;
 };
 
-/** A place to jump to. `sheet` is the id of the tab that holds it. */
+/** Destino de um salto. `sheet` é o id da aba. */
 export interface ApiTarget {
   sheet: 'professors' | 'disciplines' | 'classes' | 'preferences' | 'eligibility';
   line: number | null;
@@ -99,11 +92,11 @@ export interface ApiTarget {
   col_key: string | null;
 }
 
-/** One thing wrong with the input or with an uploaded solution */
+/** Um defeito na entrada ou em uma solução enviada */
 export interface ApiProblem {
   code: string;
   problem: string;
-  /** Null for a finding about a finished solution, where no single edit would fix it */
+  /** Null para um problema de uma solução pronta, que nenhuma edição isolada corrige */
   fix: string | null;
   message: string;
   targets: ApiTarget[];
@@ -111,11 +104,11 @@ export interface ApiProblem {
 
 export type RowPrimitiveValue = string | number | boolean | null;
 
-/** One solution's line in the global comparison table */
+/** A linha de uma solução na tabela de comparação global */
 export type GlobalComparisonRecord = {
   "Solução": string;
   "Status": string;
-  /** Why a FAILED solution failed, in pt-BR. Null for an evaluated one. */
+  /** Por que uma solução FAILED falhou; null para uma avaliada */
   "Motivo": string | null;
   "Satisfação global (Obj 1)": number | null;
   "Equilíbrio da satisfação (Obj 2)": number | null;
@@ -128,7 +121,7 @@ export type ComparisonResponse = {
   log: string[];
   global_comparison: GlobalComparisonRecord[];
   professors_comparison: Record<string, RowPrimitiveValue>[];
-  /** The categories the run left out of the objectives. Absent from a result stored before the API sent them. */
+  /** Categorias deixadas fora dos objetivos; ausente em resultados antigos */
   excluded_categories?: string[];
 };
 
@@ -142,7 +135,7 @@ export interface EvaluationResponse {
     professors_results: Content;
     distribution_results: Content;
   };
-  /** The categories the run left out of the objectives. Absent from a result stored before the API sent them. */
+  /** Categorias deixadas fora dos objetivos; ausente em resultados antigos */
   excluded_categories?: string[];
 }
 
@@ -158,8 +151,8 @@ export interface CustomDataValidationErrorDetail {
 }
 
 /**
- * Every shape FastAPI puts in `detail`: the catch-all string, a domain failure with its
- * problems, or Pydantic's list for a malformed request
+ * Todo formato de `detail` do FastAPI: a string genérica, uma falha de domínio
+ * com problemas, ou a lista do Pydantic para uma requisição malformada
  */
 export type FastApiErrorDetail =
   | string

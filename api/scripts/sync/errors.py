@@ -1,13 +1,13 @@
-"""Google API failures: which a retry can clear, and what to tell the user"""
+"""Falhas da API do Google: quais vale repetir e o que dizer ao usuário"""
 import httplib2
 from google.auth.exceptions import RefreshError, TransportError
 from googleapiclient.errors import HttpError
 
-# Throttling and server-side failures: the same request can succeed later.
+# Limite de taxa e falhas do servidor: o mesmo pedido pode dar certo depois.
 TRANSIENT_STATUSES: frozenset[int] = frozenset({408, 429, 500, 502, 503, 504})
 
-# A dropped, refused or timed-out connection and a failed DNS lookup surface as
-# OSError subclasses, or as httplib2's own ServerNotFoundError.
+# Queda, recusa ou timeout de conexão e falha de DNS chegam como subclasses de
+# OSError ou como o ServerNotFoundError do httplib2.
 NETWORK_ERRORS: tuple[type[BaseException], ...] = (
     OSError,
     TransportError,
@@ -16,21 +16,19 @@ NETWORK_ERRORS: tuple[type[BaseException], ...] = (
 
 
 def is_transient(exc: BaseException) -> bool:
-    """Returns whether sending the same request again could succeed."""
     if isinstance(exc, HttpError):
         return exc.status_code in TRANSIENT_STATUSES
     return isinstance(exc, NETWORK_ERRORS)
 
 
 def short_reason(exc: BaseException) -> str:
-    """Names a failure in a few words, for a retry notice."""
     if isinstance(exc, HttpError):
         return f"HTTP {exc.status_code}"
     return type(exc).__name__
 
 
 def _api_disabled(exc: HttpError) -> bool:
-    # Google words this as a 403 too, but sharing the file would not help.
+    # Também é um 403, mas compartilhar o arquivo não resolve.
     text: str = f"{exc.reason} {exc.error_details}".lower()
     return any(
         marker in text
@@ -40,15 +38,11 @@ def _api_disabled(exc: HttpError) -> bool:
 
 
 def describe_error(exc: BaseException, what: str) -> str:
-    """Explains a failed read to the user, with the fix when there is one.
+    """Explica uma leitura que falhou em uma ou duas frases, com a correção.
 
     Args:
-        exc: What the request raised
-        what: The thing being read, as the message should name it, e.g.
-            "spreadsheet 'Input data 2026'"
-
-    Returns:
-        A sentence or two, never the exception's repr
+        what: O que estava sendo lido, já como a mensagem deve nomeá-lo, por
+            exemplo "spreadsheet 'Input data 2026'"
     """
     if isinstance(exc, HttpError):
         status: int = exc.status_code

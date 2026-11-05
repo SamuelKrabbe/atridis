@@ -1,112 +1,103 @@
-# Validation and errors
+# Validação e erros
 
-Input can be wrong in several ways, and each is caught by a different layer. The layers run
-in pipeline order and stop at the first that finds a problem. Every failure then reaches the
-user in one shape, a `Problem`, that names the rule, the fix and the place in the sheets.
+As camadas de validação rodam na ordem do pipeline e param na primeira que encontra um
+problema. Toda falha chega ao usuário como um `Problem`, que nomeia a regra, a correção e o
+lugar nas planilhas.
 
-## Rule codes
+## Códigos de regra
 
-`INPUT` family: the user owns this data, so each names an edit.
+Família `INPUT`: o dado é do usuário, então cada código aponta uma edição.
 
-| Code | Fails when |
-| ---- | ---------- |
-| S1 | wrong column count or order |
-| S2 | duplicate eligibility column header |
-| S3 | required cell empty |
-| S4 | value is not the required type, or is outside the range the model's variables assume (a discipline of 0 hours, a preference above 10, an active flag other than 0 or 1, a negative or fractional hour cap), or a professor category spelled like an empty cell (`NA`, `NULL`, `None`…) or holding a comma |
-| S5 | two rows share an identity |
-| S6 | a reference points at something undefined |
-| S7 | eligibility cell outside `{blank, 0, 1}` |
-| S8 | an uploaded sheet is empty, is not UTF-8, or is not valid CSV (the same failure in a solution file is `A1`, which has no tab to point at) |
-| S9 | no professor takes part in the objectives: every one is guaranteed no class (no minimum load, no preassignment) or belongs to an excluded category |
-| V1–V5 | the logical checks below |
+| Código | Falha quando |
+| ------ | ------------ |
+| S1 | número ou ordem de colunas errado |
+| S2 | cabeçalho de coluna de aptidão duplicado |
+| S3 | célula obrigatória vazia |
+| S4 | valor do tipo errado ou fora da faixa que o modelo supõe (disciplina de 0 hora, preferência acima de 10, flag de ativo diferente de 0 ou 1, teto de horas negativo ou fracionário), ou categoria de professor lida como vazia (`NA`, `NULL`, `None`…) ou com vírgula |
+| S5 | duas linhas com a mesma identidade |
+| S6 | referência a algo não definido |
+| S7 | célula de aptidão fora de `{vazio, 0, 1}` |
+| S8 | planilha enviada vazia, fora de UTF-8 ou CSV inválido (num arquivo de solução, a mesma falha é `A1`) |
+| S9 | nenhum professor participa dos objetivos: todos sem turma garantida ou de categoria excluída |
+| V1–V5 | as checagens lógicas abaixo |
 
-`AUDIT` family: findings about a finished solution, where no single edit would fix them.
+Família `AUDIT`: achados sobre uma solução pronta, que nenhuma edição isolada resolve.
 
-| Code | Fails when |
-| ---- | ---------- |
-| A1 | an uploaded solution or `fixed` file is unreadable: the file itself, or a row that does not resolve |
-| A2 | a class appears twice in an uploaded solution or `fixed` file |
-| A3 | fewer than two solutions were uploaded for a comparison |
-| PRE | an uploaded solution contradicts a preassignment, or a pin moves a preassigned class |
-| FIX | a class pinned in the solution editor is part of the infeasibility core |
-| R1–R7 | the hard bounds ([The model](model.md#rules)), checked by `SolutionChecker` or named by the solver's infeasibility core; `R2` also refuses a pin on a pair with `W_cp = 0` |
-| GEN | a failure with no rule behind it, for a caller that reports prose of its own |
+| Código | Falha quando |
+| ------ | ------------ |
+| A1 | solução ou arquivo `fixed` ilegível, ou com uma linha que não se resolve |
+| A2 | turma repetida em uma solução ou arquivo `fixed` |
+| A3 | menos de duas soluções para comparar |
+| PRE | solução contradiz uma pré-atribuição, ou turma pré-atribuída fixada em outro professor |
+| FIX | turma fixada no editor faz parte do núcleo de inviabilidade |
+| R1–R7 | limites rígidos ([O modelo](model.md#regras)), checados por `SolutionChecker` ou nomeados pelo núcleo de inviabilidade; `R2` também recusa turma fixada em par com `W_cp = 0` |
+| GEN | falha sem regra por trás, para quem reporta prosa própria |
 
-## The layers
+## As camadas
 
-### 1. Structure: `DataValidator.validate_structure()`
+### 1. Estrutura: `DataValidator.validate_structure()`
 
-Column counts, nothing else. Runs before the loader renames columns, because every later read
-addresses columns by position. Header text is not checked: a reworded header is harmless, a
-missing or extra column is not.
+Só a contagem de colunas, antes de o loader renomeá-las, porque toda leitura posterior usa a
+posição. O texto do cabeçalho não é checado.
 
-Uploads reach this layer through `read_sheet_csv` (`api/src/api_deps.py`), which turns an
-empty, non-UTF-8 or unparsable file into `S8`. `read_upload` refuses a file over 10 MB with
-`413` before reading it.
+Uploads chegam por `read_sheet_csv` (`api/src/api_deps.py`), que transforma arquivo vazio, fora
+de UTF-8 ou ilegível em `S8`. `read_upload` recusa arquivo acima de 10 MB com `413` antes de
+lê-lo.
 
-### 2. Cells, rows, references: `DataValidator.validate()`
+### 2. Células, linhas, referências: `DataValidator.validate()`
 
-Data types, duplicate ids, duplicate eligibility columns, preferences naming disciplines or
-classes that do not exist, eligibility cells outside `{blank, 0, 1}`. Errors are collected,
-not raised one at a time, so one run reports every problem in the input.
+Tipos, ids duplicados, colunas de aptidão duplicadas, preferências por disciplina ou turma
+inexistente, aptidão fora de `{vazio, 0, 1}`. Os erros são acumulados, então uma execução
+reporta todos de uma vez.
 
-### 3. Logic, V1–V5: `Data._run_logical_validation()`
+### 3. Lógica, V1–V5: `Data._run_logical_validation()`
 
-Runs on the derived parameters, so only after `Data` is built. It catches input that is
-provably unsolvable:
+Roda sobre os parâmetros derivados, depois de `Data` construído, e pega entradas
+comprovadamente insolúveis:
 
-| Check | Fails when |
-| ----- | ---------- |
-| V1 | Total minimum load of all professors exceeds the total hours offered (under-demanded) |
-| V2 | Total hours exceed total professor capacity, minimum load plus maximum overload (over-demanded) |
-| V3 | Some class has no professor with `W_cp > 0` |
-| V4 | A professor's minimum annual load exceeds the hours of every class they could teach, or they have a minimum load in a semester they are inactive in |
-| V5 | Same as V4 per semester, after allowing for their maximum imbalance |
+| Checagem | Falha quando |
+| -------- | ------------ |
+| V1 | A soma das cargas mínimas passa do total de horas ofertadas |
+| V2 | O total de horas passa da capacidade total (carga mínima mais excedente máximo) |
+| V3 | Alguma turma não tem professor com `W_cp > 0` |
+| V4 | A carga anual mínima de um professor passa das horas de todas as turmas que ele pode assumir, ou ele tem carga mínima num semestre em que está inativo |
+| V5 | Igual a V4 por semestre, considerando o desbalanceamento máximo dele |
 
-CP-SAT would reject the same input; V1–V5 exist for the message. A V4 failure names the
-professor and the two numbers that conflict, where the solver says only `INFEASIBLE`.
+O CP-SAT também rejeitaria essas entradas, mas só com `INFEASIBLE`; V1–V5 nomeiam o professor e
+os números em conflito.
 
-V3 has two messages. A class preassigned to a professor inactive that semester also ends up
-with an all-zero `W_cp` column (weight rule 1 zeroes that professor, rule 2 everyone else), so
-it is reported as the preassignment case. The generic message would send the user into the
-eligibility matrix, where the mistake is not.
+V3 tem duas mensagens. Uma turma pré-atribuída a professor inativo naquele semestre também
+fica com a coluna de `W_cp` toda zero (regras 1 e 2 dos pesos) e é reportada como problema de
+pré-atribuição, não de aptidão.
 
-### 4. Solver infeasibility: CP-SAT
+### 4. Inviabilidade: CP-SAT
 
-Bounds (R3–R7) that each hold alone but contradict each other. Only the solver can prove
-this.
+Limites R3–R7 válidos um a um que se contradizem; só o otimizador prova isso.
 
-When a stage ends `INFEASIBLE`, `_diagnose_infeasibility` rebuilds R1/R2 with one assumption
-literal per R3–R7 bound, and one per pinned class, and reads the unsat core. Each bound in it
-becomes a problem on the professor's row, with a fix naming the cell (or the default in
-*Limites das restrições*) that relaxes it; each pin becomes a `FIX`. The headline depends on
-how the diagnosis ended:
+Quando uma etapa termina `INFEASIBLE`, `_diagnose_infeasibility` reconstrói R1/R2 com um
+literal de assunção por limite R3–R7 e por turma fixada, e lê o núcleo de inviabilidade. Cada
+limite do núcleo vira um problema na linha do professor, com uma correção que nomeia a célula
+(ou o padrão em *Limites das restrições*) a relaxar; cada turma fixada vira um `FIX`. O título
+depende do desfecho:
 
-* a core: relax one of the listed bounds, or unpin a class;
-* bounds that hold on their own: the relaxation factors of the earlier stages;
-* nothing to blame, out of its 10 s or otherwise: a list of what to check by hand.
+* núcleo encontrado: relaxe um dos limites listados ou desafixe uma turma;
+* limites válidos sozinhos: culpa dos fatores de relaxação das etapas anteriores;
+* nada a culpar (estourou os 10 s ou outro motivo): uma lista do que conferir à mão.
 
-### 5. Finished solutions: `SolutionChecker`
+### 5. Soluções prontas: `SolutionChecker`
 
-The other direction. Layers 1–4 check input on the way to a solution; `SolutionChecker` takes
-a solution made elsewhere (usually the coordination's own spreadsheet, uploaded for
-comparison) and recomputes R1–R7 against it arithmetically.
+Recebe uma solução feita fora (em geral a planilha da coordenação, para comparação) e
+recalcula R1–R7 em Python puro. Deve concordar com as restrições de `PDTFModel`. Também pega o
+que o modelo nunca produz: turma sem professor (R1), par inapto (R2), pré-atribuição quebrada,
+linha duplicada, alias desconhecido, e lista todas as violações com o valor ofensor. R6 usa o
+teto padrão de PDS e R7 o teto de cada professor, como o modelo.
 
-R1–R7 therefore have two independent implementations, the CP-SAT constraints in `PDTFModel`
-and plain Python in `SolutionChecker`, and they must agree. The checker also catches what the
-model cannot produce: an unassigned class (R1), an ineligible pair (R2), a broken
-preassignment, a duplicated row, an unknown alias. The assignment is fixed, so it lists every
-violation at once with the offending value. R6 is checked against the default PDS cap and R7
-against each professor's own cap, the same bounds the model posts.
+`SolutionEvaluator` não valida: pontua uma solução externa nos quatro objetivos fixando todo
+`x_cp` e resolvendo uma vez, para que os números venham das expressões do próprio modelo.
 
-`SolutionEvaluator` is not validation: it scores an external solution on the four objectives
-by fixing every `x_cp` to the given assignment and solving once, so the numbers come from the
-model's own expressions.
+## Uma forma para todo problema
 
-## One shape for every problem
-
-Every failure the user sees is a `Problem` (`api/src/utils/problems.py`):
+Toda falha que o usuário vê é um `Problem` (`api/src/utils/problems.py`):
 
 ```python
 Problem(
@@ -117,54 +108,51 @@ Problem(
 )
 ```
 
-Its message is derived, never written by hand:
+A mensagem é derivada, nunca escrita à mão:
 
 ```text
 [S3 ] A coluna 'Nome' está sem valor. Em 'Professores', linha 7 do CSV. Preencha a célula ou remova a linha.
 ```
 
-The location clause comes from `targets` alone, so a message and the row it points at cannot
-drift apart. `fix` may be omitted only in the `AUDIT` family; a `Problem` about input the user
-can edit raises if it names no fix.
+A localização vem só de `targets`, então mensagem e destino não divergem. Só a família `AUDIT`
+pode omitir `fix`; um `Problem` de entrada sem correção lança erro.
 
-An `ErrorTarget` is a row (`line`), a cell (`line` + `column`, eligibility only) or a whole
-sheet (neither). Lines count the CSV as the user sees it, header included, so line = index + 2
-(`Data.csv_line`). Eligibility targets also carry the professor and discipline aliases,
-because the UI grid follows the Professors and Disciplines lists, not the eligibility CSV's
-order.
+Um `ErrorTarget` aponta uma linha (`line`), uma célula (`line` + `column`, só em aptidão) ou a
+planilha inteira (nenhum dos dois). A linha conta o CSV como o usuário vê, com cabeçalho:
+linha = índice + 2 (`Data.csv_line`). Alvos de aptidão também levam os aliases de professor e
+disciplina, porque a grade da UI segue as listas de Professores e Disciplinas, não a ordem do
+CSV.
 
-The frontend turns each target into a button that opens the right tab and lands on the row,
-the cell or the sheet (`ui/src/utils/errorLocation.ts`, rendered by
-`ui/src/components/ProblemList.tsx`). A problem with two targets gets two buttons: V3's
-preassignment case points at the class and at the professor whose active flag is wrong; R2 at
-the class and at the eligibility cell missing its tick.
+A UI transforma cada alvo em um botão que abre a aba e vai à linha, célula ou planilha
+(`ui/src/utils/errorLocation.ts`, exibido por `ui/src/components/ProblemList.tsx`). Dois alvos
+geram dois botões: V3 de pré-atribuição aponta a turma e a flag de ativo do professor; R2
+aponta a turma e a célula de aptidão.
 
-## Errors over HTTP
+## Erros por HTTP
 
-All exceptions inherit `PDTFModelError`, carry a tag and may carry problems. Each has two
-texts: `message`, in English, for `str()`, the logs and the CLI; and `user_message`, in pt-BR,
-the only one that reaches the client. `app.py` maps them onto one body,
-`{"detail": {"message": <user_message>, "errors": [<problem>, ...]}}`, each problem serialized
-with its derived message. `errors` is empty for a failure no sheet is responsible for, and the
-frontend then shows `message` alone.
+Toda exceção herda `PDTFModelError`, tem uma tag e pode levar problemas. Cada uma tem
+`message`, em inglês, para `str()`, logs e CLI, e `user_message`, em pt-BR, o único texto que
+chega ao cliente. `app.py` as converte em
+`{"detail": {"message": <user_message>, "errors": [<problem>, ...]}}`, cada problema com sua
+mensagem derivada. Com `errors` vazio, a UI mostra só `message`.
 
-| Exception | Tag | Status |
-| --------- | --- | ------ |
+| Exceção | Tag | Status |
+| ------- | --- | ------ |
 | `DataValidationError` | `[DATA ERROR]` | 422 |
 | `ModelInfeasibleError` | `[MODEL INFEASIBLE]` | 422 |
 | `ModelStateError` | `[MODEL ERROR]` | 409 |
 | `SolverTimeLimitError` | `[SOLVER ERROR]` | 408 |
-| anything else | | 500 |
+| qualquer outra | | 500 |
 
-A solve runs in a background job, so its failure never passes through a handler:
-`run_solver_job` writes the `user_message` and the same problems into the job's Redis record.
+Uma execução roda em segundo plano, então sua falha não passa por handler: `run_solver_job`
+grava o `user_message` e os problemas no registro Redis da execução.
 
-Some refusals happen before any of our exceptions, with the same body and an empty `errors`:
+Algumas recusas acontecem antes de qualquer exceção nossa, com o mesmo corpo e `errors` vazio:
 
-| Status | When |
-| ------ | ---- |
-| 400 | `/compare` given fewer than two files, more than four, or two whose names differ only in extension |
-| 413 | one upload above 10 MB; nginx caps the whole request at the same figure |
-| 422 | a query parameter outside its declared range (a budget of 0, a relaxation factor above 1, `inf`); FastAPI's own message is English, so the handler names only the fields |
-| 429 | the solve queue is full |
-| 503 | `/health` cannot reach Redis |
+| Status | Quando |
+| ------ | ------ |
+| 400 | `/compare` recebe menos de dois arquivos, mais de quatro, ou dois cujos nomes diferem só na extensão |
+| 413 | upload acima de 10 MB; o nginx limita a requisição inteira ao mesmo valor |
+| 422 | parâmetro de query fora da faixa (orçamento 0, fator de relaxação acima de 1, `inf`); a resposta nomeia só os campos, porque a mensagem do FastAPI é em inglês |
+| 429 | fila de execuções cheia |
+| 503 | `/health` não alcança o Redis |

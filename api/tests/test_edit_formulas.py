@@ -1,18 +1,15 @@
-"""Tripwire: the solution editor's formulas against the Python pipeline
+"""Fórmulas do editor de soluções conferidas contra o pipeline Python.
 
-The editor (ui/src/utils/edit/, TypeScript) recomputes loads, W_p, N_p, R3-R7
-and the four objectives in the browser from the dictionary edit_context() hands
-it, so every rule exists twice. reference() below is a third copy, in Python,
-of exactly what the editor computes from that dictionary and an assignment, and
-nothing else. These tests hold it equal to what the real pipeline reports
-(SolutionReporter, SolutionChecker, SolutionEvaluator) for the solver's own
-solution and for deterministic perturbations of it.
+O editor (ui/src/utils/edit/) recalcula no navegador cargas, W_p, N_p, R3-R7
+e os quatro objetivos a partir do dicionário de edit_context(). reference()
+copia em Python só esse cálculo, e estes testes a comparam com o que
+SolutionReporter, SolutionChecker e SolutionEvaluator relatam, para a solução
+do otimizador e para perturbações determinísticas dela.
 
-When one fails, the model, reporter or checker has changed. Update
-ui/src/utils/edit/* (stats.ts above all) and reference() to match. The UI's
-runtime consistency check (utils/edit/consistency.ts) is the client-side
-counterpart: it compares the browser's figures with the server's on a loaded
-solution. Both must change together.
+Se um teste falhar, o modelo, o Reporter ou o Checker mudou: atualize juntos
+ui/src/utils/edit/ (stats.ts sobretudo) e reference(). A verificação de
+consistência da UI (utils/edit/consistency.ts) faz a mesma conferência no
+cliente, com uma solução carregada.
 """
 import functools
 import json
@@ -45,16 +42,16 @@ Violation = tuple[str, str, Hashable]
 
 
 def reference(ctx: dict[str, Any], assignment: dict[int, str]) -> dict[str, Any]:
-    """What the editor shows for an assignment, from the context alone.
+    """O que o editor mostra para uma atribuição, só a partir do contexto.
 
     Args:
-        ctx: The edit_context() dictionary, as the browser receives it
-        assignment: Position in ctx["classes"] -> professor alias
+        ctx: Saída de edit_context(), como o navegador a recebe
+        assignment: Posição em ctx["classes"] -> alias do professor
 
     Returns:
-        "professors": alias -> loads, W_p, N, pre, pds, N cell, TO, delta and
-        violations as (rule, alias, semester or discipline or None); and the
-        four objectives as the reports round them
+        "professors": alias -> cargas, W_p, N, pre, pds, célula N, TO, delta e
+        violações (regra, alias, semestre ou disciplina ou None);
+        "objectives": os quatro objetivos arredondados como nos relatórios
     """
     semesters: list[int] = ctx["semesters"]
     scale: int = ctx["scale"]
@@ -135,7 +132,7 @@ def reference(ctx: dict[str, Any], assignment: dict[int, str]) -> dict[str, Any]
 
 
 def n_cell(n: int, pre: int, pds: bool) -> str:
-    """The discipline count the way the UI writes it: "3", "3 + 1 + PDS"."""
+    """A contagem de disciplinas como a UI a escreve: "3", "3 + 1 + PDS"."""
     return " + ".join([str(n), *([str(pre)] if pre else []), *(["PDS"] if pds else [])])
 
 
@@ -151,14 +148,14 @@ def check_equal(what: str, python: Any, ref: Any) -> None:
 
 
 def small_data() -> Data:
-    """Every kind of professor and class the editor's formulas distinguish.
+    """Todo tipo de professor e turma que as fórmulas do editor distinguem.
 
-    A and B are bound tightly (overload 4, A also imbalance 4), B may teach a
-    discipline once, C holds the preassigned DC and DF classes (DC also has a
-    free class in semester 2, DF none), D is a substitute (outside the
-    objectives), E has no guaranteed class (no W_p), F is idle all year and G
-    only teaches in semester 1. PDS1 and PDS2 are capped at one class per
-    semester.
+    A e B têm limites apertados (excedente 4; A também desbalanceamento 4), B
+    dá no máximo uma turma por disciplina, C tem as turmas pré-atribuídas de
+    DC e DF (DC tem mais uma turma livre no semestre 2, DF nenhuma), D é
+    substituto (fora dos objetivos), E não tem turma garantida (sem W_p), F
+    fica ocioso o ano todo e G só está ativo no semestre 1. Cada professor dá
+    no máximo uma turma de PDS por semestre.
     """
     profs = [
         professor("A", min_load=(8, 8), max_TO=4, max_DELTA=4, max_DR=2),
@@ -236,13 +233,12 @@ def solved() -> PDTFModel:
 
 @functools.cache
 def context() -> dict[str, Any]:
-    """The context as the browser receives it, after JSON encoding."""
     ctx: dict[str, Any] = json.loads(json.dumps(edit_context(small_data())))
     return ctx
 
 
 def assignment_of(frame: pd.DataFrame) -> dict[int, str]:
-    """A solution frame, read by position, as context position -> alias."""
+    """Converte uma solução (colunas por posição) em posição -> alias."""
     position: dict[tuple[int, str, int], int] = {
         (c["semester"], c["discipline"], c["number"]): i
         for i, c in enumerate(context()["classes"])
@@ -254,7 +250,7 @@ def assignment_of(frame: pd.DataFrame) -> dict[int, str]:
 
 
 def frame_of(assignment: dict[int, str]) -> pd.DataFrame:
-    """The inverse of assignment_of(), as an upload parses."""
+    """O inverso de assignment_of(), como um upload é lido."""
     classes: list[dict[str, Any]] = context()["classes"]
     return pd.DataFrame(
         [
@@ -318,7 +314,7 @@ def test_the_solvers_own_solution_reads_the_same_in_the_editor() -> None:
 
 
 def alias_of(data: Data, problem: Problem) -> str:
-    """The professor a rule problem names, by the Professors row it targets."""
+    """Alias do professor que o problema aponta, pela linha em Professores."""
     line_to_alias: dict[int, str] = {
         Data.csv_line(i): data.id_to_prof[i] for i in data.profs.index
     }
@@ -328,7 +324,7 @@ def alias_of(data: Data, problem: Problem) -> str:
 
 
 def checker_violations(data: Data, problems: list[Problem]) -> Counter[Violation]:
-    """The checker's problems as reference() writes violations."""
+    """Os problemas do Checker no formato das violações de reference()."""
     for problem in problems:
         assert problem.code.name in RULES, f"unexpected {problem.code.name}: {problem.problem}"
     return Counter(
@@ -337,7 +333,7 @@ def checker_violations(data: Data, problems: list[Problem]) -> Counter[Violation
 
 
 def detail(problem: Problem) -> Hashable:
-    """The semester of an R6 or the discipline of an R7, read from its prose."""
+    """O semestre de um R6 ou a disciplina de um R7, lidos do texto."""
     if problem.code.name == "R6":
         found = re.search(r"semestre (\d+)", problem.problem)
     elif problem.code.name == "R7":
@@ -352,8 +348,9 @@ def detail(problem: Problem) -> Hashable:
 
 
 def perturbations() -> list[dict[int, str]]:
-    """Every single move of one class to another professor with W_cp > 0, then
-    seeded chains of two to four moves."""
+    """Cada troca isolada de uma turma para outro professor com W_cp > 0, mais
+    150 cadeias de duas a quatro trocas com semente fixa.
+    """
     base: dict[int, str] = solver_assignment()
     classes: list[dict[str, Any]] = context()["classes"]
     moves: list[tuple[int, str]] = [
@@ -387,7 +384,7 @@ def test_the_editor_flags_the_rules_the_checker_flags() -> None:
         )
         seen.update(code for code, _, _ in violations_of(ref))
 
-    # A perturbation set that never breaks a rule would let that rule drift.
+    # Regra que nenhuma perturbação quebra pode divergir sem aviso.
     assert seen == set(RULES), f"perturbations never break {sorted(set(RULES) - seen)}"
 
 
@@ -399,7 +396,7 @@ def test_the_objectives_of_a_legal_edit_are_the_evaluators() -> None:
         if not violations_of(reference(context(), a))
     ]
     assert legal, "no perturbation is legal, so the evaluator is never compared"
-    # Many moves land on the same figures; the evaluator solves once per shape.
+    # Muitas trocas dão os mesmos números; avalia só uma de cada resultado.
     distinct: dict[str, dict[int, str]] = {}
     for assignment in legal:
         ref = reference(context(), assignment)
@@ -421,7 +418,7 @@ def test_the_objectives_of_a_legal_edit_are_the_evaluators() -> None:
 
 
 def test_the_instance_exercises_each_term_of_the_editor() -> None:
-    # A fixture that loses a case would let that formula drift unnoticed.
+    # Caso que o fixture não cobre deixa a fórmula dele divergir sem aviso.
     ref: dict[str, Any] = reference(context(), solver_assignment())
     shown = ref["professors"]
 

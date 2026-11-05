@@ -2,24 +2,23 @@ import { useRef, useState, type JSX, type KeyboardEvent, type PointerEvent } fro
 import { Box } from '@chakra-ui/react';
 import { GUTTER, SPLIT } from '@/components/edit/style';
 
-/** Arrow-key step in px, and with Shift held */
+/** Passo das setas em px, sem e com Shift */
 const STEP = 16;
 const BIG_STEP = 48;
 
 interface PaneResizerProps {
-  /** Which pane it sizes: the list grows to the right, the support panel to the left */
+  /** Painel dimensionado: a lista cresce para a direita, o painel de apoio para a esquerda */
   side: 'left' | 'right';
-  /** The pane's width now, in px */
   width: number;
   min: number;
   max: number;
-  /** Receives the wanted width; the caller clamps and keeps it */
+  /** Recebe a largura pedida; quem chama aplica os limites e guarda */
   onResize: (px: number) => void;
   onReset: () => void;
   label: string;
 }
 
-/** A draggable gutter between two panes: pointer, arrow keys, and double-click to restore */
+/** Divisória arrastável entre dois painéis: ponteiro, setas e duplo clique para restaurar */
 export function PaneResizer({
   side, width, min, max, onResize, onReset, label,
 }: PaneResizerProps): JSX.Element {

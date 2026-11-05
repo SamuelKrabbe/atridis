@@ -3,7 +3,7 @@ import { Box, Button, Text, chakra, type ButtonProps, type TextProps } from '@ch
 import { FONT_SIZE, semesterColor } from '@/components/edit/style';
 import type { Problem } from '@/utils/edit/stats';
 
-/** A small uppercase caption over a group */
+/** Legenda pequena em maiúsculas sobre um grupo */
 export function Overline({ children, ...rest }: TextProps): JSX.Element {
   return (
     <Text
@@ -15,7 +15,7 @@ export function Overline({ children, ...rest }: TextProps): JSX.Element {
   );
 }
 
-/** A quiet label chip, such as a semester or a professor category */
+/** Chip discreto, como um semestre ou uma categoria de professor */
 export function Tag({ children }: { children: ReactNode }): JSX.Element {
   return (
     <Box
@@ -27,7 +27,7 @@ export function Tag({ children }: { children: ReactNode }): JSX.Element {
   );
 }
 
-/** A breached rule: its code, and what the numbers say */
+/** Regra violada: o código e o que dizem os números */
 export function IssueChip({ problem, who }: { problem: Problem; who?: string }): JSX.Element {
   return (
     <chakra.span
@@ -40,18 +40,17 @@ export function IssueChip({ problem, who }: { problem: Problem; who?: string }):
   );
 }
 
-/** The chips of a list of breaches, or nothing */
 export function IssueChips({ problems, who }: { problems: Problem[]; who?: string }): JSX.Element | null {
   if (!problems.length) return null;
   return (
-    // A span, not a div: candidate rows are buttons and may only hold phrasing content.
+    // `span`, não `div`: as linhas de candidatos são botões e só aceitam conteúdo inline.
     <Box as="span" display="flex" flexWrap="wrap" gap="6px">
       {problems.map(problem => <IssueChip key={problem.key} problem={problem} who={who} />)}
     </Box>
   );
 }
 
-/** A paragraph of help or an empty state */
+/** Parágrafo de ajuda ou de estado vazio */
 export function Note({ children }: { children: ReactNode }): JSX.Element {
   return (
     <Box p="14px" fontSize={FONT_SIZE.sm} color="fg.muted" lineHeight="1.5">
@@ -60,7 +59,7 @@ export function Note({ children }: { children: ReactNode }): JSX.Element {
   );
 }
 
-/** Semester swatch in the colors of the load bars */
+/** Amostra de semestre nas cores das barras de carga */
 export function Swatch({ semester }: { semester: number }): JSX.Element {
   return (
     <Box
@@ -70,12 +69,11 @@ export function Swatch({ semester }: { semester: number }): JSX.Element {
   );
 }
 
-/** A small outlined action, the editor's `btn` */
 export function ToolButton(props: ButtonProps): JSX.Element {
   return <Button size="sm" variant="outline" h="30px" px="11px" fontSize={FONT_SIZE.sm} {...props} />;
 }
 
-/** The sticky head of the support panel */
+/** Cabeçalho fixo do painel de apoio */
 export function PanelHead({ title, children }: { title: ReactNode; children?: ReactNode }): JSX.Element {
   return (
     <Box
@@ -90,12 +88,12 @@ export function PanelHead({ title, children }: { title: ReactNode; children?: Re
   );
 }
 
-/** A line under a panel's title */
+/** Linha sob o título de um painel */
 export function Sub({ children }: { children: ReactNode }): JSX.Element {
   return <Text fontSize={FONT_SIZE.sm} color="fg.muted">{children}</Text>;
 }
 
-/** A group heading with the number of its items */
+/** Título de grupo com o número de itens */
 export function GroupLabel({ label, count }: { label: string; count: number }): JSX.Element {
   return (
     <Overline display="flex" justifyContent="space-between" px="14px" pt="12px" pb="4px">
@@ -105,7 +103,7 @@ export function GroupLabel({ label, count }: { label: string; count: number }): 
   );
 }
 
-/** The figure a row changes to, set apart from the one it changes from */
+/** O valor novo de uma linha, destacado do antigo */
 export function NewFigure({ children }: { children: ReactNode }): JSX.Element {
   return <chakra.span color="fg">{children}</chakra.span>;
 }

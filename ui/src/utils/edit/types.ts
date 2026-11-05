@@ -1,50 +1,50 @@
-/** One professor as `POST /edit/context` describes them, bounds already resolved */
+/** Um professor como `POST /edit/context` o descreve, com os limites já resolvidos */
 export interface EditProfessor {
   alias: string;
   name: string;
   category: string;
-  /** Left out of the four objectives by category */
+  /** `true` se a categoria o deixa fora dos objetivos */
   excluded: boolean;
-  /** P_atrib: owed a minimum load, or holding a preassigned class. Only these have a W_p. */
+  /** P_atrib: tem carga mínima ou turma pré-atribuída; só estes têm W_p */
   guaranteed_class: boolean;
-  /** P_otm: the four objectives range over these professors */
+  /** P_otm: os professores sobre os quais os quatro objetivos são calculados */
   in_objectives: boolean;
-  /** Per semester, in `EditContext.semesters` order */
+  /** Por semestre, na ordem de `EditContext.semesters` */
   active: boolean[];
-  /** Per semester, in `EditContext.semesters` order */
+  /** Por semestre, na ordem de `EditContext.semesters` */
   min_load: number[];
-  /** Hours above the annual minimum the professor may carry (TO_max) */
+  /** TO_max: horas além do mínimo anual que o professor pode assumir */
   max_overload: number;
-  /** Largest gap in hours between the two semesters (Δ_max) */
+  /** Δ_max: maior diferença entre os semestres, em horas */
   max_imbalance: number;
-  /** Most classes of one discipline the professor may hold (DR_max) */
+  /** DR_max: máximo de turmas de uma mesma disciplina por professor */
   max_repetition: number;
 }
 
-/** One class as `POST /edit/context` describes it */
+/** Uma turma como `POST /edit/context` a descreve */
 export interface EditClass {
-  /** Its line in the Turmas CSV, which is how a problem's target names it */
+  /** Linha no CSV de Turmas, pela qual o destino de um problema a aponta */
   line: number;
   semester: number;
   discipline: string;
   discipline_name: string;
   number: number;
   hours: number;
-  /** M, T, N or I; anything else is shown as it came */
+  /** M, T, N ou I; qualquer outro valor é exibido como veio */
   shift: string;
   pds: boolean;
-  /** Alias of the professor the class is locked to, if any */
+  /** Alias do professor pré-atribuído, se houver */
   preassigned: string | null;
-  /** W_cp of every professor who may take the class, positive weights only */
+  /** W_cp de cada professor que pode assumir a turma; só pesos positivos */
   weights: Record<string, number>;
 }
 
-/** The body of a `POST /edit/context` answer */
+/** Corpo da resposta de `POST /edit/context` */
 export interface EditContext {
-  /** The solver's integer scale for W_p (`PDTFModel.SCALE`) */
+  /** A escala inteira do otimizador para W_p (`PDTFModel.SCALE`) */
   scale: number;
   semesters: number[];
-  /** Most PDS classes one professor may hold in a semester */
+  /** Máximo de turmas PDS por professor em um semestre */
   max_pds: number;
   professors: EditProfessor[];
   classes: EditClass[];

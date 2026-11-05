@@ -41,8 +41,7 @@ type TabId = typeof INPUT_TABS[number]['id'] | typeof ENGINE_TABS[number]['id'];
 
 const HEALTH_POLL_MS = 10_000;
 
-// Well inside the API's two-minute lease, so one lost renewal does not end a
-// run.
+// Bem abaixo do prazo de acompanhamento da API (2 min), para tolerar uma renovação perdida.
 const SOLVE_LEASE_MS = 30_000;
 
 interface JumpRequest {
@@ -51,15 +50,13 @@ interface JumpRequest {
 }
 
 /**
- * Keeps a running solve alive while its page is not the one on screen.
- *
- * The API aborts a run nobody is waiting on, and the Solver Setup page stops
- * polling the moment another tab is opened.
+ * Mantém a execução viva enquanto outra aba está aberta: `SolverSetupPage` para
+ * de consultar ao desmontar, e a API aborta uma execução sem acompanhamento.
  */
 function useSolveLease(): void {
   useEffect(() => {
     const renew = (): void => {
-      // Written by usePersistentState, so it is JSON and a live id is a string.
+      // usePersistentState grava JSON; um id ativo é uma string.
       let jobId: unknown;
       try {
         jobId = JSON.parse(sessionStorage.getItem('solver_job_id') ?? 'null');
@@ -78,15 +75,11 @@ interface NavItemProps {
   icon: LucideIcon;
   label: string;
   active: boolean;
-  /** Rows loaded in the sheet the entry opens; omitted on pages with no sheet */
+  /** Registros da planilha que a entrada abre; ausente em páginas sem planilha */
   count?: number;
   onSelect: () => void;
 }
 
-/**
- * A navigation drawer entry. The active pill stays neutral, with only its icon
- * in the accent, so it never competes with the drawer's one action.
- */
 function NavItem({ icon, label, active, count, onSelect }: NavItemProps): JSX.Element {
   return (
     <chakra.button
@@ -118,7 +111,7 @@ function Inner(): JSX.Element {
   const [active, setActive] = useState<TabId>('solverSetup');
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
   const [healthStatus, setHealthStatus] = useState<'connecting' | 'on' | 'off'>('connecting');
-  // A fresh object every time, so re-clicking the same row jumps again.
+  // Objeto novo a cada clique: clicar de novo na mesma linha salta de novo.
   const [jump, setJump] = useState<JumpRequest | null>(null);
   const [requested, setRequested] = useState<JumpRequest | null>(null);
   const [jumping, startJump] = useTransition();
@@ -128,7 +121,8 @@ function Inner(): JSX.Element {
 
   const requestJump = (location: ErrorLocation): void => {
     const next: JumpRequest = { tab: location.tab, location };
-    // Urgent: Preferences takes a visible moment to render, the button says busy first.
+    // Fora da transição: `PreferencesPage` demora a renderizar, e o botão mostra o
+    // carregamento antes.
     setRequested(next);
     startJump(() => {
       setJump(next);
@@ -136,7 +130,7 @@ function Inner(): JSX.Element {
     });
   };
 
-  // A new object every render would jump again.
+  // Sem memo, um objeto novo a cada renderização repetiria o salto.
   const rowGoto: GotoRequest | null = useMemo(
     () => (jump && jump.location.line !== null ? { line: jump.location.line } : null),
     [jump]
@@ -277,13 +271,10 @@ function Inner(): JSX.Element {
             />
           ))}
 
-          {/* Attribution, not a third nav section: no overline, and one
-              low-emphasis line rather than a list the eye reads as items */}
           <Box mt="auto" pt={4} px={2}>
             <Separator mb={3} />
             <Text fontSize="xs" color="fg.subtle" mb={0.5}>Desenvolvido por</Text>
-            {/* The drawer is too narrow for one line, so break where the phrase
-                does and never inside a name. */}
+            {/* Quebra entre os nomes, nunca dentro de um */}
             <Text fontSize="xs" color="fg.muted" lineHeight="1.6">
               <chakra.span whiteSpace="nowrap">Samuel Krabbe</chakra.span>
               {' e '}

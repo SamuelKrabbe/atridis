@@ -1,4 +1,4 @@
-"""Structural and referential checks on the raw sheets (S1-S7)"""
+"""Verificações estruturais e referenciais nas planilhas brutas (S1-S7)."""
 import re
 from collections import defaultdict
 from typing import TYPE_CHECKING, Any, cast
@@ -22,19 +22,16 @@ CATEGORY_BLANK_FIX: str = (
 
 
 def is_blank(val: Any) -> bool:
-    """Returns whether a cell counts as empty, however pandas left it."""
+    """True se a célula conta como vazia, como quer que o pandas a leia."""
     return bool(pd.isna(val)) or str(val).strip() in ("", "nan", "NAN", "NaN")
 
 
 class DataValidator:
-    """Structural and referential checks on the raw sheets
+    """Verificações estruturais e referenciais nas planilhas brutas.
 
-    Run by DataLoader before any value is used. Problems are collected rather
-    than raised one by one, so a single run reports them all. V1-V5, which need
-    derived parameters, live in Data instead.
-
-    Attributes:
-        problems: Everything found so far, in the order it was found
+    DataLoader as roda antes de usar qualquer valor. Os problemas são
+    acumulados, para que uma execução reporte todos de uma vez. V1-V5 dependem
+    dos parâmetros derivados e ficam em Data.
     """
 
     def __init__(self, loader: "IDataLoader") -> None:
@@ -42,15 +39,16 @@ class DataValidator:
         self.problems: list[Problem] = []
 
     def validate_structure(self) -> None:
-        """Checks the column count of each schema-driven sheet.
+        """Confere o número de colunas de cada planilha de esquema fixo.
 
-        Must run before DataLoader._rename_columns_by_position(), which
-        addresses columns by position. Header text is deliberately unchecked: a
-        typo is harmless, a missing column is not.
+        Precisa rodar antes de DataLoader._rename_columns_by_position(), que lê
+        as colunas por posição. O texto do cabeçalho é livre: um erro de
+        digitação não atrapalha, uma coluna a menos sim.
 
         Raises:
-            DataValidationError: A sheet has the wrong number of columns.
-                Raised immediately, since every later check reads by position.
+            DataValidationError: Alguma planilha tem o número errado de
+                colunas. Levantada na hora, pois as checagens seguintes leem
+                por posição.
         """
         expected: list[tuple[Sheet, pd.DataFrame, list[str]]] = [
             (Sheet.DISCIPLINES, self.loader.discs, list(Constants.DISC_COLUMN_LABELS)),
@@ -85,23 +83,20 @@ class DataValidator:
             raise DataValidationError(self.problems)
 
     def validate(self) -> None:
-        """Runs every cell, row and cross-sheet check.
+        """Roda todas as checagens de célula, linha e entre planilhas.
 
         Raises:
-            DataValidationError: Anything failed. Carries all of it, except
-                that duplicate eligibility columns abort the run early, since
-                they make the later matrix checks ambiguous.
+            DataValidationError: Com todos os problemas encontrados. Colunas de
+                elegibilidade repetidas interrompem antes, pois tornam ambíguas
+                as checagens da matriz.
         """
 
-        # A duplicate eligibility column comes from a duplicate alias in
-        # Disciplines, the row the user can actually fix, so that runs first
-        # and is reported alongside.
+        # Roda antes: coluna de elegibilidade repetida vem de alias repetido em
+        # Disciplinas, e é essa linha que o usuário precisa ver junto.
         self._validate_alias_uniqueness()
         problems_before_headers: int = len(self.problems)
         self._validate_unique_headers(self.loader.eligibility)
 
-        # Duplicate columns make the later matrix checks ambiguous, so this one
-        # stops the run.
         if len(self.problems) > problems_before_headers:
             raise DataValidationError(self.problems)
 
@@ -116,14 +111,14 @@ class DataValidator:
             raise DataValidationError(self.problems)
 
     def _validate_unique_headers(self, df: pd.DataFrame) -> None:
-        """Reports (S2) a discipline that owns more than one matrix column."""
+        """Reporta (S2) uma disciplina com mais de uma coluna na matriz."""
         cleaned_headers: pd.Index = df.columns.astype(str).str.replace(r'\.\d+$', '', regex=True)
         dup_mask: np.ndarray = cleaned_headers.duplicated(keep=False)
         if not dup_mask.any():
             return
 
         dup_cols: dict[str, list[int]] = defaultdict(list)
-        # +2: the alias column is the frame's index, so it holds CSV column 1.
+        # +2: a coluna de aliases é o índice do frame e ocupa a coluna 1 do CSV.
         for idx, (clean_name, is_dup) in enumerate(zip(cleaned_headers, dup_mask)):
             if is_dup:
                 dup_cols[str(clean_name)].append(idx + 2)
@@ -136,14 +131,13 @@ class DataValidator:
                 problem=f"A disciplina '{col_name}' tem mais de uma coluna.",
                 fix="Remova as colunas duplicadas, mantendo uma por disciplina.",
                 targets=tuple(
-                    # Headers live on CSV line 1.
                     ErrorTarget(sheet=Sheet.ELIGIBILITY, line=1, column=pos, col_key=col_name)
                     for pos in positions
                 ),
             ))
 
     def _validate_data_schema(self) -> None:
-        """Reports (S3) empty required cells and (S4) non-numeric ones."""
+        """Reporta (S3) células obrigatórias vazias e (S4) as não numéricas."""
         def is_valid_int(val: Any) -> bool:
             if pd.isna(val):
                 return False
@@ -172,14 +166,15 @@ class DataValidator:
                     return False
             return False
 
-        # (sheet, frame, required columns, integer columns, numeric columns)
+        # (planilha, frame, colunas obrigatórias, colunas inteiras, colunas
+        # numéricas)
         schema_rules: list[tuple[Sheet, pd.DataFrame, list[str], list[str], list[str]]] = [
             (
                 Sheet.PROFESSORS,
                 self.loader.profs,
                 [Constants.PROF_NAME, Constants.PROF_ALIAS, Constants.PROF_CATEGORY],
-                # The caps are hours and counts, which Data reads as int: a
-                # 4.5 would silently become 4.
+                # Data lê estes valores como int: sem esta checagem, 4.5 viraria
+                # 4 em silêncio.
                 [Constants.PROF_MAX_DR, Constants.PROF_MAX_TO, Constants.PROF_MAX_DELTA]
                 + [f"{Constants.PROF_ACTIVE} {sem}" for sem in self.loader.semesters]
                 + [f"{Constants.PROF_MIN_TL} {sem}" for sem in self.loader.semesters],
@@ -226,7 +221,7 @@ class DataValidator:
                 idx: int
                 val: Any
                 for idx, val in enumerate(df[col]):
-                    # +2: header on line 1, pandas indexed from 0
+                    # +2: cabeçalho na linha 1, pandas indexa a partir de 0
                     target: ErrorTarget = ErrorTarget(sheet=sheet, line=idx + 2)
 
                     if is_blank(val):
@@ -261,13 +256,12 @@ class DataValidator:
                         ))
 
     def _validate_value_ranges(self) -> None:
-        """Reports (S4) a numeric cell outside the range the model can take.
+        """Reporta (S4) uma célula numérica fora da faixa que o modelo aceita.
 
-        The model's variable domains assume these ranges: a discipline of 0
-        hours divides by zero when the class cap is derived, and a preference
-        above WEIGHT_MAX overflows the W_p domain and shows up as a bare
-        INFEASIBLE with nothing to point at. Cells that are not whole numbers
-        were already reported by _validate_data_schema() and are skipped.
+        Disciplina de 0 hora divide por zero no teto de turmas do modelo, e
+        preferência acima de WEIGHT_MAX estoura o domínio de W_p, virando um
+        INFEASIBLE sem nada a apontar. Células não inteiras já foram
+        reportadas por _validate_data_schema() e são puladas.
         """
         def as_number(val: Any) -> float | None:
             if is_blank(val):
@@ -278,13 +272,13 @@ class DataValidator:
                 return None
 
         semesters: list[int] = self.loader.semesters
-        # (sheet, frame, column, lowest allowed, highest allowed or None, fix)
+        # (planilha, frame, coluna, mínimo, máximo ou None, correção)
         range_rules: list[tuple[Sheet, pd.DataFrame, str, int, int | None, str]] = [
             (
                 Sheet.DISCIPLINES, self.loader.discs, Constants.DISC_H, 1, None,
                 "Informe a carga horária semanal da disciplina, de ao menos 1 hora.",
             ),
-            # 0 states no preference, as a blank does.
+            # 0 equivale a célula vazia: nenhuma preferência.
             (
                 Sheet.PREFERENCES, self.loader.prefs, Constants.PREF_VALUE,
                 0, Constants.WEIGHT_MAX,
@@ -320,8 +314,8 @@ class DataValidator:
         for sheet, df, col, lowest, highest, fix in range_rules:
             for idx, val in enumerate(df[col]):
                 number: float | None = as_number(val)
-                # Every column here is an integer one, so a fraction (or inf)
-                # was already reported by the schema pass.
+                # Toda coluna aqui é inteira: fração (ou inf) já foi reportada
+                # como S4 por _validate_data_schema().
                 if number is None or not number.is_integer():
                     continue
                 if number < lowest or (highest is not None and number > highest):
@@ -340,11 +334,11 @@ class DataValidator:
                     ))
 
     def _validate_categories(self) -> None:
-        """Reports (S4) a category code the API cannot carry intact.
+        """Reporta (S4) um código de categoria que a API não lê intacto.
 
-        One spelled like pandas' empty cell would read as blank, and the
-        excluded categories travel as a single comma-separated parameter. A
-        blank one was already reported as S3.
+        Um código grafado como vazio do pandas (NA, NULL…) seria lido como
+        vazio, e as categorias excluídas chegam num único parâmetro separado
+        por vírgula. Categoria vazia já foi reportada como S3.
         """
         idx: int
         val: Any
@@ -381,15 +375,13 @@ class DataValidator:
             sheet: Sheet,
             row_key_column: str | None = None
             ) -> None:
-        """Reports (S5) rows that repeat a key.
+        """Reporta (S5) linhas que repetem uma chave.
 
         Args:
-            df: The frame to scan
-            subset: Columns making up the key
-            entity_name: Word for a row in the message, e.g. "professor"
-            sheet: Sheet the error targets point at
-            row_key_column: Column holding the alias the UI addresses the row
-                by. None where a line number is enough.
+            subset: Colunas que formam a chave.
+            entity_name: Nome da linha na mensagem, ex.: "professor".
+            row_key_column: Coluna com o alias pelo qual a UI acha a linha;
+                None quando o número da linha basta.
         """
         dup_mask: pd.Series = df.duplicated(subset=subset, keep=False)
         if not dup_mask.any():
@@ -409,7 +401,8 @@ class DataValidator:
                 ErrorTarget(
                     sheet=sheet,
                     line=int(idx) + 2,
-                    # Eligibility rows are addressed by alias, not by position.
+                    # A UI acha linhas de elegibilidade pelo alias, não pela
+                    # posição.
                     row_key=str(row[row_key_column]) if row_key_column else None,
                 )
                 for idx, row in group.iterrows()
@@ -422,11 +415,7 @@ class DataValidator:
             ))
 
     def _validate_alias_uniqueness(self) -> None:
-        """Checks that professor and discipline aliases are unique.
-
-        These aliases are the axes of the eligibility matrix, so a duplicate
-        here shows up there too.
-        """
+        """Reporta (S5) aliases repetidos de professor e de disciplina."""
         self._validate_unique_rows(
             self.loader.profs, [Constants.PROF_ALIAS], "professor", Sheet.PROFESSORS
         )
@@ -451,20 +440,12 @@ class DataValidator:
 
     @staticmethod
     def _clean_alias(column: Any) -> str:
-        """Drops the '.1' suffix pandas appends to a duplicate column header."""
+        """Remove o sufixo '.N' que o pandas põe em cabeçalhos repetidos."""
         return re.sub(r'\.\d+$', '', str(column))
 
     @staticmethod
     def _as_int(val: Any) -> int | None:
-        """Reads a cell as an int.
-
-        Args:
-            val: Raw cell value, of any type pandas produced
-
-        Returns:
-            The integer, or None when the cell does not hold one — a case
-            _validate_data_schema has already reported
-        """
+        """Lê uma célula como int, ou None (caso já reportado como S3/S4)."""
         if pd.isna(val):
             return None
         try:
@@ -473,12 +454,12 @@ class DataValidator:
             return None
 
     def _validate_referential_integrity(self) -> None:
-        """Checks that aliases used in Classes and Preferences are defined."""
+        """Reporta (S6) referências de Turmas e Preferências não definidas."""
 
         valid_profs: set[str] = set(self.loader.profs[Constants.PROF_ALIAS].dropna().astype(str))
         valid_discs: set[str] = set(self.loader.discs[Constants.DISC_ALIAS].dropna().astype(str))
 
-        # The same triple Data.class_to_id is keyed by
+        # Mesmos campos da chave de Data.class_to_id
         valid_classes: set[tuple[int, str, int]] = set()
         for _, class_row in self.loader.classes.iterrows():
             class_semester: int | None = self._as_int(class_row[Constants.CLASS_SEM])
@@ -491,7 +472,6 @@ class DataValidator:
         line_num: int
         row: pd.Series
 
-        # Classes point at a discipline and maybe a preassigned professor.
         for line_num, (_, row) in enumerate(self.loader.classes.iterrows(), start=2):
             class_target: ErrorTarget = ErrorTarget(sheet=Sheet.CLASSES, line=line_num)
             disc_val: Any = row[Constants.CLASS_DISC]
@@ -525,7 +505,6 @@ class DataValidator:
                         targets=(class_target,),
                     ))
 
-        # Preferences point at a professor and a discipline.
         for line_num, (_, row) in enumerate(self.loader.prefs.iterrows(), start=2):
             pref_target: ErrorTarget = ErrorTarget(sheet=Sheet.PREFERENCES, line=line_num)
             prof_val: Any = row[Constants.PREF_PROF]
@@ -557,8 +536,8 @@ class DataValidator:
                 ))
                 continue
 
-            # Unmatched here means no class id in Data, which would drop the
-            # row unreported.
+            # Sem turma correspondente, Data não tem id de turma para esta
+            # preferência.
             pref_semester: int | None = self._as_int(row[Constants.PREF_SEM])
             pref_class_num: int | None = self._as_int(row[Constants.PREF_CLASS_NUM])
             if (
@@ -578,16 +557,14 @@ class DataValidator:
                 ))
 
     def _validate_eligibility_matrix(self) -> None:
-        """Checks the matrix axes and cells.
+        """Checa os eixos e as células da matriz de elegibilidade.
 
-        Reports duplicate professor rows (S5), aliases neither the Professors
-        nor the Disciplines sheet defines (S6), and cells holding anything but
-        0, 1 or nothing (S7).
+        Reporta linhas de professor repetidas (S5), aliases não definidos (S6)
+        e células diferentes de 0, 1 ou vazio (S7).
         """
         df: pd.DataFrame = self.loader.eligibility
 
-        # The index is usually unnamed, and duplicates would be reported under
-        # 'index'.
+        # Sem nome, o índice apareceria como 'index' na mensagem de duplicata.
         df_reset: pd.DataFrame = df.rename_axis(Constants.PROF_ALIAS).reset_index()
         index_col: str = str(df_reset.columns[0])
         self._validate_unique_rows(
@@ -601,8 +578,7 @@ class DataValidator:
         valid_profs: set[str] = set(self.loader.profs[Constants.PROF_ALIAS].dropna().astype(str))
         valid_discs: set[str] = set(self.loader.discs[Constants.DISC_ALIAS].dropna().astype(str))
 
-        # The alias column occupies CSV column 1, so the first discipline
-        # column is column 2.
+        # Os aliases ocupam a coluna 1 do CSV; as disciplinas começam na 2.
         column_positions: dict[str, int] = {}
         pos: int
         raw_col: Any
@@ -614,8 +590,7 @@ class DataValidator:
         for pos, prof_row in enumerate(df.index, start=2):
             row_lines.setdefault(str(prof_row), pos)
 
-        # A duplicated axis is already reported above; the set difference would
-        # pile on.
+        # Eixo repetido já foi reportado acima; não empilhe erros sobre ele.
         if df.index.is_unique:
             invalid_profs: set[str] = set(df.index.astype(str)) - valid_profs
             if invalid_profs:
@@ -661,8 +636,8 @@ class DataValidator:
                     ),
                 ))
 
-        # E_pd is used directly as the fallback W_cp weight, so an unnoticed 5
-        # here would quietly outrank a stated preference.
+        # E_pd vira W_cp direto (regra 5 de Data._build_params), então um 5
+        # aqui superaria em silêncio uma preferência declarada.
         valid_values: set[Any] = {0, 1, 0.0, 1.0, '0', '1'}
 
         col: Any
@@ -688,8 +663,7 @@ class DataValidator:
                             f"'{disc_clean}' contém '{val}'."
                         ),
                         fix="Use 1, 0 ou uma célula vazia.",
-                        # A position is missing only when an axis is
-                        # already reported broken.
+                        # Só falta posição quando um eixo já foi reportado.
                         targets=(
                             (ErrorTarget(
                                 sheet=Sheet.ELIGIBILITY,

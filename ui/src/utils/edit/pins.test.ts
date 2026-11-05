@@ -11,7 +11,7 @@ function klass(line: number, number: number): EditClass {
   };
 }
 
-// Lines out of position order, as a Turmas sheet sorted differently from the context would give.
+// Linhas fora da ordem de posição, como uma planilha Turmas ordenada diferente do contexto daria.
 const MODEL = buildModel({
   scale: 100, semesters: [1, 2], max_pds: 1, professors: [],
   classes: [klass(4, 1), klass(2, 2), klass(3, 3)],

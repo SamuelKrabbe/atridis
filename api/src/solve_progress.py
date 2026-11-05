@@ -1,8 +1,7 @@
-"""Redis side of a running solve: what it publishes, what it is told to do
+"""Progresso e comandos de uma execução, guardados no Redis.
 
-Progress has its own key rather than living in the job record: the solve thread
-and the finalizer that writes COMPLETED would otherwise read-modify-write the
-same value and one of them would lose.
+O progresso tem chave própria: no registro da execução, a thread do otimizador
+e quem grava COMPLETED reescreveriam o mesmo valor, e uma escrita se perderia.
 """
 import json
 from typing import Any
@@ -11,65 +10,50 @@ from src.model.control import StagePlan, StageValues
 
 
 def job_key(job_id: str) -> str:
-    """Returns the key a job's status and result are stored under."""
     return f"job:{job_id}"
 
 
 def progress_key(job_id: str) -> str:
-    """Returns the key a running solve publishes its progress under."""
     return f"job:{job_id}:progress"
 
 
 def control_key(job_id: str) -> str:
-    """Returns the key a pending command is written to."""
     return f"job:{job_id}:control"
 
 
 def watch_key(job_id: str) -> str:
-    """Returns the key a waiting client renews to keep its solve running."""
+    """Prazo de acompanhamento: sem renovação, a execução se aborta."""
     return f"job:{job_id}:watch"
 
 
-# Long enough to outlast a reload and the throttled polling of a backgrounded
-# tab, short enough that an abandoned run frees its solver slot in a minute or
-# two rather than never
+# Sobrevive a um reload e à consulta mais lenta de uma aba em segundo plano, e
+# ainda libera em até dois minutos a vaga de uma execução abandonada.
 WATCH_TTL_SECONDS: int = 120
 
 
 def renew_watch(client: Any, job_id: str) -> None:
-    """Renews the lease saying someone is still waiting on this job."""
     client.setex(watch_key(job_id), WATCH_TTL_SECONDS, "1")
 
 
 def read_progress(client: Any, job_id: str) -> dict[str, Any] | None:
-    """Returns the published progress, or None if the solve has not started.
-
-    Args:
-        client: A redis-py client
-        job_id: The job whose progress to read
-
-    Returns:
-        The progress record, or None when nothing has been published
-    """
+    """Devolve o progresso publicado, ou None se a execução não começou."""
     raw: str | None = client.get(progress_key(job_id))
     return json.loads(raw) if raw else None
 
 
 def request_command(client: Any, job_id: str, command: str, ttl_seconds: int) -> None:
-    """Queues "SKIP" or "ABORT" for a running solve to pick up."""
     client.setex(control_key(job_id), ttl_seconds, command)
 
 
 def clear_progress(client: Any, job_id: str) -> None:
-    """Drops the progress record once the job has a final result."""
     client.delete(progress_key(job_id))
 
 
 class RedisSolveControl:
-    """Publishes a solve's progress and reads its pending command.
+    """Publica o progresso de uma execução e lê o comando pendente.
 
-    Every callback rewrites the whole record, which is cheap (a few hundred
-    bytes) and keeps the reader from ever seeing a half-updated one.
+    Cada callback reescreve o registro inteiro, então o leitor nunca vê um
+    registro pela metade.
     """
 
     def __init__(self, job_id: str, client: Any, ttl_seconds: int) -> None:
@@ -80,15 +64,15 @@ class RedisSolveControl:
             "stage_index": 0, "stage_key": "", "stage_label": "",
             "solutions": 0, "elapsed": 0.0, "total_budget": 0.0, "stages": [],
         }
-        # An abort applies to the run, so it is remembered once seen.
+        # ABORT vale para a execução inteira, então é lembrado depois de lido.
         self._aborted: bool = False
-        # Elapsed at the last published heartbeat. The watchdog beats four
-        # times a second; the bar interpolates, so one write a second is enough.
+        # O heartbeat chega quatro vezes por segundo, mas a barra da UI
+        # interpola: basta publicar uma vez por segundo.
         self._beat_published: float = -1.0
 
     def run_started(self, total_budget: float, stages: list[StagePlan]) -> None:
         self._record["total_budget"] = total_budget
-        # Value, bound and gaps stay null until the objective's first solution.
+        # Valor, limite e gaps ficam null até a primeira solução da etapa.
         self._record["stages"] = [
             {
                 "key": stage.key, "label": stage.label, "status": "PENDING",
@@ -118,8 +102,8 @@ class RedisSolveControl:
 
     def solution_found(self, count: int, values: StageValues) -> None:
         key: str = self._record["stage_key"]
-        # Twice on purpose: the top-level count is the running objective's and
-        # is what enables Skip; the row keeps its own once the run moves on.
+        # Duas cópias de propósito: a do topo é a da etapa atual e habilita
+        # Pular; a da linha fica depois que a execução avança.
         self._record["solutions"] = count
         for stage in self._record["stages"]:
             if stage["key"] == key:
@@ -132,7 +116,6 @@ class RedisSolveControl:
         self._publish()
 
     def _apply_values(self, key: str, values: StageValues) -> None:
-        """Writes one objective's value, bound and gaps onto its own row."""
         for stage in self._record["stages"]:
             if stage["key"] == key:
                 stage["stage_value"] = values.stage_value
@@ -150,10 +133,10 @@ class RedisSolveControl:
     def command(self) -> str | None:
         if self._aborted:
             return "ABORT"
-        # A skip applies to one stage, so it is taken off the key as it is read.
+        # SKIP vale para uma etapa só, então sai da chave ao ser lido.
         pending: str | None = self._client.getdel(control_key(self._job_id))
-        # An unlimited run left by a closed tab would hold its solver slot until
-        # it proved optimality, and two of those take the API's last one.
+        # Sem o prazo de acompanhamento, uma execução sem limite de tempo
+        # abandonada ocuparia a vaga do otimizador até provar a otimalidade.
         if pending is None and not self._client.exists(watch_key(self._job_id)):
             pending = "ABORT"
         if pending == "ABORT":
@@ -164,5 +147,6 @@ class RedisSolveControl:
         self._client.setex(
             progress_key(self._job_id), self._ttl, json.dumps(self._record)
         )
-        # Written once at submit, so a run past the TTL would outlive it.
+        # O registro da execução só é gravado no envio: sem renovar o TTL, uma
+        # execução longa o perderia.
         self._client.expire(job_key(self._job_id), self._ttl)

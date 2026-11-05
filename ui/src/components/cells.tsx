@@ -2,8 +2,8 @@ import { Box, HStack, Text } from '@chakra-ui/react';
 import type { JSX, ReactNode } from 'react';
 
 /**
- * Shared cell renderers. Chips are for values worth spotting in a scan — an exception, a
- * flag. When every cell is a chip, none reads as emphasis.
+ * Renderizadores de célula. Chip só para o valor que deve saltar aos olhos, como uma
+ * exceção: se toda célula vira chip, nenhuma se destaca.
  */
 
 export function MonoCell({ children }: { children: ReactNode }): JSX.Element {
@@ -23,7 +23,7 @@ export function DotCell({ color, label }: { color: string; label: string }): JSX
   );
 }
 
-/** For the exceptions: a value that stands out from the column's usual emptiness */
+/** Para exceções: um valor numa coluna que costuma ficar vazia */
 export function ChipCell({
   children,
   palette = 'green',

@@ -1,8 +1,8 @@
 import type { EligibilityMatrix } from '@/types';
 
 /**
- * The matrix in the shape the API reads: an empty first header cell, one column
- * per discipline, and a blank rather than a 0 where the pair is not eligible
+ * A matriz no formato que a API lê: primeira célula do cabeçalho vazia, uma
+ * coluna por disciplina e célula vazia, não 0, onde o par não é elegível
  */
 export function buildEligibilityCSV(matrix: EligibilityMatrix, profKeys: string[], discKeys: string[]): string {
   const header = ['', ...discKeys].join(',');
@@ -14,9 +14,8 @@ export function buildEligibilityCSV(matrix: EligibilityMatrix, profKeys: string[
 }
 
 /**
- * Inverse of buildEligibilityCSV. The unnamed first column names the professor,
- * and only a cell holding the number 1 is kept, which is what parseCSV's
- * dynamic typing produces.
+ * Inverso de buildEligibilityCSV. Só a célula com o número 1 conta, que é o que
+ * a tipagem dinâmica de parseCSV produz.
  */
 export function buildEligibilityFromCSV(rows: Record<string, unknown>[]) {
   const matrix: EligibilityMatrix = {};

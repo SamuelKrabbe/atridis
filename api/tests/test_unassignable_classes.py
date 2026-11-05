@@ -1,9 +1,8 @@
-"""Tests for V3, the check that every class has a professor able to take it
+"""Testes de V3: toda turma precisa de um professor com W_cp > 0.
 
-A class preassigned to a professor who is inactive that semester is the same
-failure -- the whole W_cp column is zero -- so V3 must report it once, as the
-preassignment case, and not also as the generic "no eligible professor", which
-sends the user to the eligibility matrix where the mistake is not.
+Turma pré-atribuída a professor inativo no semestre também zera a coluna de
+W_cp, mas V3 deve reportá-la uma só vez, como erro de pré-atribuição. O erro
+genérico mandaria o usuário à matriz de elegibilidade, onde o erro não está.
 """
 import pytest
 
@@ -45,7 +44,8 @@ def test_preassignment_to_an_inactive_professor_is_reported_as_such() -> None:
         in v3[0].problem
     )
     assert "peso de atribuição" not in v3[0].problem
-    # Either row can hold the mistake: the wrong name, or the wrong flag.
+    # O erro pode estar em qualquer uma: no nome pré-atribuído ou na flag de
+    # semestre ativo.
     assert [t.sheet for t in v3[0].targets] == [Sheet.CLASSES, Sheet.PROFESSORS]
     assert [t.line for t in v3[0].targets] == [2, 2]
 
@@ -70,5 +70,4 @@ def test_v3_targets_the_csv_line_of_every_unassignable_class() -> None:
         if target.sheet is Sheet.CLASSES
     ]
 
-    # Two data rows, under a header that occupies CSV line 1
     assert lines == [2, 3]

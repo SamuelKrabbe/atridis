@@ -1,8 +1,8 @@
-"""Tests for the control a running solve reports to and takes orders from
+"""Testes do SolveControl: progresso que o modelo publica e comandos que
+recebe.
 
-The model runs each objective in a worker thread so a command can stop it
-mid-search. These tests drive that loop with scripted controls instead of a
-real Redis, which is also the only way to make "skip" deterministic.
+Controles roteirizados, em vez de Redis, são o único jeito de tornar o Skip
+determinístico.
 """
 import threading
 import time
@@ -19,7 +19,8 @@ from tests.builders import discipline, klass, make_data, preference, professor
 
 
 def build_model() -> PDTFModel:
-    """A four-professor instance, solved in well under a second"""
+    """Instância de quatro professores que resolve em bem menos de um
+    segundo."""
     profs = [professor(alias, min_load=(4, 4)) for alias in ("A", "B", "C", "D")]
     discs = [discipline(alias, hours=4) for alias in ("DA", "DB", "DC", "DD")]
     classes = [
@@ -48,7 +49,7 @@ def build_model() -> PDTFModel:
 
 
 class RecordingControl:
-    """Records every callback and never issues a command."""
+    """Registra todo callback e nunca envia comando."""
 
     def __init__(self) -> None:
         self.events: list[tuple[str, Any]] = []
@@ -56,7 +57,7 @@ class RecordingControl:
         self.plan: list[StagePlan] = []
         self.ended_at: list[float] = []
         self.values: list[tuple[str, StageValues]] = []
-        # solution_found reports no key, so the running stage supplies it.
+        # solution_found não recebe a chave da etapa; vem de stage_started.
         self.running_key: str = ""
 
     def run_started(self, total_budget: float, stages: list[StagePlan]) -> None:
@@ -127,8 +128,8 @@ def test_every_stage_reports_its_start_and_its_finish() -> None:
     finished = [key for name, key in control.events if name == "stage_finished"]
     assert started == ["1", "2", "3", "4"]
     assert finished == ["1", "2", "3", "4"]
-    # The bar paints each objective's band up to where the last one ended, so
-    # these have to climb.
+    # A faixa de cada etapa na barra começa onde a anterior terminou, então
+    # estes valores precisam crescer.
     assert control.ended_at == sorted(control.ended_at)
 
 
@@ -139,24 +140,24 @@ def test_incumbents_are_reported_as_they_are_found() -> None:
 
     counts = [count for name, count in control.events if name == "solution_found"]
     assert counts, "the solver found no solution to report"
-    # The count belongs to one objective, so it climbs by one and restarts at
-    # 1 for the next: it is what enables Skip, which applies to that objective.
+    # A contagem é por etapa: sobe de um em um e volta a 1 na seguinte. Ela
+    # habilita o Skip, que vale só para a etapa atual.
     assert counts[0] == 1
     for previous, current in zip(counts, counts[1:]):
         assert current in (1, previous + 1)
 
 
 class ScriptedControl(RecordingControl):
-    """Issues one command, once, from a chosen point in the run.
+    """Envia um comando uma única vez, a partir de uma etapa escolhida.
 
-    The test instance solves in milliseconds, far too fast to race a command
-    into a running search from another thread. Commanding from a stage boundary
-    instead is deterministic and exercises the same branches.
+    A instância resolve em milissegundos, rápido demais para acertar uma busca
+    em andamento; comandar no início da etapa é determinístico e passa pelos
+    mesmos ramos.
 
     Args:
-        command: "SKIP" or "ABORT"
-        from_stage: Index of the objective the command lands in front of. 0 is
-            before anything has been solved, so nothing can be kept.
+        command: "SKIP" ou "ABORT".
+        from_stage: Índice da etapa em que o comando chega. Com 0 nada foi
+            resolvido ainda, então não há solução a manter.
     """
 
     def __init__(self, command: str, *, from_stage: int) -> None:
@@ -186,7 +187,7 @@ def test_an_abort_keeps_the_solution_so_far_and_skips_the_rest() -> None:
     assert model.stage_statuses["1"] in ("OPTIMAL", "FEASIBLE")
     assert model.stage_statuses["3"] == "SKIPPED"
     assert model.stage_statuses["4"] == "SKIPPED"
-    # The reporter refuses to build tables for a model that did not solve.
+    # O Reporter recusa montar tabelas para um modelo sem solução.
     assert SolutionReporter(model).reports()["global_results"]
 
 
@@ -223,7 +224,7 @@ def test_a_run_without_a_time_limit_spends_no_budget_and_announces_none() -> Non
     solve(model, control, no_time_limit=True)
 
     assert model.solved_successfully
-    # 0 is what tells the bar it has nothing to fill towards.
+    # 0 indica à barra de progresso que não há limite de tempo.
     assert control.total_budget == 0.0
     for key in ("1", "2", "3", "4"):
         assert model.metrics[f"max_time_obj_{key}"] == PDTFModel.NO_LIMIT_LABEL
@@ -247,10 +248,11 @@ def test_a_skip_before_anything_is_solved_is_a_timeout() -> None:
 
 
 class FailingControl(RecordingControl):
-    """Raises on the first poll of the search, as one over a lost Redis would.
+    """Falha na primeira consulta durante a busca, como faria um Redis fora do
+    ar.
 
-    The first incumbent holds the worker for a second, so the search is still
-    running when the poll raises: the instance alone solves in milliseconds.
+    A primeira solução segura o worker por um segundo; sem isso a instância
+    resolveria antes da consulta falhar.
     """
 
     HOLD_SECONDS: float = 1.0
@@ -267,7 +269,7 @@ class FailingControl(RecordingControl):
             time.sleep(self.HOLD_SECONDS)
 
     def command(self) -> str | None:
-        # The first call is the pending-command check before the worker starts.
+        # A primeira chamada verifica comando pendente, antes do worker.
         self.polls += 1
         if self.polls > 1:
             raise ConnectionError("redis down")
@@ -275,7 +277,7 @@ class FailingControl(RecordingControl):
 
 
 def test_a_control_that_raises_does_not_leave_the_search_running() -> None:
-    """The worker thread must end with the stage, not with its budget."""
+    """A thread do worker termina com a etapa, não quando o tempo acaba."""
     model = build_model()
     before: set[str] = {thread.name for thread in threading.enumerate()}
 

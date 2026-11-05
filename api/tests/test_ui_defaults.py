@@ -1,7 +1,5 @@
-"""The UI's defaults against the API's
-
-The UI cannot import config.py, so ui/src/defaults.json repeats its values.
-A drift would make the same run differ between the CLI and the UI.
+"""ui/src/defaults.json repete os padrões de src/config.py; se divergirem, a
+mesma execução dá resultados diferentes na CLI e na UI.
 """
 import json
 from pathlib import Path

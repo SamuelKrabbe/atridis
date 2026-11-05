@@ -6,7 +6,7 @@ import { Info } from 'lucide-react';
 import { Tooltip } from '@/components/ui/tooltip';
 import { Logo } from '@/components/Logo';
 
-// Same names as the result tables, so the dialog teaches the words the reports use.
+// Iguais aos nomes das tabelas de resultado: altere juntos.
 const OBJECTIVES: { name: string; detail: string }[] = [
   {
     name: 'Satisfação global',
@@ -25,7 +25,7 @@ const OBJECTIVES: { name: string; detail: string }[] = [
 
 interface Person {
   name: string;
-  /** Short form for the avatar initials, without academic titles */
+  /** Nome sem títulos acadêmicos, de onde saem as iniciais do avatar */
   initialsOf: string;
   role: string;
   email: string;
@@ -57,7 +57,7 @@ function SectionLabel({ children }: { children: ReactNode }): JSX.Element {
   );
 }
 
-/** The header's info button and the dialog behind it, about the system and its authors */
+/** Botão de informações do cabeçalho e o diálogo sobre o sistema e os autores */
 export function AboutDialog(): JSX.Element {
   return (
     <Dialog.Root placement="center" scrollBehavior="inside">

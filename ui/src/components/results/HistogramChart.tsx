@@ -15,7 +15,7 @@ import { toaster } from '@/components/ui/toaster-instance';
 import { timestamp } from '@/utils/solverResult';
 
 interface TooltipPayloadEntry {
-  /** The whole row: the bin's spelled-out interval and every series' counts */
+  /** A linha inteira: o intervalo do bin por extenso e a contagem de cada série */
   payload?: Record<string, string | number>;
 }
 
@@ -24,8 +24,8 @@ function professors(count: number): string {
 }
 
 /**
- * Read from the row rather than from the payload entries, which come one per
- * bar: a stacked series would otherwise list its two halves as two series.
+ * Lê a linha, não as entradas do payload, que vêm uma por barra: uma série empilhada
+ * apareceria duas vezes, uma por metade.
  */
 function ChartTooltip({
   active,
@@ -89,10 +89,8 @@ function ChartTooltip({
 }
 
 /**
- * The `<svg>` holding the plot itself, which is simply the biggest one
- *
- * Recharts can emit a `svg.recharts-surface` per decoration ahead of the plot,
- * so taking the first match risks exporting a few pixels of one.
+ * O `<svg>` do gráfico, que é o maior. O Recharts pode criar um `svg.recharts-surface`
+ * para decorações antes do gráfico, e pegar o primeiro exportaria uma delas.
  */
 function findPlotSurface(container: HTMLElement | null): SVGSVGElement | null {
   if (!container) return null;
@@ -115,19 +113,17 @@ interface EdgeTickProps {
   y?: number;
   payload?: { value?: string | number };
   index?: number;
-  /** Ticks on the axis, which is also the number of bins */
+  /** Marcas no eixo, que também é o número de bins */
   visibleTicksCount?: number;
-  /** Axis width in pixels, the only route to a band's width */
+  /** Largura do eixo em px, de onde sai a largura de cada faixa */
   width?: number;
   fill: string;
   lastEdge: string | null;
 }
 
 /**
- * Tick labels at the bin edges
- *
- * Recharts hands each tick its band's center, so every label shifts half a band
- * left, and the last bin draws its right edge as well.
+ * Rótulos nas bordas dos bins. O Recharts põe cada marca no centro da faixa, então o
+ * rótulo recua meia faixa, e o último bin desenha também a borda direita.
  */
 function EdgeTick({
   x = 0,
@@ -157,9 +153,9 @@ function EdgeTick({
 
 export type ChartFormat = 'png' | 'svg';
 
-/** Lets the panel collect every chart into one download */
+/** Deixa o painel juntar todos os gráficos num download */
 export interface ChartExporter {
-  /** Throws when the chart has nothing drawn or the browser cannot render it. */
+  /** Lança erro se o gráfico está vazio ou o navegador não consegue renderizá-lo */
   render: (format: ChartFormat) => Promise<{ filename: string; blob: Blob }>;
 }
 
@@ -168,18 +164,18 @@ interface HistogramChartProps {
   caption: string;
   axisLabel: string;
   rows: Record<string, string | number>[];
-  /** One bar group member per name, in the order the colors are assigned */
+  /** Uma série por nome, na ordem em que as cores são atribuídas */
   seriesNames: string[];
-  /** Right edge of the last bin, or null when there is none to draw */
+  /** Borda direita do último bin; `null` se não há o que desenhar */
   lastEdge: string | null;
-  /** Ticks the axis at the bin edges and lets the bars fill their bin. */
+  /** Marca o eixo nas bordas dos bins e faz as barras ocuparem o bin inteiro */
   continuous: boolean;
-  /** Splits each bar into a solid part, with neither a PRE nor a PDS term, and a hatched rest. */
+  /** Divide cada barra numa parte sólida, sem PRE nem PDS, e numa hachurada com o resto */
   addsPreAndPds: boolean;
   exportRef?: Ref<ChartExporter>;
 }
 
-/** Must render inside the plot's SVG, or a saved chart loses its hatching. */
+/** Precisa ficar dentro do SVG do gráfico, senão o gráfico salvo perde a hachura */
 function HatchPattern({ id, color }: { id: string; color: string }): JSX.Element {
   return (
     <pattern id={id} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -192,7 +188,6 @@ function HatchPattern({ id, color }: { id: string; color: string }): JSX.Element
 const SOLID_LABEL = 'Sem PRE nem PDS';
 const HATCHED_LABEL = 'Com PRE ou PDS';
 
-/** "Carga horária" -> "carga_horaria", so the saved file names itself. */
 function slug(title: string): string {
   return title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -223,13 +218,13 @@ export function HistogramChart({
 
   const colors = seriesNames.map((_, idx) => seriesColor(resolved, idx));
 
-  // Pattern ids are global to the page, and a chart in a hidden tab cannot lend
-  // its pattern to a visible one.
+  // Ids de `<pattern>` são globais na página: um gráfico numa aba oculta não pode emprestar
+  // o seu a um visível.
   const hatchPrefix = `hatch-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const hatchId = (idx: number): string => `${hatchPrefix}-${idx}`;
   const keyHatchId = `${hatchPrefix}-key`;
 
-  // Saved charts only: on screen the panel holds the legend.
+  // Só nos gráficos salvos: na tela a legenda fica no painel.
   const exportLegend: ChartLegendEntry[] = [
     ...(seriesNames.length > 1
       ? seriesNames.map((name, idx) => ({ name, color: colors[idx] }))
@@ -385,7 +380,8 @@ export function HistogramChart({
         </HStack>
       </HStack>
 
-      {/* Cards in a row stretch to one height and their captions differ, so plots align only from the bottom. */}
+      {/* Os cards de uma linha têm a mesma altura mas legendas diferentes, então os gráficos
+          se alinham pela base. */}
       <Box ref={containerRef} h="240px" mt="auto">
         {rows.length === 0 ? (
           <Box h="100%" display="flex" alignItems="center" justifyContent="center">
@@ -426,7 +422,7 @@ export function HistogramChart({
                   name={name}
                   stackId={seriesKey(idx)}
                   fill={colors[idx]}
-                  // Matches the hatched part's outline, or the two differ in width.
+                  // Igual ao contorno da parte hachurada, senão as larguras diferem.
                   stroke={addsPreAndPds ? colors[idx] : undefined}
                   radius={addsPreAndPds ? 0 : [4, 4, 0, 0]}
                   maxBarSize={continuous ? undefined : 38}

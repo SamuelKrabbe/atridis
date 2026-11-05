@@ -20,9 +20,8 @@ const COMPARE = '/api/compare';
 const EDIT_CONTEXT = '/api/edit/context';
 
 /**
- * The five base sheets, the constraint bounds and the excluded professor
- * categories, which every endpoint is sent.
- * `useData()` satisfies this as-is.
+ * As cinco planilhas, os limites e as categorias excluídas que todo endpoint
+ * recebe. `useData()` já tem esse formato.
  */
 export interface SolverDataset {
   professors: Professor[];
@@ -34,19 +33,19 @@ export interface SolverDataset {
   maxImbalance: number;
   maxDisciplineRepetition: number;
   maxPdsRepetition: number;
-  /** Category codes the objectives leave out; an empty list leaves every professor in. */
+  /** Categorias que os objetivos ignoram; vazia mantém todos os professores */
   excludedCategories: string[];
 }
 
-/** One lexicographic stage's controls, in the order the solver runs them */
+/** Parâmetros de uma etapa lexicográfica */
 export interface StageParams {
-  /** Seconds budgeted for this stage */
+  /** Orçamento de tempo, em segundos */
   time: number;
-  /** How far later stages may move its result. Ignored on the last stage. */
+  /** Fator de relaxação imposto às etapas seguintes; ignorado na última */
   relaxation: number;
 }
 
-/** A non-OK API response, carrying whatever the API said was wrong */
+/** Resposta de erro da API, com a falha que ela descreveu */
 export class ApiError extends Error {
   readonly failure: ApiFailure;
 
@@ -58,8 +57,8 @@ export class ApiError extends Error {
 }
 
 /**
- * The problems behind a thrown value, or null when it is not a failure the
- * sheets explain — a network drop, or an API error with nowhere to jump to
+ * Os problemas de validação de um erro lançado, ou null quando a culpa não é
+ * das planilhas (rede fora do ar, erro interno da API)
  */
 export function validationProblems(error: unknown): ApiProblem[] | null {
   return error instanceof ApiError && error.failure.kind === 'validation'
@@ -75,30 +74,29 @@ function toBlob(csv: string): Blob {
   return new Blob([csv], { type: 'text/csv' });
 }
 
-/** The sheets a request carries, named as the API's form fields name them */
+/** Nomes dos campos de formulário das planilhas na API */
 const SHEET_FIELDS = ['professors', 'disciplines', 'classes', 'preferences', 'eligibility'] as const;
 
 type SheetField = typeof SHEET_FIELDS[number];
 
 /**
- * The five sheets as CSV text plus the bounds as a query string: exactly what a
- * request carries. Kept as text so a run can be replayed, or compared with a
- * later one, without the tables it came from.
+ * Uma requisição pronta: as planilhas em CSV e os limites em query string.
+ * Guardada como texto para repetir ou comparar uma execução sem as tabelas.
  */
 export interface DatasetPayload {
   sheets: Record<SheetField, string>;
-  /** Query string of the bounds and excluded categories */
+  /** Query string dos limites e das categorias excluídas */
   bounds: string;
 }
 
-/** What an endpoint is sent: the live tables, or a payload kept from an earlier request */
+/** As tabelas atuais ou o payload guardado de uma requisição anterior */
 export type DatasetSource = SolverDataset | DatasetPayload;
 
 function isPayload(source: DatasetSource): source is DatasetPayload {
   return 'sheets' in source;
 }
 
-/** The five sheets, re-serialized from the tables the user has been editing */
+/** Serializa as tabelas atuais em um payload */
 export function serializeDataset(dataset: SolverDataset): DatasetPayload {
   const { professors, disciplines, classes, preferences, eligibility } = dataset;
   const profKeys: string[] = professors.map(p => p.Abreviação).filter(Boolean);
@@ -121,11 +119,11 @@ function toPayload(source: DatasetSource): DatasetPayload {
 }
 
 /**
- * A short hash of a payload, to tell whether two requests carried the same
- * data. Not cryptographic: it guards against stale tables, not against anyone.
+ * Hash curto de um payload, para saber se duas requisições levaram os mesmos
+ * dados. Não é criptográfico: detecta tabelas defasadas, não adulteração.
  */
 export function payloadFingerprint(payload: DatasetPayload): string {
-  // cyrb53: two 32-bit lanes mixed into 53 bits.
+  // cyrb53: duas faixas de 32 bits misturadas em 53.
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
   const feed = (text: string): void => {
@@ -135,7 +133,7 @@ export function payloadFingerprint(payload: DatasetPayload): string {
       h2 = Math.imul(h2 ^ code, 1597334677);
     }
   };
-  // The separator keeps a sheet's tail from being read as the next sheet's head.
+  // O separador impede que o fim de uma planilha seja lido como o início da próxima.
   for (const field of SHEET_FIELDS) feed(`${field}\u0000${payload.sheets[field]}\u0000`);
   feed(payload.bounds);
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
@@ -151,25 +149,25 @@ function payloadFormData(payload: DatasetPayload): FormData {
   return form;
 }
 
-/** The bounds and excluded categories, under the names build_data reads them by */
+/** Nomes de parâmetro que `build_data` lê na API */
 function boundsParams(dataset: SolverDataset): URLSearchParams {
   return new URLSearchParams({
     default_max_TO: String(dataset.maxTeachingOverload),
     default_max_DELTA: String(dataset.maxImbalance),
     default_max_DR: String(dataset.maxDisciplineRepetition),
     default_max_PDS: String(dataset.maxPdsRepetition),
-    // Comma-separated, so an empty string can say "none".
+    // Separado por vírgulas: a string vazia significa "nenhuma".
     excluded_categories: dataset.excludedCategories.join(','),
   });
 }
 
 /**
- * Queues a solve, answering with the job id to poll rather than a result: the
- * run outlives the request. Throws an ApiError if the sheets are rejected.
+ * Enfileira uma execução e devolve o id do job a consultar, não o resultado.
+ * Lança ApiError se as planilhas forem rejeitadas.
  *
- * `noTimeLimit` runs each objective to optimality; the budgets are still sent
- * but ignored. `fixed` is a solution CSV holding only the classes the solver
- * must leave where they are; it re-optimizes the rest.
+ * Com `noTimeLimit`, cada etapa vai até a otimalidade e os orçamentos são
+ * ignorados. `fixed` é um CSV de solução só com as turmas fixadas; o
+ * otimizador reotimiza o resto.
  */
 export async function submitSolve(
   source: DatasetSource,
@@ -182,7 +180,7 @@ export async function submitSolve(
   params.set('no_time_limit', String(noTimeLimit));
   stages.forEach((stage, index) => {
     params.set(`max_time_obj${index + 1}`, String(stage.time));
-    // The last stage has nothing after it to relax against.
+    // Sem etapa seguinte, a última não tem fator de relaxação.
     if (index < stages.length - 1) {
       params.set(`relax_obj${index + 1}`, String(stage.relaxation));
     }
@@ -200,8 +198,8 @@ export async function submitSolve(
 }
 
 /**
- * Reads a queued or running job. Throws an ApiError when the job is unknown,
- * which after its hour-long TTL is also how an expired one reads.
+ * Lê o estado de um job. Lança ApiError para um job desconhecido, que é também
+ * como um job expirado (TTL de 1 h) aparece.
  */
 export async function fetchSolveStatus(jobId: string): Promise<SolveJobStatusResponse> {
   const res: Response = await fetch(`${SOLVE}/status/${jobId}`);
@@ -217,11 +215,8 @@ export async function fetchSolveStatus(jobId: string): Promise<SolveJobStatusRes
 }
 
 /**
- * Asks a running solve to end its current stage, or the whole run.
- *
- * A 409 passes silently: the run finished on its own between the click and the
- * request, which is the outcome the command asked for. Anything else throws an
- * ApiError.
+ * Pede a uma execução que pule a etapa atual ou pare. Um 409 passa em silêncio:
+ * a execução terminou sozinha antes de o pedido chegar.
  */
 export async function commandSolve(jobId: string, command: 'skip' | 'abort'): Promise<void> {
   const res: Response = await fetch(`${SOLVE}/${jobId}/${command}`, { method: 'POST' });
@@ -229,10 +224,8 @@ export async function commandSolve(jobId: string, command: 'skip' | 'abort'): Pr
 }
 
 /**
- * Tells the API someone is still waiting on this solve, so it keeps running.
- *
- * Never throws: a lease that fails to renew costs the run nothing until the
- * next attempt, and there is no page waiting on this call to report to.
+ * Renova o prazo de acompanhamento da execução. Nunca lança: a próxima
+ * renovação compensa uma que falhou.
  */
 export async function watchSolve(jobId: string): Promise<void> {
   try {
@@ -242,10 +235,7 @@ export async function watchSolve(jobId: string): Promise<void> {
   }
 }
 
-/**
- * Scores one uploaded solution against the sheets. Throws an ApiError if either
- * the sheets or the solution file are rejected.
- */
+/** Avalia uma solução enviada. Lança ApiError se a API rejeitar a entrada. */
 export async function evaluateSolution(
   dataset: SolverDataset,
   solution: File,
@@ -262,10 +252,7 @@ export async function evaluateSolution(
   return res.json();
 }
 
-/**
- * Benchmarks two or more uploaded solutions against each other. Throws an
- * ApiError if the sheets or any solution file are rejected.
- */
+/** Compara as soluções enviadas. Lança ApiError se a API rejeitar a entrada. */
 export async function compareSolutions(
   dataset: SolverDataset,
   solutions: File[],
@@ -283,9 +270,8 @@ export async function compareSolutions(
 }
 
 /**
- * The instance as the solution editor needs it: every bound by professor and
- * the weight of each class for each professor who may take it. Throws an
- * ApiError if the sheets are rejected.
+ * A instância como o editor de soluções a usa: os limites de cada professor e
+ * os W_cp positivos de cada turma. Lança ApiError se as planilhas forem rejeitadas.
  */
 export async function fetchEditContext(source: DatasetSource): Promise<EditContext> {
   const payload: DatasetPayload = toPayload(source);

@@ -23,7 +23,6 @@ import {
   type StageTimes,
 } from '@/utils/stages';
 
-/** A tab of the settings dialog */
 export type SettingsTab = 'categories' | 'stageTimes';
 
 const TAB_ORDER: SettingsTab[] = ['categories', 'stageTimes'];
@@ -226,8 +225,8 @@ function StageTimesPanel({ draft, setDraft }: StageTimesPanelProps): JSX.Element
   );
 }
 
-// A red dot on a tab whose draft blocks Salvar, which would otherwise be
-// greyed out by a field on a tab nobody is looking at.
+// Ponto vermelho na aba com campo inválido; sem ele, Salvar ficaria desabilitado por um
+// campo fora de vista.
 function TabLabel({ children, invalid }: { children: ReactNode; invalid: boolean }): JSX.Element {
   return (
     <HStack gap={1.5}>
@@ -237,8 +236,8 @@ function TabLabel({ children, invalid }: { children: ReactNode; invalid: boolean
   );
 }
 
-// Only on open: Ark keeps a closing panel on screen until its animation ends,
-// and one that already ran never ends again, so both panels would stay up.
+// Só ao abrir: o Ark mantém o painel que fecha na tela até a animação acabar, e uma
+// animação que já rodou não acaba de novo, deixando os dois painéis visíveis.
 function enterAnimation(from: 'left' | 'right') {
   return {
     _open: {
@@ -256,8 +255,8 @@ type SettingsFormProps = {
   onClose: () => void;
 };
 
-// Mounted afresh on every opening, so the drafts start from what is saved and
-// an import or a half-typed value never reaches the rest of the app unsaved.
+// Remontado a cada abertura: os rascunhos partem do que está salvo, e nada chega ao resto
+// do app sem Salvar.
 function SettingsForm({ tab, onTabChange, onClose }: SettingsFormProps): JSX.Element {
   const {
     categories, setCategories, setExcludedCategories,
@@ -288,7 +287,7 @@ function SettingsForm({ tab, onTabChange, onClose }: SettingsFormProps): JSX.Ele
   const handleSave = (): void => {
     const savedCategories = normalized(categoryDraft);
     const nextExcluded = defaultExcludedCategories(savedCategories);
-    // Only a changed default overrides what Solver Setup has set, here and below.
+    // Só um padrão que mudou sobrescreve a configuração do otimizador (aqui e abaixo).
     if (!sameCodeSet(defaultExcludedCategories(categories), nextExcluded)) {
       setExcludedCategories(nextExcluded);
     }
@@ -316,7 +315,6 @@ function SettingsForm({ tab, onTabChange, onClose }: SettingsFormProps): JSX.Ele
           variant="plain"
           size="sm"
         >
-          {/* The palette stops at the list, so the panels keep their neutral controls. */}
           <Tabs.List
             colorPalette="brand" w="100%" mb={4} borderBottomWidth="1px" borderColor="border"
           >
@@ -326,12 +324,12 @@ function SettingsForm({ tab, onTabChange, onClose }: SettingsFormProps): JSX.Ele
             <Tabs.Trigger value="stageTimes">
               <TabLabel invalid={timesInvalid}>Tempo das etapas</TabLabel>
             </Tabs.Trigger>
-            {/* Ark sets only the left edge inline, so the bar can sit on the list's border. */}
+            {/* O Ark só define `left` inline; `bottom` põe a barra sobre a borda da lista. */}
             <Tabs.Indicator
               h="2px" bottom="-1px" bg="colorPalette.solid" borderRadius="full" shadow="none"
             />
           </Tabs.List>
-          {/* As tall as the taller panel, so the dialog keeps its size as they swap. */}
+          {/* Altura do painel mais alto: o diálogo não muda de tamanho ao trocar de aba. */}
           <Box minH="345px">
             <Tabs.Content value="categories" {...enterAnimation(enterFrom)}>
               <CategoriesPanel
@@ -370,16 +368,14 @@ function SettingsForm({ tab, onTabChange, onClose }: SettingsFormProps): JSX.Ele
 }
 
 interface SettingsDialogProps {
-  /** Tab the dialog is open on, or null while it is closed */
+  /** Aba aberta; `null` com o diálogo fechado */
   openTab: SettingsTab | null;
   onOpenTabChange: (tab: SettingsTab | null) => void;
 }
 
 /**
- * The settings gear and the dialog behind it, holding what this browser starts
- * every tab with: the professor categories and the stage budgets
- *
- * Controlled, so a page can open it on the tab that concerns it.
+ * Engrenagem de configurações e seu diálogo: categorias de professores e tempo das etapas,
+ * salvos neste navegador. Controlado, para cada página abri-lo na aba que lhe interessa.
  */
 export function SettingsDialog({ openTab, onOpenTabChange }: SettingsDialogProps): JSX.Element {
   return (

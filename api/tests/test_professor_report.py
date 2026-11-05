@@ -1,9 +1,7 @@
-"""Tests for the per-professor table's blanks and categories
+"""Testes dos vazios e das categorias da tabela por professor.
 
-N_p and W_p are not computed for every professor: a professor active in no
-semester takes no class, and one who is guaranteed none — no minimum load and
-no preassignment — has no average weight to divide. The table has to say so
-rather than print a zero.
+Professor inativo nos dois semestres fica sem N_p e W_p; sem carga mínima nem
+pré-atribuição, fica sem W_p. A tabela mostra vazio, não zero.
 """
 import pandas as pd
 
@@ -18,13 +16,13 @@ W_COLUMN = "Peso anual médio (W_p)"
 
 
 def solved_model() -> PDTFModel:
-    """A solved instance holding one professor of each reported kind"""
+    """Instância resolvida com um professor de cada caso da tabela."""
     profs = [
         professor("A", min_load=(4, 4)),
         professor("B", min_load=(4, 4)),
-        # No minimum load, but a preassignment forces the class W_p averages.
+        # Sem carga mínima, mas a pré-atribuição garante uma turma para W_p.
         professor("PRE", min_load=(0, 0)),
-        # No minimum load and no preassignment: W_p would divide by zero.
+        # Sem carga mínima e sem pré-atribuição: W_p dividiria por zero.
         professor("FREE", category=" v", min_load=(0, 0)),
         professor("IDLE", active=(0, 0), min_load=(0, 0)),
     ]
@@ -58,12 +56,11 @@ def solved_model() -> PDTFModel:
 
 
 def report() -> pd.DataFrame:
-    """The per-professor table of solved_model(), indexed by alias"""
     return SolutionReporter(solved_model()).get_profs_results_df().set_index("Professor")
 
 
 def test_each_row_names_the_professors_category_as_compared() -> None:
-    """The charts read it to leave out the categories the run excluded."""
+    """Os gráficos usam a categoria para omitir as que a execução excluiu."""
     table = report()
 
     assert table.loc["A", "Categoria"] == "Q"
@@ -90,9 +87,8 @@ def test_a_professor_active_in_neither_semester_reports_neither_value() -> None:
 
 
 def test_a_professor_held_by_a_preassignment_alone_reports_both() -> None:
-    """The preassigned class is forced, so the average divides by one.
-
-    N_p leaves preassigned classes out, so it counts nothing here.
+    """A turma pré-atribuída é forçada, então W_p divide por um; N_p exclui
+    pré-atribuídas e fica em zero.
     """
     row = report().loc["PRE"]
 
@@ -115,7 +111,7 @@ def test_an_ordinary_professor_reports_both() -> None:
 
 
 def test_the_discipline_count_stays_whole_beside_a_blank() -> None:
-    """A blank would turn the column to float, printing "1.0 disciplines"."""
+    """Um vazio converteria a coluna em float, imprimindo "1.0"."""
     csv: str = report().reset_index().to_csv(index=False)
 
     assert ",1," in csv
@@ -123,7 +119,7 @@ def test_the_discipline_count_stays_whole_beside_a_blank() -> None:
 
 
 def test_the_global_results_open_with_the_default_limits() -> None:
-    """A saved report has to say which configuration produced it."""
+    """Um relatório salvo precisa dizer que configuração o produziu."""
     table = SolutionReporter(solved_model()).get_global_result_metrics_df()
     names: list[str] = list(table["Métrica"])
 
@@ -141,7 +137,6 @@ PDS_COLUMN = "Leciona PDS (PDS_p)"
 
 
 def solve(data: Data) -> pd.DataFrame:
-    """The per-professor table of `data` once solved, indexed by alias"""
     model = PDTFModel(data, ExecutionLogger())
     model.build()
     model.solve(build_solve_settings(
@@ -161,7 +156,7 @@ def test_a_preassigned_discipline_is_reported_beside_the_count_that_leaves_it_ou
 
 
 def test_the_comparison_lists_the_added_disciplines_per_solution() -> None:
-    """Which of them N_p already counts depends on the solution."""
+    """Quais delas N_p já conta depende da solução."""
     model = solved_model()
     solution = SolutionReporter(model).get_assignments_df()
 
@@ -175,7 +170,7 @@ def test_the_comparison_lists_the_added_disciplines_per_solution() -> None:
 
 
 def test_a_preassigned_discipline_also_taught_freely_is_counted_once() -> None:
-    """PRE holds a DA class and is the only one who may take the other."""
+    """PRE tem uma turma de DA e é o único que pode levar a outra."""
     data = make_data(
         profs=[professor("PRE", min_load=(0, 0)), professor("A", min_load=(0, 0))],
         discs=[discipline("DA", hours=4), discipline("DB", hours=4)],
@@ -193,7 +188,7 @@ def test_a_preassigned_discipline_also_taught_freely_is_counted_once() -> None:
 
 
 def test_pds_is_counted_by_its_own_column_whether_preassigned_or_not() -> None:
-    """N_p and pre_p leave PDS out, so PDS_p alone adds it back, once."""
+    """N_p e pre_p deixam PDS de fora, então só PDS_p o devolve, uma vez."""
     data = make_data(
         profs=[professor("PRE", min_load=(0, 0)), professor("A", min_load=(0, 0))],
         discs=[discipline(alias, hours=4) for alias in ("PDS1", "PDS2", "DA")],

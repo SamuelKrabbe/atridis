@@ -17,10 +17,10 @@ import {
 } from '@/utils/histograms';
 import { normalizeCategory } from '@/utils/professorCategories';
 
-/** Column of the professor rows holding the alias the exclusion filter reads */
+/** Coluna com o alias do professor, lida pelo filtro de exclusão */
 const ALIAS_COLUMN = 'Professor';
 
-/** Column of the professor rows holding the category the run compared */
+/** Coluna com a categoria do professor usada na execução */
 const CATEGORY_COLUMN = 'Categoria';
 
 const CHART_FORMATS: { value: ChartFormat; label: string }[] = [
@@ -29,26 +29,25 @@ const CHART_FORMATS: { value: ChartFormat; label: string }[] = [
 ];
 
 export interface ChartSource {
-  /** Legend entry. A single source is unlabelled, so any name will do. */
+  /** Entrada da legenda; com uma fonte só ela não aparece, e qualquer nome serve */
   name: string;
   rows: ProfessorRow[];
-  /** Column this source keeps a metric under, by `MetricSpec.id` */
+  /** Coluna de cada métrica nesta fonte, por `MetricSpec.id` */
   columnFor: (metricId: string) => string;
 }
 
 interface DistributionChartsProps {
   sources: ChartSource[];
   /**
-   * The categories the run left out of the objectives, as the API reported
-   * them. Null for a result stored before the API reported them, which leaves
-   * nothing to filter by.
+   * Categorias que a execução deixou fora dos objetivos, como a API as enviou. `null` em
+   * resultado guardado antes disso; aí não há por onde filtrar.
    */
   excludedCategories: string[] | null;
-  /** Keeps each page's exclusion choice separate */
+  /** Separa a escolha de exclusão de cada página */
   storageKey: string;
 }
 
-/** The four professor distributions, side by side */
+/** As quatro distribuições de professores, lado a lado */
 export function DistributionCharts({
   sources,
   excludedCategories,
@@ -56,8 +55,8 @@ export function DistributionCharts({
 }: DistributionChartsProps): JSX.Element | null {
   const { resolved } = useColorMode();
 
-  // Not `_exclude_categories`: that stored flag means the opposite, so reusing
-  // the key would read a returning session's choice inverted.
+  // Não é `_exclude_categories`: essa flag guardada tem o sentido oposto, e reusar a chave
+  // inverteria a escolha salva de uma sessão anterior.
   const [showExcluded, setShowExcluded] = usePersistentState<boolean>(
     `${storageKey}_show_excluded_categories`,
     false
@@ -68,9 +67,8 @@ export function DistributionCharts({
     [excludedCategories]
   );
 
-  // The excluded list and each professor's category both come with the result,
-  // never from the sheets, so editing either after a run cannot move the chart
-  // away from the objectives it shows.
+  // Excluídas e categorias vêm do resultado, nunca das planilhas: editá-las depois da
+  // execução não pode descolar o gráfico dos objetivos que ele mostra.
   const skipped = useMemo(() => {
     const aliases = new Set<string>();
     if (showExcluded) return aliases;

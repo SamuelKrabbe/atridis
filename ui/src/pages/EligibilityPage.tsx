@@ -7,8 +7,8 @@ import { PageShell } from '@/components/PageShell';
 import { buildEligibilityFromCSV } from '@/utils/eligibility';
 
 /**
- * A cell to open, named by alias. The grid follows the Professors and Disciplines lists,
- * whose order the eligibility CSV need not share, so a line number would land wrong.
+ * Célula a destacar, por alias e não por linha: a grade segue a ordem de
+ * Professores e Disciplinas, que o CSV de elegibilidade pode não seguir.
  */
 export interface EligibilityGotoRequest {
   rowKey: string | null;
@@ -58,8 +58,7 @@ export function EligibilityPage({ goto = null }: { goto?: EligibilityGotoRequest
 
   const totalAssignments = profKeys.reduce((acc, p) => acc + Object.keys(eligibility[p] || {}).length, 0);
 
-  // A transient mark written straight to the DOM, not state. A fresh request object is
-  // the trigger, not new aliases.
+  // Destaque gravado direto no DOM; dispara a cada objeto de pedido novo, mesmo com aliases iguais.
   useEffect(() => {
     if (!goto || (!goto.rowKey && !goto.colKey)) return;
 
@@ -73,7 +72,7 @@ export function EligibilityPage({ goto = null }: { goto?: EligibilityGotoRequest
       profKeys.forEach(prof => ids.push(cellId(prof, goto.colKey as string)));
     }
 
-    // The grid mounts with the tab switch, so its cells exist only after paint.
+    // A grade monta junto com a troca de aba: suas células só existem após a pintura.
     let flagged: HTMLElement[] = [];
     const frame: number = window.requestAnimationFrame(() => {
       flagged = ids

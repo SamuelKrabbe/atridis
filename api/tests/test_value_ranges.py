@@ -1,9 +1,7 @@
-"""Tests for the numeric ranges the model's variable domains assume
+"""Testes das faixas de valores que os domínios do modelo pressupõem.
 
-The model divides by a discipline's hours, bounds W_p by WEIGHT_MAX, reads
-the hour caps as integers and sums a professor's minimum loads over the
-semesters they are active in. A value outside those ranges has to be an S4
-or V4 at the cell, not a crash or a bare INFEASIBLE inside the model.
+Valor fora da faixa deve virar S4 ou V4 apontando a célula, não um crash nem um
+INFEASIBLE sem explicação dentro do modelo.
 """
 from collections.abc import Sequence
 from typing import Any
@@ -17,7 +15,7 @@ from tests.builders import discipline, klass, make_data, preference, professor
 
 
 def problems_of(**kwargs: Any) -> list[Problem]:
-    """Builds the instance and returns what validation rejected it for."""
+    """Monta a instância e devolve os problemas da validação."""
     base: dict[str, Any] = dict(
         profs=[professor("A", min_load=(4, 0))],
         discs=[discipline("DA", hours=4)],
@@ -107,7 +105,7 @@ def test_a_negative_cap_is_rejected() -> None:
 
 
 def test_a_minimum_load_in_an_inactive_semester_is_rejected() -> None:
-    """Otherwise ATL_min_p carries it onto the active semester."""
+    """Sem isso, ATL_min_p jogaria essa carga para o semestre ativo."""
     problem: Problem = only(
         problems_of(
             profs=[professor("A", min_load=(4, 4), active=(1, 0))],
@@ -122,7 +120,8 @@ def test_a_minimum_load_in_an_inactive_semester_is_rejected() -> None:
 
 
 def test_the_inactive_semester_load_is_not_also_an_annual_shortfall() -> None:
-    """ATL_min_p still counts that semester; the annual V4 would restate it."""
+    """ATL_min_p ainda soma esse semestre; o V4 anual repetiria o mesmo
+    erro."""
     problems: list[Problem] = problems_of(
         profs=[professor("A", min_load=(4, 4), active=(1, 0))],
         classes=[klass("DA", semester=1, number=1)],

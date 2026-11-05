@@ -1,27 +1,24 @@
-/** One caption under the load bar, hung off a tick */
+/** Legenda de uma marca sob a barra de carga */
 export interface TickLabel {
   text: string;
-  /** Distance of its tick from the bar's left edge, in px */
+  /** Posição da marca a partir da borda esquerda da barra, em px */
   x: number;
-  /** Which side of the tick the text sits on */
+  /** Lado da marca em que fica o texto */
   side: 'before' | 'after';
 }
 
-/** Gap between a tick and its caption, in px */
+/** Espaço entre uma marca e sua legenda, em px */
 const GAP = 4;
 
-/** Least space two captions keep apart, in px; closer than this they merge */
+/** Distância mínima entre duas legendas, em px; abaixo disso, elas se fundem */
 const CLEARANCE = 6;
 
 /**
- * Places the captions of the minimum and maximum ticks.
+ * Posiciona as legendas das marcas de mínimo e máximo: o mínimo antes da sua
+ * marca e o máximo depois, invertidas na borda da barra e fundidas quando se
+ * tocariam. `measure` dá a largura de um texto em px.
  *
- * Each hangs off its tick: the minimum before it and the maximum after, flipped
- * at the bar's edge, and merged into one when the two would touch. Pure, so the
- * bar can place them from measured widths without touching the DOM.
- *
- * `maxX` is null when the minimum and maximum coincide, and `maxText` then
- * captions both. `measure` gives a caption's width in px.
+ * `maxX` null indica mínimo e máximo coincidentes; `maxText` legenda os dois.
  */
 export function placeTickLabels(
   barWidth: number,

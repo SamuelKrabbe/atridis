@@ -2,10 +2,10 @@ import { toCSV } from '@/utils/csv';
 import { parseCSV } from '@/utils/solverResult';
 import { classKey, type EditModel } from '@/utils/edit/model';
 
-/** Headers of the solution CSV: the solve result's solution table, and what `fixed` takes */
+/** Cabeçalhos do CSV de solução, o do resultado e o que `fixed` aceita */
 const COLUMNS = ['Semestre', 'Disciplina', 'Turma', 'Professor atribuído'] as const;
 
-/** A solution that does not describe the instance the editor loaded */
+/** Solução que não corresponde à instância carregada no editor */
 export class SolutionMismatchError extends Error {
   constructor(message: string) {
     super(message);
@@ -14,10 +14,9 @@ export class SolutionMismatchError extends Error {
 }
 
 /**
- * The assignment a solution CSV describes, indexed by class.
- *
- * Throws a SolutionMismatchError when a row names a class or professor the
- * instance does not have, or a class is left without a professor.
+ * A atribuição de um CSV de solução, indexada por turma. Lança
+ * SolutionMismatchError se uma linha cita turma ou professor inexistente, ou se
+ * alguma turma fica sem professor.
  */
 export function parseSolution(model: EditModel, csv: string): string[] {
   const assignment: (string | null)[] = model.classes.map(() => null);
@@ -46,8 +45,8 @@ export function parseSolution(model: EditModel, csv: string): string[] {
 }
 
 /**
- * An assignment as the solution CSV, in class order. `only` keeps just those
- * classes; an empty result is an empty string, which no endpoint should be sent.
+ * Uma atribuição como CSV de solução, na ordem das turmas; `only` filtra as
+ * turmas. Sem linhas, devolve string vazia, que nenhum endpoint deve receber.
  */
 export function solutionCsv(
   model: EditModel, assignment: string[], only?: ReadonlySet<number>,

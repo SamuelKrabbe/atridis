@@ -7,20 +7,19 @@ import { FONT_SIZE, STACKED } from '@/components/edit/style';
 import type { EditModel } from '@/utils/edit/model';
 import type { StatsByProfessor } from '@/utils/edit/stats';
 
-/** Asks the pane to bring a card into view */
+/** Pede ao painel que role até um card */
 export interface ScrollRequest {
   alias: string;
-  /** Counts up per request, so asking for the same card again still scrolls to it */
+  /** Cresce a cada pedido, para pedir o mesmo card de novo ainda rolar até ele */
   serial: number;
 }
 
 interface FocusPaneProps {
   model: EditModel;
-  /** Aliases of the open cards, newest context first */
+  /** Aliases dos cards abertos, do mais recente ao mais antigo */
   focus: string[];
   stats: StatsByProfessor;
   preview: StatsByProfessor | null;
-  /** The version is Editada */
   editing: boolean;
   original: string[];
   selected: number | null;
@@ -32,19 +31,20 @@ interface FocusPaneProps {
   onTake: (alias: string) => void;
 }
 
-/** The cards of the professors being worked on, side by side as far as the width allows */
+/** Cards dos professores abertos, lado a lado até onde a largura permite */
 export const FocusPane = memo(function FocusPane({
   model, focus, stats, preview, editing, original, selected, pins, scrollRequest,
   onPick, onClose, onCloseAll, onTake,
 }: FocusPaneProps): JSX.Element {
   const pane = useRef<HTMLDivElement>(null);
-  // A professor the hovered move leaves alone keeps the same object, and gets no preview, so its card skips the render.
+  // Professor que a troca em hover não afeta mantém o mesmo objeto e fica sem
+  // pré-visualização, então seu card não re-renderiza.
   const previewOf = (alias: string) => {
     const next = preview?.get(alias);
     return next && next !== stats.get(alias) ? next : null;
   };
 
-  // Past one row of cards, the one asked for can sit below the fold.
+  // Com mais de uma linha de cards, o card pedido pode estar fora da tela.
   useEffect(() => {
     if (!scrollRequest) return;
     const card = pane.current?.querySelector(`[data-card="${CSS.escape(scrollRequest.alias)}"]`);
@@ -66,8 +66,8 @@ export const FocusPane = memo(function FocusPane({
           <ToolButton onClick={onCloseAll}><X /> Fechar todos</ToolButton>
         </Box>
       )}
-      {/* Only cards in the grid: an item spanning every track keeps auto-fit
-          from collapsing the empty ones, and the cards stop filling the row. */}
+      {/* Só cards na grade: um item que ocupa todas as trilhas impede o auto-fit de colapsar
+          as vazias, e os cards deixam de preencher a linha. */}
       <Box
         p="14px" display="grid" gap="14px" alignContent="start"
         gridTemplateColumns="repeat(auto-fit, minmax(300px, 1fr))"

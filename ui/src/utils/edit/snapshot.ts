@@ -2,52 +2,50 @@ import type { DatasetPayload, StageParams } from '@/api/client';
 import type { EditContext } from '@/utils/edit/types';
 
 /**
- * Everything a solve was sent, kept so its solution can be edited against the
- * data it was solved on, however the tables have changed since.
+ * Tudo o que uma execução enviou, para editar sua solução sobre os mesmos dados
+ * mesmo que as tabelas tenham mudado.
  */
 export interface SolveSnapshot {
   payload: DatasetPayload;
-  /** Budgets and relaxation factors, in stage order */
+  /** Orçamentos e fatores de relaxação, na ordem das etapas */
   stages: StageParams[];
   noTimeLimit: boolean;
 }
 
 /**
- * Identifies a run: its job id, and a fingerprint of the data it was sent. Both
- * are stored beside the result, which is what lets the editor tell after a
- * reload whether the tables still match. The settings it ran with are tiny and
- * ride along, so a reoptimization after a reload uses them, not today's.
+ * Identifica uma execução e fica junto ao resultado: após recarregar, a
+ * impressão digital diz se as tabelas ainda batem, e as configurações guardadas
+ * servem à reotimização no lugar das atuais.
  */
 export interface RunMeta {
   jobId: string;
   fingerprint: string;
-  /** Budgets and relaxation factors, in stage order */
+  /** Orçamentos e fatores de relaxação, na ordem das etapas */
   stages: StageParams[];
   noTimeLimit: boolean;
 }
 
-// Module state, not React state: Solver Setup unmounts on every tab switch and
-// the snapshot must outlive it. A reload loses it, which is what the
-// fingerprint is for. Only the latest run is kept: a new solve discards its draft.
+// Estado de módulo: `SolverSetupPage` desmonta a cada troca de aba e o snapshot precisa
+// sobreviver. Recarregar a página o perde; para isso existe a impressão digital.
 let remembered: { jobId: string; snapshot: SolveSnapshot } | null = null;
 let cachedContext: { fingerprint: string; context: EditContext } | null = null;
 
-/** Keeps what a run was sent, replacing any earlier run's */
+/** Guarda o que uma execução enviou, substituindo a anterior */
 export function rememberSnapshot(jobId: string, snapshot: SolveSnapshot): void {
   remembered = { jobId, snapshot };
 }
 
-/** What `jobId` was sent, or null when it was not the latest run or the page reloaded */
+/** O que `jobId` enviou, ou null se não foi a última execução ou a página recarregou */
 export function recallSnapshot(jobId: string): SolveSnapshot | null {
   return remembered?.jobId === jobId ? remembered.snapshot : null;
 }
 
-/** The context the API built for this data, to spare reopening a round trip */
+/** O contexto já montado pela API para estes dados, se houver */
 export function cachedEditContext(fingerprint: string): EditContext | null {
   return cachedContext?.fingerprint === fingerprint ? cachedContext.context : null;
 }
 
-/** Keeps one context, replacing any other: data with another fingerprint gets a fresh one */
+/** Guarda o contexto de uma impressão digital, substituindo o anterior */
 export function cacheEditContext(fingerprint: string, context: EditContext): void {
   cachedContext = { fingerprint, context };
 }

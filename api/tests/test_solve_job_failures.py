@@ -1,9 +1,9 @@
-"""How a background solve reports a failure it cannot solve its way out of
+"""Testes de como uma execução em segundo plano reporta falhas.
 
-A job answers through its Redis record, not through an HTTP status code, so
-every domain failure has to arrive as FAILED carrying its problems. A
-DataValidationError raised while building is the easy one to miss: left to the
-catch-all, it reaches the client as an internal error with nothing to act on.
+A execução responde pelo registro no Redis, não por código HTTP, então toda
+falha de domínio precisa chegar como FAILED com seus problemas. O caso fácil de
+esquecer é um DataValidationError na montagem: cairia no `except Exception` e
+chegaria ao cliente como erro interno.
 """
 import json
 from typing import Any
@@ -15,8 +15,6 @@ from src.config import build_solve_settings
 from src.data import Data
 from src.solve_progress import job_key, renew_watch
 from tests.builders import discipline, klass, make_data, professor
-
-# The same dict-backed stub the progress tests drive RedisSolveControl with
 from tests.test_solve_progress import StubRedis
 
 SETTINGS = build_solve_settings(
@@ -34,10 +32,10 @@ def stub_redis(monkeypatch: pytest.MonkeyPatch) -> StubRedis:
 
 
 def run(client: StubRedis, job_id: str, data: Data) -> dict[str, Any]:
-    """Runs one job and returns its record.
+    """Roda uma execução e devolve seu registro.
 
-    The lease is seeded first, as /solve does: a job nobody is watching aborts
-    itself before it starts.
+    Cria o prazo de acompanhamento antes, como /solve: sem ele a execução se
+    aborta antes de começar.
     """
     renew_watch(client, job_id)
     api.run_solver_job(job_id, data, SETTINGS)
@@ -45,7 +43,7 @@ def run(client: StubRedis, job_id: str, data: Data) -> dict[str, Any]:
 
 
 def unbuildable() -> Data:
-    """Every professor in an excluded category, which fails S9"""
+    """Todo professor em categoria excluída, o que falha em S9."""
     return make_data(
         profs=[professor("A", category="S", min_load=(4, 0))],
         discs=[discipline("DA", hours=4)],
@@ -85,8 +83,8 @@ def test_that_failure_is_not_reported_as_an_internal_error(
 def test_a_failed_job_records_the_portuguese_message_without_the_log_tag(
     stub_redis: StubRedis,
 ) -> None:
-    """The record is what the UI shows; the English text belongs to the log."""
-    # No lease, so the job aborts itself before it starts.
+    """O registro é o que a UI mostra; o texto em inglês fica no log."""
+    # Sem prazo de acompanhamento, a execução se aborta antes de começar.
     api.run_solver_job("job-4", solvable(), SETTINGS)
     result = json.loads(stub_redis.store[job_key("job-4")])
 

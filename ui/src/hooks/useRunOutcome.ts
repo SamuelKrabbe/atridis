@@ -4,7 +4,6 @@ import { validationProblems } from '@/api/client';
 import { describeException } from '@/utils/apiError';
 import type { ApiProblem } from '@/types/solver';
 
-/** Smooth unless the reader asked the system for less motion */
 function scrollBehavior(): ScrollBehavior {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 }
@@ -12,30 +11,25 @@ function scrollBehavior(): ScrollBehavior {
 export interface RunOutcome<T> {
   result: T | null;
   error: string | null;
-  /** Problems the user can jump to. Null when no sheet is responsible. */
+  /** Problemas com destino de salto; null quando a culpa não é das planilhas */
   problems: ApiProblem[] | null;
-  /** Goes on the empty div the page scrolls to once a run has something to show. */
+  /** Ref da div vazia para onde a página rola quando há resultado ou falha */
   anchor: (node: HTMLDivElement | null) => void;
-  /** Scrolls to that anchor, for a page with its own reason to. */
+  /** Rola até a âncora quando a página tem outro motivo para isso */
   scrollToAnchor: () => void;
-  /** Clears the last outcome, for a run about to start. */
+  /** Limpa o resultado anterior antes de uma nova execução */
   reset: () => void;
   succeed: (result: T) => void;
-  /** Records a thrown value as problems to jump to, or as one message. */
+  /** Registra um erro lançado como problemas com destino ou como mensagem */
   fail: (error: unknown) => void;
-  /**
-   * Records a failure that has both: the banner takes the message as its
-   * headline and the problems as its body.
-   */
+  /** Registra mensagem e problemas juntos: a mensagem vira o título do banner */
   failWith: (message: string, problems: ApiProblem[] | null) => void;
 }
 
 /**
- * The result, failure and scroll behaviour the three run pages share
- *
- * Everything is held in sessionStorage under `prefix` — one per page — because
- * App.tsx unmounts a page on every tab switch: without it, leaving the tab
- * would throw away a result the run had already produced.
+ * Resultado, falha e rolagem das três páginas de execução, guardados no
+ * sessionStorage sob `prefix`: App.tsx desmonta a página a cada troca de aba, e
+ * o resultado não pode se perder.
  */
 export function useRunOutcome<T>(prefix: string): RunOutcome<T> {
   const [result, setResult] = usePersistentState<T | null>(`${prefix}_result`, null);
@@ -45,8 +39,7 @@ export function useRunOutcome<T>(prefix: string): RunOutcome<T> {
     null,
   );
 
-  // Remounting on every tab switch would otherwise re-scroll on a result the
-  // reader has already been shown.
+  // Sem isso, cada troca de aba rolaria de novo até um resultado já visto.
   const [scrolled, setScrolled] = usePersistentState<boolean>(`${prefix}_scrolled_res`, false);
   const [notifiedFail, setNotifiedFail] = usePersistentState<boolean>(
     `${prefix}_notified_fail`,
@@ -66,7 +59,7 @@ export function useRunOutcome<T>(prefix: string): RunOutcome<T> {
     }, delayMs);
   }, []);
 
-  // Scrolling a hidden tab does nothing, so defer it until the reader is back.
+  // Rolar com a aba do navegador oculta não tem efeito: adia até o usuário voltar.
   const scrollToAnchor = useCallback((): void => {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
       pendingScrollRef.current = true;
@@ -110,8 +103,8 @@ export function useRunOutcome<T>(prefix: string): RunOutcome<T> {
     setResult(value);
   }, [setResult]);
 
-  // Each branch clears the other: a failed resubmit keeps the result but must
-  // not leave the previous failure's message beside the new one.
+  // Cada ramo limpa o outro: um reenvio que falha mantém o resultado, mas não a
+  // falha anterior ao lado da nova.
   const fail = useCallback((thrown: unknown): void => {
     const found: ApiProblem[] | null = validationProblems(thrown);
     if (found) {

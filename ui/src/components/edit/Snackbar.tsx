@@ -6,10 +6,10 @@ import type { ShownMessage } from '@/hooks/useSnackbar';
 
 const DURATION_MS = 6000;
 
-/** Bottom-center notice in inverted, high-contrast colors */
+/** Aviso no rodapé, centralizado, em cores invertidas */
 export function Snackbar({ message, onHide }: { message: ShownMessage | null; onHide: () => void }): JSX.Element {
-  // The live region stays mounted, or screen readers miss what lands in it. Each
-  // notice is keyed, so it starts unpaused with a fresh timer.
+  // A região live fica sempre montada, senão leitores de tela perdem o aviso. A `key` faz
+  // cada aviso começar sem pausa e com temporizador novo.
   return (
     <div role="status" aria-live="polite">
       {message && <Notice key={message.id} message={message} onHide={onHide} />}
@@ -44,7 +44,7 @@ function Notice({ message, onHide }: { message: ShownMessage; onHide: () => void
             textTransform="uppercase" letterSpacing="0.06em" color="inherit"
             _hover={{ bg: 'color-mix(in srgb, currentColor 14%, transparent)' }} _focusVisible={FOCUS_RING}
             onClick={() => {
-              // Hidden first: the action may show a notice of its own.
+              // Esconde antes: a ação pode mostrar o próprio aviso.
               onHide();
               message.action?.onClick();
             }}

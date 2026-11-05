@@ -2,60 +2,59 @@ import Papa from 'papaparse';
 import type { Professor } from '@/types';
 import { DEFAULTS } from '@/utils/defaults';
 
-/** One professor category, as the settings dialog defines it */
+/** Uma categoria de professor, como definida no diálogo de configurações */
 export interface CategoryDefinition {
-  /** What the Professors sheet's Category column holds, normalized */
+  /** Valor normalizado da coluna Category da planilha Professors */
   code: string;
-  /** Shown wherever the code would be; blank falls back to the code */
+  /** Exibido no lugar do código; vazio mostra o código */
   name: string;
-  /** Pre-checked among Solver Setup's excluded categories */
+  /** Vem marcada entre as categorias excluídas em Solver Setup */
   excludedByDefault: boolean;
 }
 
-/** The categories a browser starts with before anything is saved */
+/** Categorias de um navegador que ainda não gravou nenhuma */
 export const DEFAULT_CATEGORIES: CategoryDefinition[] = DEFAULTS.categories;
 
-/** Mirrors the API's Constants.RESERVED_CATEGORY_CODES. */
+/** Espelha Constants.RESERVED_CATEGORY_CODES da API: altere os dois juntos */
 export const RESERVED_CATEGORY_CODES: ReadonlySet<string> = new Set([
   '#N/A', '#N/A N/A', '#NA', '-1.#IND', '-1.#QNAN', '-NAN', '1.#IND',
   '1.#QNAN', '<NA>', 'N/A', 'NA', 'NAN', 'NONE', 'NULL',
 ]);
 
-/** Column order of the file the settings dialog exports and imports */
+/** Colunas do arquivo que o diálogo de configurações exporta e importa */
 export const CATEGORY_CSV_COLUMNS = ['Código', 'Nome', 'Excluída por padrão'] as const;
 
-/** A category as the API compares it: trimmed, upper case */
+/** Categoria como a API compara: sem espaços nas pontas, em maiúsculas */
 export function normalizeCategory(value: unknown): string {
   return String(value ?? '').trim().toUpperCase();
 }
 
-/** The codes a fresh Solver Setup leaves out of the objectives */
+/** Códigos que um Solver Setup novo deixa fora dos objetivos */
 export function defaultExcludedCategories(definitions: CategoryDefinition[]): string[] {
   return definitions.filter(d => d.excludedByDefault).map(d => d.code);
 }
 
-/** True when both hold the same codes, in any order */
+/** `true` se ambos têm os mesmos códigos, em qualquer ordem */
 export function sameCodeSet(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every(code => b.includes(code));
 }
 
-/** True when both define the same categories, in the same order */
+/** `true` se ambos definem as mesmas categorias, na mesma ordem */
 export function sameCategories(a: CategoryDefinition[], b: CategoryDefinition[]): boolean {
   return a.length === b.length && a.every((d, i) => (
     d.code === b[i].code && d.name === b[i].name && d.excludedByDefault === b[i].excludedByDefault
   ));
 }
 
-/** The category's name, or its code when no definition names it */
+/** Nome da categoria, ou o código se nenhuma definição a nomeia */
 export function categoryLabel(definitions: CategoryDefinition[], code: string): string {
   const name = definitions.find(d => d.code === code)?.name.trim();
   return name ? name : code;
 }
 
 /**
- * Every category worth offering: the defined ones, then any other the sheet
- * uses or that is already selected. A selected code missing from the options
- * would stay excluded with no way to see or clear it.
+ * As categorias definidas e depois qualquer outra usada na planilha ou já
+ * selecionada: um código selecionado fora das opções não poderia ser desmarcado.
  */
 export function categoryOptions(
   definitions: CategoryDefinition[],
@@ -71,8 +70,8 @@ export function categoryOptions(
 }
 
 /**
- * Why the definition at `index` cannot be saved as it is, or null when it can.
- * The API refuses the same codes in the Professors sheet.
+ * Por que a definição em `index` não pode ser salva, ou null se pode. A API
+ * recusa os mesmos códigos na planilha Professors.
  */
 export function categoryCodeError(
   definitions: CategoryDefinition[],
@@ -83,7 +82,7 @@ export function categoryCodeError(
   if (RESERVED_CATEGORY_CODES.has(code)) {
     return `${code} é como o pandas grafa uma célula vazia, então não pode ser um código.`;
   }
-  // The excluded categories reach the API as one comma-separated parameter.
+  // As categorias excluídas vão à API num parâmetro separado por vírgulas.
   if (code.includes(',')) return 'Um código não pode conter vírgula.';
   if (definitions.some((d, i) => i < index && normalizeCategory(d.code) === code)) {
     return `${code} já está definido acima.`;
@@ -91,7 +90,7 @@ export function categoryCodeError(
   return null;
 }
 
-/** The definitions as `parseCategoriesCSV` reads them back, flags as 1 or 0 */
+/** As definições no formato que `parseCategoriesCSV` lê, com as marcas como 1 ou 0 */
 export function categoriesToCSV(definitions: CategoryDefinition[]): string {
   return Papa.unparse({
     fields: [...CATEGORY_CSV_COLUMNS],
@@ -107,14 +106,12 @@ function parseFlag(raw: string | undefined): boolean | null {
 }
 
 /**
- * Reads a file in the shape `categoriesToCSV` writes, by column position like
- * the sheets. The header line is counted, never read.
- *
- * Throws an Error naming the line of the first row it cannot use, so a file is
- * taken whole or not at all.
+ * Lê o formato de `categoriesToCSV` por posição de coluna; o cabeçalho é pulado,
+ * nunca lido. Lança Error na primeira linha inválida: o arquivo entra inteiro
+ * ou não entra.
  */
 export function parseCategoriesCSV(text: string): CategoryDefinition[] {
-  // No dynamicTyping: a code such as "01" has to stay the text it is.
+  // Sem dynamicTyping: um código como "01" precisa continuar texto.
   const { data } = Papa.parse<string[]>(text.trim(), { header: false });
   const [header, ...rows] = data;
   if (!header || header.every(cell => cell.trim() === '')) {
