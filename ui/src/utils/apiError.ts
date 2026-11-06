@@ -10,7 +10,7 @@ export type ApiFailure =
 const STATUS_MESSAGES: Record<number, string> = {
   400: 'A requisição foi recusada por estar malformada. Verifique os arquivos enviados e tente novamente.',
   404: 'O servidor do Atridis não encontrou o endereço pedido. O serviço pode estar em uma versão antiga.',
-  408: 'O otimizador esgotou o tempo antes de encontrar uma solução. Aumente o tempo máximo das etapas.',
+  408: 'O servidor esperou demais pelo envio dos dados e encerrou a conexão. Tente novamente.',
   409: 'O otimizador ficou em estado inconsistente e não pôde concluir esta execução. Tente novamente.',
   413: 'Os dados enviados são grandes demais para o servidor aceitar.',
   429: 'Execuções demais ao mesmo tempo. Aguarde as atuais terminarem e tente novamente.',

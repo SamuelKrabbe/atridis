@@ -14,7 +14,7 @@ async function messageOf(status: number, body?: unknown): Promise<string> {
 
 describe('readApiError by status', () => {
   it.each([
-    [408, 'O otimizador esgotou o tempo antes de encontrar uma solução. Aumente o tempo máximo das etapas.'],
+    [408, 'O servidor esperou demais pelo envio dos dados e encerrou a conexão. Tente novamente.'],
     [500, 'Erro inesperado no servidor. Tente novamente; se o erro continuar, informe o responsável pelo Atridis.'],
     [502, 'O servidor do Atridis está fora do ar. Tente novamente em alguns minutos; se continuar, informe o responsável pelo Atridis.'],
     [503, 'O servidor do Atridis está indisponível no momento. Tente novamente em alguns minutos.'],
