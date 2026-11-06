@@ -1,7 +1,9 @@
 services:
   redis:
-    image: redis:7-alpine
+    image: redis:7.4-alpine
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     command: redis-server --appendonly yes
     volumes:
       - redis_data:/data
@@ -9,6 +11,10 @@ services:
   api:
     build: ./api
     restart: unless-stopped
+    # Reaproveita os processos de otimização encerrados; o uvicorn é o PID 1.
+    init: true
+    security_opt:
+      - no-new-privileges:true
     environment:
       REDIS_URL: "redis://redis:6379/0"
     depends_on:
@@ -19,6 +25,8 @@ services:
     ports:
       - "8000:80"
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       - api
 

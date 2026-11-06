@@ -5,7 +5,6 @@ set -uo pipefail
 # O compose, api/ e ui/ são buscados a partir da raiz do repositório
 cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 
-# Paleta Catppuccin Mocha (ANSI truecolor)
 RESET=$'\033[0m'
 BOLD=$'\033[1m'
 ROSEWATER=$'\033[38;2;245;224;220m'
@@ -596,7 +595,7 @@ usage() {
   echo
   echo -e "${BOLD}Commands:${RESET}"
   echo -e "  ${TEAL}up, -u, --up${RESET}              Build and start containers (the default)"
-  echo -e "  ${TEAL}down, -d, --down${RESET}          Stop and remove containers"
+  echo -e "  ${TEAL}down, --down${RESET}              Stop and remove containers"
   echo -e "  ${TEAL}restart, -r, --restart${RESET}    Rebuild and restart containers"
   echo -e "  ${TEAL}status, -s, --status${RESET}      Show the containers and whether the interface answers"
   echo -e "  ${TEAL}logs, -l, --logs${RESET}          Follow logs (optional: service name)"
@@ -648,7 +647,7 @@ main() {
   case "$action" in
     help | --help | -h) usage; return ;;
     up | --up | -u | restart | --restart | -r) [[ -t 1 ]] && clear ;;
-    down | --down | -d | status | --status | -s | logs | --logs | -l | clean | --clean | -c) ;;
+    down | --down | status | --status | -s | logs | --logs | -l | clean | --clean | -c) ;;
     *) error "Unknown command: '${action}'. Run './run.sh help' for usage." ;;
   esac
 
@@ -670,11 +669,8 @@ main() {
         success "Containers stopped."
       fi
       ;;
-    down | --down | -d)
-      # Sem --remove-orphans: alguns podman-compose (o do fallback pip/apt, ao
-      # contrário do plugin nativo `podman compose`) o rejeitam no `down`, embora o
-      # aceitem no `up`. Os compose de dev e prod têm os mesmos serviços, então não
-      # faz falta.
+    down | --down)
+      # Sem --remove-orphans: o podman-compose do fallback pip/apt o rejeita no `down`.
       run_step "Stopping containers" "Containers stopped" $COMPOSE_CMD $COMPOSE_FILES down \
         || { show_log_tail; error "Failed to stop containers."; }
       ;;
@@ -724,13 +720,6 @@ main() {
       for ref in "localhost/${PROJECT_NAME}_*" "${PROJECT_NAME}_*" "${PROJECT_NAME}-*"; do
         $RUNTIME image ls --filter "reference=${ref}" --format "{{.ID}}" 2>/dev/null
       done | sort -u | xargs -r $RUNTIME image rm -f >/dev/null 2>&1
-
-      # --external é flag exclusiva do podman, e o buildah só existe junto com ele
-      if [[ "$RUNTIME" == "podman" ]]; then
-        info "Wiping intermediate multi-stage build caches..."
-        podman image prune --external -f >/dev/null 2>&1
-        command -v buildah &>/dev/null && buildah prune -f >/dev/null 2>&1
-      fi
 
       info "Removing volumes..."
       $RUNTIME volume ls --filter "label=com.docker.compose.project=${PROJECT_NAME}" --format "{{.Name}}" \
