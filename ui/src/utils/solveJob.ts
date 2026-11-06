@@ -14,9 +14,10 @@ export interface IssuedCommand {
 
 /**
  * O comando que ainda não surtiu efeito, se houver. Pular deixa de estar
- * pendente quando o otimizador passa do objetivo em que foi enviado; abortar
- * vale até a execução terminar; pausar, até o status ser PAUSED; continuar,
- * até deixar de ser ou até a execução aguardar vaga, o que pode levar minutos.
+ * pendente quando o otimizador passa do objetivo em que foi enviado;
+ * interromper vale até a execução terminar; pausar, até o status ser PAUSED;
+ * continuar, até deixar de ser ou até a execução aguardar vaga, o que pode
+ * levar minutos.
  */
 export function pendingCommand(
   issued: IssuedCommand | null,

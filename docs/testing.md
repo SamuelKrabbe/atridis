@@ -73,15 +73,15 @@ As instâncias vêm das fábricas de `tests/builders.py`, importadas explicitame
 
 ### Resolução e API
 
-* `tests/test_solver_control.py` — skip e abort em `PDTFModel` com controles roteirizados, e
+* `tests/test_solver_control.py` — pular e interromper em `PDTFModel` com controles roteirizados, e
   um controle que lança (Redis fora) encerrando a busca.
-* `tests/test_solve_queue.py` — as vagas do otimizador: execução na fila abortada ou sem
+* `tests/test_solve_queue.py` — as vagas do otimizador: execução na fila interrompida ou sem
   acompanhamento cede o lugar, o contador do `429` sobrevive a falha do Redis, a varredura de
   inicialização falha o que um processo encerrado deixou, e a consulta só renova o prazo de
   execução viva.
 * `tests/test_pause_resume.py` — a pausa entrega uma atribuição completa e não gasta
   orçamento, a etapa para no próprio prazo sem `max_time_in_seconds`, e, num processo de
-  verdade, pausar, continuar, abortar ou perder o acompanhamento durante a pausa, a vaga
+  verdade, pausar, continuar, interromper ou perder o acompanhamento durante a pausa, a vaga
   devolvida e retomada, e o processo encerrado sem resultado.
 * `tests/test_solve_progress.py` — o que `RedisSolveControl` publica e como consome um
   comando, contra um stub em dict.

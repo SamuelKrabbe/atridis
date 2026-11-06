@@ -47,7 +47,7 @@ run.sh        constrói, sobe e para a stack (Docker ou Podman)
 | ---- | ---- |
 | [O modelo](docs/model.md) | regras R1–R7, objetivos, etapas e fatores de relaxação |
 | [Idioma](docs/language.md) | o que fica em pt-BR e o que fica em inglês; glossário |
-| [Resolução](docs/solving.md) | endpoints, ciclo de vida de uma execução, pular/abortar, edição de solução |
+| [Resolução](docs/solving.md) | endpoints, ciclo de vida de uma execução, pular/interromper, edição de solução |
 | [Validação e erros](docs/validation.md) | códigos de regra, o que cada camada verifica, como um erro chega à tela |
 | [Testes](docs/testing.md) | rodar os testes, adicionar um dataset, achar o teste de cada coisa |
 | [Desenvolvimento](docs/development.md) | rodar sem contêineres, deploy, regras de comentário |

@@ -120,7 +120,8 @@ a execução e selecionar a melhor rende mais, em menos tempo total.
   decidir quando pular um objetivo: um gap que parou de fechar enquanto o
   número de soluções também parou de subir indica busca estagnada.
 - Passou a ser possível executar sem limite de tempo. Cada objetivo roda até
-  demonstrar otimalidade, e só pular ou abortar encerra uma etapa antes disso.
+  demonstrar otimalidade, e só pular ou interromper encerra uma etapa antes
+  disso.
 - Tempos padrão rebalanceados, de 28/7/28/7 para 50/10/50/10 segundos. Os
   objetivos de balanceamento fecham em menos de um segundo e devolviam tempo
   que a última etapa não tinha a quem repassar: 240 s orçados consumiam apenas

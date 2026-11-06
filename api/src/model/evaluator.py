@@ -182,10 +182,10 @@ class SolutionEvaluator:
         self.last_eval_model = eval_model
         return metrics
 
-    # “Com efeito, de tal modo Deus amou o mundo, que lhe deu seu Filho único,
-    # para que todo o que nele crer não pereça, mas tenha a vida eterna. Pois
+    # “Com efeito, de tal modo Deus amou o mundo, que lhe deu Seu Filho único,
+    # para que todo o que Nele crer não pereça, mas tenha a vida eterna. Pois
     # Deus não enviou o Filho ao mundo para condená-lo, mas para que o mundo
-    # seja salvo por ele.”
+    # seja salvo por Ele.”
     # Jo 3,16-17
 
     def compare_solutions(self, solutions: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:

@@ -336,14 +336,14 @@ def json_records(df: pd.DataFrame) -> list[dict[str, Any]]:
 
 
 def acquire_solver_slot(control: RedisSolveControl) -> bool:
-    """Espera uma vaga do otimizador, desistindo se a execução for abortada.
+    """Espera uma vaga do otimizador, desistindo se a execução for interrompida.
 
-    Um `acquire()` simples só perceberia o aborto (ou o prazo de
+    Um `acquire()` simples só perceberia a interrupção (ou o prazo de
     acompanhamento vencido) depois de tomar a vaga. Um SKIP recebido na
     espera é descartado, pois ainda não há etapa.
 
     Returns:
-        True com a vaga, que o chamador deve liberar; False se abortada.
+        True com a vaga, que o chamador deve liberar; False se interrompida.
     """
     while not solver_semaphore.acquire(timeout=PDTFModel.CONTROL_POLL_SECONDS):
         if control.command() == "ABORT":
@@ -351,11 +351,13 @@ def acquire_solver_slot(control: RedisSolveControl) -> bool:
     return True
 
 
-# “Desde então, muitos dos seus discípulos se retiraram e já não andavam com
-# ele. Então Jesus perguntou aos Doze: Quereis vós também retirar-vos?
-# Respondeu-lhe Simão Pedro: Senhor, a quem iríamos nós? Tu tens as palavras da
-# vida eterna. E nós cremos e sabemos que tu és o Santo de Deus.”
-# Jo 6,66-69
+# “Jesus lhes disse: Em verdade, em verdade vos digo: se não comerdes a carne do
+# Filho do Homem, e não beberdes o Seu sangue, não tereis a vida em vós mesmos.
+# Quem come a minha carne e bebe o meu sangue tem a vida eterna; e eu o
+# ressuscitarei no último dia. Pois a minha carne é verdadeiramente uma comida e
+# o meu sangue, verdadeiramente uma bebida. Quem come a minha carne e bebe o meu
+# sangue permanece em mim e eu nele.”
+# Jo 6,53-56
 
 class SolverSlot:
     """A vaga de uma execução: a pausa longa a devolve, a retomada a pede."""
@@ -490,7 +492,7 @@ def supervise_solve(
                     paused_since = time.monotonic()
                     pause_sent = False
                     log.info(f"Job {job_id} paused.")
-                    # Retomada ou aborto pedidos antes da pausa valer: o
+                    # Retomada ou interrupção pedidas antes da pausa valer: o
                     # relatório nunca seria visto.
                     if abort_sent or not redis_client.exists(pause_key(job_id)):
                         resume()
@@ -571,15 +573,16 @@ def run_solver_job(
     slot: SolverSlot = SolverSlot()
 
     try:
-        # RUNNING já na fila, para que um aborto não precise esperar a vaga.
+        # RUNNING já na fila: uma interrupção não precisa esperar a vaga.
         write_job(job_id, "RUNNING")
         if not acquire_solver_slot(control):
             raise ModelStateError("Run aborted before it started.", user_message=NOT_STARTED)
         slot.held = True
 
         try:
-            # Um aborto pode chegar logo após o acquire. Fica dentro do try
-            # porque `command()` pode levantar e a vaga precisa ser liberada.
+            # Uma interrupção pode chegar logo após o acquire. Fica dentro do
+            # try porque `command()` pode levantar e a vaga precisa ser
+            # liberada.
             if control.command() == "ABORT":
                 raise ModelStateError(
                     "Run aborted before it started.", user_message=NOT_STARTED
@@ -681,7 +684,7 @@ async def solve(
 
     Acompanhe por /solve/status/{job_id}. A execução só continua enquanto um
     cliente renova o prazo de acompanhamento, mesmo pausada; senão, ela se
-    aborta.
+    interrompe.
 
     Responde 422 se as turmas fixadas forem inválidas, 413 se o arquivo for
     grande demais e 429 se as vagas do otimizador e a fila estiverem cheias.

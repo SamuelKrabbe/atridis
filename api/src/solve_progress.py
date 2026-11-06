@@ -23,7 +23,7 @@ def control_key(job_id: str) -> str:
 
 
 def watch_key(job_id: str) -> str:
-    """Prazo de acompanhamento: sem renovação, a execução se aborta."""
+    """Prazo de acompanhamento: sem renovação, a execução se interrompe."""
     return f"job:{job_id}:watch"
 
 

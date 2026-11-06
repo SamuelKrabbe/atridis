@@ -35,7 +35,7 @@ def run(client: StubRedis, job_id: str, data: Data) -> dict[str, Any]:
     """Roda uma execução e devolve seu registro.
 
     Cria o prazo de acompanhamento antes, como /solve: sem ele a execução se
-    aborta antes de começar.
+    interrompe antes de começar.
     """
     renew_watch(client, job_id)
     api.run_solver_job(job_id, data, SETTINGS)
@@ -84,7 +84,7 @@ def test_a_failed_job_records_the_portuguese_message_without_the_log_tag(
     stub_redis: StubRedis,
 ) -> None:
     """O registro é o que a UI mostra; o texto em inglês fica no log."""
-    # Sem prazo de acompanhamento, a execução se aborta antes de começar.
+    # Sem prazo de acompanhamento, a execução se interrompe antes de começar.
     api.run_solver_job("job-4", solvable(), SETTINGS)
     result = json.loads(stub_redis.store[job_key("job-4")])
 

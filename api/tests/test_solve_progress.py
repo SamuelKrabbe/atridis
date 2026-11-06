@@ -205,8 +205,8 @@ def test_a_skip_is_consumed_once_and_an_abort_sticks() -> None:
     assert control.command() == "SKIP"
     assert control.command() is None
 
-    # O aborto encerra a execução, então continua valendo mesmo depois que a
-    # chave do comando some.
+    # A interrupção encerra a execução, então continua valendo mesmo depois
+    # que a chave do comando some.
     request_command(client, "job-1", "ABORT", ttl_seconds=3600)
     assert control.command() == "ABORT"
     assert control_key("job-1") not in client.store

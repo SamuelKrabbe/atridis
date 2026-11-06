@@ -36,14 +36,14 @@ export interface ReoptimizationControls {
   start: (assign: string[], pinned: ReadonlySet<number>) => void;
   /** Pula a etapa atual ou para com a melhor solução até agora */
   command: (command: SolveCommand) => void;
-  /** Aborta a execução e descarta o resultado */
+  /** Interrompe a execução e descarta o resultado */
   cancel: () => void;
   /** Volta a `idle` após uma falha ou proposta */
   dismiss: () => void;
 }
 
 /**
- * Aborta uma execução abandonada, que senão ocuparia uma vaga do otimizador
+ * Interrompe uma execução abandonada, que senão ocuparia uma vaga do otimizador
  * até o prazo de acompanhamento expirar
  */
 function abandon(jobId: string): void {
@@ -164,7 +164,8 @@ export function useReoptimization(
 
   const cancel = useCallback((): void => {
     attempt.current++;
-    // Sem id, o envio ainda não respondeu; start() aborta o job quando responder.
+    // Sem id, o envio ainda não respondeu; start() interrompe o job quando
+    // responder.
     if (state.phase === 'running' && state.jobId) {
       void sendCommand(state.jobId, 'abort', 'Não foi possível cancelar a reotimização');
     }

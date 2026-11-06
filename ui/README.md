@@ -36,7 +36,7 @@ execução, para que voltar à aba ou recarregar retome a consulta. Avaliação 
 descartam suas chaves no reload, porque os arquivos enviados não sobrevivem a ele.
 
 `SolverSetupPage` consulta `fetchSolveStatus` uma vez por segundo; `SolveProgress` interpola a
-barra entre as consultas e envia pular/abortar por `commandSolve`.
+barra entre as consultas e envia pular/interromper por `commandSolve`.
 
 ## Editor de solução
 

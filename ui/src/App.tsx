@@ -51,7 +51,8 @@ interface JumpRequest {
 
 /**
  * Mantém a execução viva enquanto outra aba está aberta: `SolverSetupPage` para
- * de consultar ao desmontar, e a API aborta uma execução sem acompanhamento.
+ * de consultar ao desmontar, e a API interrompe uma execução sem
+ * acompanhamento.
  */
 function useSolveLease(): void {
   useEffect(() => {

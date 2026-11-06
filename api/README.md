@@ -18,7 +18,7 @@ src/
 │   ├── checker.py    recalcula R1–R7 sobre uma solução externa
 │   ├── evaluator.py  pontua uma solução externa
 │   ├── reporter.py   as tabelas de saída
-│   └── control.py    pular e abortar, como callbacks do CP-SAT
+│   └── control.py    pular e interromper, como callbacks do CP-SAT
 ├── utils/            exceções, logging, Problem, exportação, parser da CLI
 ├── api_deps.py       uploads para um Data validado, comum aos endpoints
 ├── config.py         padrões dos dados e o SolveSettings por etapa

@@ -59,6 +59,7 @@ Um conceito, um termo. A monografia é a autoridade; procure nela antes de inven
 | stage | etapa | |
 | run / job | execução | `job_id` e as chaves `job:*` continuam em inglês |
 | queue | fila | |
+| abort | interromper, interrupção | |
 | watch lease | prazo de acompanhamento | `job:{id}:watch` |
 | incumbent / best so far | melhor solução até agora | |
 | bound | limite | |

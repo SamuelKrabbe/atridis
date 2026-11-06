@@ -24,7 +24,7 @@ class SolveSettings:
     Attributes:
         debug: Ativa o log de busca do CP-SAT.
         no_time_limit: Cada etapa roda até provar a otimalidade; só pular ou
-            abortar a encerram antes.
+            interromper a encerram antes.
     """
 
     stages: tuple[StageSettings, ...]

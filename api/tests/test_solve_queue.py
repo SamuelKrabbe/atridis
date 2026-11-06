@@ -1,7 +1,8 @@
 """Testes da fila e das vagas do otimizador.
 
-Uma execução na fila ainda atende a um aborto, a API recusa o que não cabe na
-fila e um reinício marca como FAILED os registros que ninguém mais executa.
+Uma execução na fila ainda atende a uma interrupção, a API recusa o que não
+cabe na fila e um reinício marca como FAILED os registros que ninguém mais
+executa.
 """
 import asyncio
 import json

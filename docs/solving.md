@@ -37,7 +37,7 @@ O Redis guarda cinco chaves por execução:
 | ----- | ------ | --- |
 | `job:{id}` | status (`PENDING`, `RUNNING`, `PAUSED`, `COMPLETED`, `FAILED`) e resultado | 1 h |
 | `job:{id}:progress` | progresso ao vivo, separado para não disputar a escrita com `COMPLETED` | 1 h |
-| `job:{id}:control` | o skip ou abort pendente | 1 h |
+| `job:{id}:control` | o `SKIP` ou `ABORT` pendente | 1 h |
 | `job:{id}:pause` | existe enquanto o cliente quer a execução pausada | 1 h |
 | `job:{id}:watch` | o prazo de acompanhamento | 3 min |
 
@@ -49,14 +49,14 @@ publicar, o que distingue uma execução na fila de uma em andamento.
 A execução só continua enquanto algum cliente renova o prazo. Consultar o status renova (se a
 execução está `PENDING`, `RUNNING` ou `PAUSED`), assim como `POST /solve/{job_id}/watch`, que a UI chama
 a cada 30 s para que trocar de página não encerre a execução. Quando o prazo vence, a execução
-se aborta e libera a vaga, mesmo se ainda estiver na fila. Sem isso, duas execuções
+se interrompe e libera a vaga, mesmo se ainda estiver na fila. Sem isso, duas execuções
 abandonadas sem limite de tempo ocupariam as vagas até provar otimalidade.
 
-### Pular e abortar
+### Pular e interromper
 
 Os dois são cooperativos. `PDTFModel` roda cada etapa em uma thread e consulta a chave de
-controle enquanto espera, então o comando age no meio da busca. Um skip vale só para a etapa
-em que chegou; um abort vale pelo resto da execução, inclusive na fila. Os dois mantêm a
+controle enquanto espera, então o comando age no meio da busca. Pular vale só para a etapa
+em que chegou; interromper vale pelo resto da execução, inclusive na fila. Os dois mantêm a
 melhor solução até agora; se ainda não há solução, a execução falha.
 
 `SolveControl` (`api/src/model/control.py`) é um `Protocol`, para manter o Redis fora do
@@ -84,7 +84,7 @@ tempo ativo e chama `stop_search()` ao fim do orçamento da etapa.
 | `slot_released` | a execução ficou pausada mais de 2 min e devolveu a vaga |
 | `waiting_slot` | o cliente pediu para continuar e a execução espera uma vaga livre |
 
-Um abort, inclusive o do prazo de acompanhamento vencido, continua a execução pausada sem
+Uma interrupção, inclusive a do prazo de acompanhamento vencido, continua a execução pausada sem
 precisar de vaga, e ela termina `COMPLETED` com status `ABORTED` e a melhor solução. Depois de
 30 min em pausa, contados do pedido para continuar quando ele espera vaga, a execução termina
 do mesmo modo. A admissão segue presa durante a pausa, então nunca há mais que seis processos

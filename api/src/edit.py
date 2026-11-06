@@ -147,13 +147,11 @@ def fixed_assignments(data: Data, frame: pd.DataFrame) -> dict[int, int]:
             fix="Corrija a linha para usar as abreviações das planilhas de entrada.",
         )
 
-    # “Jesus lhes disse: Em verdade, em verdade vos digo: se não comerdes a
-    # carne do Filho do Homem, e não beberdes o seu sangue, não tereis a vida em
-    # vós mesmos. Quem come a minha carne e bebe o meu sangue tem a vida eterna;
-    # e eu o ressuscitarei no último dia. Pois a minha carne é verdadeiramente
-    # uma comida e o meu sangue, verdadeiramente uma bebida. Quem come a minha
-    # carne e bebe o meu sangue permanece em mim e eu nele.”
-    # Jo 6,53-56
+    # “Desde então, muitos dos Seus discípulos se retiraram e já não andavam com
+    # Ele. Então Jesus perguntou aos Doze: Quereis vós também retirar-vos?
+    # Respondeu-Lhe Simão Pedro: Senhor, a quem iríamos nós? Tu tens as palavras
+    # da vida eterna. E nós cremos e sabemos que Tu és o Santo de Deus.”
+    # Jo 6,66-69
 
     for idx, row in frame.iterrows():
         line: int = Data.csv_line(idx)
