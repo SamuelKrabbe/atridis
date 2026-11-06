@@ -147,6 +147,14 @@ def fixed_assignments(data: Data, frame: pd.DataFrame) -> dict[int, int]:
             fix="Corrija a linha para usar as abreviações das planilhas de entrada.",
         )
 
+    # “Jesus lhes disse: Em verdade, em verdade vos digo: se não comerdes a
+    # carne do Filho do Homem, e não beberdes o seu sangue, não tereis a vida em
+    # vós mesmos. Quem come a minha carne e bebe o meu sangue tem a vida eterna;
+    # e eu o ressuscitarei no último dia. Pois a minha carne é verdadeiramente
+    # uma comida e o meu sangue, verdadeiramente uma bebida. Quem come a minha
+    # carne e bebe o meu sangue permanece em mim e eu nele.”
+    # Jo 6,53-56
+
     for idx, row in frame.iterrows():
         line: int = Data.csv_line(idx)
         cells: list[str] = [

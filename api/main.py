@@ -65,6 +65,11 @@ def main() -> None:
         data = Data(loader)
         logger.log("Data loaded successfully.")
 
+        # “Jesus replicou: Eu sou o Pão da vida: aquele que vem a mim não terá
+        # fome, e aquele que crê em mim jamais terá sede. [...] Todo aquele que
+        # o Pai me dá virá a mim, e o que vem a mim não o lançarei fora.”
+        # Jo 6,35.37
+
         model = PDTFModel(data, logger)
         model.build()
         logger.log("Model built successfully.")

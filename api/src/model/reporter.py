@@ -187,6 +187,11 @@ class SolutionReporter:
 
         return pd.DataFrame({"Métrica": names, "Valor": values})
 
+    # “Não se perturbe o vosso coração. Credes em Deus, crede também em mim. Na
+    # casa de meu Pai há muitas moradas. [...] Respondeu-lhe Jesus: Eu sou o
+    # Caminho, a Verdade e a Vida; ninguém vem ao Pai senão por mim.”
+    # Jo 14,1-2.6
+
     def get_profs_results_df(self) -> pd.DataFrame:
         """Uma linha por professor: limites ao lado do que recebeu.
 

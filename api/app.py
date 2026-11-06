@@ -351,6 +351,12 @@ def acquire_solver_slot(control: RedisSolveControl) -> bool:
     return True
 
 
+# “Desde então, muitos dos seus discípulos se retiraram e já não andavam com
+# ele. Então Jesus perguntou aos Doze: Quereis vós também retirar-vos?
+# Respondeu-lhe Simão Pedro: Senhor, a quem iríamos nós? Tu tens as palavras da
+# vida eterna. E nós cremos e sabemos que tu és o Santo de Deus.”
+# Jo 6,66-69
+
 class SolverSlot:
     """A vaga de uma execução: a pausa longa a devolve, a retomada a pede."""
 

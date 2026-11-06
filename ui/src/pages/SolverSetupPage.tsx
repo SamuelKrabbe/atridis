@@ -172,6 +172,13 @@ type StageRowProps = {
   relaxation: NumberFieldProps | null;
 };
 
+// “Eu sou o Pão da vida. Vossos pais, no deserto, comeram o maná e morreram.
+// Este é o pão que desceu do céu, para que não morra todo aquele que dele
+// comer. Eu sou o Pão vivo que desceu do céu. Quem comer deste pão viverá
+// eternamente. E o pão, que eu hei de dar, é a minha carne para a salvação do
+// mundo.”
+// Jo 6,48-51
+
 function StageRow({
   label, sense, time, onTimeChange, timeDisabled, relaxation,
 }: StageRowProps): JSX.Element {

@@ -315,6 +315,10 @@ check_env() {
 
 ui_url() { echo "http://localhost:${UI_PORT}"; }
 
+# “Eis que estou à porta e bato: se alguém ouvir a minha voz e me abrir a porta,
+# entrarei em sua casa e cearemos, eu com ele e ele comigo.”
+# Ap 3,20
+
 # Sucesso se algo responde na porta TCP local. Usa o /dev/tcp do bash, sem
 # depender de outra ferramenta; recorre ao curl nos bash compilados sem
 # redirecionamento de rede.

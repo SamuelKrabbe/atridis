@@ -50,6 +50,13 @@ const defaultClasses: Class[] = [];
 const defaultPreferences: Preference[] = [];
 const defaultEligibility: EligibilityMatrix = {};
 
+// “Disse-lhes Jesus: E vós quem dizeis que eu sou? Simão Pedro respondeu: Tu és
+// o Cristo, o Filho de Deus vivo! Jesus então lhe disse: Feliz és, Simão, filho
+// de Jonas, porque não foi a carne nem o sangue que te revelou isto, mas meu
+// Pai que está nos céus. E eu te declaro: tu és Pedro, e sobre esta pedra
+// edificarei a minha Igreja; as portas do inferno não prevalecerão contra ela.”
+// Mt 16,15-18
+
 export function DataProvider({ children }: { children: ReactNode }) {
   // Avisa uma única vez: a gravação é repetida a cada mudança.
   const warnedOfFullStorage = useRef<boolean>(false);

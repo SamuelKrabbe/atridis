@@ -132,6 +132,15 @@ class SolutionChecker:
                         if cell is not None
                         else (data.class_target(class_id),)
                     )
+                # “Quem de vós que, tendo cem ovelhas e perdendo uma delas, não
+                # deixa as noventa e nove no deserto e vai em busca da que se
+                # perdeu, até encontrá-la? E depois de encontrá-la, a põe nos
+                # ombros, cheio de júbilo. [...] Digo-vos que assim haverá maior
+                # júbilo no céu por um só pecador que fizer penitência do que
+                # por noventa e nove justos que não necessitam de
+                # arrependimento.”
+                # Lc 15,4-5.7
+
                 problems.append(Problem(code=Code.R2, problem=reason, targets=targets))
 
         # O modelo só vê a pré-atribuição via W_cp; uma solução externa precisa

@@ -104,6 +104,12 @@ def read_solution_csv(raw: bytes, filename: str) -> pd.DataFrame:
     return _parse_csv(raw, Code.A1, f"'{filename}'", (), None)
 
 
+# “Eu sou o Bom Pastor. O bom pastor expõe a sua vida pelas ovelhas. [...] Eu
+# sou o Bom Pastor. Conheço as minhas ovelhas e as minhas ovelhas me conhecem a
+# mim, como meu Pai me conhece e eu conheço o Pai. Dou a minha vida pelas minhas
+# ovelhas.”
+# Jo 10,11.14-15
+
 def split_categories(text: str) -> list[str]:
     """Divide "S,V,E" em categorias, descartando as vazias."""
     return [category.strip() for category in text.split(",") if category.strip()]

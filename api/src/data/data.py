@@ -288,6 +288,13 @@ class Data:
 
                 self.W_cp[(class_id, prof_id)] = weight
 
+    # “Permanecei em mim e eu permanecerei em vós. O ramo não pode dar fruto por
+    # si mesmo, se não permanecer na videira. Assim também vós: não podeis
+    # tampouco dar fruto, se não permanecerdes em mim. Eu sou a Videira; vós, os
+    # ramos. Quem permanece em mim e eu nele, esse dá muito fruto; porque sem
+    # mim nada podeis fazer.”
+    # Jo 15,4-5
+
     @staticmethod
     def csv_line(row_index: Any) -> int:
         """Converte o índice (base 0) de uma linha do frame na linha do CSV.

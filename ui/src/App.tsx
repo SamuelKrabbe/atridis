@@ -107,6 +107,12 @@ function NavItem({ icon, label, active, count, onSelect }: NavItemProps): JSX.El
   );
 }
 
+// “Nele havia vida, e a vida era a luz dos homens. A luz resplandece nas
+// trevas, e as trevas não a compreenderam. [...] Falou-lhes outra vez Jesus: Eu
+// sou a Luz do mundo; aquele que me segue não andará em trevas, mas terá a luz
+// da vida.”
+// Jo 1,4-5; 8,12
+
 function Inner(): JSX.Element {
   const [active, setActive] = useState<TabId>('solverSetup');
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);

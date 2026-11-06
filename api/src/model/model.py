@@ -682,6 +682,10 @@ class PDTFModel:
         self.logger.log(f"Solver total time    : {self.solver_total_time:.2f}s")
         self.logger.log(f"Total execution time : {total_duration:.2f}s")
 
+    # “Pedi e se vos dará. Buscai e achareis. Batei e vos será aberto. Porque
+    # todo aquele que pede, recebe. Quem busca, acha. A quem bate, abrir-se-á.”
+    # Mt 7,7-8
+
     def _add_current_solution_as_hint(self) -> None:
         """Passa a solução atual como ponto de partida da próxima etapa."""
         self.model.clear_hints()

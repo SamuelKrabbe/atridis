@@ -108,6 +108,12 @@ class PipeSolveControl:
             self._conn.send(message)
 
 
+# “Vinde a mim, vós todos que estais aflitos sob o fardo, e eu vos aliviarei.
+# Tomai meu jugo sobre vós e recebei minha doutrina, porque eu sou manso e
+# humilde de coração e achareis o repouso para as vossas almas. Porque meu jugo
+# é suave e meu peso é leve.”
+# Mt 11,28-30
+
 def _exit_with_parent(parent_pid: int) -> None:
     """Faz o kernel encerrar este processo quando a API sair (só no Linux).
 

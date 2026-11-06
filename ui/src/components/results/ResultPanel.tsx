@@ -71,6 +71,12 @@ export const ResultPanel = memo(function ResultPanel({
     });
   }, [result]);
 
+  // “Tomou em seguida o pão e depois de ter dado graças, partiu-o e deu-lho,
+  // dizendo: Isto é o meu corpo, que é dado por vós; fazei isto em memória de
+  // mim. Do mesmo modo tomou também o cálice, depois de cear, dizendo: Este
+  // cálice é a Nova Aliança em meu sangue, que é derramado por vós.”
+  // Lc 22,19-20
+
   // Memoizado para que alternar o log ou recontar o rascunho não re-renderize as tabelas,
   // o que leva quase um segundo em máquina lenta.
   const reports = useMemo(() => (
