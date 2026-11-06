@@ -30,7 +30,7 @@ ele para se a importação mudou algum valor que uma alteração substitui. Os `
 ## Testes unitários
 
 As instâncias vêm das fábricas de `tests/builders.py`, importadas explicitamente;
-`tests/conftest.py` só zera, antes de cada teste, as vagas, a admissão e a varredura de `app.py`. Os nomes dos testes descrevem os casos.
+`tests/conftest.py` só zera, antes de cada teste, as vagas do otimizador e das avaliações, a admissão e a varredura de `app.py`. Os nomes dos testes descrevem os casos.
 
 ### O modelo
 

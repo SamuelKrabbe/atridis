@@ -74,21 +74,26 @@ REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379")
 
 # O cliente é síncrono: com o Redis fora, o timeout curto devolve logo cada
 # thread presa numa chamada. As novas tentativas cobrem uma reinicialização do
-# Redis, que de outro modo perderia a gravação do resultado.
+# Redis; só a conexão recusada ou perdida repete, pois um timeout pode vir de um
+# GETDEL que já rodou.
 redis_client = redis.from_url(
     REDIS_URL,
     decode_responses=True,
     socket_timeout=2.0,
     socket_connect_timeout=2.0,
-    retry=Retry(ExponentialBackoff(cap=1.0, base=0.2), retries=2),
+    retry=Retry(
+        ExponentialBackoff(cap=1.0, base=0.2), retries=2, supported_errors=(redis.ConnectionError,)
+    ),
 )
 
 SOLVER_SLOTS = 2
 solver_semaphore = threading.Semaphore(SOLVER_SLOTS)
 
 # /evaluate e /compare também resolvem com o CP-SAT, que usa todos os núcleos.
+# Esperam no event loop: uma espera numa thread tomaria o pool do to_thread que
+# /solve e /edit/context também usam.
 EVALUATION_SLOTS = 2
-evaluation_semaphore = threading.Semaphore(EVALUATION_SLOTS)
+evaluation_semaphore = asyncio.Semaphore(EVALUATION_SLOTS)
 
 # Cada execução na fila ocupa uma thread do pool do Starlette, então a fila tem
 # teto e o excedente recebe 429.
@@ -426,8 +431,7 @@ def evaluate_solution_thread(
 ) -> dict[str, Any]:
     """Métricas, solução e relatórios da solução enviada."""
     evaluator: SolutionEvaluator = SolutionEvaluator(data, logger)
-    with evaluation_semaphore:
-        metrics: dict[str, Any] = evaluator.evaluate_solution(solution_df)
+    metrics: dict[str, Any] = evaluator.evaluate_solution(solution_df)
     assert evaluator.last_eval_model is not None
     reporter: SolutionReporter = SolutionReporter(
         evaluator.last_eval_model, staged=False
@@ -445,8 +449,7 @@ def compare_solutions_thread(
 ) -> dict[str, list[dict[str, Any]]]:
     """As tabelas da comparação, já em registros JSON."""
     evaluator: SolutionEvaluator = SolutionEvaluator(data, logger)
-    with evaluation_semaphore:
-        comparison: dict[str, pd.DataFrame] = evaluator.compare_solutions(solutions_dict)
+    comparison: dict[str, pd.DataFrame] = evaluator.compare_solutions(solutions_dict)
     return {
         table: json_records(comparison[table])
         for table in ("global_comparison", "professors_comparison")
@@ -1042,9 +1045,10 @@ async def evaluate(
     logger: ExecutionLogger = ExecutionLogger()
     logger.start()
 
-    evaluated: dict[str, Any] = await asyncio.to_thread(
-        evaluate_solution_thread, data, logger, solution_df
-    )
+    async with evaluation_semaphore:
+        evaluated: dict[str, Any] = await asyncio.to_thread(
+            evaluate_solution_thread, data, logger, solution_df
+        )
 
     return {
         "status": "EVALUATED",
@@ -1108,9 +1112,10 @@ async def compare(
     logger: ExecutionLogger = ExecutionLogger()
     logger.start()
 
-    comparison: dict[str, list[dict[str, Any]]] = await asyncio.to_thread(
-        compare_solutions_thread, data, logger, solutions_dict
-    )
+    async with evaluation_semaphore:
+        comparison: dict[str, list[dict[str, Any]]] = await asyncio.to_thread(
+            compare_solutions_thread, data, logger, solutions_dict
+        )
 
     return {
         "status": "COMPARED",

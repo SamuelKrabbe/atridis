@@ -260,15 +260,18 @@ detect_runtime() {
     elif command -v podman-compose &>/dev/null; then
       COMPOSE_CMD="podman-compose"
     else
+      local manual="Install podman-compose with your package manager (e.g. 'sudo apt install podman-compose' or 'sudo dnf install podman-compose') or with 'pipx install podman-compose', then run ${RUNNER} again."
       warn "podman-compose is missing."
-      confirm "Install it with pip3 install --user podman-compose?" \
-        || error "podman-compose not installed. Install it, then run ${RUNNER} again."
-      pip3 install --user podman-compose &>/dev/null
-      if command -v podman-compose &>/dev/null; then
-        COMPOSE_CMD="podman-compose"
-      else
-        error "Podman is installed, but podman-compose could not be installed automatically."
+      confirm "Install it with pip3 install --user podman-compose?" || error "$manual"
+      local pip_output
+      # Distros com Python gerenciado (PEP 668) recusam o pip --user.
+      if ! pip_output="$(pip3 install --user podman-compose 2>&1)"; then
+        echo "$pip_output" | tail -n 5 | sed 's/^/  /'
+        error "$manual"
       fi
+      command -v podman-compose &>/dev/null \
+        || error "podman-compose was installed but is not on PATH (usually ~/.local/bin). Add it to PATH, then run ${RUNNER} again."
+      COMPOSE_CMD="podman-compose"
     fi
   else
     if docker compose version &>/dev/null; then
@@ -340,7 +343,7 @@ check_versions() {
   fi
   version="$($COMPOSE_CMD version 2>/dev/null | grep -i 'podman-compose' | first_version)"
   if [[ -n "$version" ]] && version_lt "$version" 1.0.6; then
-    warn "podman-compose ${version} ignores 'init: true', which the server needs to clean up finished optimizer runs. Upgrade it: pip3 install --user --upgrade podman-compose"
+    warn "podman-compose ${version} ignores 'init: true', which the server needs to clean up finished optimizer runs. Upgrade it to 1.0.6 or later, e.g. 'pipx install podman-compose'."
   fi
 }
 
@@ -605,7 +608,8 @@ explain_failure() {
 offer_start_at_boot() {
   [[ "$RUNTIME" == "podman" && "$(uname -s)" == "Linux" ]] || return 0
   command -v systemctl &>/dev/null || return 0
-  systemctl --user cat podman-restart.service &>/dev/null || return 0
+  # Só a unidade que filtra por should-start-on-boot religa `restart: unless-stopped`.
+  systemctl --user cat podman-restart.service 2>/dev/null | grep -q "should-start-on-boot" || return 0
   systemctl --user is-enabled podman-restart.service &>/dev/null && return 0
   if confirm "Start Atridis again after a reboot? This enables podman-restart.service for your user."; then
     if systemctl --user enable podman-restart.service &>/dev/null; then
