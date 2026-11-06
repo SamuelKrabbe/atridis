@@ -29,7 +29,15 @@ export type SolveSubmitResponse = {
   status: string;
 };
 
-export type SolveJobStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
+export type SolveJobStatus = 'PENDING' | 'RUNNING' | 'PAUSED' | 'COMPLETED' | 'FAILED';
+
+/** Estado de uma execução pausada */
+export interface SolvePause {
+  /** A pausa passou de 2 min e a execução devolveu a vaga do otimizador */
+  slot_released: boolean;
+  /** Continuar foi pedido e a execução espera uma vaga livre */
+  waiting_slot: boolean;
+}
 
 /** Uma etapa lexicográfica, como a execução em andamento a reporta */
 export interface SolveStageProgress {
@@ -73,14 +81,19 @@ export interface SolveProgress {
 
 export type SolveJobStatusResponse = {
   status: SolveJobStatus;
-  /** Presente quando COMPLETED */
+  /**
+   * Presente quando COMPLETED; quando PAUSED, a melhor solução até agora com
+   * status PAUSED, ou null se ainda não há solução
+   */
   data?: SolverResponse | null;
-  /** Presente quando FAILED */
+  /** Presente quando FAILED; quando PAUSED, se o relatório da pausa falhou */
   error?: string | null;
   /** Núcleo de inviabilidade de uma execução que falhou, com destinos de salto */
   problems?: ApiProblem[] | null;
   /** Null enquanto o job espera na fila por uma vaga do otimizador */
   progress?: SolveProgress | null;
+  /** Presente quando PAUSED */
+  pause?: SolvePause;
 };
 
 /** Destino de um salto. `sheet` é o id da aba. */

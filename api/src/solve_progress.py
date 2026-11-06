@@ -3,6 +3,7 @@
 O progresso tem chave própria: no registro da execução, a thread do otimizador
 e quem grava COMPLETED reescreveriam o mesmo valor, e uma escrita se perderia.
 """
+import copy
 import json
 from typing import Any
 
@@ -26,9 +27,14 @@ def watch_key(job_id: str) -> str:
     return f"job:{job_id}:watch"
 
 
+def pause_key(job_id: str) -> str:
+    """Pausa pedida pelo cliente: existe enquanto ele quer a execução parada."""
+    return f"job:{job_id}:pause"
+
+
 # Sobrevive a um reload e à consulta mais lenta de uma aba em segundo plano, e
-# ainda libera em até dois minutos a vaga de uma execução abandonada.
-WATCH_TTL_SECONDS: int = 120
+# ainda libera em até três minutos a vaga de uma execução abandonada.
+WATCH_TTL_SECONDS: int = 180
 
 
 def renew_watch(client: Any, job_id: str) -> None:
@@ -129,6 +135,10 @@ class RedisSolveControl:
             return
         self._beat_published = elapsed
         self._publish()
+
+    def progress(self) -> dict[str, Any]:
+        """Cópia do registro, inclusive o tempo que o heartbeat não publicou."""
+        return copy.deepcopy(self._record)
 
     def command(self) -> str | None:
         if self._aborted:

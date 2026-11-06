@@ -86,6 +86,9 @@ class RecordingControl:
     def command(self) -> str | None:
         return None
 
+    def pause(self, assignment: list[tuple[int, int]] | None) -> None:
+        raise AssertionError("no test control asks for a pause")
+
 
 def solve(
     model: PDTFModel, control: SolveControl | None = None, *, no_time_limit: bool = False

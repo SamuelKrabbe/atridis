@@ -101,26 +101,45 @@ class Stage:
 
 
 class _IncumbentCounter(CpSolverSolutionCallback):
-    """Conta as soluções de uma etapa e envia cada uma, com valor e limite.
+    """Conta as soluções de uma etapa, envia cada uma e guarda a última.
 
-    Durante a busca, o CP-SAT só expõe o limite dentro deste callback.
+    Durante a busca, o CP-SAT só expõe o limite e os valores dentro deste
+    callback. Quem segura `lock` congela `assignment`.
+
+    Attributes:
+        assignment: Pares (turma, professor) da última solução; começa com a
+            da etapa anterior, ou None se ainda não houve nenhuma.
     """
 
-    def __init__(self, control: SolveControl, key: str, scale: int) -> None:
+    def __init__(
+        self,
+        control: SolveControl,
+        key: str,
+        scale: int,
+        x_cp: Mapping[tuple[Any, Any], IntVar],
+        assignment: list[tuple[int, int]] | None,
+    ) -> None:
         super().__init__()
         self.count: int = 0
+        self.lock: threading.Lock = threading.Lock()
+        self.assignment: list[tuple[int, int]] | None = assignment
         self._control: SolveControl = control
         self._key: str = key
         self._scale: int = scale
+        self._x_cp: Mapping[tuple[Any, Any], IntVar] = x_cp
 
     def on_solution_callback(self) -> None:
-        self.count += 1
-        self._control.solution_found(
-            self.count,
-            measure_stage(
-                self._key, self._scale, self.objective_value, self.best_objective_bound
-            ),
-        )
+        with self.lock:
+            self.count += 1
+            self.assignment = [
+                pair for pair, variable in self._x_cp.items() if self.boolean_value(variable)
+            ]
+            self._control.solution_found(
+                self.count,
+                measure_stage(
+                    self._key, self._scale, self.objective_value, self.best_objective_bound
+                ),
+            )
 
 
 class PDTFModel:
@@ -147,6 +166,10 @@ class PDTFModel:
         P_otm: Professores que entram nos objetivos, na ordem da planilha.
         fixed: Turmas fixadas no editor (id da turma -> id do professor).
             Não são pré-atribuições: W_cp, y_pd, N_p e P_otm não mudam.
+        incumbent: Pares (turma, professor) da melhor solução até agora;
+            None antes da primeira.
+        paused_time: Segundos passados em pausa, que não contam em nenhum
+            tempo da execução.
     """
 
     # O CP-SAT só opera com inteiros; W_p é escalado para manter 2 decimais.
@@ -174,6 +197,9 @@ class PDTFModel:
         # única fonte da contagem depois disso.
         self.stage_solutions: dict[str, int] = {}
         self.metrics: dict[str, Any] = {}
+        self.incumbent: list[tuple[int, int]] | None = None
+        self.paused_time: float = 0.0
+        self._paused_in_search: float = 0.0
 
         self.x_cp: dict[tuple[Any, Any], IntVar] = {}
         self.y_pd: dict[tuple[Any, Any], IntVar] = {}
@@ -198,8 +224,42 @@ class PDTFModel:
         self._build_variables()
         self._build_constraints()
 
+    def _active_clock(self) -> float:
+        """Relógio que para durante as pausas."""
+        return time.perf_counter() - self.paused_time
+
+    def _elapsed(self) -> float:
+        """Segundos da execução, sem as pausas."""
+        return self._active_clock() - self.start_time
+
+    def _pause(
+        self, control: SolveControl, counter: _IncumbentCounter, stage_key: str, searching: bool
+    ) -> None:
+        """Entrega a melhor solução até agora e espera a ordem de continuar.
+
+        Segura o lock do contador: nenhuma solução nova entra na pausa.
+        """
+        with counter.lock:
+            started: float = time.perf_counter()
+            control.pause(counter.assignment)
+            paused: float = time.perf_counter() - started
+        self.paused_time += paused
+        if searching:
+            self._paused_in_search += paused
+        self.logger.log(f"Stage {stage_key} paused for {paused:.2f}s.")
+
+    def _next_command(
+        self, control: SolveControl, counter: _IncumbentCounter, stage_key: str, searching: bool
+    ) -> str | None:
+        """Atende as pausas pedidas e devolve o próximo SKIP ou ABORT, se há."""
+        while True:
+            command: str | None = control.command()
+            if command != "PAUSE":
+                return command
+            self._pause(control, counter, stage_key, searching)
+
     def _run_stage(
-        self, control: SolveControl, stage: Stage
+        self, control: SolveControl, stage: Stage, stage_time: float
     ) -> tuple[CpSolverStatus | None, int, str | None]:
         """Resolve a etapa numa thread e consulta os comandos enquanto isso.
 
@@ -207,15 +267,25 @@ class PDTFModel:
         ouvir um ABORT. stop_search() é repetido a cada consulta porque não faz
         nada até CpSolver.solve() montar o wrapper interno.
 
+        Não use max_time_in_seconds: o relógio do CP-SAT corre na pausa.
+
+        Args:
+            stage_time: Segundos de busca da etapa, sem as pausas; infinito
+                sem limite de tempo.
+
         Returns:
             Status do CP-SAT, soluções encontradas e o comando recebido, se
             houve. Status None: um comando já pendente impediu a etapa.
         """
-        pending: str | None = control.command()
+        counter: _IncumbentCounter = _IncumbentCounter(
+            control, stage.key, stage.scale, self.x_cp, self.incumbent
+        )
+        self._paused_in_search = 0.0
+
+        pending: str | None = self._next_command(control, counter, stage.key, searching=False)
         if pending is not None:
             return None, 0, pending
 
-        counter: _IncumbentCounter = _IncumbentCounter(control, stage.key, stage.scale)
         outcome: dict[str, CpSolverStatus] = {}
         failure: list[BaseException] = []
 
@@ -225,19 +295,25 @@ class PDTFModel:
             except BaseException as exc:
                 failure.append(exc)
 
+        stage_start: float = self._active_clock()
         worker: threading.Thread = threading.Thread(target=run, daemon=True)
         worker.start()
 
         command: str | None = None
         try:
             while worker.is_alive():
-                worker.join(self.CONTROL_POLL_SECONDS)
+                remaining: float = stage_time - (self._active_clock() - stage_start)
+                worker.join(
+                    min(self.CONTROL_POLL_SECONDS, remaining) if remaining > 0
+                    else self.CONTROL_POLL_SECONDS
+                )
                 if command is None:
-                    command = control.command()
-                if command is not None:
+                    command = self._next_command(control, counter, stage.key, searching=True)
+                out_of_time: bool = self._active_clock() - stage_start >= stage_time
+                if command is not None or out_of_time:
                     self.solver.stop_search()
                 else:
-                    control.heartbeat(time.perf_counter() - self.start_time)
+                    control.heartbeat(self._elapsed())
         finally:
             # Se o control levantar (Redis fora, por exemplo), a busca seguiria
             # ocupando uma CPU até o fim do tempo da etapa.
@@ -248,6 +324,7 @@ class PDTFModel:
         if failure:
             raise failure[0]
 
+        self.incumbent = counter.assignment
         return outcome["status"], counter.count, command
 
     def _build_stages(self, settings: SolveSettings) -> list[Stage]:
@@ -423,6 +500,8 @@ class PDTFModel:
         total_max_time: float = settings.total_budget
 
         self.start_time = time.perf_counter()
+        self.paused_time = 0.0
+        self.incumbent = None
         aborted: bool = False
         self.solver_total_time = 0.0
         self.solved_successfully = False
@@ -462,11 +541,10 @@ class PDTFModel:
             if settings.no_time_limit:
                 stage_time = math.inf
             else:
-                time_left: float = total_max_time - (time.perf_counter() - self.start_time)
+                time_left: float = total_max_time - self._elapsed()
                 stage_time = self._stage_time_budget(
                     [later.budget for later in stages[stage_index:]], time_left
                 )
-            solver.parameters.max_time_in_seconds = stage_time
 
             self.metrics[f"max_time_obj_{stage.key}"] = (
                 self.NO_LIMIT_LABEL if settings.no_time_limit else round(stage_time, 2)
@@ -479,10 +557,10 @@ class PDTFModel:
 
             control.stage_started(stage_index, stage.key)
 
-            stage_start_time: float = time.perf_counter()
+            stage_start_time: float = self._active_clock()
             status: CpSolverStatus | None
             command: str | None
-            status, solutions, command = self._run_stage(control, stage)
+            status, solutions, command = self._run_stage(control, stage, stage_time)
             self.stage_solutions[stage.key] = solutions
 
             if status is None:
@@ -502,9 +580,7 @@ class PDTFModel:
 
                 self.stage_statuses[stage.key] = "SKIPPED"
                 self.metrics[f"status_obj_{stage.key}"] = "SKIPPED"
-                control.stage_finished(
-                    stage.key, "SKIPPED", time.perf_counter() - self.start_time
-                )
+                control.stage_finished(stage.key, "SKIPPED", self._elapsed())
 
                 if command == "SKIP":
                     self.logger.log(
@@ -520,15 +596,14 @@ class PDTFModel:
                 break
 
             self.metrics[f"time_obj_{stage.key}"] = round(
-                time.perf_counter() - stage_start_time, 2
+                self._active_clock() - stage_start_time, 2
             )
-            self.solver_total_time += solver.wall_time
+            # wall_time do CP-SAT conta também o tempo em pausa.
+            self.solver_total_time += max(0.0, solver.wall_time - self._paused_in_search)
             stage_status: str = solver.status_name(status)
             self.stage_statuses[stage.key] = stage_status
             self.metrics[f"status_obj_{stage.key}"] = stage_status
-            control.stage_finished(
-                stage.key, stage_status, time.perf_counter() - self.start_time
-            )
+            control.stage_finished(stage.key, stage_status, self._elapsed())
 
             if status not in (OPTIMAL, FEASIBLE):
                 self._raise_for_stage_status(stage, status, command, stage_time)
@@ -588,7 +663,7 @@ class PDTFModel:
         )
         self.metrics["final_status"] = self.final_status
 
-        total_duration: float = time.perf_counter() - self.start_time
+        total_duration: float = self._elapsed()
         self.metrics["total_execution_time"] = round(total_duration, 2)
         self.metrics["solver_total_time"] = round(self.solver_total_time, 2)
 

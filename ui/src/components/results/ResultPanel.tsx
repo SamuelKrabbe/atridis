@@ -2,7 +2,7 @@ import {
   Card, VStack, HStack, Heading, Text, Button, Tabs, Box, Icon
 } from '@chakra-ui/react';
 import {
-  CheckCircle2, AlertTriangle, Check, CircleSlash, FileText, Pencil, Terminal
+  CheckCircle2, AlertTriangle, Check, CircleSlash, FileText, Pause, Pencil, Terminal
 } from 'lucide-react';
 import { countLabel } from '@/utils/edit/format';
 import type { SolverResponse } from '@/types/solver';
@@ -44,9 +44,12 @@ export const ResultPanel = memo(function ResultPanel({
   // Execução interrompida parou cedo mas traz uma solução real: tem relatórios e gráficos
   // como as outras, só a escada dos objetivos fica incompleta.
   const isAborted = result.status === 'ABORTED';
-  const isSuccess = isOptimal || isFeasible || isAborted;
+  // A melhor solução de uma execução pausada, que ainda pode melhorar.
+  const isPaused = result.status === 'PAUSED';
+  const isSuccess = isOptimal || isFeasible || isAborted || isPaused;
 
-  const statusPalette = isOptimal ? 'green' : isFeasible ? 'blue' : isAborted ? 'orange' : 'red';
+  const statusPalette = isOptimal ? 'green' : isFeasible ? 'blue' : isAborted ? 'orange'
+    : isPaused ? 'yellow' : 'red';
 
   const chartSources: ChartSource[] = useMemo(
     () => [{
@@ -137,12 +140,12 @@ export const ResultPanel = memo(function ResultPanel({
           <HStack justify="space-between" align="center" flexWrap="wrap" gap={3}>
             <HStack gap={2.5}>
               <Icon 
-                as={isAborted ? CircleSlash : isSuccess ? CheckCircle2 : AlertTriangle}
+                as={isAborted ? CircleSlash : isPaused ? Pause : isSuccess ? CheckCircle2 : AlertTriangle}
                 boxSize={5} 
                 color={`${statusPalette}.500`} 
               />
               <Heading size="md">
-                Resultado da otimização
+                {isPaused ? 'Melhor solução até agora' : 'Resultado da otimização'}
               </Heading>
               <StatusBadge status={result.status} colorPalette={statusPalette} variant="solid" size="md" />
             </HStack>

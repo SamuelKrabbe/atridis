@@ -1,8 +1,10 @@
 import { asProblems } from '@/utils/apiError';
-import type { ApiProblem, SolveJobStatusResponse, SolveProgress } from '@/types/solver';
+import type {
+  ApiProblem, SolveJobStatus, SolveJobStatusResponse, SolvePause, SolveProgress,
+} from '@/types/solver';
 
 /** Comandos aceitos por uma execução em andamento */
-export type SolveCommand = 'skip' | 'abort';
+export type SolveCommand = 'skip' | 'abort' | 'pause' | 'resume';
 
 /** Comando enviado a uma execução, com o objetivo em curso no envio */
 export interface IssuedCommand {
@@ -13,14 +15,26 @@ export interface IssuedCommand {
 /**
  * O comando que ainda não surtiu efeito, se houver. Pular deixa de estar
  * pendente quando o otimizador passa do objetivo em que foi enviado; abortar
- * vale até a execução terminar.
+ * vale até a execução terminar; pausar, até o status ser PAUSED; continuar,
+ * até deixar de ser ou até a execução aguardar vaga, o que pode levar minutos.
  */
 export function pendingCommand(
-  issued: IssuedCommand | null, progress: SolveProgress | null | undefined,
+  issued: IssuedCommand | null,
+  progress: SolveProgress | null | undefined,
+  status?: SolveJobStatus,
+  pause?: SolvePause,
 ): SolveCommand | null {
-  return issued && (issued.command === 'abort' || issued.stageKey === progress?.stage_key)
-    ? issued.command
-    : null;
+  if (!issued) return null;
+  switch (issued.command) {
+    case 'abort':
+      return 'abort';
+    case 'skip':
+      return issued.stageKey === progress?.stage_key ? 'skip' : null;
+    case 'pause':
+      return status === 'PAUSED' ? null : 'pause';
+    case 'resume':
+      return status === 'PAUSED' && !pause?.waiting_slot ? 'resume' : null;
+  }
 }
 
 /**

@@ -44,6 +44,8 @@ import type { PendingJump } from '@/components/ProblemList';
 import type { ErrorLocation } from '@/utils/errorLocation';
 import type {
   SolverResponse,
+  SolveJobStatus,
+  SolvePause,
   SolveProgress,
   SolveJobStatusResponse
 } from '@/types/solver';
@@ -235,6 +237,22 @@ function stageTimesTotal(times: number[], unlimited: boolean): string {
 
 const CATEGORY_LIST = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 
+const COMMAND_FAILED: Record<SolveCommand, string> = {
+  skip: 'Não foi possível avançar',
+  abort: 'Não foi possível interromper',
+  pause: 'Não foi possível pausar',
+  resume: 'Não foi possível continuar',
+};
+
+/** Uma execução pausada, como o registro PAUSED a reporta */
+interface PausedRun {
+  pause: SolvePause;
+  /** Melhor solução até agora; null se ainda não há uma ou se o relatório falhou */
+  snapshot: SolverResponse | null;
+  /** Por que o relatório da pausa falhou */
+  error: string | null;
+}
+
 interface SolverSetupPageProps {
   onGoTo: (location: ErrorLocation) => void;
   pendingJump: PendingJump;
@@ -283,7 +301,10 @@ export function SolverSetupPage({
   const editChanges: number = draft?.changed ?? 0;
 
   const [issued, setIssued] = useState<IssuedCommand | null>(null);
-  const pending: SolveCommand | null = pendingCommand(issued, progress);
+  const [jobStatus, setJobStatus] = useState<SolveJobStatus | undefined>(undefined);
+  // Só enquanto a execução está PAUSED: a melhor solução até agora e o estado da pausa.
+  const [paused, setPaused] = useState<PausedRun | null>(null);
+  const pending: SolveCommand | null = pendingCommand(issued, progress, jobStatus, paused?.pause);
 
   // Um job id guardado indica execução em andamento: a página volta carregando.
   const [loading, setLoading] = useState<boolean>(() => {
@@ -321,6 +342,8 @@ export function SolverSetupPage({
     setActiveJobId(null);
     setProgress(null);
     setIssued(null);
+    setJobStatus(undefined);
+    setPaused(null);
     setLoading(false);
   };
 
@@ -328,6 +351,16 @@ export function SolverSetupPage({
     activeJobId,
     (data: SolveJobStatusResponse): void => {
       setProgress(data.progress ?? null);
+      setJobStatus(data.status);
+      const pause = data.status === 'PAUSED' ? data.pause : undefined;
+      // O relatório não muda na pausa: um objeto novo a cada consulta
+      // redesenharia os gráficos uma vez por segundo.
+      setPaused((prev) => {
+        if (!pause) return null;
+        if (prev && prev.pause.slot_released === pause.slot_released
+          && prev.pause.waiting_slot === pause.waiting_slot) return prev;
+        return { pause, snapshot: data.data ?? null, error: data.error ?? null };
+      });
 
       if (data.status === 'COMPLETED' && data.data) {
         succeed(data.data);
@@ -373,14 +406,14 @@ export function SolverSetupPage({
     scrollToAnchor();
   }, [barIsLive, scrollToAnchor]);
 
-  const sendCommand = async (command: 'skip' | 'abort'): Promise<void> => {
+  const sendCommand = async (command: SolveCommand): Promise<void> => {
     if (!activeJobId) return;
     setIssued({ command, stageKey: progress?.stage_key ?? '' });
     try {
       await commandSolve(activeJobId, command);
     } catch (e: unknown) {
       toaster.create({
-        title: command === 'skip' ? 'Não foi possível avançar' : 'Não foi possível interromper',
+        title: COMMAND_FAILED[command],
         description: describeException(e),
         type: 'error',
         duration: 5000,
@@ -588,6 +621,9 @@ export function SolverSetupPage({
           progress={progress}
           onSkip={() => void sendCommand('skip')}
           onAbort={() => void sendCommand('abort')}
+          onPause={() => void sendCommand('pause')}
+          onResume={() => void sendCommand('resume')}
+          pause={paused?.pause ?? null}
           pendingCommand={pending}
         />
       ) : (
@@ -611,6 +647,16 @@ export function SolverSetupPage({
       )}
 
       <div ref={anchor} style={{ paddingBottom: '1px' }} />
+
+      {paused && (
+        paused.snapshot ? (
+          <ResultPanel result={paused.snapshot} showLogs={showLogs} onToggleLogs={toggleLogs} />
+        ) : (
+          <Text fontSize="sm" color="fg.muted" textAlign="center" py={6}>
+            {paused.error ?? 'A otimização ainda não encontrou solução; não há relatório a exibir.'}
+          </Text>
+        )
+      )}
 
       {result && (
         <ResultPanel

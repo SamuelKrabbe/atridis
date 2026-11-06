@@ -9,6 +9,7 @@ const STATUS_LABELS: Record<string, string> = {
   ABORTED: 'interrompida',
   PENDING: 'pendente',
   RUNNING: 'em execução',
+  PAUSED: 'pausada',
   SKIPPED: 'pulada',
   FAILED: 'falhou',
   COMPLETED: 'concluída',

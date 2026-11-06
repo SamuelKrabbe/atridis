@@ -6,6 +6,7 @@ import {
 } from '@/utils/sheetColumns';
 import type { Class, Discipline, EligibilityMatrix, Preference, Professor } from '@/types';
 import type { EditContext } from '@/utils/edit/types';
+import type { SolveCommand } from '@/utils/solveJob';
 import type {
   ApiProblem,
   ComparisonResponse,
@@ -215,10 +216,10 @@ export async function fetchSolveStatus(jobId: string): Promise<SolveJobStatusRes
 }
 
 /**
- * Pede a uma execução que pule a etapa atual ou pare. Um 409 passa em silêncio:
- * a execução terminou sozinha antes de o pedido chegar.
+ * Envia um comando a uma execução. Um 409 passa em silêncio: a execução
+ * terminou sozinha antes de o pedido chegar.
  */
-export async function commandSolve(jobId: string, command: 'skip' | 'abort'): Promise<void> {
+export async function commandSolve(jobId: string, command: SolveCommand): Promise<void> {
   const res: Response = await fetch(`${SOLVE}/${jobId}/${command}`, { method: 'POST' });
   if (!res.ok && res.status !== 409) await failOn(res);
 }

@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import threading
+import time
 import uuid
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
@@ -32,12 +33,14 @@ from src.api_deps import build_data, read_solution_csv, read_upload
 from src.config import DEFAULTS, SolveSettings, build_solve_settings
 from src.data import Data
 from src.edit import edit_context, fixed_assignments
-from src.model import PDTFModel, SolutionEvaluator, SolutionReporter, SolveControl
+from src.model import PDTFModel, SolutionEvaluator, SolutionReporter
+from src.solve_process import SolveProcess
 from src.solve_progress import (
     RedisSolveControl,
     clear_progress,
     control_key,
     job_key,
+    pause_key,
     read_progress,
     renew_watch,
     request_command,
@@ -116,11 +119,21 @@ job_admission = JobAdmission(SOLVER_SLOTS + MAX_QUEUED_JOBS)
 
 JOB_TTL_SECONDS = 3600
 
+# Pausada além disto, a execução devolve a vaga e continuar exige outra.
+PAUSED_SLOT_SECONDS = 120
+# Pausada além disto, a execução termina com a melhor solução; senão, uma aba
+# aberta e esquecida seguraria a admissão por tempo indefinido.
+PAUSED_MAX_SECONDS = 1800
+
+# Estados em que a execução ainda pode mudar; os demais são finais.
+LIVE_STATUSES = ("PENDING", "RUNNING", "PAUSED")
+
 JOB_NOT_FOUND = "Execução não encontrada: ela não existe ou expirou."
 NOT_STARTED = "A execução foi interrompida antes de começar."
 API_RESTARTED = (
     "A API foi reiniciada enquanto esta execução estava em andamento. Execute novamente."
 )
+SNAPSHOT_FAILED = "Não foi possível montar o relatório da melhor solução até agora."
 TOO_MANY_JOBS = (
     f"A API já tem {SOLVER_SLOTS + MAX_QUEUED_JOBS} execuções em andamento ou na fila. "
     "Aguarde alguma terminar e tente novamente."
@@ -128,7 +141,7 @@ TOO_MANY_JOBS = (
 
 
 def fail_stale_jobs() -> int:
-    """Marca como FAILED as execuções PENDING/RUNNING de um processo anterior.
+    """Marca como FAILED as execuções não terminadas de um processo anterior.
 
     Sem isso, após um reinício a UI consultaria até o TTL uma execução que
     nenhum processo roda. Supõe um único processo da API por Redis: com vários,
@@ -150,7 +163,7 @@ def fail_stale_jobs() -> int:
         except json.JSONDecodeError:
             log.warning(f"Skipping job record {key}: not JSON.")
             continue
-        if record.get("status") not in ("PENDING", "RUNNING"):
+        if record.get("status") not in LIVE_STATUSES:
             continue
         job_id: str = key.split(":", 1)[1]
         redis_client.setex(key, JOB_TTL_SECONDS, json.dumps({
@@ -159,6 +172,7 @@ def fail_stale_jobs() -> int:
         clear_progress(redis_client, job_id)
         redis_client.delete(control_key(job_id))
         redis_client.delete(watch_key(job_id))
+        redis_client.delete(pause_key(job_id))
         marked += 1
     return marked
 
@@ -281,18 +295,16 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
 # Rodam fora do laço de eventos, pois o CP-SAT bloqueia.
 
-def solve_model_thread(
+def evaluate_assignment_thread(
     data: Data,
     logger: ExecutionLogger,
-    settings: SolveSettings,
-    control: SolveControl | None = None,
-    fixed: Mapping[int, int] | None = None,
-) -> tuple[PDTFModel, SolutionReporter]:
-    model: PDTFModel = PDTFModel(data, logger, fixed)
-    model.build()
-    model.solve(settings, control=control)
-    reporter: SolutionReporter = SolutionReporter(model)
-    return model, reporter
+    assignment: list[tuple[int, int]],
+) -> tuple[dict[str, Any], SolutionReporter]:
+    evaluator: SolutionEvaluator = SolutionEvaluator(data, logger)
+    metrics: dict[str, Any] = evaluator.evaluate_assignment(assignment)
+    assert evaluator.last_eval_model is not None
+    reporter: SolutionReporter = SolutionReporter(evaluator.last_eval_model, staged=False)
+    return metrics, reporter
 
 def evaluate_solution_thread(
     data: Data,
@@ -323,7 +335,7 @@ def json_records(df: pd.DataFrame) -> list[dict[str, Any]]:
     return df.astype(object).where(df.notna(), None).to_dict(orient="records")
 
 
-def acquire_solver_slot(control: SolveControl) -> bool:
+def acquire_solver_slot(control: RedisSolveControl) -> bool:
     """Espera uma vaga do otimizador, desistindo se a execução for abortada.
 
     Um `acquire()` simples só perceberia o aborto (ou o prazo de
@@ -339,6 +351,204 @@ def acquire_solver_slot(control: SolveControl) -> bool:
     return True
 
 
+class SolverSlot:
+    """A vaga de uma execução: a pausa longa a devolve, a retomada a pede."""
+
+    def __init__(self) -> None:
+        self.held: bool = False
+
+    def try_take(self) -> bool:
+        """Toma uma vaga livre sem esperar. True se a execução tem uma."""
+        if not self.held and solver_semaphore.acquire(blocking=False):
+            self.held = True
+        return self.held
+
+    def release(self) -> None:
+        if self.held:
+            self.held = False
+            solver_semaphore.release()
+
+
+def write_job(job_id: str, status: str, data: Any = None, **extra: Any) -> None:
+    redis_client.setex(job_key(job_id), JOB_TTL_SECONDS, json.dumps({
+        "status": status, "data": data, "error": None, "problems": [], **extra,
+    }))
+
+
+def paused_snapshot(
+    data: Data,
+    assignment: list[tuple[int, int]] | None,
+    log_lines: list[str],
+    progress: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Relatórios da melhor solução até agora, no formato de uma COMPLETED.
+
+    Args:
+        log_lines: Registro da otimização até a pausa.
+        progress: Progresso publicado até a pausa.
+
+    Returns:
+        None se a execução ainda não achou solução.
+    """
+    if assignment is None:
+        return None
+    _, reporter = evaluate_assignment_thread(data, ExecutionLogger(), assignment)
+    stages: list[dict[str, Any]] = progress["stages"]
+    return {
+        "status": "PAUSED",
+        "objective_statuses": {
+            stage["key"]: "PAUSED" if stage["status"] == "RUNNING" else stage["status"]
+            for stage in stages
+        },
+        "stage_solutions": {stage["key"]: stage["solutions"] for stage in stages},
+        "solver_time": f"{progress['elapsed']:.2f}s",
+        "log": log_lines,
+        "solution": reporter.solution(),
+        "reports": reporter.reports(),
+        "excluded_categories": sorted(data.excluded_categories),
+    }
+
+
+def supervise_solve(
+    job_id: str,
+    control: RedisSolveControl,
+    slot: SolverSlot,
+    data: Data,
+    settings: SolveSettings,
+    fixed: Mapping[int, int] | None,
+) -> dict[str, Any]:
+    """Roda a otimização em outro processo e atende pausa, retomada e comandos.
+
+    Repete no Redis os eventos do processo. Um ABORT, inclusive o do prazo de
+    acompanhamento vencido, retoma o processo pausado para que ele termine
+    com a melhor solução.
+
+    Returns:
+        Os dados de uma execução COMPLETED.
+
+    Raises:
+        PDTFModelError: A otimização falhou no processo.
+        RuntimeError: O processo terminou sem resultado.
+    """
+    process: SolveProcess = SolveProcess(data, settings, fixed)
+    finished: bool = False
+    try:
+        paused_since: float | None = None
+        snapshot: dict[str, Any] | None = None
+        snapshot_error: str | None = None
+        waiting_slot: bool = False
+        pause_sent: bool = False
+        abort_sent: bool = False
+        next_check: float = 0.0
+
+        def write_paused() -> None:
+            write_job(
+                job_id, "PAUSED", snapshot,
+                error=snapshot_error,
+                pause={"slot_released": not slot.held, "waiting_slot": waiting_slot},
+            )
+
+        def send_command(command: str) -> None:
+            try:
+                process.send("command", command)
+            except (BrokenPipeError, ConnectionResetError):
+                # O processo pode ter acabado de enviar o resultado e fechado
+                # o pipe; o próximo receive() o entrega ou acusa o EOF.
+                log.warning(f"Job {job_id}: {command} not delivered, pipe closed.")
+
+        def resume() -> None:
+            nonlocal paused_since, waiting_slot
+            process.resume()
+            paused_since = None
+            waiting_slot = False
+            write_job(job_id, "RUNNING")
+            log.info(f"Job {job_id} resumed.")
+
+        while True:
+            try:
+                message: tuple[Any, ...] | None = process.receive(
+                    max(0.0, next_check - time.monotonic())
+                )
+            except EOFError:
+                process.stop()
+                raise RuntimeError(
+                    f"Solve process exited with code {process.exitcode} without a result."
+                ) from None
+
+            if message is not None:
+                kind: str = message[0]
+                if kind == "event":
+                    getattr(control, message[1])(*message[2])
+                elif kind == "paused":
+                    process.suspend()
+                    paused_since = time.monotonic()
+                    pause_sent = False
+                    log.info(f"Job {job_id} paused.")
+                    # Retomada ou aborto pedidos antes da pausa valer: o
+                    # relatório nunca seria visto.
+                    if abort_sent or not redis_client.exists(pause_key(job_id)):
+                        resume()
+                        continue
+                    try:
+                        snapshot = paused_snapshot(
+                            data, message[1], message[2], control.progress()
+                        )
+                        snapshot_error = None
+                    except Exception:
+                        log.exception(f"Job {job_id}: could not report the paused solution")
+                        snapshot, snapshot_error = None, SNAPSHOT_FAILED
+                    write_paused()
+                elif kind == "completed":
+                    finished = True
+                    result: dict[str, Any] = message[1]
+                    return result
+                elif kind == "failed":
+                    finished = True
+                    raise PDTFModelError(message[1], message[3], user_message=message[2])
+                elif kind == "crashed":
+                    raise RuntimeError(f"Solve process crashed:\n{message[1]}")
+                else:
+                    raise RuntimeError(f"Unexpected message from the solve process: {kind!r}")
+                if time.monotonic() < next_check:
+                    continue
+
+            next_check = time.monotonic() + PDTFModel.CONTROL_POLL_SECONDS
+            command: str | None = control.command()
+            if (
+                command is None and paused_since is not None
+                and time.monotonic() - paused_since >= PAUSED_MAX_SECONDS
+            ):
+                log.info(f"Job {job_id} paused too long: ending with its best solution.")
+                command = "ABORT"
+            if command == "SKIP" or (command == "ABORT" and not abort_sent):
+                send_command(command)
+                abort_sent = abort_sent or command == "ABORT"
+
+            if paused_since is None:
+                if not pause_sent and not abort_sent and redis_client.exists(pause_key(job_id)):
+                    send_command("PAUSE")
+                    pause_sent = True
+            elif abort_sent:
+                resume()
+            elif not redis_client.exists(pause_key(job_id)):
+                if slot.try_take():
+                    resume()
+                elif not waiting_slot:
+                    waiting_slot = True
+                    # Quem pediu para continuar não deixou a execução esquecida.
+                    paused_since = time.monotonic()
+                    write_paused()
+            elif waiting_slot:
+                waiting_slot = False
+                write_paused()
+            elif slot.held and time.monotonic() - paused_since >= PAUSED_SLOT_SECONDS:
+                slot.release()
+                log.info(f"Job {job_id} paused too long: solver slot released.")
+                write_paused()
+    finally:
+        process.stop(grace=2.0 if finished else 0.0)
+
+
 def run_solver_job(
     job_id: str, data: Data, settings: SolveSettings, fixed: Mapping[int, int] | None = None
 ) -> None:
@@ -351,20 +561,15 @@ def run_solver_job(
         fixed: id da turma -> id do professor, as turmas fixadas no editor.
     """
     key = job_key(job_id)
-    logger: ExecutionLogger = ExecutionLogger()
-    logger.start()
-
     control = RedisSolveControl(job_id, redis_client, JOB_TTL_SECONDS)
+    slot: SolverSlot = SolverSlot()
 
     try:
         # RUNNING já na fila, para que um aborto não precise esperar a vaga.
-        redis_client.setex(
-            key,
-            JOB_TTL_SECONDS,
-            json.dumps({"status": "RUNNING", "data": None, "error": None, "problems": []}),
-        )
+        write_job(job_id, "RUNNING")
         if not acquire_solver_slot(control):
             raise ModelStateError("Run aborted before it started.", user_message=NOT_STARTED)
+        slot.held = True
 
         try:
             # Um aborto pode chegar logo após o acquire. Fica dentro do try
@@ -373,30 +578,18 @@ def run_solver_job(
                 raise ModelStateError(
                     "Run aborted before it started.", user_message=NOT_STARTED
                 )
-            model, reporter = solve_model_thread(data, logger, settings, control, fixed)
+            result: dict[str, Any] = supervise_solve(
+                job_id, control, slot, data, settings, fixed
+            )
         finally:
-            solver_semaphore.release()
+            slot.release()
 
-        payload: dict[str, Any] = {
-            "status": "COMPLETED",
-            "data": {
-                "status": model.final_status,
-                "objective_statuses": model.stage_statuses,
-                "stage_solutions": model.stage_solutions,
-                "solver_time": f"{model.solver_total_time:.2f}s",
-                "log": logger.lines(),
-                "solution": reporter.solution(),
-                "reports": reporter.reports(),
-                "excluded_categories": sorted(data.excluded_categories),
-            },
-            "error": None,
-        }
-        redis_client.setex(key, JOB_TTL_SECONDS, json.dumps(payload))
+        write_job(job_id, "COMPLETED", result)
         log.info(f"Job {job_id} finished successfully.")
 
     except PDTFModelError as exc:
         log.warning(f"Job {job_id} failed with business error: {exc}")
-        payload = {
+        payload: dict[str, Any] = {
             "status": "FAILED",
             "data": None,
             "error": exc.user_message,
@@ -422,6 +615,7 @@ def run_solver_job(
         clear_progress(redis_client, job_id)
         redis_client.delete(control_key(job_id))
         redis_client.delete(watch_key(job_id))
+        redis_client.delete(pause_key(job_id))
 
 
 # A CSP do nginx em /api/docs só permite esta versão exata.
@@ -480,7 +674,8 @@ async def solve(
     """Enfileira uma otimização e devolve o `job_id` na hora (202).
 
     Acompanhe por /solve/status/{job_id}. A execução só continua enquanto um
-    cliente renova o prazo de acompanhamento; senão, ela se aborta.
+    cliente renova o prazo de acompanhamento, mesmo pausada; senão, ela se
+    aborta.
 
     Responde 422 se as turmas fixadas forem inválidas, 413 se o arquivo for
     grande demais e 429 se as vagas do otimizador e a fila estiverem cheias.
@@ -539,8 +734,11 @@ async def solve(
 async def get_solve_status(job_id: str) -> dict[str, Any]:
     """Status, progresso e, ao fim, o resultado de uma execução.
 
-    `progress` é null enquanto a execução está na fila. Cada consulta renova o
-    prazo de acompanhamento. 404 se a execução não existe ou expirou.
+    `progress` é null enquanto a execução está na fila. Pausada (PAUSED),
+    `data` traz os relatórios da melhor solução até agora, no formato de
+    /evaluate, e `pause` diz se a vaga do otimizador foi devolvida. Cada
+    consulta renova o prazo de acompanhamento. 404 se a execução não existe ou
+    expirou.
     """
     raw_job = redis_client.get(job_key(job_id))
     if not raw_job:
@@ -548,14 +746,17 @@ async def get_solve_status(job_id: str) -> dict[str, Any]:
 
     record: dict[str, Any] = json.loads(raw_job)
     # Renovar após o fim recriaria a chave que o worker já apagou.
-    if record.get("status") in ("PENDING", "RUNNING"):
+    if record.get("status") in LIVE_STATUSES:
         renew_watch(redis_client, job_id)
     record["progress"] = read_progress(redis_client, job_id)
     return record
 
 
-def queue_command(job_id: str, command: str) -> dict[str, str]:
-    """Envia SKIP ou ABORT a uma execução em andamento.
+FINISHED_JOB = "Esta execução já terminou e não aceita mais comandos."
+
+
+def live_job_status(job_id: str) -> str:
+    """Status de uma execução que ainda aceita comandos.
 
     Raises:
         HTTPException: 404 se a execução não existe ou expirou; 409 se já
@@ -566,12 +767,19 @@ def queue_command(job_id: str, command: str) -> dict[str, str]:
         raise HTTPException(status_code=404, detail=JOB_NOT_FOUND)
 
     status: str = json.loads(raw_job).get("status", "")
-    if status not in ("PENDING", "RUNNING"):
-        raise HTTPException(
-            status_code=409,
-            detail="Esta execução já terminou e não aceita mais comandos.",
-        )
+    if status not in LIVE_STATUSES:
+        raise HTTPException(status_code=409, detail=FINISHED_JOB)
+    return status
 
+
+def queue_command(job_id: str, command: str) -> dict[str, str]:
+    """Envia SKIP ou ABORT a uma execução em andamento.
+
+    Raises:
+        HTTPException: 404 se a execução não existe ou expirou; 409 se já
+            terminou.
+    """
+    live_job_status(job_id)
     request_command(redis_client, job_id, command, JOB_TTL_SECONDS)
     renew_watch(redis_client, job_id)
     log.info(f"Job {job_id}: {command} requested.")
@@ -586,8 +794,43 @@ async def skip_objective(job_id: str) -> dict[str, str]:
 
 @app.post("/solve/{job_id}/abort", status_code=202)
 async def abort_run(job_id: str) -> dict[str, str]:
-    """Interrompe a execução, mantendo a melhor solução até agora."""
+    """Interrompe a execução, mantendo a melhor solução até agora.
+
+    Vale também para uma execução pausada, que termina com a solução exibida.
+    """
     return queue_command(job_id, "ABORT")
+
+
+@app.post("/solve/{job_id}/pause", status_code=202)
+async def pause_run(job_id: str) -> dict[str, str]:
+    """Pausa a busca; o status passa a PAUSED com a melhor solução até agora.
+
+    A busca continua de onde parou em /resume. 409 se a execução terminou ou
+    ainda espera na fila.
+    """
+    status: str = live_job_status(job_id)
+    if status == "PENDING" or read_progress(redis_client, job_id) is None:
+        raise HTTPException(
+            status_code=409,
+            detail="A execução ainda espera na fila: não há busca para pausar.",
+        )
+    redis_client.setex(pause_key(job_id), JOB_TTL_SECONDS, "1")
+    renew_watch(redis_client, job_id)
+    log.info(f"Job {job_id}: PAUSE requested.")
+    return {"job_id": job_id, "status": "ACCEPTED"}
+
+
+@app.post("/solve/{job_id}/resume", status_code=202)
+async def resume_run(job_id: str) -> dict[str, str]:
+    """Continua uma execução pausada; se ela devolveu a vaga, espera por outra.
+
+    409 se a execução já terminou.
+    """
+    live_job_status(job_id)
+    redis_client.delete(pause_key(job_id))
+    renew_watch(redis_client, job_id)
+    log.info(f"Job {job_id}: RESUME requested.")
+    return {"job_id": job_id, "status": "ACCEPTED"}
 
 
 @app.post("/solve/{job_id}/watch", status_code=202)

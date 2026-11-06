@@ -81,7 +81,21 @@ class SolveControl(Protocol):
         ...
 
     def command(self) -> str | None:
-        """Devolve "SKIP", "ABORT" ou None se não há comando pendente."""
+        """Devolve "SKIP", "ABORT", "PAUSE" ou None se não há comando pendente.
+
+        Depois de um ABORT, devolve ABORT sempre.
+        """
+        ...
+
+    def pause(self, assignment: list[tuple[int, int]] | None) -> None:
+        """Entrega a melhor solução até agora e bloqueia até poder continuar.
+
+        Só é chamado depois de command() devolver "PAUSE".
+
+        Args:
+            assignment: Pares (id da turma, id do professor), ou None se a
+                execução ainda não achou solução.
+        """
         ...
 
 
@@ -107,4 +121,7 @@ class NullControl:
         return None
 
     def command(self) -> str | None:
+        return None
+
+    def pause(self, assignment: list[tuple[int, int]] | None) -> None:
         return None

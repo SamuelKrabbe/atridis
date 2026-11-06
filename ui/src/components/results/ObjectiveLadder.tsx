@@ -1,5 +1,5 @@
 import { Box, HStack, VStack, Text, Table, Icon } from '@chakra-ui/react';
-import { CircleCheck, CircleDashed, CircleDot, CircleSlash } from 'lucide-react';
+import { CircleCheck, CircleDashed, CircleDot, CirclePause, CircleSlash } from 'lucide-react';
 import type { JSX } from 'react';
 import type { Content, SolveProgress } from '@/types/solver';
 import { parseCSV, toCSVString } from '@/utils/solverResult';
@@ -81,12 +81,12 @@ function stagesFromReport(
 }
 
 /** Escada de uma execução em andamento, conforme o último envio do servidor */
-function stagesFromProgress(progress: SolveProgress): Stage[] {
+function stagesFromProgress(progress: SolveProgress, paused: boolean): Stage[] {
   return progress.stages.map((stage, index) => ({
     key: stage.key,
     label: stage.label,
     sense: OBJECTIVES[index]?.sense ?? 'max',
-    status: stage.status,
+    status: paused && stage.status === 'RUNNING' ? 'PAUSED' : stage.status,
     bound: stage.bound,
     absGap: stage.abs_gap,
     relGap: stage.rel_gap,
@@ -101,12 +101,14 @@ const ICONS: Record<string, typeof CircleCheck> = {
   OPTIMAL: CircleCheck,
   SKIPPED: CircleSlash,
   RUNNING: CircleDot,
+  PAUSED: CirclePause,
   PENDING: CircleDashed,
 };
 
 function statusColor(status: string | null): string {
   if (status === 'OPTIMAL') return 'green.500';
   if (status === 'SKIPPED' || status === 'PENDING') return 'fg.subtle';
+  if (status === 'PAUSED') return 'yellow.500';
   return 'blue.500';
 }
 
@@ -303,12 +305,15 @@ export function ObjectiveLadder({
 }
 
 /** A mesma escada durante a execução, para pular uma etapa cujo gap estagnou */
-export function LiveObjectiveLadder({ progress }: { progress: SolveProgress }): JSX.Element {
-  const stages = stagesFromProgress(progress);
+export function LiveObjectiveLadder({ progress, paused = false }: {
+  progress: SolveProgress;
+  paused?: boolean;
+}): JSX.Element {
+  const stages = stagesFromProgress(progress, paused);
   return (
     <Ladder
       stages={stages}
-      summary={`objetivo ${progress.stage_index + 1} de ${stages.length} em execução`}
+      summary={`objetivo ${progress.stage_index + 1} de ${stages.length} ${paused ? 'pausado' : 'em execução'}`}
     />
   );
 }

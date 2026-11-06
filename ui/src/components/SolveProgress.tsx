@@ -1,12 +1,13 @@
 import {
   Box, HStack, Text, Button, Icon, Spacer,
 } from '@chakra-ui/react';
-import { SkipForward, Square } from 'lucide-react';
+import { Pause, Play, SkipForward, Square } from 'lucide-react';
 import { useEffect, useState, type JSX } from 'react';
 import { Tooltip } from '@/components/ui/tooltip';
 import { LiveObjectiveLadder } from '@/components/results/ObjectiveLadder';
 import { objectiveAt, objectiveColor } from '@/utils/progressBar';
-import type { SolveProgress } from '@/types/solver';
+import type { SolvePause, SolveProgress } from '@/types/solver';
+import type { SolveCommand } from '@/utils/solveJob';
 
 /** Lado do quadrado mais o espaçamento, em px */
 const SQUARE_PITCH = 18;
@@ -24,11 +25,11 @@ function isUnlimited(progress: SolveProgress): boolean {
  * Tempo decorrido exibido, que avança pelo relógio do navegador entre consultas. A base é
  * sempre o tempo do servidor; do navegador vem só o delta, pois os relógios não coincidem.
  */
-function useDrawnElapsed(progress: SolveProgress | null): number {
+function useDrawnElapsed(progress: SolveProgress | null, frozen: boolean): number {
   const [drawn, setDrawn] = useState<number>(progress?.elapsed ?? 0);
 
   useEffect(() => {
-    if (!progress) return;
+    if (!progress || frozen) return;
     const base = progress.elapsed;
     const cap = isUnlimited(progress) ? Infinity : progress.total_budget;
     const from = performance.now();
@@ -37,9 +38,10 @@ function useDrawnElapsed(progress: SolveProgress | null): number {
       TICK_MS
     );
     return () => clearInterval(id);
-  }, [progress]);
+  }, [progress, frozen]);
 
   if (!progress) return 0;
+  if (frozen) return progress.elapsed;
   // A consulta nova pode estar à frente do último tick, e a barra nunca anda para trás.
   return Math.max(drawn, progress.elapsed);
 }
@@ -96,21 +98,46 @@ function Bar({ progress, elapsed }: { progress: SolveProgress; elapsed: number }
   );
 }
 
+/** Avisos de uma execução pausada, do mais ao menos urgente */
+function pauseNotices(pause: SolvePause): string[] {
+  const slot: string = pause.waiting_slot
+    ? 'Aguardando uma vaga livre do otimizador para continuar.'
+    : pause.slot_released
+      ? 'A vaga do otimizador foi liberada: continuar pode esperar outra execução terminar.'
+      : 'Após 2 min em pausa, a vaga do otimizador é liberada e continuar pode esperar outra '
+        + 'execução terminar.';
+  return [
+    slot,
+    'Mantenha esta aba aberta: sem ela, a execução termina com a melhor solução em até 3 min. '
+      + 'Após 30 min em pausa, ela também termina.',
+    'Ao encerrar, a busca ainda pode registrar uma solução um pouco melhor que a exibida.',
+  ];
+}
+
 interface SolveProgressBarProps {
   /** `null` enquanto a execução espera na fila por uma vaga do otimizador */
   progress: SolveProgress | null;
   onSkip: () => void;
   onAbort: () => void;
-  pendingCommand: 'skip' | 'abort' | null;
+  /** Omita para não oferecer pausa */
+  onPause?: () => void;
+  onResume?: () => void;
+  /** Estado da pausa; `null` ou ausente enquanto a execução roda */
+  pause?: SolvePause | null;
+  pendingCommand: SolveCommand | null;
 }
 
 export function SolveProgressBar({
   progress,
   onSkip,
   onAbort,
+  onPause,
+  onResume,
+  pause = null,
   pendingCommand,
 }: SolveProgressBarProps): JSX.Element {
-  const elapsed = useDrawnElapsed(progress);
+  const paused: boolean = pause !== null;
+  const elapsed = useDrawnElapsed(progress, paused);
 
   return (
     <Box
@@ -133,7 +160,7 @@ export function SolveProgressBar({
       ) : (
         <>
           <Box maxH="46vh" overflowY="auto" mb={3}>
-            <LiveObjectiveLadder progress={progress} />
+            <LiveObjectiveLadder progress={progress} paused={paused} />
           </Box>
 
           <HStack gap={2} mb={2} flexWrap="wrap">
@@ -158,6 +185,16 @@ export function SolveProgressBar({
 
           <Bar progress={progress} elapsed={elapsed} />
 
+          {pause && (
+            <Box mt={3} px={3} py={2} borderRadius="md" bg="bg.subtle" borderWidth="1px"
+              borderColor="border">
+              <Text fontSize="sm" fontWeight="600" mb={1}>Otimização pausada</Text>
+              {pauseNotices(pause).map(notice => (
+                <Text key={notice} fontSize="sm" color="fg.muted">{notice}</Text>
+              ))}
+            </Box>
+          )}
+
           <HStack
             mt={3}
             gap={2}
@@ -165,7 +202,32 @@ export function SolveProgressBar({
             flexDirection={{ base: 'column', md: 'row' }}
             alignItems={{ base: 'stretch', md: 'center' }}
           >
-            <Tooltip
+            {paused ? (
+              <Button
+                size="sm"
+                variant="outline"
+                minH="44px"
+                width={{ base: '100%', md: 'auto' }}
+                disabled={pendingCommand !== null}
+                onClick={onResume}
+              >
+                <Icon as={Play} boxSize={4} />
+                {pendingCommand === 'resume' ? 'Continuando…' : 'Continuar'}
+              </Button>
+            ) : onPause && (
+              <Button
+                size="sm"
+                variant="outline"
+                minH="44px"
+                width={{ base: '100%', md: 'auto' }}
+                disabled={pendingCommand !== null}
+                onClick={onPause}
+              >
+                <Icon as={Pause} boxSize={4} />
+                {pendingCommand === 'pause' ? 'Pausando…' : 'Pausar'}
+              </Button>
+            )}
+            {!paused && <Tooltip
               content="Nenhuma solução encontrada nesta etapa ainda"
               disabled={progress.solutions > 0}
             >
@@ -184,7 +246,7 @@ export function SolveProgressBar({
                   {pendingCommand === 'skip' ? 'Avançando…' : 'Avançar para a próxima etapa'}
                 </Button>
               </Box>
-            </Tooltip>
+            </Tooltip>}
             <Button
               size="sm"
               variant="outline"
@@ -195,7 +257,9 @@ export function SolveProgressBar({
               onClick={onAbort}
             >
               <Icon as={Square} boxSize={4} />
-              {pendingCommand === 'abort' ? 'Interrompendo…' : 'Interromper execução'}
+              {paused
+                ? pendingCommand === 'abort' ? 'Encerrando…' : 'Encerrar com a melhor solução'
+                : pendingCommand === 'abort' ? 'Interrompendo…' : 'Interromper execução'}
             </Button>
           </HStack>
         </>

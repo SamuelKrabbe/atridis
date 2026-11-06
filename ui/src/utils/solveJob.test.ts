@@ -17,6 +17,24 @@ describe('pendingCommand', () => {
     expect(pendingCommand({ command: 'abort', stageKey: '1' }, ON_STAGE_2)).toBe('abort');
   });
 
+  it('holds a pause until the job reports PAUSED', () => {
+    const pause = { command: 'pause', stageKey: '2' } as const;
+    expect(pendingCommand(pause, ON_STAGE_2, 'RUNNING')).toBe('pause');
+    expect(pendingCommand(pause, ON_STAGE_2, 'PAUSED')).toBeNull();
+  });
+
+  it('holds a resume while the job is still PAUSED', () => {
+    const resume = { command: 'resume', stageKey: '2' } as const;
+    expect(pendingCommand(resume, ON_STAGE_2, 'PAUSED')).toBe('resume');
+    expect(pendingCommand(resume, ON_STAGE_2, 'RUNNING')).toBeNull();
+  });
+
+  it('drops a resume once the job waits for a solver slot', () => {
+    const resume = { command: 'resume', stageKey: '2' } as const;
+    const waiting = { slot_released: true, waiting_slot: true };
+    expect(pendingCommand(resume, ON_STAGE_2, 'PAUSED', waiting)).toBeNull();
+  });
+
   it('is null when nothing was issued', () => {
     expect(pendingCommand(null, ON_STAGE_2)).toBeNull();
   });

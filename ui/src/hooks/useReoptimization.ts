@@ -50,7 +50,7 @@ function abandon(jobId: string): void {
   commandSolve(jobId, 'abort').catch((error: unknown) => {
     console.error('Error aborting an abandoned reoptimization:', error);
     toaster.create({
-      title: 'A reotimização abandonada pode levar até dois minutos para parar',
+      title: 'A reotimização abandonada pode levar até três minutos para parar',
       description: describeException(error),
       type: 'warning', duration: 6000, closable: true,
     });

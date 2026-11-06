@@ -41,7 +41,7 @@ type TabId = typeof INPUT_TABS[number]['id'] | typeof ENGINE_TABS[number]['id'];
 
 const HEALTH_POLL_MS = 10_000;
 
-// Bem abaixo do prazo de acompanhamento da API (2 min), para tolerar uma renovação perdida.
+// Bem abaixo do prazo de acompanhamento da API (3 min), para tolerar uma renovação perdida.
 const SOLVE_LEASE_MS = 30_000;
 
 interface JumpRequest {

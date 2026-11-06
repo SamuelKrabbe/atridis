@@ -83,6 +83,36 @@ class SolutionEvaluator:
             except (KeyError, ValueError, IndexError) as exc:
                 raise DataValidationError([unresolved_row_problem(idx, exc)]) from exc
 
+        return self._score(eval_model, active_assignments, start_time)
+
+    def evaluate_assignment(self, assignment: list[tuple[int, int]]) -> dict[str, Any]:
+        """Avalia uma atribuição que o próprio otimizador encontrou.
+
+        Pula a verificação R1–R7: a atribuição precisa vir do otimizador.
+
+        Args:
+            assignment: Pares (id da turma, id do professor).
+
+        Returns:
+            Métricas no mesmo formato das de um solve.
+
+        Raises:
+            ModelInfeasibleError: O modelo rejeita a atribuição.
+            DataValidationError: Nenhum professor entra nos objetivos.
+        """
+        start_time = time.perf_counter()
+        self.logger.header("Evaluating Best Solution So Far")
+        eval_model = PDTFModel(self.data, self.logger)
+        eval_model.build()
+        return self._score(eval_model, set(assignment), start_time)
+
+    def _score(
+        self,
+        eval_model: PDTFModel,
+        active_assignments: set[tuple[int, int]],
+        start_time: float,
+    ) -> dict[str, Any]:
+        """Fixa todo x_cp na atribuição e lê os quatro objetivos."""
         for (class_id, prof_id), var in eval_model.x_cp.items():
             if (class_id, prof_id) in active_assignments:
                 eval_model.model.add(var == 1)
