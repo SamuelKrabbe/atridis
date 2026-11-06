@@ -35,7 +35,7 @@ ordem. Detalhes em [O modelo](docs/model.md).
 ## Estrutura
 
 ```text
-api/          FastAPI + OR-Tools, Python 3.13         api/README.md
+api/          FastAPI + OR-Tools, Python 3.14         api/README.md
 ui/           React 19 + TypeScript + Chakra UI 3     ui/README.md
 docs/         como o sistema funciona                 (índice abaixo)
 experimentos/ execuções dos experimentos do cap. 5    uma pasta por data, com README

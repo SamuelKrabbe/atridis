@@ -1,6 +1,6 @@
 # Atridis — Backend
 
-FastAPI + OR-Tools CP-SAT, Python 3.13. Dois pontos de entrada sobre o mesmo `src/`: `app.py`
+FastAPI + OR-Tools CP-SAT, Python 3.14. Dois pontos de entrada sobre o mesmo `src/`: `app.py`
 (HTTP) e `main.py` (resolução avulsa pelo terminal). Endpoints e o ciclo de vida de `/solve`
 estão em [Resolução](../docs/solving.md).
 

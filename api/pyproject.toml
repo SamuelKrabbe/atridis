@@ -13,6 +13,6 @@ max-doc-length = 80
 
 [tool.mypy]
 ignore_missing_imports = true
-python_version = "3.13"
+python_version = "3.14"
 mypy_path = "."
 explicit_package_bases = true
