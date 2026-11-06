@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useTransition, type JSX } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition, type JSX } from 'react';
 import { Box, Button, HStack, VStack, Text, Heading, Separator, Icon, chakra } from '@chakra-ui/react';
 import {
   Users, BookOpen, CalendarDays, Star, Grid3X3,
@@ -8,7 +8,7 @@ import '@/index.css';
 import { DataProvider } from '@/DataContext';
 import { useConfirmLeave } from '@/hooks/useConfirmLeave';
 import { useData } from '@/hooks/useData';
-import { watchSolve } from '@/api/client';
+import { watchSolve, type WatchOutcome } from '@/api/client';
 import { toaster } from '@/components/ui/toaster-instance';
 import { AboutDialog } from '@/components/AboutDialog';
 import { Logo } from '@/components/Logo';
@@ -70,14 +70,20 @@ function storedSolveJobId(): string | null {
  * acompanhamento.
  */
 function useSolveLease(): void {
-  useConfirmLeave(() => storedSolveJobId() !== null);
+  // O id fica guardado depois do fim, para a página do otimizador buscar o resultado ao voltar.
+  const finishedJobId = useRef<string | null>(null);
+  useConfirmLeave(() => {
+    const jobId = storedSolveJobId();
+    return jobId !== null && jobId !== finishedJobId.current;
+  });
 
   useEffect(() => {
     const renew = (): void => {
       const jobId = storedSolveJobId();
       if (jobId === null) return;
-      void watchSolve(jobId).then((known: boolean) => {
-        if (known || storedSolveJobId() !== jobId) return;
+      void watchSolve(jobId).then((outcome: WatchOutcome) => {
+        if (outcome === 'finished') finishedJobId.current = jobId;
+        if (outcome !== 'gone' || storedSolveJobId() !== jobId) return;
         sessionStorage.removeItem(SOLVE_JOB_KEY);
         toaster.create({
           title: 'Uma execução foi perdida',

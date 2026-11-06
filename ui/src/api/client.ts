@@ -241,17 +241,21 @@ export async function commandSolve(jobId: string, command: SolveCommand): Promis
   await failOn(res);
 }
 
+/** O que a renovação do prazo revelou sobre a execução */
+export type WatchOutcome = 'live' | 'finished' | 'gone';
+
 /**
- * Renova o prazo de acompanhamento da execução. Devolve `false` só quando o
- * servidor não a conhece mais; nunca lança, pois a próxima renovação compensa
- * uma que falhou.
+ * Renova o prazo de acompanhamento da execução. Nunca lança: uma renovação que
+ * falhou conta como `live`, pois a próxima compensa.
  */
-export async function watchSolve(jobId: string): Promise<boolean> {
+export async function watchSolve(jobId: string): Promise<WatchOutcome> {
   try {
     const res: Response = await fetch(`${SOLVE}/${jobId}/watch`, { method: 'POST' });
-    return res.status !== 404;
+    if (res.status === 404) return 'gone';
+    if (res.status === 409) return 'finished';
+    return 'live';
   } catch {
-    return true;
+    return 'live';
   }
 }
 
