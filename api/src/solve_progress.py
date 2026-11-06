@@ -32,8 +32,6 @@ def pause_key(job_id: str) -> str:
     return f"job:{job_id}:pause"
 
 
-# Sobrevive a um reload e à consulta mais lenta de uma aba em segundo plano, e
-# ainda libera em até três minutos a vaga de uma execução abandonada.
 WATCH_TTL_SECONDS: int = 180
 
 
@@ -72,8 +70,6 @@ class RedisSolveControl:
         }
         # ABORT vale para a execução inteira, então é lembrado depois de lido.
         self._aborted: bool = False
-        # O heartbeat chega quatro vezes por segundo, mas a barra da UI
-        # interpola: basta publicar uma vez por segundo.
         self._beat_published: float = -1.0
 
     def run_started(self, total_budget: float, stages: list[StagePlan]) -> None:

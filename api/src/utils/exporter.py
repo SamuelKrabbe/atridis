@@ -13,10 +13,6 @@ class SolutionExporter:
     def __init__(self, logger: ExecutionLogger) -> None:
         self.logger: ExecutionLogger = logger
 
-    def print_dataframe(self, df: pd.DataFrame) -> None:
-        """Registra o DataFrame no log como tabela."""
-        self.logger.log("\n" + df.to_string(index=False))
-
     def export_to_csv(self, df: pd.DataFrame, prefix: str = "solution") -> Path:
         """Grava em CSV e devolve o caminho."""
         folder: Path = self._get_solutions_dir()
@@ -25,16 +21,6 @@ class SolutionExporter:
 
         df.to_csv(file_path, index=False, encoding='utf-8-sig')
         self.logger.log(f"Exported CSV: {file_path}")
-        return file_path
-
-    def export_to_json(self, df: pd.DataFrame, prefix: str = "solution") -> Path:
-        """Grava em JSON e devolve o caminho."""
-        folder: Path = self._get_solutions_dir()
-        date_string: str = time.strftime("%Y_%m_%d_%H%M%S")
-        file_path: Path = folder / f"{prefix}_{date_string}.json"
-
-        df.to_json(file_path, orient="records", indent=4)
-        self.logger.log(f"Exported JSON: {file_path}")
         return file_path
 
     def export_comparison(

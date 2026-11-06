@@ -1,4 +1,5 @@
 """CLI: resolve uma instância a partir dos CSVs e grava o resultado."""
+import sys
 from argparse import Namespace
 from pathlib import Path
 
@@ -15,7 +16,6 @@ from src.utils.parser import Parser
 
 BASE_DIR: Path = Path(__file__).resolve().parent
 DATA_DIR: Path = BASE_DIR / "data" / "default"
-SOLUTIONS_DIR: Path = BASE_DIR / "data" / "solutions"
 
 def main() -> None:
     """Resolve a instância e grava a solução em data/solutions.
@@ -111,6 +111,7 @@ def main() -> None:
         logger.header("Input Data Validation Failed")
         for error in e.errors:
             logger.log(error, level="ERROR")
+        sys.exit(1)
 
     # Inviabilidade e falta de tempo são desfechos esperados: sem traceback.
     except PDTFModelError as e:
@@ -118,6 +119,7 @@ def main() -> None:
         logger.log(str(e), level="ERROR")
         for error in e.errors:
             logger.log(error, level="ERROR")
+        sys.exit(1)
 
     except Exception as e:
         logger.header("Unexpected Error")

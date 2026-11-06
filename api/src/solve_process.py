@@ -165,7 +165,11 @@ def run_child(
 
 
 class SolveProcess:
-    """Processo da otimização de uma execução, visto da API."""
+    """Processo da otimização de uma execução, visto da API.
+
+    O PR_SET_PDEATHSIG dispara quando sai a *thread* que criou o processo:
+    construa-o na thread que vive até o processo terminar.
+    """
 
     def __init__(
         self, data: Data, settings: SolveSettings, fixed: Mapping[int, int] | None
@@ -188,10 +192,16 @@ class SolveProcess:
             child_end.close()
         # Outro Process.start() pode colher este processo; o pidfd impede que
         # um sinal atinja um PID reaproveitado.
-        self._pidfd: int | None = (
-            os.pidfd_open(self._process.pid)
-            if sys.platform == "linux" and self._process.pid is not None else None
-        )
+        try:
+            self._pidfd: int | None = (
+                os.pidfd_open(self._process.pid)
+                if sys.platform == "linux" and self._process.pid is not None else None
+            )
+        except BaseException:
+            self._process.kill()
+            self._process.join()
+            parent_end.close()
+            raise
 
     def receive(self, timeout: float) -> tuple[Any, ...] | None:
         """Próxima mensagem do processo, ou None se nada chegou no prazo.

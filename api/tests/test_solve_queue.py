@@ -4,10 +4,11 @@ Uma execução na fila ainda atende a uma interrupção, a API recusa o que não
 cabe na fila e um reinício marca como FAILED os registros que ninguém mais
 executa.
 """
-import asyncio
 import json
 import threading
 import time
+import uuid
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -70,6 +71,19 @@ def record(client: StubRedis, job_id: str) -> dict[str, Any]:
     return json.loads(client.store[job_key(job_id)])
 
 
+def wait_for(condition: Callable[[], bool], timeout: float = 60.0) -> None:
+    deadline: float = time.monotonic() + timeout
+    while not condition():
+        if time.monotonic() > deadline:
+            raise AssertionError("condition not met in time")
+        time.sleep(0.05)
+
+
+def recorded_status(client: StubRedis, job_id: str) -> str | None:
+    raw: str | None = client.store.get(job_key(job_id))
+    return json.loads(raw)["status"] if raw else None
+
+
 def test_a_queued_job_honours_an_abort_without_waiting_for_a_slot(
     stub_redis: ScanningStubRedis, both_slots_taken: None
 ) -> None:
@@ -78,11 +92,10 @@ def test_a_queued_job_honours_an_abort_without_waiting_for_a_slot(
         target=api.run_solver_job, args=("queued", solvable(), SETTINGS), daemon=True
     )
     worker.start()
-    time.sleep(0.3)
-    assert record(stub_redis, "queued")["status"] == "RUNNING"
+    wait_for(lambda: recorded_status(stub_redis, "queued") == "RUNNING")
 
     request_command(stub_redis, "queued", "ABORT", 60)
-    worker.join(3.0)
+    worker.join(30.0)
 
     assert not worker.is_alive(), "the job waited for a slot it was told not to take"
     assert record(stub_redis, "queued")["status"] == "FAILED"
@@ -97,12 +110,14 @@ def test_a_queued_job_nobody_watches_gives_up_its_place(
         target=api.run_solver_job, args=("orphan", solvable(), SETTINGS), daemon=True
     )
     worker.start()
-    time.sleep(0.3)
+    wait_for(lambda: recorded_status(stub_redis, "orphan") == "RUNNING")
+    # Algumas consultas de comando, com a espera da vaga já em curso.
+    time.sleep(3 * api.PDTFModel.CONTROL_POLL_SECONDS)
     assert worker.is_alive(), "the job did not wait for a slot while watched"
 
     # O cliente que a enfileirou foi embora.
     stub_redis.delete(watch_key("orphan"))
-    worker.join(3.0)
+    worker.join(30.0)
 
     assert not worker.is_alive()
     assert record(stub_redis, "orphan")["status"] == "FAILED"
@@ -214,11 +229,12 @@ def test_a_control_that_raises_after_the_slot_is_taken_still_frees_it(
 
 @pytest.mark.parametrize("status", ["PENDING", "RUNNING"])
 def test_polling_a_live_job_renews_its_lease(stub_redis: ScanningStubRedis, status: str) -> None:
-    stub_redis.setex(job_key("live"), 3600, json.dumps({"status": status}))
+    job_id: str = str(uuid.uuid4())
+    stub_redis.setex(job_key(job_id), 3600, json.dumps({"status": status}))
 
-    asyncio.run(api.get_solve_status("live"))
+    api.get_solve_status(job_id)
 
-    assert watch_key("live") in stub_redis.store
+    assert watch_key(job_id) in stub_redis.store
 
 
 @pytest.mark.parametrize("status", ["COMPLETED", "FAILED"])
@@ -227,7 +243,8 @@ def test_polling_a_finished_job_leaves_no_lease_behind(
 ) -> None:
     """O prazo de acompanhamento acaba com a execução; uma consulta tardia
     não pode recriá-lo."""
-    stub_redis.setex(job_key("done"), 3600, json.dumps({"status": status}))
+    job_id: str = str(uuid.uuid4())
+    stub_redis.setex(job_key(job_id), 3600, json.dumps({"status": status}))
 
-    assert asyncio.run(api.get_solve_status("done"))["status"] == status
-    assert watch_key("done") not in stub_redis.store
+    assert api.get_solve_status(job_id)["status"] == status
+    assert watch_key(job_id) not in stub_redis.store

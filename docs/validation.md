@@ -13,7 +13,7 @@ Família `INPUT`: o dado é do usuário, então cada código aponta uma edição
 | S1 | número de colunas diferente do esperado |
 | S2 | cabeçalho de coluna de aptidão duplicado |
 | S3 | célula obrigatória vazia |
-| S4 | valor do tipo errado ou fora da faixa que o modelo supõe (disciplina de 0 hora, preferência acima de 10, flag de ativo diferente de 0 ou 1, teto de horas negativo ou fracionário), ou categoria de professor lida como vazia (`NA`, `NULL`, `None`…) ou com vírgula |
+| S4 | valor do tipo errado ou fora da faixa que o modelo supõe (disciplina de 0 hora, preferência acima de 10, flag de ativo diferente de 0 ou 1, semestre fora de 1 e 2 em Turmas ou Preferências, teto de horas negativo ou fracionário), ou categoria de professor lida como vazia (`NA`, `NULL`, `None`…) ou com vírgula |
 | S5 | duas linhas com a mesma identidade |
 | S6 | referência a algo não definido |
 | S7 | célula de aptidão fora de `{vazio, 0, 1}` |
@@ -41,8 +41,8 @@ Só a contagem de colunas, antes de o loader renomeá-las, porque toda leitura p
 posição. O texto do cabeçalho não é checado.
 
 Uploads chegam por `read_sheet_csv` (`api/src/api_deps.py`), que transforma arquivo vazio, fora
-de UTF-8 ou ilegível em `S8`. `read_upload` recusa arquivo acima de 10 MB com `413` antes de
-lê-lo.
+de UTF-8 ou ilegível em `S8`. `read_upload` recusa arquivo acima de 10 MB com `413` depois de o
+Starlette gravar a parte em disco, antes de carregá-la na memória.
 
 ### 2. Células, linhas, referências: `DataValidator.validate()`
 
@@ -58,10 +58,10 @@ comprovadamente insolúveis:
 | Checagem | Falha quando |
 | -------- | ------------ |
 | V1 | A soma das cargas mínimas passa do total de horas ofertadas |
-| V2 | O total de horas passa da capacidade total (carga mínima mais excedente máximo) |
+| V2 | O total de horas passa da capacidade total (carga mínima mais excedente máximo dos professores ativos em algum semestre) |
 | V3 | Alguma turma não tem professor com `W_cp > 0` |
 | V4 | A carga anual mínima de um professor passa das horas de todas as turmas que ele pode assumir, ou ele tem carga mínima num semestre em que está inativo |
-| V5 | Igual a V4 por semestre, considerando o desbalanceamento máximo dele |
+| V5 | Para um professor ativo nos dois semestres, a carga anual mínima passa de duas vezes as horas que ele pode assumir no semestre mais escasso mais seu desbalanceamento máximo: R5 impede que o outro semestre compense a diferença |
 
 O CP-SAT também rejeitaria essas entradas, mas só com `INFEASIBLE`; V1–V5 nomeiam o professor e
 os números em conflito.
@@ -92,8 +92,10 @@ que o modelo nunca produz: turma sem professor (R1), par inapto (R2), pré-atrib
 linha duplicada, alias desconhecido, e lista todas as violações com o valor ofensor. R6 usa o
 teto padrão de PDS e R7 o teto de cada professor, como o modelo.
 
-`SolutionEvaluator` não valida: pontua uma solução externa nos quatro objetivos fixando todo
-`x_cp` e resolvendo uma vez, para que os números venham das expressões do próprio modelo.
+`SolutionEvaluator` pontua uma solução externa nos quatro objetivos fixando todo `x_cp` e
+resolvendo uma vez, para que os números venham das expressões do próprio modelo. Antes, roda o
+`SolutionChecker`: um `A1` ou `A2` vira `DataValidationError`, e uma violação R1–R7 ou `PRE`
+sem eles, `ModelInfeasibleError`.
 
 ## Uma forma para todo problema
 
@@ -141,7 +143,7 @@ mensagem derivada. Com `errors` vazio, a UI mostra só `message`.
 | `DataValidationError` | `[DATA ERROR]` | 422 |
 | `ModelInfeasibleError` | `[MODEL INFEASIBLE]` | 422 |
 | `ModelStateError` | `[MODEL ERROR]` | 409 |
-| `SolverTimeLimitError` | `[SOLVER ERROR]` | 408 |
+| `SolverTimeLimitError` | `[SOLVER ERROR]` | só ocorre dentro de uma execução |
 | qualquer outra | | 500 |
 
 Uma execução roda em segundo plano, então sua falha não passa por handler: `run_solver_job`
@@ -152,8 +154,10 @@ corpo, com `errors` vazio; as demais respondem `{"detail": "<texto em pt-BR>"}`:
 
 | Status | Quando |
 | ------ | ------ |
-| 400 | `/compare` recebe menos de dois arquivos, mais de quatro, ou dois cujos nomes diferem só na extensão |
+| 400 | `/compare` recebe menos de dois arquivos, mais de quatro, ou dois cujos nomes diferem só na extensão; formulário multipart ilegível, com arquivos ou campos demais ou campo grande demais |
+| 404 | caminho inexistente, ou `job_id` desconhecido ou malformado |
+| 405 | método não aceito pelo caminho |
 | 413 | upload acima de 10 MB; o nginx limita a requisição inteira ao mesmo valor |
-| 422 | parâmetro de query fora da faixa (orçamento 0, fator de relaxação acima de 1, `inf`); a resposta nomeia só os campos, porque a mensagem do FastAPI é em inglês |
+| 422 | parâmetro de query fora da faixa (orçamento 0 ou acima de 86 400 s, fator de relaxação acima de 1, `inf`); a resposta nomeia cada campo pelo rótulo da UI |
 | 429 | fila de execuções cheia |
 | 503 | `/health` não alcança o Redis |

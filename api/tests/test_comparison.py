@@ -50,7 +50,7 @@ def test_a_failed_solution_carries_its_reason() -> None:
     assert pd.isna(table.loc["good", "Motivo"])
     assert table.loc["bad", "Status"] == "FAILED"
     # A linha é tudo que o usuário vê do arquivo: cita o primeiro problema.
-    assert "rígida" in table.loc["bad", "Motivo"]
+    assert table.loc["bad", "Motivo"].startswith("A linha 3 da solução")
     assert "'NOBODY'" in table.loc["bad", "Motivo"]
 
 
@@ -118,5 +118,7 @@ def test_a_rejected_parameter_is_reported_in_portuguese_by_name() -> None:
 
     assert response.status_code == 422
     body: str = bytes(response.body).decode()
-    assert "max_time_obj1, relax_obj2" in body
+    assert body.count("Tempo máximo [s] do Objetivo 1 (satisfação global)") == 1
+    assert "Fator de relaxação do Objetivo 2 (equilíbrio da satisfação)" in body
+    assert "max_time_obj1" not in body
     assert "greater than" not in body

@@ -30,8 +30,8 @@ escreve em `data/tests`. S2, S7, S8 e S9 não têm dataset; testes unitários os
 
 ## Testes unitários
 
-As instâncias vêm das fábricas de `tests/builders.py`, importadas explicitamente (não é
-`conftest.py` porque não define fixtures). Os nomes dos testes descrevem os casos.
+As instâncias vêm das fábricas de `tests/builders.py`, importadas explicitamente;
+`tests/conftest.py` só zera, antes de cada teste, as vagas, a admissão e a varredura de `app.py`. Os nomes dos testes descrevem os casos.
 
 ### O modelo
 
@@ -60,6 +60,8 @@ As instâncias vêm das fábricas de `tests/builders.py`, importadas explicitame
   professor inativo.
 * `tests/test_alias_uniqueness.py` — um alias de disciplina duplicado também duplica uma
   coluna de aptidão; o erro aponta a linha de Disciplinas.
+* `tests/test_numeric_aliases.py` — alias numérico de professor com célula vazia na mesma
+  coluna não vira "123.0".
 * `tests/test_value_ranges.py` — as faixas numéricas que o modelo supõe, recusadas na célula
   como S4 ou V4.
 * `tests/test_professor_categories.py` — categoria de professor e categorias excluídas: sem
@@ -82,7 +84,17 @@ As instâncias vêm das fábricas de `tests/builders.py`, importadas explicitame
 * `tests/test_pause_resume.py` — a pausa entrega uma atribuição completa e não gasta
   orçamento, a etapa para no próprio prazo sem `max_time_in_seconds`, e, num processo de
   verdade, pausar, continuar, interromper ou perder o acompanhamento durante a pausa, a vaga
-  devolvida e retomada, e o processo encerrado sem resultado.
+  devolvida e retomada, o pulo pedido na pausa que só chega ao processo ao continuar, e o
+  processo encerrado sem resultado.
+* `tests/test_solve_process.py` — `PipeSolveControl`: ordem dos eventos, `ABORT` que persiste,
+  comando durante a pausa, comando desconhecido e limpeza quando `pidfd_open` falha.
+* `tests/test_api_http.py` — a API pelo ASGI: exceção para status, `job_id` malformado ou
+  desconhecido, `/watch` só para execução viva, 404/405/400 em pt-BR, 422 com os rótulos da
+  UI, a varredura de inicialização que tenta de novo e a URL do Redis sem senha no log.
+* `tests/test_stage_handoff.py` — o orçamento de cada etapa e a sobra repassada, as folgas das
+  etapas 1–3 e a etapa sem solução que mantém a anterior.
+* `tests/test_evaluation_errors.py` — linha ilegível ou repetida na solução avaliada é erro do
+  arquivo (`422` de dados), não restrição violada.
 * `tests/test_solve_progress.py` — o que `RedisSolveControl` publica e como consome um
   comando, contra um stub em dict.
 * `tests/test_solve_job_failures.py` — uma falha de domínio numa execução chega como `FAILED`

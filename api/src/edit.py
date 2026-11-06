@@ -20,10 +20,16 @@ def edit_context(data: Data) -> dict[str, Any]:
     O editor recalcula cargas, R3-R7 e os objetivos com esses dados, então suas
     fórmulas precisam acompanhar o PDTFModel e o Reporter.
 
+    Args:
+        data: Instância validada, a mesma que a execução recebeu.
+
     Returns:
-        As turmas seguem a ordem de `data.classes.index`, e o editor usa a
-        posição como id. `line` é a linha no CSV de Turmas, por onde o editor
-        acha a turma de um problema FIX.
+        Dicionário com `semesters`, `max_pds`, `scale` (a escala inteira de
+        W_p, `PDTFModel.SCALE`), `professors` (limites resolvidos de cada um)
+        e `classes`. As turmas seguem a ordem de `data.classes.index`, e o
+        editor usa a posição como id. Cada turma traz seus W_cp positivos por
+        alias e `line`, a linha no CSV de Turmas, por onde o editor acha a
+        turma de um problema FIX.
     """
     professors: list[dict[str, Any]] = [
         {

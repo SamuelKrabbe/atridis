@@ -15,9 +15,16 @@ from src.utils.problems import SHEET_LABELS, Code, ErrorTarget, Problem, Sheet
 # quando a API é acessada sem ele.
 MAX_UPLOAD_BYTES: int = 10 * 1024 * 1024
 
+# Teto dos parâmetros inteiros de query, para que um valor enorme dê o 422 e
+# não estoure dentro do modelo.
+MAX_SETTING_INT: int = 10_000
+
 
 async def read_upload(upload: UploadFile, which: str) -> bytes:
-    """Lê um upload, recusando com 413 antes de ler o que passa do limite.
+    """Lê um upload, recusando com 413 o que passa do limite.
+
+    O Starlette já gravou a parte inteira num arquivo temporário quando isto
+    roda; a recusa só evita carregá-la na memória e processá-la.
 
     Args:
         which: Sujeito da mensagem, ex.: "A planilha 'Professores'".
@@ -48,8 +55,6 @@ def _parse_csv(
     try:
         return pd.read_csv(BytesIO(raw), index_col=index_col)
     except UnicodeDecodeError as exc:
-        # Na prática só uma solução chega assim: a UI reserializa as planilhas,
-        # mas a solução vem como o Excel gravou, na codepage local.
         raise DataValidationError([Problem(
             code=code,
             problem=f"{which} não está em texto UTF-8, portanto não pode ser lido.",
@@ -117,10 +122,10 @@ def split_categories(text: str) -> list[str]:
 
 async def build_data(
     # int, como as colunas por professor: 4.5 seria truncado para 4.
-    default_max_TO: int = Query(DEFAULTS.max_TO, ge=0),
-    default_max_DELTA: int = Query(DEFAULTS.max_DELTA, ge=0),
-    default_max_PDS: int = Query(DEFAULTS.max_PDS, ge=0),
-    default_max_DR: int = Query(DEFAULTS.max_DR, ge=0),
+    default_max_TO: int = Query(DEFAULTS.max_TO, ge=0, le=MAX_SETTING_INT),
+    default_max_DELTA: int = Query(DEFAULTS.max_DELTA, ge=0, le=MAX_SETTING_INT),
+    default_max_PDS: int = Query(DEFAULTS.max_PDS, ge=0, le=MAX_SETTING_INT),
+    default_max_DR: int = Query(DEFAULTS.max_DR, ge=0, le=MAX_SETTING_INT),
     # Texto separado por vírgula, não lista: uma lista enviada vazia cairia no
     # padrão, e "não excluir nada" precisa ser possível.
     excluded_categories: str = ",".join(DEFAULTS.excluded_categories),
