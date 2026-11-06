@@ -40,6 +40,8 @@ UI_PORT=8000
 OPEN_BROWSER=1
 WATCH_PID=""
 BROWSER_TIMEOUT=120
+# O uvicorn carrega o OR-Tools depois de o nginx já servir a interface.
+API_TIMEOUT=30
 # Distingue a nossa página de outro servidor qualquer na porta. Acompanha o
 # <title> de ui/index.html.
 UI_TITLE_MARKER="<title>Atridis"
@@ -313,6 +315,35 @@ check_daemon() {
 
 ui_url() { echo "http://localhost:${UI_PORT}"; }
 
+# Primeiro número de versão (1.2 ou 1.2.3) na entrada.
+first_version() { grep -oE '[0-9]+(\.[0-9]+)+' | head -1; }
+
+# Sucesso se a versão $1 é anterior a $2, comparando campo a campo.
+version_lt() {
+  local IFS=.
+  local -a have=($1) need=($2)
+  local i
+  for (( i = 0; i < ${#need[@]}; i++ )); do
+    (( ${have[i]:-0} < need[i] )) && return 0
+    (( ${have[i]:-0} > need[i] )) && return 1
+  done
+  return 1
+}
+
+# Versões antigas sobem sem erro e falham depois, longe da causa: só avisa.
+check_versions() {
+  [[ "$RUNTIME" == "podman" ]] || return 0
+  local version
+  version="$(podman version --format '{{.Client.Version}}' 2>/dev/null | first_version)"
+  if [[ -n "$version" ]] && version_lt "$version" 4.0; then
+    warn "Podman ${version} is older than 4.0. Its containers find each other by name only with the dnsname plugin (package podman-plugins), so the server may not reach Redis. Upgrade Podman if Atridis fails to start."
+  fi
+  version="$($COMPOSE_CMD version 2>/dev/null | grep -i 'podman-compose' | first_version)"
+  if [[ -n "$version" ]] && version_lt "$version" 1.0.6; then
+    warn "podman-compose ${version} ignores 'init: true', which the server needs to clean up finished optimizer runs. Upgrade it: pip3 install --user --upgrade podman-compose"
+  fi
+}
+
 # “Eis que estou à porta e bato: se alguém ouvir a minha voz e me abrir a porta,
 # entrarei em sua casa e cearemos, eu com ele e ele comigo.”
 # Ap 3,20
@@ -428,6 +459,7 @@ wait_for_ui() {
           warn "No browser opener found. Open ${url} yourself."
         fi
       fi
+      check_api
       return 0
     fi
     settled=0
@@ -435,6 +467,24 @@ wait_for_ui() {
     waited=$(( waited + 1 ))
   done
   warn "The interface did not answer within ${BROWSER_TIMEOUT}s. Open ${url} once it does."
+}
+
+# A interface sobe mesmo com o servidor fora; sem isto a falha só apareceria no
+# primeiro clique.
+check_api() {
+  command -v curl &>/dev/null || return 0
+  local code="" deadline=$(( SECONDS + API_TIMEOUT ))
+  while (( SECONDS < deadline )); do
+    # Com o Redis fora, o /health só responde depois das novas tentativas do cliente.
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$(ui_url)/api/health")"
+    [[ "$code" == "200" ]] && return 0
+    sleep 1
+  done
+  if [[ "$code" == "503" ]]; then
+    warn "The server is up but cannot reach Redis. '${RUNNER} logs redis' shows why."
+  else
+    warn "The interface is up, but the server is not answering. '${RUNNER} logs api' shows why."
+  fi
 }
 
 start_ready_watch() {
@@ -531,6 +581,41 @@ show_log_tail() {
   dim "Last lines of ${RUN_LOG}:"
   tail -n 30 "$RUN_LOG" | sed 's/^/  /'
   echo
+  explain_failure
+}
+
+# Traduz as falhas mais comuns do log numa ação; as demais ficam só no log.
+explain_failure() {
+  local hint=""
+  if grep -qi "no space left on device" "$RUN_LOG"; then
+    hint="The disk is full. Free some space ('${RUNTIME} system prune' removes unused images), then run ${RUNNER} again."
+  elif grep -qiE "toomanyrequests|pull rate limit" "$RUN_LOG"; then
+    hint="Docker Hub refused the download: too many pulls from this network. Wait a few hours, or sign in with '${RUNTIME} login docker.io'."
+  elif grep -qiE "temporary failure in name resolution|no such host|network is unreachable|connection refused.*(docker\.io|registry)" "$RUN_LOG"; then
+    hint="The image registry could not be reached. Check the internet connection, then run ${RUNNER} again."
+  elif grep -qiE "address already in use|port is already allocated" "$RUN_LOG"; then
+    hint="A port Atridis needs (${REQUIRED_PORTS[*]}) was taken while starting. Stop whatever holds it, then run ${RUNNER} again."
+  fi
+  [[ -n "$hint" ]] && warn "$hint"
+  return 0
+}
+
+# O podman não tem daemon: contêineres com `restart: unless-stopped` só voltam
+# após um reboot pelo serviço podman-restart do usuário.
+offer_start_at_boot() {
+  [[ "$RUNTIME" == "podman" && "$(uname -s)" == "Linux" ]] || return 0
+  command -v systemctl &>/dev/null || return 0
+  systemctl --user cat podman-restart.service &>/dev/null || return 0
+  systemctl --user is-enabled podman-restart.service &>/dev/null && return 0
+  if confirm "Start Atridis again after a reboot? This enables podman-restart.service for your user."; then
+    if systemctl --user enable podman-restart.service &>/dev/null; then
+      success "Atridis will start again when you log in after a reboot."
+    else
+      warn "Could not enable podman-restart.service."
+    fi
+  else
+    dim "  To do it later: systemctl --user enable podman-restart.service"
+  fi
 }
 
 # O Ctrl+C também chega ao compose (mesmo grupo de processos do terminal), que
@@ -653,6 +738,7 @@ main() {
   detect_runtime
   echo -e "${SUBTEXT}runtime${RESET} ${BOLD}${TEAL}${RUNTIME}${RESET} ${SURFACE}·${RESET} ${SUBTEXT}compose${RESET} ${BOLD}${TEAL}${COMPOSE_CMD}${RESET}\n"
   check_daemon
+  check_versions
   (( dev )) && info "Dev mode: using docker-compose.dev.yaml (hot-reload dev servers)"
 
   case "$action" in
@@ -662,6 +748,7 @@ main() {
       run "$@" || (( INTERRUPTED )) || error "Failed to start containers."
       if [[ " $* " =~ " -d " || " $* " =~ " --detach " ]]; then
         wait_ready_watch
+        offer_start_at_boot
       else
         stop_ready_watch
         success "Containers stopped."
@@ -680,6 +767,7 @@ main() {
       run "$@" || (( INTERRUPTED )) || error "Failed to restart containers."
       if [[ " $* " =~ " -d " || " $* " =~ " --detach " ]]; then
         wait_ready_watch
+        offer_start_at_boot
       else
         stop_ready_watch
         success "Containers stopped."
