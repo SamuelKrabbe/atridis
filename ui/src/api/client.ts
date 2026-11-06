@@ -49,12 +49,20 @@ export interface StageParams {
 /** Resposta de erro da API, com a falha que ela descreveu */
 export class ApiError extends Error {
   readonly failure: ApiFailure;
+  /** Status HTTP da resposta; ausente quando o erro não veio de uma */
+  readonly status: number | undefined;
 
-  constructor(failure: ApiFailure) {
+  constructor(failure: ApiFailure, status?: number) {
     super(failureText(failure));
     this.name = 'ApiError';
     this.failure = failure;
+    this.status = status;
   }
+}
+
+/** `true` se o servidor não conhece a execução: ela expirou ou ele foi reiniciado */
+export function isJobGone(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
 }
 
 /**
@@ -68,7 +76,7 @@ export function validationProblems(error: unknown): ApiProblem[] | null {
 }
 
 async function failOn(res: Response): Promise<never> {
-  throw new ApiError(await readApiError(res));
+  throw new ApiError(await readApiError(res), res.status);
 }
 
 function toBlob(csv: string): Blob {
@@ -207,32 +215,42 @@ export async function fetchSolveStatus(jobId: string): Promise<SolveJobStatusRes
   if (res.status === 404) {
     throw new ApiError({
       kind: 'error',
-      message: 'Esta execução não é mais acompanhada pela API — ela expirou ou o serviço '
-        + 'foi reiniciado. Execute o otimizador novamente.',
-    });
+      message: 'Esta execução não está mais disponível: ela expirou ou o servidor foi '
+        + 'reiniciado. Execute o otimizador novamente.',
+    }, 404);
   }
   if (!res.ok) await failOn(res);
   return res.json();
 }
 
+// Texto de FINISHED_JOB em api/app.py: é a única forma de separar este 409 dos demais.
+const FINISHED_JOB_MESSAGE = 'Esta execução já terminou e não aceita mais comandos.';
+
 /**
- * Envia um comando a uma execução. Um 409 passa em silêncio: a execução
- * terminou sozinha antes de o pedido chegar.
+ * Envia um comando a uma execução. Passa em silêncio o 409 de uma execução que
+ * terminou sozinha antes de o pedido chegar; qualquer outra recusa lança.
  */
 export async function commandSolve(jobId: string, command: SolveCommand): Promise<void> {
   const res: Response = await fetch(`${SOLVE}/${jobId}/${command}`, { method: 'POST' });
-  if (!res.ok && res.status !== 409) await failOn(res);
+  if (res.ok) return;
+  if (res.status === 409) {
+    const failure: ApiFailure = await readApiError(res.clone());
+    if (failure.kind === 'error' && failure.message === FINISHED_JOB_MESSAGE) return;
+  }
+  await failOn(res);
 }
 
 /**
- * Renova o prazo de acompanhamento da execução. Nunca lança: a próxima
- * renovação compensa uma que falhou.
+ * Renova o prazo de acompanhamento da execução. Devolve `false` só quando o
+ * servidor não a conhece mais; nunca lança, pois a próxima renovação compensa
+ * uma que falhou.
  */
-export async function watchSolve(jobId: string): Promise<void> {
+export async function watchSolve(jobId: string): Promise<boolean> {
   try {
-    await fetch(`${SOLVE}/${jobId}/watch`, { method: 'POST' });
+    const res: Response = await fetch(`${SOLVE}/${jobId}/watch`, { method: 'POST' });
+    return res.status !== 404;
   } catch {
-    return;
+    return true;
   }
 }
 

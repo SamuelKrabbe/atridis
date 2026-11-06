@@ -1,20 +1,11 @@
 /**
- * "Editar solução": tela cheia para ajustar à mão uma solução pronta e, se quiser, devolver
- * o resto ao otimizador.
- *
- * - `SolutionEditor` (este arquivo) busca a instância (`POST /edit/context`, em cache pelo
- *   fingerprint dos dados), monta o `EditModel` e abre o `EditorWorkspace`.
- * - `EditorWorkspace` guarda o estado e os painéis. A atribuição fica num `History`
- *   (`utils/edit/history.ts`), salvo no sessionStorage pelo job id a cada mudança
- *   (`utils/edit/draft.ts`).
- * - Os números não são guardados: `allStats` / `objectives` (`utils/edit/stats.ts`) os
- *   derivam da atribuição. `allStats` reaproveita o objeto de cada professor que a mudança
- *   não afetou, e os painéis memoizados dependem disso para o editor continuar ágil.
- * - "Reotimizar o resto" chama `useReoptimization`: reenvia os dados da solução original
- *   (`SolveSnapshot`) a `/solve` com as turmas fixadas no CSV `fixed` e entrega o resultado
- *   ao `ReoptimizeDialog` como proposta. Aceitá-la vira uma única `Op`, que se desfaz.
+ * "Editar solução": tela cheia para ajustar à mão uma solução pronta e reotimizar o resto.
+ * Painéis e linhas são `memo`izados: `allStats` precisa manter a identidade do objeto de todo
+ * professor que uma mudança não tocou.
  */
-import { useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
+import {
+  useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type ReactNode,
+} from 'react';
 import { Box, Button, Spinner, Text } from '@chakra-ui/react';
 import { cacheEditContext, cachedEditContext, type SolveSnapshot } from '@/utils/edit/snapshot';
 import { fetchEditContext, validationProblems } from '@/api/client';
@@ -30,6 +21,16 @@ import type { EditContext } from '@/utils/edit/types';
 import type { ApiProblem, Content } from '@/types/solver';
 import type { ErrorLocation } from '@/utils/errorLocation';
 
+const TABBABLE = 'a[href], button, input, select, textarea, [tabindex]';
+
+/** Elementos que o Tab alcança no quadro; os de painel fechado ficam sob `inert` */
+function tabbables(frame: HTMLElement): HTMLElement[] {
+  return Array.from(frame.querySelectorAll<HTMLElement>(TABBABLE)).filter(
+    element => element.tabIndex >= 0 && !element.matches(':disabled')
+      && !element.closest('[inert]') && element.getClientRects().length > 0,
+  );
+}
+
 /** Quadro em tela cheia que contém todo o estado do editor */
 function EditorFrame({ children }: { children: ReactNode }): JSX.Element {
   const frame = useRef<HTMLDivElement>(null);
@@ -43,9 +44,29 @@ function EditorFrame({ children }: { children: ReactNode }): JSX.Element {
     };
   }, []);
 
+  // Os diálogos do Chakra ficam em portais e têm o próprio laço de foco; só o Tab que nasce
+  // dentro do quadro precisa voltar a ele.
+  const trapTab = (event: KeyboardEvent<HTMLDivElement>): void => {
+    const root = frame.current;
+    if (event.key !== 'Tab' || !root || !root.contains(event.target as Node)) return;
+    const items = tabbables(root);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey && (active === first || active === root)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
   return (
     <Box
       ref={frame} role="dialog" aria-modal="true" aria-label="Editar solução" tabIndex={-1}
+      onKeyDown={trapTab}
       position="fixed" inset={0} zIndex={200} bg="bg.subtle" color="fg" display="grid"
       gridTemplateRows="auto minmax(0, 1fr)" outline="none" overscrollBehavior="contain"
       fontVariantNumeric="tabular-nums" animation="edit-fade-in 140ms ease-out"

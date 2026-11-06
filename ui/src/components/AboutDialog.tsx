@@ -88,7 +88,7 @@ export function AboutDialog(): JSX.Element {
                 </Box>
               </HStack>
               <Dialog.CloseTrigger asChild position="absolute" top={4} insetEnd={4}>
-                <CloseButton size="sm" />
+                <CloseButton size="sm" aria-label="Fechar" />
               </Dialog.CloseTrigger>
             </Dialog.Header>
 

@@ -30,21 +30,22 @@ export function CandidateButton({
     <chakra.button
       type="button"
       display="grid" gap="3px" w="100%" textAlign="left" px="14px" py="8px"
-      borderLeft="3px solid transparent" fontSize={FONT_SIZE.sm} disabled={disabled}
+      borderLeft="3px solid transparent" fontSize={FONT_SIZE.sm} aria-disabled={disabled || undefined}
       css={{
+        '&[aria-disabled]': { opacity: 0.6, cursor: 'not-allowed' },
         '& .apply': { opacity: 0 },
-        '&:hover:not(:disabled), &:focus-visible': {
+        '&:hover:not([aria-disabled]), &:focus-visible': {
           background: 'var(--chakra-colors-brand-subtle)',
           borderLeftColor: 'var(--chakra-colors-brand-solid)',
         },
-        '&:hover:not(:disabled) .apply, &:focus-visible .apply': { opacity: 1 },
+        '&:hover:not([aria-disabled]) .apply, &:focus-visible .apply': { opacity: 1 },
       }}
       _focusVisible={{ ...FOCUS_RING, outline: 'none' }}
       onMouseEnter={() => { if (!disabled) onPreview(move); }}
       onMouseLeave={() => onPreview(null)}
       onFocus={() => { if (!disabled) onPreview(move); }}
       onBlur={() => onPreview(null)}
-      onClick={() => onApply(move)}
+      onClick={() => { if (!disabled) onApply(move); }}
     >
       <chakra.span display="flex" gap="8px" alignItems="baseline">
         {head}

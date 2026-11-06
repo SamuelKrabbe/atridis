@@ -14,6 +14,14 @@ export const NUMBER_FORMAT_OPTIONS: Intl.NumberFormatOptions = {
   maximumFractionDigits: 2,
 };
 
+/**
+ * `true` se `value` é um número finito. Um campo vazio vale NaN, que o JSON do
+ * sessionStorage grava como null.
+ */
+export function isFilled(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
 /** Número com vírgula decimal, sem mudar os dígitos */
 export function formatDecimal(value: number): string {
   return String(value).replace('.', ',');

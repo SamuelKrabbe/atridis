@@ -87,6 +87,8 @@ export function EvaluationResultPanel({
                 variant={showLogs ? 'solid' : 'outline'}
                 colorPalette={showLogs ? 'brand' : 'gray'}
                 onClick={onToggleLogs}
+                aria-expanded={showLogs}
+                aria-controls="evaluation-log"
                 _active={{ transform: 'scale(0.97)' }}
                 transition="all 0.2s ease"
               >
@@ -101,6 +103,8 @@ export function EvaluationResultPanel({
           </HStack>
 
           <Box
+            id="evaluation-log"
+            inert={!showLogs}
             maxH={showLogs ? "450px" : "0px"}
             opacity={showLogs ? 1 : 0}
             transform={showLogs ? "translateY(0px)" : "translateY(-8px)"}

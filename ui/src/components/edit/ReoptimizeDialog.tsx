@@ -9,7 +9,7 @@ import { useConfirmLeave } from '@/hooks/useConfirmLeave';
 import type { ReoptimizationControls } from '@/hooks/useReoptimization';
 import type { ErrorLocation } from '@/utils/errorLocation';
 import { pendingCommand } from '@/utils/solveJob';
-import { conflictingPins } from '@/utils/edit/pins';
+import { PIN_CONFLICT, conflictingPins } from '@/utils/edit/pins';
 import { countLabel, fmt } from '@/utils/edit/format';
 import type { Move } from '@/utils/edit/history';
 import type { EditModel } from '@/utils/edit/model';
@@ -141,10 +141,14 @@ interface ReoptimizeDialogProps {
 export function ReoptimizeDialog({
   model, reoptimization, assign, pins, current, onAccept, onUnpin, onGoTo,
 }: ReoptimizeDialogProps): JSX.Element {
-  const { state, command, cancel, dismiss } = reoptimization;
+  const { state, start, command, cancel, dismiss } = reoptimization;
   const running = state.phase === 'running';
   useConfirmLeave(() => running);
   const conflicts = state.phase === 'failed' ? conflictingPins(model, state.problems, pins) : [];
+  // Um FIX se resolve desafixando aqui; saltar para a planilha fecharia o editor.
+  const failedProblems = state.phase === 'failed'
+    ? state.problems?.map(problem => (problem.code === PIN_CONFLICT ? { ...problem, targets: [] } : problem)) ?? null
+    : null;
 
   return (
     <Dialog.Root
@@ -176,7 +180,7 @@ export function ReoptimizeDialog({
                   />
                 </Dialog.Body>
                 <Dialog.Footer>
-                  <Button variant="outline" onClick={cancel}>Cancelar reotimização</Button>
+                  <Button variant="outline" onClick={cancel}>Descartar reotimização</Button>
                 </Dialog.Footer>
               </>
             )}
@@ -190,7 +194,7 @@ export function ReoptimizeDialog({
                   <ProblemBanner
                     title="O otimizador não produziu uma proposta"
                     error={state.message}
-                    problems={state.problems}
+                    problems={failedProblems}
                     onGoTo={onGoTo}
                   />
                   {conflicts.length > 0 && (
@@ -214,6 +218,9 @@ export function ReoptimizeDialog({
                 </Dialog.Body>
                 <Dialog.Footer>
                   <Button variant="outline" onClick={dismiss}>Fechar</Button>
+                  {pins.size > 0 && (
+                    <Button colorPalette="brand" onClick={() => start(assign, pins)}>Tentar de novo</Button>
+                  )}
                 </Dialog.Footer>
               </>
             )}

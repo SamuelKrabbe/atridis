@@ -66,18 +66,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const warnStorageFull = useCallback((error: unknown): void => {
     if (warnedOfFullStorage.current) return;
     warnedOfFullStorage.current = true;
+    console.error('Storage write refused; the tables will not survive a reload:', error);
     toaster.create({
-      title: 'Os dados importados não sobreviverão a uma recarga da página',
-      description: 'O navegador recusou armazenar as tabelas desta sessão, muito provavelmente '
-        + `por excederem sua cota de armazenamento (${error instanceof Error ? error.name : 'erro desconhecido'}). `
-        + 'Os dados continuam carregados — exporte-os ou importe-os novamente se recarregar a página.',
+      title: 'As tabelas não serão mantidas ao recarregar a página',
+      description: 'O navegador não tem espaço para guardá-las. Elas continuam carregadas; '
+        + 'exporte-as antes de recarregar a página.',
       type: 'warning',
       duration: 10000,
       closable: true,
     });
   }, []);
 
-  // sessionStorage: os CSVs importados sobrevivem a um recarregamento, mas não ao fechar a aba.
   const [professors, setProfessors] = usePersistentState<Professor[]>(
     'data_professors', defaultProfessors, warnStorageFull
   );
@@ -110,7 +109,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
     'data_max_pds',
     DEFAULTS.maxPdsRepetition
   );
-  // localStorage: as definições sobrevivem à aba, ao contrário dos dados que descrevem.
   const [categories, setCategories] = usePersistentState<CategoryDefinition[]>(
     'settings_professor_categories_v2',
     DEFAULT_CATEGORIES,

@@ -4,7 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 import { FONT_SIZE } from '@/components/edit/style';
 import type { Discrepancy } from '@/utils/edit/consistency';
 
-/** Quantas diferenças o aviso lista; o console tem todas */
+/** Quantas diferenças o aviso lista */
 const SHOWN = 4;
 
 interface ConsistencyBannerProps {
@@ -27,8 +27,8 @@ export function ConsistencyBanner({
       <Box mt="2px" flexShrink={0}><AlertTriangle size={16} aria-hidden /></Box>
       <Box flex="1" minW={0}>
         <Text fontWeight="650">
-          Os números do editor divergem dos do otimizador para esta solução; confie no relatório
-          da Avaliação.
+          Os números do editor divergem dos do otimizador para esta solução. Abra Resultados
+          para ver os números do otimizador.
         </Text>
         <Box as="ul" mt="4px" pl="16px" fontSize={FONT_SIZE.xs} listStyleType="disc">
           {discrepancies.slice(0, SHOWN).map(d => (
@@ -39,8 +39,7 @@ export function ConsistencyBanner({
         </Box>
         {rest > 0 && (
           <Text mt="2px" fontSize={FONT_SIZE.xs}>
-            E mais {rest} {rest === 1 ? 'diferença' : 'diferenças'}; a lista completa está no
-            console do navegador.
+            E mais {rest} {rest === 1 ? 'diferença' : 'diferenças'}.
           </Text>
         )}
       </Box>

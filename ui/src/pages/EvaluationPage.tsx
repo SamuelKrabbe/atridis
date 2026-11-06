@@ -101,8 +101,9 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
       toaster.create({
         title: "Faltam dados de entrada",
         description: "A avaliação pontua a solução contra os dados de entrada (professores, "
-          + "disciplinas, turmas, elegibilidade), que ainda não foram carregados. Carregue-os "
-          + "e a avaliação começa sozinha.",
+          + "disciplinas, turmas, elegibilidade), que ainda não foram carregados. Use Importar "
+          + "tudo, no menu lateral, sem trocar de aba, e a avaliação começa sozinha. Ao trocar "
+          + "de aba, escolha o arquivo de novo.",
         type: "warning",
         duration: 7000,
         closable: true,
@@ -240,7 +241,10 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
                   Aguardando os dados de entrada
                 </Text>
               )}
-              <Button size="sm" variant="ghost" colorPalette="red" onClick={clearFile} disabled={loading}>
+              <Button
+                size="sm" variant="ghost" colorPalette="red" onClick={clearFile} disabled={loading}
+                aria-label="Remover o arquivo de solução"
+              >
                 <Trash2 size={16} />
               </Button>
             </HStack>
@@ -263,7 +267,11 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
       )}
 
       <ProblemBanner
-        title={`${problems?.length ?? 0} violação(ões) de restrição ou erro(s) encontrado(s)`}
+        title={countLabel(
+          problems?.length ?? 0,
+          'violação de restrição ou erro encontrado',
+          'violações de restrição ou erros encontrados',
+        )}
         error={error}
         problems={problems}
         onGoTo={onGoTo}

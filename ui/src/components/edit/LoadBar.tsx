@@ -113,7 +113,7 @@ export function LoadBar({ professor, stats, preview, semesters }: LoadBarProps):
         )}
         <Tick left={toPercent(annualMin)} title={`Mínimo anual: ${annualMin} h`} />
         {overload > 0 && (
-          <Tick left={toPercent(maxLoad)} title={`Máximo (mínimo + TO): ${maxLoad} h`} />
+          <Tick left={toPercent(maxLoad)} title={`Máximo anual: ${maxLoad} h (mínimo mais o excedente máximo)`} />
         )}
       </Box>
       <Box position="relative" h="14px" mt="-1px" fontSize={FONT_SIZE.xs} color="fg.muted">

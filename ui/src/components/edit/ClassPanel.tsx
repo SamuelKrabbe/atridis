@@ -1,4 +1,4 @@
-import { memo, useMemo, type JSX } from 'react';
+import { memo, useMemo, useRef, type JSX } from 'react';
 import { Box, chakra } from '@chakra-ui/react';
 import { Pin, Undo2 } from 'lucide-react';
 import { CandidateButton } from '@/components/edit/CandidateButton';
@@ -27,10 +27,10 @@ function CandidateRow({
   const { alias, weight, before, after, fresh } = candidate;
   const facts = [<>{before.total} → <NewFigure>{after.total} h</NewFigure></>];
   if (differs(before.W, after.W, DIGITS)) {
-    facts.push(<>W {fmt(before.W, DIGITS)} → <NewFigure>{fmt(after.W, DIGITS)}</NewFigure></>);
+    facts.push(<>Peso anual médio {fmt(before.W, DIGITS)} → <NewFigure>{fmt(after.W, DIGITS)}</NewFigure></>);
   }
   if (nTerms(before) !== nTerms(after)) {
-    facts.push(<>N {nTerms(before)} → <NewFigure>{nTerms(after)}</NewFigure></>);
+    facts.push(<>Disciplinas diferentes {nTerms(before)} → <NewFigure>{nTerms(after)}</NewFigure></>);
   }
   return (
     <CandidateButton
@@ -86,16 +86,21 @@ export const ClassPanel = memo(function ClassPanel({
     [editing, candidates.length, model, assign, stats, cls],
   );
 
+  const heading = useRef<HTMLHeadingElement>(null);
+  const apply = (next: Move): void => {
+    onMove(next);
+    heading.current?.focus();
+  };
   const row = (candidate: Candidate): JSX.Element => (
     <CandidateRow
       key={candidate.alias} candidate={candidate} cls={cls} holder={holder} editing={editing}
-      onPreview={onPreview} onMove={onMove}
+      onPreview={onPreview} onMove={apply}
     />
   );
 
   return (
     <>
-      <PanelHead title={<>{c.label} <Tag>S{c.semester}</Tag></>}>
+      <PanelHead title={<>{c.label} <Tag>S{c.semester}</Tag></>} headingRef={heading}>
         <Sub>
           {c.discipline_name} · {c.hours} h{SHIFT_LABELS[c.shift] ? ` · ${SHIFT_LABELS[c.shift]}` : ''}
         </Sub>
@@ -103,22 +108,20 @@ export const ClassPanel = memo(function ClassPanel({
           Hoje com <b>{holder}</b> (peso {c.weights[holder] ?? 0})
           {moved && ` · na original: ${original[cls]}`}
         </Sub>
-        {editing && (
-          <Box display="flex" gap="8px" mt="6px" flexWrap="wrap">
-            {/* W_cp já prende a turma pré-atribuída ao professor; fixá-la não muda nada. */}
-            {(!c.preassigned || pinned) && (
-              <ToolButton onClick={() => onPin(cls)}>
-                <Pin /> {pinned ? 'Desafixar' : 'Fixar ao reotimizar'}
-              </ToolButton>
-            )}
-            {moved && (
-              <ToolButton onClick={() => onRevert(cls)}>
-                <Undo2 /> Voltar para {original[cls]}
-              </ToolButton>
-            )}
-            <ToolButton onClick={onClose}>Fechar</ToolButton>
-          </Box>
-        )}
+        <Box display="flex" gap="8px" mt="6px" flexWrap="wrap">
+          {/* W_cp já prende a turma pré-atribuída ao professor; fixá-la não muda nada. */}
+          {editing && (!c.preassigned || pinned) && (
+            <ToolButton onClick={() => onPin(cls)}>
+              <Pin /> {pinned ? 'Desafixar' : 'Fixar ao reotimizar'}
+            </ToolButton>
+          )}
+          {moved && (
+            <ToolButton onClick={() => onRevert(cls)}>
+              <Undo2 /> Voltar para {original[cls]}
+            </ToolButton>
+          )}
+          <ToolButton onClick={onClose}>Fechar</ToolButton>
+        </Box>
       </PanelHead>
 
       {c.preassigned ? (
@@ -141,7 +144,7 @@ export const ClassPanel = memo(function ClassPanel({
               {!clean.length && <Note>Nenhum candidato sem problemas novos.</Note>}
               {warned.length > 0 && (
                 <>
-                  <GroupLabel label="Com alerta" count={warned.length} />
+                  <GroupLabel label="Criam problemas" count={warned.length} />
                   {warned.map(row)}
                 </>
               )}
@@ -153,10 +156,10 @@ export const ClassPanel = memo(function ClassPanel({
                   <b>{giver.alias} depois de ceder a turma</b>
                   <chakra.span color="fg.muted">
                     total {giver.before.total} → {giver.after.total} h (mín{' '}
-                    {model.professorByAlias.get(giver.alias)!.annualMin}) · W {fmt(giver.before.W, DIGITS)}
+                    {model.professorByAlias.get(giver.alias)!.annualMin}) · peso anual médio {fmt(giver.before.W, DIGITS)}
                     {' → '}{fmt(giver.after.W, DIGITS)}
                     {nTerms(giver.before) !== nTerms(giver.after)
-                      && ` · N ${nTerms(giver.before)} → ${nTerms(giver.after)}`}
+                      && ` · disciplinas diferentes ${nTerms(giver.before)} → ${nTerms(giver.after)}`}
                   </chakra.span>
                   {giver.fresh.length
                     ? <IssueChips problems={giver.fresh} />

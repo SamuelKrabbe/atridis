@@ -2,7 +2,7 @@ import type { ApiProblem } from '@/types/solver';
 import type { EditModel } from '@/utils/edit/model';
 
 /** Problema que culpa as turmas fixadas por uma execução inviável */
-const PIN_CONFLICT = 'FIX';
+export const PIN_CONFLICT = 'FIX';
 
 /** Turmas fixadas que um problema FIX aponta, pelas linhas de Turmas */
 export function conflictingPins(

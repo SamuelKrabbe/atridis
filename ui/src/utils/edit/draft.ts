@@ -48,11 +48,13 @@ export interface DraftRead {
 
 /**
  * O rascunho salvo, se valer para esta instância. Um rascunho inválido é
- * apagado, pois um índice errado corromperia todos os valores na tela.
+ * apagado, pois um índice errado corromperia todos os valores na tela. `weights` traz o
+ * W_cp positivo de cada turma por alias: uma atribuição fora dele nunca saiu do editor.
  */
 export function readDraft(
-  jobId: string, classCount: number, aliases: ReadonlySet<string>,
+  jobId: string, weights: readonly Readonly<Record<string, number>>[], aliases: ReadonlySet<string>,
 ): DraftRead {
+  const classCount = weights.length;
   let raw: string | null;
   try {
     raw = sessionStorage.getItem(key(jobId));
@@ -64,10 +66,10 @@ export function readDraft(
   try {
     const draft = JSON.parse(raw) as Partial<Draft>;
     const valid = Array.isArray(draft.assign) && draft.assign.length === classCount
-      && draft.assign.every(alias => aliases.has(alias))
+      && draft.assign.every((alias, cls) => aliases.has(alias) && (weights[cls][alias] ?? 0) > 0)
       && Array.isArray(draft.past) && draft.past.every(op => isOp(op, classCount, aliases))
       && Array.isArray(draft.future) && draft.future.every(op => isOp(op, classCount, aliases))
-      && isClassIds(draft.pins, classCount);
+      && isClassIds(draft.pins, classCount) && new Set(draft.pins).size === draft.pins?.length;
     if (!valid) throw new Error('The saved draft does not match the instance.');
     return { draft: draft as Draft, discarded: false };
   } catch (error) {

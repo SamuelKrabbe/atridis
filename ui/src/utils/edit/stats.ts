@@ -148,7 +148,7 @@ export function profStats(model: EditModel, p: ModelProfessor, ids: number[]): P
 }
 
 /** Turmas atribuídas a cada professor, na ordem das turmas */
-export function groupByProfessor(model: EditModel, assignment: string[]): Map<string, number[]> {
+function groupByProfessor(model: EditModel, assignment: string[]): Map<string, number[]> {
   const held = new Map<string, number[]>(model.professors.map(p => [p.alias, []]));
   assignment.forEach((alias, id) => held.get(alias)?.push(id));
   return held;
@@ -213,7 +213,7 @@ export function objectives(model: EditModel, stats: StatsByProfessor): Objective
   const scaled: number[] = [];
   const counts: number[] = [];
   for (const p of model.professors) {
-    if (!p.inObjectives) continue;
+    if (!p.in_objectives) continue;
     const s = stats.get(p.alias)!;
     scaled.push(s.wScaled ?? 0);
     counts.push(s.N);

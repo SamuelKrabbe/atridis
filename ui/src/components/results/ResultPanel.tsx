@@ -177,6 +177,8 @@ export const ResultPanel = memo(function ResultPanel({
                 variant={showLogs ? 'solid' : 'outline'}
                 colorPalette={showLogs ? 'brand' : 'gray'}
                 onClick={onToggleLogs}
+                aria-expanded={showLogs}
+                aria-controls="run-log"
                 _active={{ transform: 'scale(0.97)' }}
                 transition="all 0.2s ease"
               >
@@ -193,6 +195,8 @@ export const ResultPanel = memo(function ResultPanel({
           </HStack>
 
           <Box
+            id="run-log"
+            inert={!showLogs}
             maxH={showLogs ? "450px" : "0px"}
             opacity={showLogs ? 1 : 0}
             transform={showLogs ? "translateY(0px)" : "translateY(-8px)"}

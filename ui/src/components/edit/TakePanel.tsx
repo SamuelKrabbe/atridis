@@ -1,4 +1,4 @@
-import { memo, useMemo, type JSX } from 'react';
+import { memo, useMemo, useRef, type JSX } from 'react';
 import { chakra } from '@chakra-ui/react';
 import { CandidateButton } from '@/components/edit/CandidateButton';
 import { IssueChip, NewFigure, Note, PanelHead, Sub, ToolButton } from '@/components/edit/primitives';
@@ -31,13 +31,18 @@ export const TakePanel = memo(function TakePanel({
     () => takeItems(model, assign, stats, alias),
     [model, assign, stats, alias],
   );
+  const heading = useRef<HTMLHeadingElement>(null);
+  const apply = (next: Move): void => {
+    onMove(next);
+    heading.current?.focus();
+  };
 
   return (
     <>
-      <PanelHead title={`Turmas que ${alias} pode assumir`}>
+      <PanelHead title={`Turmas que ${alias} pode assumir`} headingRef={heading}>
         <Sub>
           Hoje: {before.total} h (mín {professor.annualMin}
-          {professor.max_overload ? `, máx ${professor.maxLoad}` : ''}) · W {fmt(before.W, DIGITS)} · N{' '}
+          {professor.max_overload ? `, máx ${professor.maxLoad}` : ''}) · Peso anual médio {fmt(before.W, DIGITS)} · Disciplinas diferentes{' '}
           {nTerms(before)}
         </Sub>
         <chakra.span display="flex" gap="8px" mt="6px">
@@ -48,9 +53,9 @@ export const TakePanel = memo(function TakePanel({
         const c = model.classes[item.cls];
         const facts = [
           <>{alias}: {before.total} → <NewFigure>{item.taker.total} h</NewFigure></>,
-          <>W → <NewFigure>{fmt(item.taker.W, DIGITS)}</NewFigure></>,
+          <>Peso anual médio → <NewFigure>{fmt(item.taker.W, DIGITS)}</NewFigure></>,
         ];
-        if (nTerms(item.taker) !== nTerms(before)) facts.push(<>N → <NewFigure>{nTerms(item.taker)}</NewFigure></>);
+        if (nTerms(item.taker) !== nTerms(before)) facts.push(<>Disciplinas diferentes → <NewFigure>{nTerms(item.taker)}</NewFigure></>);
         return (
           <CandidateButton
             key={item.cls}
@@ -73,7 +78,7 @@ export const TakePanel = memo(function TakePanel({
             )}
             move={{ cls: item.cls, from: item.holder, to: alias }}
             onPreview={onPreview}
-            onApply={onMove}
+            onApply={apply}
           />
         );
       })}

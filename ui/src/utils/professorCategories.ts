@@ -1,14 +1,15 @@
 import Papa from 'papaparse';
 import type { Professor } from '@/types';
 import { DEFAULTS } from '@/utils/defaults';
+import { countLabel } from '@/utils/edit/format';
 
 /** Uma categoria de professor, como definida no diálogo de configurações */
 export interface CategoryDefinition {
-  /** Valor normalizado da coluna Category da planilha Professors */
+  /** Valor normalizado da coluna Categoria da planilha de professores */
   code: string;
   /** Exibido no lugar do código; vazio mostra o código */
   name: string;
-  /** Vem marcada entre as categorias excluídas em Solver Setup */
+  /** Vem marcada entre as categorias excluídas na configuração do otimizador */
   excludedByDefault: boolean;
 }
 
@@ -29,7 +30,7 @@ export function normalizeCategory(value: unknown): string {
   return String(value ?? '').trim().toUpperCase();
 }
 
-/** Códigos que um Solver Setup novo deixa fora dos objetivos */
+/** Códigos que uma configuração nova do otimizador deixa fora dos objetivos */
 export function defaultExcludedCategories(definitions: CategoryDefinition[]): string[] {
   return definitions.filter(d => d.excludedByDefault).map(d => d.code);
 }
@@ -71,7 +72,7 @@ export function categoryOptions(
 
 /**
  * Por que a definição em `index` não pode ser salva, ou null se pode. A API
- * recusa os mesmos códigos na planilha Professors.
+ * recusa os mesmos códigos na planilha de professores.
  */
 export function categoryCodeError(
   definitions: CategoryDefinition[],
@@ -119,7 +120,7 @@ export function parseCategoriesCSV(text: string): CategoryDefinition[] {
   }
   if (header.length !== CATEGORY_CSV_COLUMNS.length) {
     throw new Error(
-      `O arquivo tem ${header.length} coluna(s), quando o esperado são ${CATEGORY_CSV_COLUMNS.length}, `
+      `O arquivo tem ${countLabel(header.length, 'coluna', 'colunas')}; eram esperadas ${CATEGORY_CSV_COLUMNS.length}, `
         + `nesta ordem: ${CATEGORY_CSV_COLUMNS.join(', ')}.`
     );
   }
@@ -138,7 +139,7 @@ export function parseCategoriesCSV(text: string): CategoryDefinition[] {
       excludedByDefault,
     });
     const error = categoryCodeError(definitions, definitions.length - 1);
-    if (error) throw new Error(`Line ${line}: ${error}`);
+    if (error) throw new Error(`Linha ${line}: ${error}`);
   });
   return definitions;
 }

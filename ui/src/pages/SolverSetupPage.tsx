@@ -3,6 +3,7 @@ import {
   useState,
   useEffect,
   useMemo,
+  useRef,
   type ReactNode,
   type JSX,
 } from 'react';
@@ -14,10 +15,11 @@ import { Play, RotateCcw, Settings } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { useStableCallback } from '@/hooks/useStableCallback';
-import { useRunOutcome } from '@/hooks/useRunOutcome';
+import { clearStoredOutcome, useRunOutcome } from '@/hooks/useRunOutcome';
 import { useDatasetReadiness } from '@/hooks/useDatasetReadiness';
 import {
-  commandSolve, payloadFingerprint, serializeDataset, submitSolve, type DatasetPayload, type StageParams,
+  commandSolve, isJobGone, payloadFingerprint, serializeDataset, submitSolve,
+  type DatasetPayload, type StageParams,
 } from '@/api/client';
 import { useSolveJobPolling } from '@/hooks/useSolveJobPolling';
 import { stageParams, useSolverSettings } from '@/hooks/useSolverSettings';
@@ -49,7 +51,7 @@ import type {
   SolveProgress,
   SolveJobStatusResponse
 } from '@/types/solver';
-import { formatFixed } from '@/utils/numberFormat';
+import { formatFixed, isFilled } from '@/utils/numberFormat';
 import {
   STAGES, formatDuration, isStageTimes, sameStageTimes, totalTime, withStageTime,
 } from '@/utils/stages';
@@ -244,6 +246,31 @@ function stageTimesTotal(times: number[], unlimited: boolean): string {
 
 const CATEGORY_LIST = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 
+const SOLVE_JOB_KEY = 'solver_job_id';
+const SOLVE_META_KEY = 'solver_run_meta';
+
+/**
+ * Entrega ao sessionStorage uma execução aceita depois de a página desmontar, no formato dos
+ * estados persistentes: ao voltar, a página a retoma e o App mantém seu prazo de acompanhamento.
+ */
+function adoptOrphanedRun(meta: RunMeta): void {
+  try {
+    clearStoredOutcome('solver');
+    sessionStorage.setItem(SOLVE_META_KEY, JSON.stringify(meta));
+    sessionStorage.setItem(SOLVE_JOB_KEY, JSON.stringify(meta.jobId));
+  } catch (error: unknown) {
+    console.error(`Error keeping solve job ${meta.jobId} after the page unmounted:`, error);
+    toaster.create({
+      title: 'Não foi possível acompanhar a execução',
+      description: 'A execução começou, mas o navegador não guardou seu identificador. '
+        + 'Ela termina sozinha em alguns minutos; execute o otimizador novamente.',
+      type: 'error',
+      duration: 8000,
+      closable: true,
+    });
+  }
+}
+
 const COMMAND_FAILED: Record<SolveCommand, string> = {
   skip: 'Não foi possível avançar',
   abort: 'Não foi possível interromper',
@@ -295,12 +322,12 @@ export function SolverSetupPage({
   } = useRunOutcome<SolverResponse>('solver');
   const readiness = useDatasetReadiness('solver_run_attempted');
 
-  const [activeJobId, setActiveJobId] = usePersistentState<string | null>('solver_job_id', null);
+  const [activeJobId, setActiveJobId] = usePersistentState<string | null>(SOLVE_JOB_KEY, null);
   const [progress, setProgress] = useState<SolveProgress | null>(null);
 
   // Execução do resultado guardado: o job id indexa o rascunho de edição, e a impressão digital
   // diz se as tabelas atuais são as que ela usou.
-  const [runMeta, setRunMeta] = usePersistentState<RunMeta | null>('solver_run_meta', null);
+  const [runMeta, setRunMeta] = usePersistentState<RunMeta | null>(SOLVE_META_KEY, null);
   const [editorOpen, setEditorOpen] = useState<boolean>(false);
   const [confirmingRun, setConfirmingRun] = useState<boolean>(false);
   // Lido a cada renderização, sem memo: o editor grava o rascunho às costas do React.
@@ -316,7 +343,7 @@ export function SolverSetupPage({
   // Um job id guardado indica execução em andamento: a página volta carregando.
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
-      const stored = sessionStorage.getItem('solver_job_id');
+      const stored = sessionStorage.getItem(SOLVE_JOB_KEY);
       return !!stored && stored !== 'null';
     }
     return false;
@@ -371,6 +398,9 @@ export function SolverSetupPage({
       if (data.status === 'COMPLETED' && data.data) {
         succeed(data.data);
         endRun();
+      } else if (data.status === 'COMPLETED') {
+        failWith('O otimizador terminou, mas não devolveu a solução. Execute-o novamente.', null);
+        endRun();
       } else if (data.status === 'FAILED') {
         // Um job que falhou reporta pelo seu registro, não por erro HTTP.
         const { message, problems: core } = failedJob(data);
@@ -381,7 +411,7 @@ export function SolverSetupPage({
     (e: unknown): void => {
       // A página parou de esperar: a execução não pode ocupar a vaga do otimizador até o prazo
       // de acompanhamento expirar. Melhor esforço, pois a API provavelmente caiu.
-      if (activeJobId) {
+      if (activeJobId && !isJobGone(e)) {
         commandSolve(activeJobId, 'abort').catch((error: unknown) => {
           console.error(`Error aborting solve job ${activeJobId} after its polls failed:`, error);
         });
@@ -429,6 +459,12 @@ export function SolverSetupPage({
     }
   };
 
+  const mounted = useRef<boolean>(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
   const startRun = async (): Promise<void> => {
     setLoading(true);
     setProgress(null);
@@ -440,15 +476,31 @@ export function SolverSetupPage({
       // substituí-los.
       const submitted = await submitSolve(payload, stages, noTimeLimit);
       if (runMeta) discardDraft(runMeta.jobId);
+      rememberSnapshot('solve', submitted.job_id, { payload, stages, noTimeLimit });
+      const meta: RunMeta = {
+        jobId: submitted.job_id, fingerprint: payloadFingerprint(payload), stages, noTimeLimit,
+      };
+      // Trocar de aba durante o envio desmonta a página: os setters abaixo seriam perdidos.
+      if (!mounted.current) {
+        adoptOrphanedRun(meta);
+        return;
+      }
       reset();
       setEditorOpen(false);
-      rememberSnapshot('solve', submitted.job_id, { payload, stages, noTimeLimit });
-      setRunMeta({
-        jobId: submitted.job_id, fingerprint: payloadFingerprint(payload), stages, noTimeLimit,
-      });
+      setRunMeta(meta);
       // O carregamento continua: a consulta abaixo o controla até o job terminar.
       setActiveJobId(submitted.job_id);
     } catch (e: unknown) {
+      if (!mounted.current) {
+        toaster.create({
+          title: 'Não foi possível iniciar a execução',
+          description: describeException(e),
+          type: 'error',
+          duration: 8000,
+          closable: true,
+        });
+        return;
+      }
       fail(e);
       setLoading(false);
     }
@@ -463,6 +515,22 @@ export function SolverSetupPage({
         description: "O otimizador precisa dos dados de professores, disciplinas, turmas e "
           + "elegibilidade antes de executar. Veja os detalhes acima do botão de execução.",
         type: "error",
+        duration: 6000,
+        closable: true,
+      });
+      return;
+    }
+
+    const numbers: number[] = [
+      maxTeachingOverload, maxImbalance, maxDisciplineRepetition, maxPdsRepetition,
+      obj1Relaxation, obj2Relaxation, obj3Relaxation, ...stageTimes,
+    ];
+    if (!numbers.every(isFilled)) {
+      toaster.create({
+        title: 'Há campos numéricos vazios',
+        description: 'Preencha todos os limites, fatores de relaxação e tempos das etapas '
+          + 'antes de executar o otimizador.',
+        type: 'error',
         duration: 6000,
         closable: true,
       });
@@ -676,7 +744,9 @@ export function SolverSetupPage({
       )}
 
       <ProblemBanner
-        title={`${problems?.length ?? 0} conflito(s) com as regras de validação`}
+        title={countLabel(
+          problems?.length ?? 0, 'problema impede a execução', 'problemas impedem a execução',
+        )}
         error={error}
         problems={problems}
         onGoTo={onGoTo}

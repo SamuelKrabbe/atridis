@@ -63,6 +63,7 @@ export function EditorResults({
   return (
     <Dialog.Root
       open={open} size="cover" scrollBehavior="inside" closeOnInteractOutside={false}
+      lazyMount unmountOnExit
       onOpenChange={details => { if (!details.open) onClose(); }}
     >
       <Portal>

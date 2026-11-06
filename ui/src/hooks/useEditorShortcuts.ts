@@ -10,16 +10,19 @@ interface Shortcuts {
   escape: () => void;
 }
 
-/** Ctrl+Z, Ctrl+Shift+Z e Escape no editor, exceto ao digitar em um campo */
+const TYPING = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+
+/** Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y e Escape no editor, exceto ao digitar em um campo */
 export function useEditorShortcuts(shortcuts: Shortcuts): void {
   const onKeyDown = useStableCallback((event: KeyboardEvent): void => {
     if (!shortcuts.enabled) return;
-    if (event.target instanceof HTMLElement && event.target.closest('input, textarea')) return;
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+    if (event.target instanceof HTMLElement && event.target.closest(TYPING)) return;
+    const key = event.key.toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && (key === 'z' || key === 'y')) {
       event.preventDefault();
-      if (event.shiftKey) shortcuts.redo();
+      if (key === 'y' || event.shiftKey) shortcuts.redo();
       else shortcuts.undo();
-    } else if (event.key === 'Escape') {
+    } else if (event.key === 'Escape' && !event.defaultPrevented) {
       shortcuts.escape();
     }
   });

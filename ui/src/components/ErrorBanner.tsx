@@ -39,15 +39,15 @@ export function ErrorBanner({ title, children, copyText }: ErrorBannerProps): JS
     <Box
       my={4}
       border="1px solid"
-      borderColor="red.300"
+      borderColor="red.muted"
       borderRadius="md"
       overflow="hidden"
       role="alert"
       aria-live="assertive"
     >
-      <HStack px={3} py={2} bg="red.subtle" borderBottom="1px solid" borderColor="red.200">
-        <XCircle size={15} className="text-red-500 shrink-0" />
-        <Text fontSize="xs" fontWeight="600" color="red.600" letterSpacing="tight">
+      <HStack px={3} py={2} bg="red.subtle" borderBottom="1px solid" borderColor="red.subtle">
+        <Icon as={XCircle} boxSize="15px" color="red.fg" flexShrink={0} />
+        <Text fontSize="xs" fontWeight="600" color="red.fg" letterSpacing="tight">
           {title}
         </Text>
         {copyText && (

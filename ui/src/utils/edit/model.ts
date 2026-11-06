@@ -11,8 +11,6 @@ export interface ModelProfessor extends EditProfessor {
   annualMin: number;
   /** Mínimo anual mais TO_max, em horas */
   maxLoad: number;
-  /** `true` se está em P_otm; vem de `in_objectives`, nunca recalculado aqui */
-  inObjectives: boolean;
 }
 
 /** Uma turma de /edit/context, com id e rótulo */
@@ -51,7 +49,6 @@ export function buildModel(context: EditContext): EditModel {
       ...p,
       annualMin,
       maxLoad: annualMin + p.max_overload,
-      inObjectives: p.in_objectives,
     };
   });
   const classes: ModelClass[] = context.classes.map((c, id) => ({

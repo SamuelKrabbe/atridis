@@ -106,12 +106,11 @@ export function EditorWorkspace({
     }
   }, [discrepancies]);
 
-  const {
-    history, commit, undo, redo, revert, restoreAll, acceptProposal, togglePin,
-  } = useEditorHistory(model, original, jobId, notify);
-
   const [view, setView] = useState<EditorView>('edit');
   const editing = view === 'edit';
+  const {
+    history, commit, undo, redo, revert, restoreAll, acceptProposal, togglePin,
+  } = useEditorHistory(model, original, jobId, notify, editing);
   const originalStats = useMemo(() => allStats(model, original), [model, original]);
   const originalObjectives = useMemo(() => objectives(model, originalStats), [model, originalStats]);
   // Os números de cada atribuição reaproveitam os da anterior: só os professores afetados
@@ -276,7 +275,6 @@ export function EditorWorkspace({
   const accept = useStableCallback((changes: Move[]): void => {
     acceptProposal(changes);
     reoptimization.dismiss();
-    setFocus(open => [...new Set([...changes.flatMap(c => [c.from, c.to]), ...open])]);
   });
 
   const leaveFor = useStableCallback((location: ErrorLocation): void => {
@@ -292,8 +290,8 @@ export function EditorWorkspace({
   });
 
   const { widths, resize, reset } = usePaneWidths();
-  const resizeLeft = useStableCallback((px: number) => resize('left', px));
-  const resizeRight = useStableCallback((px: number) => resize('right', px));
+  const resizeLeft = useStableCallback((px: number, persist: boolean) => resize('left', px, persist));
+  const resizeRight = useStableCallback((px: number, persist: boolean) => resize('right', px, persist));
   const resetLeft = useStableCallback(() => reset('left'));
   const resetRight = useStableCallback(() => reset('right'));
 

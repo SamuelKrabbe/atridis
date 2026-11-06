@@ -178,9 +178,7 @@ function GapCell({ stage }: { stage: Stage }): JSX.Element {
       positioning={{ placement: 'left' }}
       contentProps={{ maxW: '280px', fontSize: 'xs', px: 3, py: 2.5 }}
       content={
-        `Se existir uma solução melhor, ela é no máximo ${fmt(absGap)} melhor, e isso `
-        + 'ainda não pôde ser descartado. Não significa que esta solução seja '
-        + `${fmt(absGap)} pior que a melhor.`
+        `O otimizador ainda não sabe se há solução melhor; se houver, ela é no máximo ${fmt(absGap)} melhor que esta.`
       }
     >
       {cell}

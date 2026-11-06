@@ -9,6 +9,7 @@ import { DataProvider } from '@/DataContext';
 import { useConfirmLeave } from '@/hooks/useConfirmLeave';
 import { useData } from '@/hooks/useData';
 import { watchSolve } from '@/api/client';
+import { toaster } from '@/components/ui/toaster-instance';
 import { AboutDialog } from '@/components/AboutDialog';
 import { Logo } from '@/components/Logo';
 import { BulkImportModal } from '@/components/BulkImportModal';
@@ -42,8 +43,9 @@ type TabId = typeof INPUT_TABS[number]['id'] | typeof ENGINE_TABS[number]['id'];
 
 const HEALTH_POLL_MS = 10_000;
 
-// Bem abaixo do prazo de acompanhamento da API (3 min), para tolerar uma renovação perdida.
 const SOLVE_LEASE_MS = 30_000;
+
+const SOLVE_JOB_KEY = 'solver_job_id';
 
 interface JumpRequest {
   tab: DataTabId;
@@ -55,7 +57,7 @@ function storedSolveJobId(): string | null {
   // usePersistentState grava JSON; um id ativo é uma string.
   let jobId: unknown;
   try {
-    jobId = JSON.parse(sessionStorage.getItem('solver_job_id') ?? 'null');
+    jobId = JSON.parse(sessionStorage.getItem(SOLVE_JOB_KEY) ?? 'null');
   } catch {
     return null;
   }
@@ -73,7 +75,19 @@ function useSolveLease(): void {
   useEffect(() => {
     const renew = (): void => {
       const jobId = storedSolveJobId();
-      if (jobId !== null) void watchSolve(jobId);
+      if (jobId === null) return;
+      void watchSolve(jobId).then((known: boolean) => {
+        if (known || storedSolveJobId() !== jobId) return;
+        sessionStorage.removeItem(SOLVE_JOB_KEY);
+        toaster.create({
+          title: 'Uma execução foi perdida',
+          description: 'Esta execução não está mais disponível: ela expirou ou o servidor foi '
+            + 'reiniciado. Execute o otimizador novamente.',
+          type: 'warning',
+          duration: 8000,
+          closable: true,
+        });
+      });
     };
 
     const timer = window.setInterval(renew, SOLVE_LEASE_MS);
@@ -189,8 +203,8 @@ function Inner(): JSX.Element {
 
   const statusConfig = {
     connecting: { label: 'Conectando...', color: 'yellow.500' },
-    on: { label: 'API disponível', color: 'green.500' },
-    off: { label: 'API indisponível', color: 'red.500' },
+    on: { label: 'Servidor disponível', color: 'green.500' },
+    off: { label: 'Servidor indisponível', color: 'red.500' },
   };
 
   const currentStatus = statusConfig[healthStatus];

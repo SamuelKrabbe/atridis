@@ -46,8 +46,6 @@ function buildHeaderGroups(columns: ResultColumn[]): HeaderGroup[] {
   return groups;
 }
 
-// Sem separação, grupos lado a lado só se distinguem pelo alinhamento, então a coluna que
-// abre cada um leva uma linha vertical pela tabela toda.
 function groupBoundaryKeys(columns: ResultColumn[]): Set<string> {
   const keys = new Set<string>();
   let grouped = 0;
@@ -123,6 +121,7 @@ export function ReportTable({ rows, columns, cellRender, maxHeight = '420px' }: 
           <Input
             size="sm"
             placeholder="Buscar linhas…"
+            aria-label="Buscar linhas"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Escape' && search) setSearch(''); }}

@@ -11,16 +11,18 @@ import {
   Spinner, Separator, Icon, Badge, type BoxProps,
 } from '@chakra-ui/react';
 import {
-  GitCompare, Upload, FileSpreadsheet, Trash2, BarChart2, Users, Download, FileJson, Check
+  GitCompare, Upload, FileSpreadsheet, Trash2, BarChart2, Users, Check
 } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { useRunOutcome } from '@/hooks/useRunOutcome';
 import { useDatasetReadiness } from '@/hooks/useDatasetReadiness';
 import { compareSolutions } from '@/api/client';
 import { toCSV } from '@/utils/csv';
+import { countLabel } from '@/utils/edit/format';
 import { downloadText, sheetEntry, timestamp } from '@/utils/solverResult';
 import { collectCharts, type ChartsExporter } from '@/utils/chartExport';
 import { isChartFormat, resultExportGroups, type ExportFormat } from '@/utils/exportAll';
+import { DownloadButtons } from '@/components/results/DownloadButtons';
 import { ExportAllMenu } from '@/components/results/ExportAllMenu';
 import { StatusBadge } from '@/components/results/StatusBadge';
 import { toaster } from '@/components/ui/toaster-instance';
@@ -64,7 +66,6 @@ const PROFESSOR_METRIC_SENSE: Record<string, Sense> = {
   Desbalanceamento: 'min',
 };
 
-// Amarelo fixo: o do tema é âmbar e desbota para bege.
 const WORST_VALUE_STYLE: BoxProps = {
   bg: { _light: '#fff1b8', _dark: 'rgba(250, 204, 21, 0.14)' },
   borderColor: { _light: '#f2cc4b', _dark: 'rgba(250, 204, 21, 0.4)' },
@@ -217,7 +218,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
       if (overCap > 0) {
         toaster.create({
           title: `No máximo ${MAX_SOLUTIONS} soluções`,
-          description: `${overCap} arquivo(s) não foram adicionados. Remova um da lista para abrir espaço.`,
+          description: `${countLabel(overCap, 'arquivo não foi adicionado', 'arquivos não foram adicionados')}. Remova um da lista para abrir espaço.`,
           type: "warning",
           duration: 5000,
           closable: true,
@@ -239,7 +240,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
 
     if (solutionFiles.length < 2) {
       fail(new Error(
-        `Apenas ${solutionFiles.length} arquivo(s) de solução selecionado(s). `
+        `Apenas ${countLabel(solutionFiles.length, 'arquivo de solução selecionado', 'arquivos de solução selecionados')}. `
         + 'A comparação precisa de ao menos 2.'
       ));
       return;
@@ -429,7 +430,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
           <Text fontSize="sm" fontWeight="500">
             {solutionFiles.length === 0
               ? "Selecione os arquivos CSV das soluções"
-              : `${solutionFiles.length} arquivo(s) selecionado(s)`}
+              : countLabel(solutionFiles.length, 'arquivo selecionado', 'arquivos selecionados')}
           </Text>
           <Button size="sm" variant="outline" onClick={() => fileInputRef.current?.click()}>
             Adicionar arquivos...
@@ -457,6 +458,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                   size="sm"
                   variant="ghost"
                   colorPalette="red"
+                  aria-label={`Remover ${file.name}`}
                   onClick={() => removeFile(idx)}
                 >
                   <Trash2 size={15} />
@@ -525,7 +527,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
               </HStack>
               <HStack gap={2}>
                 <Badge colorPalette="green" variant="subtle" size="sm" fontFamily="mono">
-                  {result.global_comparison.length} soluções
+                  {countLabel(result.global_comparison.length, 'solução', 'soluções')}
                 </Badge>
                 <ExportAllMenu
                   groups={resultExportGroups(chartSources.length
@@ -630,24 +632,9 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
                   </HStack>
                   <HStack gap={2}>
                     <Badge colorPalette="brand" variant="subtle" size="sm" fontFamily="mono">
-                      {result.professors_comparison.length} professores
+                      {countLabel(result.professors_comparison.length, 'professor', 'professores')}
                     </Badge>
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      colorPalette="gray"
-                      onClick={() => handleProfessorsDownload('csv')}
-                    >
-                      <Icon as={Download} boxSize={3} /> CSV
-                    </Button>
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      colorPalette="gray"
-                      onClick={() => handleProfessorsDownload('json')}
-                    >
-                      <Icon as={FileJson} boxSize={3} /> JSON
-                    </Button>
+                    <DownloadButtons onDownload={handleProfessorsDownload} />
                   </HStack>
                 </HStack>
 
@@ -679,7 +666,7 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
       )}
 
       <ProblemBanner
-        title={`${problems?.length ?? 0} problema(s) nos arquivos enviados`}
+        title={`${countLabel(problems?.length ?? 0, 'problema', 'problemas')} nos arquivos enviados`}
         error={error}
         problems={problems}
         onGoTo={onGoTo}

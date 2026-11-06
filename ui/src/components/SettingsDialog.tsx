@@ -27,6 +27,16 @@ export type SettingsTab = 'categories' | 'stageTimes';
 
 const TAB_ORDER: SettingsTab[] = ['categories', 'stageTimes'];
 
+type DraftRow = CategoryDefinition & { id: number };
+
+let draftRowSeq = 0;
+
+// O id é a chave React da linha: com a posição, remover uma linha deixaria o foco e o
+// texto digitado na linha vizinha.
+function withIds(definitions: CategoryDefinition[]): DraftRow[] {
+  return definitions.map(d => ({ ...d, id: draftRowSeq++ }));
+}
+
 function normalized(definitions: CategoryDefinition[]): CategoryDefinition[] {
   return definitions.map(d => ({
     code: normalizeCategory(d.code),
@@ -40,15 +50,15 @@ function TabDescription({ children }: { children: ReactNode }): JSX.Element {
 }
 
 type CategoriesPanelProps = {
-  draft: CategoryDefinition[];
-  setDraft: Dispatch<SetStateAction<CategoryDefinition[]>>;
+  draft: DraftRow[];
+  setDraft: Dispatch<SetStateAction<DraftRow[]>>;
   errors: (string | null)[];
 };
 
 function CategoriesPanel({ draft, setDraft, errors }: CategoriesPanelProps): JSX.Element {
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const update = (index: number, change: Partial<CategoryDefinition>): void => {
+  const update = (index: number, change: Partial<DraftRow>): void => {
     setDraft(rows => rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
   };
 
@@ -64,7 +74,7 @@ function CategoriesPanel({ draft, setDraft, errors }: CategoriesPanelProps): JSX
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      setDraft(parseCategoriesCSV(await readFileAsText(file)));
+      setDraft(withIds(parseCategoriesCSV(await readFileAsText(file))));
     } catch (error: unknown) {
       toaster.create({
         title: `Não foi possível importar ${file.name}`,
@@ -99,13 +109,14 @@ function CategoriesPanel({ draft, setDraft, errors }: CategoriesPanelProps): JSX
           </Text>
         )}
         {draft.map((row, index) => (
-          <Box key={index}>
+          <Box key={row.id}>
             <HStack gap={3} px={1}>
               <Input
                 w="90px"
                 size="sm"
                 fontFamily="mono"
                 value={row.code}
+                aria-label={`Código da categoria ${index + 1}`}
                 aria-invalid={errors[index] !== null}
                 onChange={(e) => update(index, { code: e.target.value })}
               />
@@ -113,6 +124,7 @@ function CategoriesPanel({ draft, setDraft, errors }: CategoriesPanelProps): JSX
                 flex={1}
                 size="sm"
                 value={row.name}
+                aria-label={`Nome da categoria ${index + 1}`}
                 placeholder={normalizeCategory(row.code) || 'Nome'}
                 onChange={(e) => update(index, { name: e.target.value })}
               />
@@ -123,7 +135,7 @@ function CategoriesPanel({ draft, setDraft, errors }: CategoriesPanelProps): JSX
                   onCheckedChange={(details) =>
                     update(index, { excludedByDefault: details.checked === true })}
                 >
-                  <Checkbox.HiddenInput />
+                  <Checkbox.HiddenInput aria-label={`Excluída por padrão: categoria ${index + 1}`} />
                   <Checkbox.Control />
                 </Checkbox.Root>
               </Box>
@@ -150,7 +162,7 @@ function CategoriesPanel({ draft, setDraft, errors }: CategoriesPanelProps): JSX
           size="sm"
           variant="outline"
           onClick={() => setDraft(rows => [
-            ...rows, { code: '', name: '', excludedByDefault: false },
+            ...rows, ...withIds([{ code: '', name: '', excludedByDefault: false }]),
           ])}
         >
           <Plus /> Adicionar categoria
@@ -225,8 +237,7 @@ function StageTimesPanel({ draft, setDraft }: StageTimesPanelProps): JSX.Element
   );
 }
 
-// Ponto vermelho na aba com campo inválido; sem ele, Salvar ficaria desabilitado por um
-// campo fora de vista.
+// Sem o ponto, Salvar ficaria desabilitado por um campo fora de vista.
 function TabLabel({ children, invalid }: { children: ReactNode; invalid: boolean }): JSX.Element {
   return (
     <HStack gap={1.5}>
@@ -262,7 +273,7 @@ function SettingsForm({ tab, onTabChange, onClose }: SettingsFormProps): JSX.Ele
     categories, setCategories, setExcludedCategories,
     setSavedStageTimes, defaultStageTimes, setStageTimes,
   } = useData();
-  const [categoryDraft, setCategoryDraft] = useState<CategoryDefinition[]>(categories);
+  const [categoryDraft, setCategoryDraft] = useState<DraftRow[]>(() => withIds(categories));
   const [timesDraft, setTimesDraft] = useState<StageTimes>(defaultStageTimes);
 
   const [enterFrom, setEnterFrom] = useState<'left' | 'right'>('right');
@@ -275,7 +286,7 @@ function SettingsForm({ tab, onTabChange, onClose }: SettingsFormProps): JSX.Ele
     ? sameCategories(normalized(categoryDraft), DEFAULT_CATEGORIES)
     : sameStageTimes(timesDraft, DEFAULTS.stageTimes);
   const restoreSystemDefault = (): void => {
-    if (tab === 'categories') setCategoryDraft(DEFAULT_CATEGORIES);
+    if (tab === 'categories') setCategoryDraft(withIds(DEFAULT_CATEGORIES));
     else setTimesDraft(DEFAULTS.stageTimes);
   };
 

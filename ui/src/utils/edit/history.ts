@@ -76,10 +76,29 @@ function sorted(ids: Iterable<number>): number[] {
   return [...ids].sort((a, b) => a - b);
 }
 
+/** `op` com a lista de pins dada; uma lista vazia some do objeto */
+function withPins(op: Op, pinned: number[], unpinned: number[]): Op {
+  const next: Op = { ...op };
+  delete next.pinned;
+  delete next.unpinned;
+  if (pinned.length) next.pinned = pinned;
+  if (unpinned.length) next.unpinned = unpinned;
+  return next;
+}
+
+/** `true` se a última op a mexer no pin de `cls` foi a que o fixou */
+function pinnedByOp(past: Op[], cls: number): boolean {
+  for (let i = past.length - 1; i >= 0; i--) {
+    if (past[i].pinned?.includes(cls)) return true;
+    if (past[i].unpinned?.includes(cls)) return false;
+  }
+  return false;
+}
+
 /**
  * Fixa cada turma movida e desafixa a que volta ao professor original, para a
- * reotimização manter o que o usuário fez à mão. Uma turma já fixada fica fora
- * de `pinned`, então desfazer não remove um pin anterior do usuário.
+ * reotimização manter o que o usuário fez à mão. Só entra em `pinned` o pin que a
+ * própria op criou, e só sai o que uma op criou: um pin do usuário nunca é tocado.
  */
 function recordPins(state: History, op: Op): Op {
   if (op.byOptimizer) return op;
@@ -88,17 +107,28 @@ function recordPins(state: History, op: Op): Op {
   const pins = new Set(state.pins);
   for (const c of op.changes) {
     if (c.to === state.original[c.cls]) {
-      if (pins.delete(c.cls)) unpinned.add(c.cls);
+      if (pins.has(c.cls) && pinnedByOp(state.past, c.cls)) {
+        pins.delete(c.cls);
+        unpinned.add(c.cls);
+      }
     } else if (!pins.has(c.cls)) {
       pins.add(c.cls);
       pinned.add(c.cls);
     }
   }
-  return {
-    ...op,
-    ...(pinned.size ? { pinned: sorted(pinned) } : {}),
-    ...(unpinned.size ? { unpinned: sorted(unpinned) } : {}),
-  };
+  return withPins(op, sorted(pinned), sorted(unpinned));
+}
+
+/**
+ * `op` reduzida ao que o desfazer vai de fato reverter: um pin que o usuário já tirou
+ * (ou pôs) à mão fica de fora, e o refazer não o traz de volta.
+ */
+function settledPins(state: History, op: Op): Op {
+  return withPins(
+    op,
+    (op.pinned ?? []).filter(id => state.pins.includes(id)),
+    (op.unpinned ?? []).filter(id => !state.pins.includes(id)),
+  );
 }
 
 /** Aplica as mudanças e os pins registrados na op */
@@ -127,8 +157,9 @@ export function historyReducer(state: History, action: HistoryAction): History {
       };
     }
     case 'undo': {
-      const op = state.past.at(-1);
-      if (!op) return state;
+      const last = state.past.at(-1);
+      if (!last) return state;
+      const op = settledPins(state, last);
       return {
         ...state,
         ...applyOp(state, invertOp(op)),

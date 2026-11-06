@@ -15,8 +15,8 @@ export class SolutionMismatchError extends Error {
 
 /**
  * A atribuição de um CSV de solução, indexada por turma. Lança
- * SolutionMismatchError se uma linha cita turma ou professor inexistente, ou se
- * alguma turma fica sem professor.
+ * SolutionMismatchError se uma linha cita turma ou professor inexistente, se uma
+ * turma aparece em mais de uma linha ou se alguma fica sem professor.
  */
 export function parseSolution(model: EditModel, csv: string): string[] {
   const assignment: (string | null)[] = model.classes.map(() => null);
@@ -32,6 +32,11 @@ export function parseSolution(model: EditModel, csv: string): string[] {
     }
     if (!model.professorByAlias.has(alias)) {
       throw new SolutionMismatchError(`A solução cita o professor ${alias}, que não existe nos dados.`);
+    }
+    if (assignment[c.id] !== null) {
+      throw new SolutionMismatchError(
+        `A solução atribui a turma ${c.label} do semestre ${c.semester} mais de uma vez.`,
+      );
     }
     assignment[c.id] = alias;
   }

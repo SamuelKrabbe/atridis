@@ -1,3 +1,4 @@
+import { countLabel } from '@/utils/edit/format';
 import type { Class, Discipline, EligibilityMatrix, Preference, Professor } from '@/types';
 
 export type ReadinessIssue = {
@@ -84,7 +85,7 @@ export function getReadinessIssues(data: ReadinessInput): ReadinessIssue[] {
     issues.push({
       tab: 'Professores',
       message:
-        `${profsMissingAlias} professor(es) sem abreviação. ` +
+        `${countLabel(profsMissingAlias, 'professor sem abreviação', 'professores sem abreviação')}. ` +
         'As abreviações identificam os dados de elegibilidade e de preferência, então cada uma é obrigatória.',
       blocking: true,
     });
@@ -95,7 +96,7 @@ export function getReadinessIssues(data: ReadinessInput): ReadinessIssue[] {
     issues.push({
       tab: 'Disciplinas',
       message:
-        `${discsMissingAlias} disciplina(s) sem abreviação. ` +
+        `${countLabel(discsMissingAlias, 'disciplina sem abreviação', 'disciplinas sem abreviação')}. ` +
         'As abreviações identificam os dados de turmas e de elegibilidade, então cada uma é obrigatória.',
       blocking: true,
     });
@@ -106,7 +107,7 @@ export function getReadinessIssues(data: ReadinessInput): ReadinessIssue[] {
       issues.push({
         tab: 'Elegibilidade',
         message:
-          'Nenhum professor está marcado como elegível para alguma disciplina, então nenhuma atribuição é possível.',
+          'Nenhum professor está marcado como elegível para nenhuma disciplina, então nenhuma atribuição é possível.',
         blocking: true,
       });
     }

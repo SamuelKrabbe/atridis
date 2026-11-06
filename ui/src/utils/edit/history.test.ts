@@ -49,6 +49,29 @@ describe('historyReducer', () => {
     expect(historyReducer(back, { type: 'undo' }).pins).toEqual([1]);
   });
 
+  it('keeps a pin the user set by hand when the class goes back to its original professor', () => {
+    const back = run(
+      initialHistory(ORIGINAL),
+      { type: 'togglePin', cls: 0 },
+      { type: 'apply', op: move(0, 'A', 'B') },
+      { type: 'apply', op: move(0, 'B', 'A') },
+    );
+    expect(back.pins).toEqual([0]);
+    expect(historyReducer(back, { type: 'undo' }).pins).toEqual([0]);
+  });
+
+  it('does not pin again on redo a class the user unpinned by hand', () => {
+    const state = run(
+      initialHistory(ORIGINAL),
+      { type: 'apply', op: move(0, 'A', 'B') },
+      { type: 'togglePin', cls: 0 },
+      { type: 'undo' },
+      { type: 'redo' },
+    );
+    expect(state.assign).toEqual(['B', 'A', 'B', 'B']);
+    expect(state.pins).toEqual([]);
+  });
+
   it('never pins what the optimizer moved', () => {
     const op: Op = { ...move(2, 'B', 'A'), byOptimizer: true };
     const state = run(initialHistory(ORIGINAL), { type: 'apply', op });

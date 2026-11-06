@@ -41,9 +41,13 @@ barra entre as consultas e envia pular/interromper por `commandSolve`.
 ## Editor de solução
 
 "Editar solução", em uma execução concluída ou numa solução avaliada, abre
-`components/edit/SolutionEditor.tsx`; o comentário no topo do arquivo mapeia os componentes e
-onde fica cada parte do estado. O lado
-da API está em [Edição de solução](../docs/solving.md#edição-de-solução).
+`components/edit/SolutionEditor.tsx`, que busca o contexto (`POST /edit/context`, em cache pelo
+fingerprint dos dados), monta o `EditModel` e abre o `EditorWorkspace`. Este guarda o estado e
+os painéis; a atribuição fica num `History`, salvo no sessionStorage pelo job id a cada
+mudança. "Reotimizar o resto" (`useReoptimization`) reenvia os dados da solução original a
+`/solve` com as turmas fixadas e entrega o resultado ao `ReoptimizeDialog` como proposta;
+aceitá-la vira uma única `Op`, que se desfaz. O lado da API está em
+[Edição de solução](../docs/solving.md#edição-de-solução).
 
 O editor não chama a API para pontuar um movimento: `utils/edit/` recalcula tudo no navegador
 a partir do contexto. `stats.ts` faz cargas, `W_p`, a célula `N + PRE + PDS`, R3–R7 e os

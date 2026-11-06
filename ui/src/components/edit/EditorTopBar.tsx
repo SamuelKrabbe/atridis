@@ -115,7 +115,7 @@ export function EditorTopBar({
           <Undo2 />
         </IconButton>
         <IconButton
-          size="sm" variant="ghost" title="Refazer (Ctrl+Shift+Z)" aria-label="Refazer"
+          size="sm" variant="ghost" title="Refazer (Ctrl+Shift+Z ou Ctrl+Y)" aria-label="Refazer"
           disabled={!editing || !canRedo} onClick={onRedo}
         >
           <Redo2 />
@@ -123,7 +123,9 @@ export function EditorTopBar({
         <Box flex={1} />
         <ToolButton
           disabled={!canReoptimize} onClick={onReoptimize}
-          title={pins || !editing ? undefined : 'Altere ou fixe turmas para reotimizar o resto.'}
+          title={editing
+            ? pins ? undefined : 'Altere ou fixe turmas para reotimizar o resto.'
+            : 'Volte para a versão Editada para reotimizar'}
         >
           <RefreshCw /> Reotimizar o resto{pins ? ` (${countLabel(pins, 'fixada', 'fixadas')})` : ''}
         </ToolButton>

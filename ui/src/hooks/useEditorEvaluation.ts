@@ -5,6 +5,9 @@ import type { EditModel } from '@/utils/edit/model';
 import { solutionCsv } from '@/utils/edit/solution';
 import type { EvaluationResponse } from '@/types/solver';
 
+/** Quantas avaliações ficam em cache */
+const CACHE_SIZE = 8;
+
 /**
  * Avalia uma atribuição do editor em `/evaluate`, uma vez por atribuição: os resultados e a
  * exportação dividem a mesma resposta. Rejeita com o ApiError da avaliação.
@@ -12,17 +15,20 @@ import type { EvaluationResponse } from '@/types/solver';
 export function useEditorEvaluation(
   model: EditModel, payload: DatasetPayload,
 ): (assign: string[]) => Promise<EvaluationResponse> {
-  // As atribuições do histórico são imutáveis, então a identidade basta como chave.
-  const cache = useRef(new WeakMap<string[], Promise<EvaluationResponse>>());
+  const cache = useRef(new Map<string, Promise<EvaluationResponse>>());
   return useStableCallback((assign: string[]): Promise<EvaluationResponse> => {
-    const cached = cache.current.get(assign);
+    const csv = solutionCsv(model, assign);
+    const cached = cache.current.get(csv);
     if (cached) return cached;
-    const file = new File([solutionCsv(model, assign)], 'solucao.csv', { type: 'text/csv' });
+    const file = new File([csv], 'solucao.csv', { type: 'text/csv' });
     const pending = evaluateSolution(payload, file);
-    cache.current.set(assign, pending);
+    cache.current.set(csv, pending);
+    if (cache.current.size > CACHE_SIZE) {
+      cache.current.delete(cache.current.keys().next().value!);
+    }
     // Uma falha não fica em cache, para a próxima chamada tentar de novo; quem chamou
     // recebe o erro pela promise devolvida.
-    pending.catch(() => cache.current.delete(assign));
+    pending.catch(() => cache.current.delete(csv));
     return pending;
   });
 }

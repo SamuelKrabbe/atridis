@@ -28,7 +28,7 @@ export function DataReadinessNotice({
     <Box
       my={4}
       border="1px solid"
-      borderColor={`${palette}.300`}
+      borderColor={`${palette}.muted`}
       borderRadius="md"
       overflow="hidden"
       role="status"
@@ -39,15 +39,15 @@ export function DataReadinessNotice({
         py={2}
         bg={`${palette}.subtle`}
         borderBottom="1px solid"
-        borderColor={`${palette}.200`}
+        borderColor={`${palette}.subtle`}
       >
         <Icon
           as={isBlocking ? AlertTriangle : Info}
           boxSize={4}
-          color={`${palette}.600`}
+          color={`${palette}.fg`}
           flexShrink={0}
         />
-        <Text fontSize="xs" fontWeight="600" color={`${palette}.600`} letterSpacing="tight">
+        <Text fontSize="xs" fontWeight="600" color={`${palette}.fg`} letterSpacing="tight">
           {title}
         </Text>
       </HStack>
@@ -59,7 +59,7 @@ export function DataReadinessNotice({
                 fontSize="xs"
                 fontFamily="mono"
                 fontWeight="600"
-                color={issue.blocking ? `${palette}.600` : 'fg.muted'}
+                color={issue.blocking ? `${palette}.fg` : 'fg.muted'}
                 minW="90px"
               >
                 {issue.tab}
@@ -72,7 +72,7 @@ export function DataReadinessNotice({
         </VStack>
         <Text fontSize="xs" color="fg.muted" mt={3}>
           Preencha os dados nas abas listadas acima, ou carregue todos de uma vez com
-          Importar tudo, no topo da página.
+          Importar tudo, no menu lateral.
         </Text>
       </Box>
     </Box>

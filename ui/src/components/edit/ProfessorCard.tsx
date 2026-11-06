@@ -1,5 +1,5 @@
 import { memo, type JSX } from 'react';
-import { Box, IconButton, Text, chakra } from '@chakra-ui/react';
+import { Box, IconButton, Text, VisuallyHidden, chakra } from '@chakra-ui/react';
 import { ArrowRight, Lock, Pin, X } from 'lucide-react';
 import { LoadBar } from '@/components/edit/LoadBar';
 import { IssueChips, Overline, Swatch, Tag, ToolButton } from '@/components/edit/primitives';
@@ -48,7 +48,7 @@ function ClassChip({ cls, professor, selected, pinned, changed, onPick }: ClassC
       boxShadow={selected ? '0 0 0 1px var(--chakra-colors-brand-solid)' : undefined}
       _hover={{ borderColor: 'brand.solid' }}
       _focusVisible={FOCUS_RING}
-      title={`${cls.discipline_name} · peso da turma (W_cp) ${weight}`}
+      title={`${cls.discipline_name} · peso da atribuição (W_cp): ${weight}`}
       aria-pressed={selected}
       onClick={() => onPick(cls.id)}
     >
@@ -61,7 +61,9 @@ function ClassChip({ cls, professor, selected, pinned, changed, onPick }: ClassC
       </chakra.span>
       {pinned && <Pin size={12} aria-label="Fixada" />}
       {changed && (
-        <Box as="span" w="6px" h="6px" borderRadius="full" bg="brand.solid" title="Alterada" />
+        <Box as="span" w="6px" h="6px" borderRadius="full" bg="brand.solid" title="Alterada">
+          <VisuallyHidden>alterada</VisuallyHidden>
+        </Box>
       )}
     </chakra.button>
   );
@@ -122,12 +124,17 @@ export const ProfessorCard = memo(function ProfessorCard({
         <>
           <Box display="flex" flexWrap="wrap" columnGap="18px" rowGap="4px" fontSize={FONT_SIZE.sm}>
             <span>
-              <chakra.span color="fg.muted" mr="4px">W</chakra.span>
+              <chakra.span color="fg.muted" mr="4px" title="Peso anual médio (W_p)">Peso anual médio</chakra.span>
               <chakra.b fontSize={FONT_SIZE.lg} fontWeight="650">{fmt(stats.W, DIGITS)}</chakra.b>
               {preview && differs(preview.W, stats.W, DIGITS) && <Preview>{fmt(preview.W, DIGITS)}</Preview>}
             </span>
             <span>
-              <chakra.span color="fg.muted" mr="4px">N + PRE + PDS</chakra.span>
+              <chakra.span
+                color="fg.muted" mr="4px"
+                title="N + PRE + PDS: cada disciplina conta uma vez, inclusive pré-atribuídas e PDS"
+              >
+                Disciplinas diferentes
+              </chakra.span>
               <chakra.b fontSize={FONT_SIZE.lg} fontWeight="650">{nTerms(stats)}</chakra.b>
               {preview && nTerms(preview) !== nTerms(stats) && <Preview>{nTerms(preview)}</Preview>}
             </span>

@@ -9,21 +9,19 @@ export type ApiFailure =
 
 const STATUS_MESSAGES: Record<number, string> = {
   400: 'A requisição foi recusada por estar malformada. Verifique os arquivos enviados e tente novamente.',
-  404: 'O endereço da API não foi encontrado. O serviço pode estar em uma versão antiga.',
-  408: 'O otimizador esgotou o tempo antes de encontrar uma solução. Aumente o tempo máximo do '
-    + 'otimizador ou relaxe os limites das restrições.',
+  404: 'O servidor do Atridis não encontrou o endereço pedido. O serviço pode estar em uma versão antiga.',
+  408: 'O otimizador esgotou o tempo antes de encontrar uma solução. Aumente o tempo máximo das etapas.',
   409: 'O otimizador ficou em estado inconsistente e não pôde concluir esta execução. Tente novamente.',
-  413: 'Os dados enviados são grandes demais para a API aceitar.',
+  413: 'Os dados enviados são grandes demais para o servidor aceitar.',
   429: 'Execuções demais ao mesmo tempo. Aguarde as atuais terminarem e tente novamente.',
-  500: 'A API encontrou um erro interno ao processar os dados. Verifique se todas as tabelas '
-    + 'estão preenchidas e se os CSVs enviados têm as colunas esperadas.',
-  502: 'A API está inacessível (bad gateway). Verifique se o contêiner do serviço está em execução.',
-  503: 'A API está indisponível. Verifique se o contêiner do serviço está em execução.',
-  504: 'A API demorou demais para responder e a requisição expirou.',
+  500: 'Erro inesperado no servidor. Tente novamente; se o erro continuar, informe o responsável pelo Atridis.',
+  502: 'O servidor do Atridis está fora do ar. Tente novamente em alguns minutos; se continuar, informe o responsável pelo Atridis.',
+  503: 'O servidor do Atridis está indisponível no momento. Tente novamente em alguns minutos.',
+  504: 'O servidor demorou demais para responder e a requisição expirou.',
 };
 
 function statusMessage(status: number, statusText: string): string {
-  return STATUS_MESSAGES[status] ?? `Resposta inesperada da API (HTTP ${status} ${statusText}).`;
+  return STATUS_MESSAGES[status] ?? `Resposta inesperada do servidor (HTTP ${status} ${statusText}).`;
 }
 
 /** Normaliza um problema, ou uma mensagem solta, em `ApiProblem` */
@@ -69,15 +67,17 @@ export async function readApiError(res: Response): Promise<ApiFailure> {
   }
 
   if (Array.isArray(detail)) {
-    const fields = detail.map(err => String(err.loc?.at(-1) ?? '?'));
     return {
       kind: 'validation',
-      problems: asProblems([`Parâmetros inválidos: ${fields.join(', ')}`]),
+      problems: asProblems([
+        'A requisição tem parâmetros inválidos ou ausentes. Confira os limites e os tempos da '
+        + 'configuração do otimizador.',
+      ]),
     };
   }
 
   if (typeof detail === 'string' && detail.trim()) {
-    // A string genérica da API; a mensagem por status diz mais.
+    // A string genérica do servidor; a mensagem por status diz mais.
     if (detail === 'Erro interno do servidor.') {
       return { kind: 'error', message: statusMessage(res.status, res.statusText) };
     }
@@ -94,11 +94,11 @@ export function failureText(failure: ApiFailure): string {
     : failure.message;
 }
 
-/** Descreve um erro de fetch, tratando à parte a API fora do ar */
+/** Descreve um erro de fetch, tratando à parte o servidor fora do ar */
 export function describeException(e: unknown): string {
   if (e instanceof TypeError) {
-    return 'Não foi possível falar com a API. Verifique se o serviço está em execução e se o '
-      + 'indicador de status no cabeçalho mostra "API disponível".';
+    return 'Não foi possível conectar ao servidor do Atridis. Verifique sua conexão e se o '
+      + 'indicador no cabeçalho mostra "Servidor disponível".';
   }
   return e instanceof Error ? e.message : String(e);
 }

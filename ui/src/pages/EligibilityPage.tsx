@@ -2,9 +2,10 @@ import { useEffect, useRef } from 'react';
 import { Box, HStack, Text, Button } from '@chakra-ui/react';
 import { Upload } from 'lucide-react';
 import { useData } from '@/hooks/useData';
-import { parseCSV, readFileAsText } from '@/utils/csv';
+import { readFileAsText } from '@/utils/csv';
 import { PageShell } from '@/components/PageShell';
-import { buildEligibilityFromCSV } from '@/utils/eligibility';
+import { toaster } from '@/components/ui/toaster-instance';
+import { parseEligibilityCSV } from '@/utils/eligibility';
 
 /**
  * Célula a destacar, por alias e não por linha: a grade segue a ordem de
@@ -50,10 +51,30 @@ export function EligibilityPage({ goto = null }: { goto?: EligibilityGotoRequest
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await readFileAsText(file);
-    const rows = parseCSV<Record<string, unknown>>(text);
-    setEligibility(buildEligibilityFromCSV(rows));
-    e.target.value = '';
+    try {
+      setEligibility(parseEligibilityCSV(await readFileAsText(file)));
+    } catch (error) {
+      toaster.create({
+        title: 'Não foi possível importar a elegibilidade',
+        description: error instanceof Error ? error.message : 'Arquivo ilegível.',
+        type: 'error',
+      });
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const moveFocus = (e: React.KeyboardEvent<HTMLElement>, profIndex: number, discIndex: number) => {
+    const steps: Record<string, [number, number]> = {
+      ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1],
+    };
+    const step = steps[e.key];
+    if (!step) return;
+    const prof = profKeys[profIndex + step[0]];
+    const disc = discKeys[discIndex + step[1]];
+    if (prof === undefined || disc === undefined) return;
+    e.preventDefault();
+    document.getElementById(cellId(prof, disc))?.focus();
   };
 
   const totalAssignments = profKeys.reduce((acc, p) => acc + Object.keys(eligibility[p] || {}).length, 0);
@@ -149,19 +170,31 @@ export function EligibilityPage({ goto = null }: { goto?: EligibilityGotoRequest
                 </tr>
               </thead>
               <tbody>
-                {profKeys.map(prof => (
+                {profKeys.map((prof, profIndex) => (
                   <tr key={prof}>
                     <td className="sticky-col" style={{ position: 'sticky', left: 0, zIndex: 1 }}>
                       {prof}
                     </td>
-                    {discKeys.map(disc => {
+                    {discKeys.map((disc, discIndex) => {
                       const yes = eligibility[prof]?.[disc] === 1;
                       return (
                         <td
                           key={disc}
                           id={cellId(prof, disc)}
                           className={yes ? 'cell-yes' : 'cell-no'}
+                          role="checkbox"
+                          aria-checked={yes}
+                          aria-label={`${prof}, ${disc}`}
+                          tabIndex={profIndex === 0 && discIndex === 0 ? 0 : -1}
                           onClick={() => toggle(prof, disc)}
+                          onKeyDown={e => {
+                            if (e.key === ' ' || e.key === 'Enter') {
+                              e.preventDefault();
+                              toggle(prof, disc);
+                            } else {
+                              moveFocus(e, profIndex, discIndex);
+                            }
+                          }}
                           title={`${prof} → ${disc}`}
                         >
                           {yes ? '✓' : '·'}

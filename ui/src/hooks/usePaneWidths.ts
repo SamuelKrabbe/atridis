@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { toaster } from '@/components/ui/toaster-instance';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { useStableCallback } from '@/hooks/useStableCallback';
@@ -22,6 +23,12 @@ function warnPanesNotSaved(error: unknown): void {
   });
 }
 
+function omit(widths: PaneWidths, side: PaneSide): PaneWidths {
+  const rest = { ...widths };
+  delete rest[side];
+  return rest;
+}
+
 function clampPane(side: PaneSide, px: number): number {
   const [min, max] = PANE_LIMITS[side];
   return Math.round(Math.min(max, Math.max(min, px)));
@@ -30,25 +37,31 @@ function clampPane(side: PaneSide, px: number): number {
 /**
  * Larguras dos painéis laterais, no localStorage. Só a largura que o usuário
  * arrastou é gravada, para uma mudança nos padrões chegar a quem nunca
- * redimensionou.
+ * redimensionou. Durante o arrasto a largura vive só em memória; `persist` grava.
  */
 export function usePaneWidths(): {
   widths: Record<PaneSide, number>;
-  resize: (side: PaneSide, px: number) => void;
+  resize: (side: PaneSide, px: number, persist: boolean) => void;
   reset: (side: PaneSide) => void;
 } {
   const [stored, setStored] = usePersistentState<PaneWidths>(PANES_KEY, {}, warnPanesNotSaved, 'local');
+  const [live, setLive] = useState<PaneWidths>({});
   const width = (side: PaneSide): number => {
-    const saved = stored?.[side];
+    const saved = live[side] ?? stored?.[side];
     return clampPane(side, typeof saved === 'number' && Number.isFinite(saved) ? saved : PANE_DEFAULTS[side]);
   };
-  const resize = useStableCallback((side: PaneSide, px: number): void => {
-    setStored({ ...stored, [side]: clampPane(side, px) });
+  const resize = useStableCallback((side: PaneSide, px: number, persist: boolean): void => {
+    const next = clampPane(side, px);
+    if (!persist) {
+      setLive(current => ({ ...current, [side]: next }));
+      return;
+    }
+    setLive(current => omit(current, side));
+    setStored({ ...stored, [side]: next });
   });
   const reset = useStableCallback((side: PaneSide): void => {
-    const rest = { ...stored };
-    delete rest[side];
-    setStored(rest);
+    setLive(current => omit(current, side));
+    setStored(omit(stored ?? {}, side));
   });
   return { widths: { left: width('left'), right: width('right') }, resize, reset };
 }

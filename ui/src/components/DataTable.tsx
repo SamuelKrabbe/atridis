@@ -145,7 +145,8 @@ function FieldInput({
 }): JSX.Element {
   if (field.type === 'select') {
     const current: string = String(value ?? '');
-    const options: string[] = (field.options ?? []).map(String);
+    const rawOptions = field.options ?? [];
+    const options: string[] = rawOptions.map(String);
     // As opções vêm de outra tabela e podem não ter o valor da linha (a referência quebrada
     // que o validador aponta). Sem isto o select fica em branco.
     const isOrphan: boolean = current !== '' && !options.includes(current);
@@ -154,7 +155,9 @@ function FieldInput({
       <select
         value={current}
         autoFocus={autoFocus}
-        onChange={(e) => onChange(e.target.value)}
+        aria-label={field.label}
+        // Devolve a opção original: o select só entrega texto, e um número como 1 deve voltar número.
+        onChange={(e) => onChange(rawOptions.find(o => String(o) === e.target.value) ?? e.target.value)}
         onKeyDown={onKeyDown}
         style={{
           width: '100%',
@@ -168,8 +171,8 @@ function FieldInput({
           fontFamily: 'inherit',
         }}
       >
-        <option value="">— Select —</option>
-        {isOrphan && <option value={current}>{current} — not in list</option>}
+        <option value="">— Selecione —</option>
+        {isOrphan && <option value={current}>{current} — fora da lista</option>}
         {options.map((o: string) => (
           <option key={o} value={o}>
             {o}
@@ -184,6 +187,7 @@ function FieldInput({
       size="sm"
       type={field.type || 'text'}
       placeholder={field.placeholder}
+      aria-label={field.label}
       bg="bg.panel"
       autoFocus={autoFocus}
       value={String(value ?? '')}
@@ -273,8 +277,6 @@ export function DataTable<T extends Record<string, unknown>>({
     }
   };
 
-  // Excluir exige dois cliques: os botões são pequenos, só aparecem no hover e não há
-  // desfazer.
   const armDelete = (index: number): void => {
     setConfirmingDelete(index);
     window.clearTimeout(confirmTimer.current);
@@ -336,7 +338,6 @@ export function DataTable<T extends Record<string, unknown>>({
     count: filtered.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
-    // Overscan maior deixa lenta a primeira montagem das tabelas grandes.
     overscan: 12,
   });
   const virtualRows = virtualizer.getVirtualItems();
@@ -364,11 +365,11 @@ export function DataTable<T extends Record<string, unknown>>({
     const lastLine = data.length + CSV_LINE_OFFSET - 1;
 
     if (!Number.isInteger(line) || line < CSV_LINE_OFFSET) {
-      setLineError(`Line 1 is the CSV header. Enter ${CSV_LINE_OFFSET}–${lastLine}.`);
+      setLineError(`A linha 1 é o cabeçalho do CSV. Digite um número de ${CSV_LINE_OFFSET} a ${lastLine}.`);
       return;
     }
     if (line > lastLine) {
-      setLineError(`This file ends at line ${lastLine}.`);
+      setLineError(`O arquivo termina na linha ${lastLine}.`);
       return;
     }
 
@@ -484,6 +485,7 @@ export function DataTable<T extends Record<string, unknown>>({
               ref={searchRef}
               size="sm"
               placeholder="Buscar registros…"
+              aria-label="Buscar registros"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Escape' && search) clearSearch(); }}
@@ -508,7 +510,7 @@ export function DataTable<T extends Record<string, unknown>>({
       {showForm && formFields && (
         <Box bg="bg.muted" p={5} borderBottom="1px solid" borderColor="border">
           <Text fontWeight="600" fontSize="sm" mb={3} color="brand.600">
-            Create New Repository Entry
+            Novo registro
           </Text>
           <Flex gap={4} flexWrap="wrap">
             {formFields.map((f: FormField) => (
@@ -572,7 +574,7 @@ export function DataTable<T extends Record<string, unknown>>({
                 bg="bg.subtle"
                 borderBottomWidth={hasGroups ? '1px' : '2px'}
                 borderColor={hasGroups ? 'border' : 'border.emphasized'}
-                title="Número da linha do CSV, igual ao que a API informa nos erros"
+                title="Número da linha do CSV, o mesmo que as mensagens de erro citam"
               >
                 Linha
               </Table.ColumnHeader>
@@ -678,8 +680,8 @@ export function DataTable<T extends Record<string, unknown>>({
                 const isHighlighted = highlighted === csvLine;
                 const isEditing = editingIndex === index;
                 return (
-                // Chave pela linha do CSV, não pela posição filtrada: assim uma busca ou
-                // exclusão não reaproveita o DOM de outra linha.
+                // Chave pela linha do CSV, não pela posição filtrada: uma busca não reaproveita o
+                // DOM de outra linha.
                 <Table.Row
                   key={csvLine}
                   // As alturas variam (nome longo quebra), então cada linha se mede. Sem

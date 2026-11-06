@@ -31,3 +31,10 @@ export const CLASS_COLUMNS = [
 export const PREFERENCE_COLUMNS = [
   'Professor', 'Semestre', 'Disciplina', 'Turma', 'Preferência',
 ] as const satisfies readonly (keyof Preference)[];
+
+/** Colunas que guardam texto, mesmo quando a célula parece um número */
+export const TEXT_COLUMNS: ReadonlySet<string> = new Set<string>([
+  'Nome', 'Abreviação', 'Categoria',
+  'Disciplina', 'Turno', 'Cursos', 'Professor pré-atribuído',
+  'Professor',
+]);

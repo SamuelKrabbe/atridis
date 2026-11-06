@@ -12,8 +12,8 @@ interface PaneResizerProps {
   width: number;
   min: number;
   max: number;
-  /** Recebe a largura pedida; quem chama aplica os limites e guarda */
-  onResize: (px: number) => void;
+  /** Recebe a largura pedida; quem chama aplica os limites e, com `persist`, guarda */
+  onResize: (px: number, persist: boolean) => void;
   onReset: () => void;
   label: string;
 }
@@ -24,27 +24,32 @@ export function PaneResizer({
 }: PaneResizerProps): JSX.Element {
   const [dragging, setDragging] = useState<boolean>(false);
   const start = useRef<{ x: number; width: number } | null>(null);
+  const last = useRef<number | null>(null);
   const grow = (dx: number): number => (side === 'left' ? dx : -dx);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>): void => {
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     start.current = { x: event.clientX, width };
+    last.current = null;
     setDragging(true);
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>): void => {
     if (!start.current) return;
-    onResize(start.current.width + grow(event.clientX - start.current.x));
+    last.current = start.current.width + grow(event.clientX - start.current.x);
+    onResize(last.current, false);
   };
   const endDrag = (): void => {
+    if (start.current && last.current !== null) onResize(last.current, true);
     start.current = null;
+    last.current = null;
     setDragging(false);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     const direction = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
     if (!direction) return;
     event.preventDefault();
-    onResize(width + grow(direction * (event.shiftKey ? BIG_STEP : STEP)));
+    onResize(width + grow(direction * (event.shiftKey ? BIG_STEP : STEP)), true);
   };
 
   return (

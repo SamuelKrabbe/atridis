@@ -3,39 +3,34 @@ import {
   Box, VStack, HStack, Text, Button, Icon, Dialog, Portal, Spinner
 } from '@chakra-ui/react';
 import {
-  UploadCloud, CheckCircle2, Circle, Layers
+  UploadCloud, CheckCircle2, Circle, Layers, XCircle
 } from 'lucide-react';
 import { useData } from '@/hooks/useData';
-import { readFileAsText, parseCSV, parseSheetCSV } from '@/utils/csv';
+import { readFileAsText, parseSheetCSV } from '@/utils/csv';
 import { toaster } from '@/components/ui/toaster-instance';
 import type { Professor, Discipline, Class, Preference } from '@/types';
-import { buildEligibilityFromCSV } from '@/utils/eligibility';
+import { parseEligibilityCSV } from '@/utils/eligibility';
+import { classifyImportFile, type SheetKey } from '@/utils/importFiles';
 import {
   CLASS_COLUMNS, DISCIPLINE_COLUMNS, PREFERENCE_COLUMNS, PROFESSOR_COLUMNS,
 } from '@/utils/sheetColumns';
 
-type ImportStatus = {
-  professors: boolean;
-  disciplines: boolean;
-  classes: boolean;
-  preferences: boolean;
-  eligibility: boolean;
-};
+type ImportStatus = Record<SheetKey, 'pending' | 'loaded' | 'failed'>;
 
 /**
  * Importa várias planilhas de uma vez. A planilha de cada arquivo sai de uma palavra do
- * nome: prof, disc, class ou turm, pref, eligib ou elegib; os demais são ignorados.
+ * nome (ver `classifyImportFile`); os demais são ignorados.
  */
 export function BulkImportModal(): JSX.Element {
   const [open, setOpen] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [dragging, setDragging] = useState<boolean>(false);
   const [status, setStatus] = useState<ImportStatus>({
-    professors: false,
-    disciplines: false,
-    classes: false,
-    preferences: false,
-    eligibility: false,
+    professors: 'pending',
+    disciplines: 'pending',
+    classes: 'pending',
+    preferences: 'pending',
+    eligibility: 'pending',
   });
 
   const {
@@ -58,54 +53,55 @@ export function BulkImportModal(): JSX.Element {
     const newStatus = { ...status };
     let importCount = 0;
     let currentFile = '';
+    let currentSheet: SheetKey | null = null;
 
     try {
       for (const file of Array.from(files)) {
         currentFile = file.name;
+        currentSheet = classifyImportFile(file.name);
+        if (currentSheet === null) continue;
         const text = await readFileAsText(file);
-        const name = file.name.toLowerCase();
 
-        if (name.includes('prof')) {
-          setProfessors(parseSheetCSV<Professor>(text, PROFESSOR_COLUMNS));
-          newStatus.professors = true;
-          importCount++;
-        } else if (name.includes('disc')) {
-          setDisciplines(parseSheetCSV<Discipline>(text, DISCIPLINE_COLUMNS));
-          newStatus.disciplines = true;
-          importCount++;
-        } else if (name.includes('class') || name.includes('turm')) {
-          setClasses(parseSheetCSV<Class>(text, CLASS_COLUMNS));
-          newStatus.classes = true;
-          importCount++;
-        } else if (name.includes('pref')) {
-          setPreferences(parseSheetCSV<Preference>(text, PREFERENCE_COLUMNS));
-          newStatus.preferences = true;
-          importCount++;
-        } else if (name.includes('eligib') || name.includes('elegib')) {
-          const rows = parseCSV<Record<string, unknown>>(text);
-          setEligibility(buildEligibilityFromCSV(rows));
-          newStatus.eligibility = true;
-          importCount++;
+        switch (currentSheet) {
+          case 'professors':
+            setProfessors(parseSheetCSV<Professor>(text, PROFESSOR_COLUMNS));
+            break;
+          case 'disciplines':
+            setDisciplines(parseSheetCSV<Discipline>(text, DISCIPLINE_COLUMNS));
+            break;
+          case 'classes':
+            setClasses(parseSheetCSV<Class>(text, CLASS_COLUMNS));
+            break;
+          case 'preferences':
+            setPreferences(parseSheetCSV<Preference>(text, PREFERENCE_COLUMNS));
+            break;
+          case 'eligibility':
+            setEligibility(parseEligibilityCSV(text));
+            break;
         }
+        newStatus[currentSheet] = 'loaded';
+        importCount++;
       }
 
       setStatus(newStatus);
 
       // Espera a última linha da lista mostrar Carregado antes de fechar
-      if (Object.values(newStatus).every(Boolean)) {
+      if (Object.values(newStatus).every(state => state === 'loaded')) {
         closeTimer.current = window.setTimeout(() => setOpen(false), 900);
       }
 
       if (importCount === 0) {
         toaster.create({
           title: "Nenhum arquivo reconhecido",
-          description: "O nome do arquivo deve conter professors, disciplines, classes, preferences ou eligibility.",
+          description: "O nome de cada arquivo deve indicar a planilha: professores, disciplinas, turmas, preferências ou elegibilidade.",
           type: "warning",
           duration: 6000,
           closable: true,
         });
       }
     } catch (error: unknown) {
+      if (currentSheet !== null) newStatus[currentSheet] = 'failed';
+      setStatus(newStatus);
       toaster.create({
         title: "Erro na importação",
         description: `${currentFile}: ${
@@ -128,7 +124,7 @@ export function BulkImportModal(): JSX.Element {
     if (!loading) void importFiles(e.dataTransfer.files);
   };
 
-  const checklist = [
+  const checklist: { key: SheetKey; label: string }[] = [
     { key: 'professors', label: 'Professores' },
     { key: 'disciplines', label: 'Disciplinas' },
     { key: 'classes', label: 'Turmas' },
@@ -209,16 +205,21 @@ export function BulkImportModal(): JSX.Element {
 
               <VStack as="ul" align="stretch" gap={0} listStyleType="none" aria-live="polite">
                 {checklist.map((item) => {
-                  const isLoaded = status[item.key as keyof ImportStatus];
+                  const state = status[item.key];
+                  const isLoaded = state === 'loaded';
+                  const isFailed = state === 'failed';
                   return (
                     <HStack as="li" key={item.key} gap={3} py={2}>
                       <Icon
-                        as={isLoaded ? CheckCircle2 : Circle} boxSize={4}
-                        color={isLoaded ? 'green.fg' : 'fg.subtle'}
+                        as={isLoaded ? CheckCircle2 : isFailed ? XCircle : Circle} boxSize={4}
+                        color={isLoaded ? 'green.fg' : isFailed ? 'red.fg' : 'fg.subtle'}
                       />
                       <Text fontSize="sm" flex={1}>{item.label}</Text>
-                      <Text fontSize="xs" fontWeight="500" color={isLoaded ? 'green.fg' : 'fg.muted'}>
-                        {isLoaded ? 'Carregado' : 'Pendente'}
+                      <Text
+                        fontSize="xs" fontWeight="500"
+                        color={isLoaded ? 'green.fg' : isFailed ? 'red.fg' : 'fg.muted'}
+                      >
+                        {isLoaded ? 'Carregado' : isFailed ? 'Com erro' : 'Pendente'}
                       </Text>
                     </HStack>
                   );

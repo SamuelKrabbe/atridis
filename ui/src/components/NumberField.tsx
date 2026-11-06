@@ -1,14 +1,16 @@
 import type { ClipboardEvent, JSX, KeyboardEvent } from 'react';
 import { NumberInput, Text, VStack } from '@chakra-ui/react';
 import {
-  formatDecimal, normalizePastedNumber, NUMBER_FORMAT_OPTIONS, NUMBER_LOCALE,
+  formatDecimal, isFilled, normalizePastedNumber, NUMBER_FORMAT_OPTIONS, NUMBER_LOCALE,
 } from '@/utils/numberFormat';
 
 /** Largura do campo numérico, para alinhar legendas e placeholders com ele */
 export const FIELD_WIDTH = '140px';
 
 export type NumberFieldProps = {
+  /** NaN ou null contam como campo vazio */
   value: number;
+  /** Recebe NaN quando o usuário esvazia o campo */
   onChange: (value: number) => void;
   min?: number;
   max?: number;
@@ -50,8 +52,7 @@ export function NumberField({
   return (
     <VStack align="end" gap={1} width={FIELD_WIDTH}>
       <NumberInput.Root
-        // Campo vazio vale NaN, que o input mostraria como "NaN".
-        value={Number.isNaN(value) ? '' : formatDecimal(value)}
+        value={isFilled(value) ? formatDecimal(value) : ''}
         onValueChange={(e) => onChange(e.valueAsNumber)}
         locale={NUMBER_LOCALE}
         formatOptions={NUMBER_FORMAT_OPTIONS}
@@ -71,7 +72,7 @@ export function NumberField({
           <NumberInput.DecrementTrigger />
         </NumberInput.Control>
       </NumberInput.Root>
-      {formatHint && (
+      {formatHint && isFilled(value) && (
         <Text fontSize="xs" color="fg.muted">{formatHint(value)}</Text>
       )}
     </VStack>

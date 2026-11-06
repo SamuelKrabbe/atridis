@@ -55,14 +55,13 @@ export function ColorModeProvider({ children }: { children: ReactNode }): JSX.El
 
   const resolved: ColorMode = preference === 'system' ? systemMode : preference;
 
-  // Before paint, so the view transition's new snapshot already shows the theme.
+  // Antes da pintura: o novo snapshot da view transition já mostra o tema.
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', resolved === 'dark');
     root.classList.toggle('light', resolved === 'light');
     root.style.colorScheme = resolved;
-    // Both media-scoped tags take the header color, so a chosen theme also
-    // overrides the system's in the browser toolbar.
+    // As duas meta tags com media recebem a cor do cabeçalho: o tema escolhido vence o do sistema na barra do navegador.
     document.querySelectorAll('meta[name="theme-color"]').forEach(meta => {
       meta.setAttribute('content', PALETTES[resolved].bgSubtle);
     });

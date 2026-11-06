@@ -21,10 +21,7 @@ function isUnlimited(progress: SolveProgress): boolean {
   return progress.total_budget <= 0;
 }
 
-/**
- * Tempo decorrido exibido, que avança pelo relógio do navegador entre consultas. A base é
- * sempre o tempo do servidor; do navegador vem só o delta, pois os relógios não coincidem.
- */
+/** Tempo decorrido exibido, que avança pelo relógio do navegador entre consultas */
 function useDrawnElapsed(progress: SolveProgress | null, frozen: boolean): number {
   const [drawn, setDrawn] = useState<number>(progress?.elapsed ?? 0);
 
@@ -120,13 +117,13 @@ function PauseNotice({ pause }: { pause: SolvePause }): JSX.Element {
   return (
     <Box mt={3} px={3} py={2} borderRadius="md" bg="bg.subtle" borderWidth="1px"
       borderColor="border">
-      <Text fontSize="sm" fontWeight="600" mb={1}>Otimização pausada</Text>
+      <Text fontSize="sm" fontWeight="600" mb={1} role="status">Otimização pausada</Text>
       <Text fontSize="sm" color="fg.muted">
         {pause.waiting_slot
-          ? 'Outras otimizações estão usando o otimizador; esta continua assim que ele ficar '
-            + 'livre. Se isso não acontecer, ela encerra com a melhor solução em '
-          : 'Continue a busca ou encerre com a melhor solução encontrada. Sem resposta, ela '
-            + 'encerra sozinha em '}
+          ? 'Outras execuções estão usando o otimizador; esta continua assim que ele ficar '
+            + 'livre. Se não ficar a tempo, ela termina com a melhor solução até agora em '
+          : 'Continue a otimização ou encerre com a melhor solução até agora. Se nada for '
+            + 'feito, ela termina sozinha em '}
         <Text as="span" fontFamily="mono">{formatCountdown(secondsLeft)}</Text>.
       </Text>
     </Box>
@@ -177,9 +174,22 @@ export function SolveProgressBar({
       shadow="md"
     >
       {progress === null ? (
-        <Text fontSize="sm" color="fg.muted">
-          Na fila — aguardando o otimizador ficar livre.
-        </Text>
+        <HStack gap={3} justify="space-between" flexWrap="wrap">
+          <Text fontSize="sm" color="fg.muted" role="status">
+            Na fila — aguardando o otimizador ficar livre.
+          </Text>
+          <Button
+            size="sm"
+            variant="outline"
+            colorPalette="red"
+            minH="44px"
+            disabled={pendingCommand !== null}
+            onClick={onAbort}
+          >
+            <Icon as={Square} boxSize={4} />
+            {pendingCommand === 'abort' ? 'Interrompendo…' : 'Interromper execução'}
+          </Button>
+        </HStack>
       ) : (
         <>
           <Box maxH="46vh" overflowY="auto" mb={3}>
@@ -194,7 +204,7 @@ export function SolveProgressBar({
               bg={objectiveColor(progress.stage_index)}
               flexShrink={0}
             />
-            <Text fontSize="sm" fontFamily="mono" color="fg.muted">
+            <Text fontSize="sm" fontFamily="mono" color="fg.muted" role="status">
               Objetivo {progress.stage_index + 1}/{progress.stages.length} ·{' '}
               {progress.stage_label}
             </Text>

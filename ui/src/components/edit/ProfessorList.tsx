@@ -14,7 +14,7 @@ import {
 
 const FILTERS: { value: ProfessorFilter; label: string }[] = [
   { value: 'all', label: 'Todos' },
-  { value: 'open', label: 'Abertos' },
+  { value: 'open', label: 'Cards abertos' },
   { value: 'problems', label: 'Com problema' },
   { value: 'changed', label: 'Alterados' },
 ];
@@ -62,7 +62,7 @@ const Row = memo(function Row({ professor, stats, open, changed, onFocus, onAdd 
               <AlertTriangle size={13} aria-label="Com problema" />
             </span>
           ) : changed ? (
-            <span className="dot" title="Alterado" aria-label="Alterado" />
+            <span className="dot" title="Alterado"><span className="sr">alterado</span></span>
           ) : null}
         </span>
         <span className="alias">
@@ -76,7 +76,9 @@ const Row = memo(function Row({ professor, stats, open, changed, onFocus, onAdd 
           </>
         ) : (
           <>
-            <span className="meta">W {fmt(stats.W, ROUNDING.decimals)} · N {nTerms(stats)}</span>
+            <span className="meta" title="Peso anual médio e disciplinas diferentes">
+              peso {fmt(stats.W, ROUNDING.decimals)} · {nTerms(stats)} disc.
+            </span>
             <MiniBar professor={professor} stats={stats} />
           </>
         )}
@@ -103,6 +105,9 @@ const ROWS_CSS = {
   '& .main:focus-visible, & .add:focus-visible': FOCUS_RING,
   '& .warn': { color: 'red.fg', display: 'inline-flex' },
   '& .dot': { display: 'inline-block', w: '7px', h: '7px', borderRadius: 'full', bg: 'brand.solid' },
+  '& .sr': {
+    position: 'absolute', w: '1px', h: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap',
+  },
   '& .alias': { fontWeight: 600 },
   '& .meta': { fontSize: FONT_SIZE.xs, color: 'fg.muted', whiteSpace: 'nowrap' },
   '& .meta.idle': { color: 'fg.subtle' },

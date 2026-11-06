@@ -101,9 +101,15 @@ body {
     color: transparent;
 }
 
-.cell-no:hover {
+.cell-no:hover,
+.cell-no:focus-visible {
     background: var(--chakra-colors-brand-subtle);
     color: var(--chakra-colors-fg-muted);
+}
+
+.matrix-table td:focus-visible {
+    outline: 2px solid var(--chakra-colors-brand-solid);
+    outline-offset: -2px;
 }
 
 /* Célula, linha ou coluna em que um salto de erro parou; some sozinha. */

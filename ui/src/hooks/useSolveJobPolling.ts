@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { fetchSolveStatus } from '@/api/client';
+import { fetchSolveStatus, isJobGone } from '@/api/client';
 import type { SolveJobStatusResponse } from '@/types/solver';
 
 const POLL_MS = 1000;
@@ -14,7 +14,8 @@ const MAX_FAILED_POLLS = 5;
  * Consulta um job a cada segundo até `jobId` virar null. Consultar também
  * renova o prazo de acompanhamento da execução.
  *
- * `onError` só roda após `MAX_FAILED_POLLS` falhas seguidas. Zerar `jobId` em
+ * `onError` roda após `MAX_FAILED_POLLS` falhas seguidas, ou na hora se o servidor
+ * já não conhece o job (404): repetir não o traria de volta. Zerar `jobId` em
  * um callback encerra a consulta; nenhum callback roda depois disso nem após
  * desmontar.
  */
@@ -45,7 +46,7 @@ export function useSolveJobPolling(
         if (subscribed) handlers.current.onStatus(status);
       } catch (error: unknown) {
         failed++;
-        if (failed >= MAX_FAILED_POLLS) {
+        if (isJobGone(error) || failed >= MAX_FAILED_POLLS) {
           console.error(`Giving up on solve job ${jobId} after ${failed} failed polls:`, error);
           if (subscribed) handlers.current.onError(error);
         } else {

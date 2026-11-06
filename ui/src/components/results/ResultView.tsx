@@ -1,7 +1,8 @@
-import { VStack, HStack, Text, Button, Icon } from '@chakra-ui/react';
-import { Download, FileJson, Layers } from 'lucide-react';
+import { VStack, HStack, Text, Icon } from '@chakra-ui/react';
+import { Layers } from 'lucide-react';
 import type { Content } from '@/types/solver';
 import { toRows, toCSVString, toJSONString, timestamp, downloadText } from '@/utils/solverResult';
+import { DownloadButtons } from '@/components/results/DownloadButtons';
 import { ReportTable } from '@/components/results/ReportTable';
 import { resolveColumns, withPreAndPds } from '@/components/results/columnLayouts';
 import { METRIC_COLUMNS } from '@/utils/histograms';
@@ -39,24 +40,7 @@ export function ResultView({ content, filenameBase, status }: ResultViewProps): 
           <Text fontSize="10px" fontFamily="mono" textTransform="uppercase" color="fg.label" fontWeight="label" mr={1}>
             Exportar dados
           </Text>
-          <Button 
-            size="xs" 
-            variant="outline" 
-            colorPalette="gray"
-            onClick={() => handleDownload('csv')} 
-            disabled={!rows.length}
-          >
-            <Icon as={Download} boxSize={3} /> CSV
-          </Button>
-          <Button 
-            size="xs" 
-            variant="outline" 
-            colorPalette="gray"
-            onClick={() => handleDownload('json')} 
-            disabled={!rows.length}
-          >
-            <Icon as={FileJson} boxSize={3} /> JSON
-          </Button>
+          <DownloadButtons onDownload={handleDownload} disabled={!rows.length} />
         </HStack>
       </HStack>
 

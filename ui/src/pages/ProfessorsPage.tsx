@@ -28,14 +28,14 @@ const COLUMNS: Column<Professor>[] = [
 const FORM_FIELDS: FormField[] = [
   { key: 'Nome', label: 'Nome', placeholder: 'João Silva' },
   { key: 'Abreviação', label: 'Abreviação', placeholder: 'JOAO' },
-  { key: 'Categoria', label: 'Código de categoria', placeholder: 'Q' },
+  { key: 'Categoria', label: 'Categoria', placeholder: 'Q' },
   { key: 'Ativo semestre 1', label: 'Ativo semestre 1', type: 'select', options: [0, 1] },
   { key: 'Ativo semestre 2', label: 'Ativo semestre 2', type: 'select', options: [0, 1] },
-  { key: 'CH mínima semestre 1', label: 'CH mínima semestre 1 (STL 1)', type: 'number' },
-  { key: 'CH mínima semestre 2', label: 'CH mínima semestre 2 (STL 2)', type: 'number' },
-  { key: 'CH excedente ano máxima', label: 'CH excedente máxima (TO)', type: 'number' },
-  { key: 'Desbalanceamento máximo', label: 'Desbalanceamento máximo (Δ)', type: 'number' },
-  { key: 'Repetição ano máxima', label: 'Repetição máxima por ano (DR)', type: 'number' },
+  { key: 'CH mínima semestre 1', label: 'CH mínima semestre 1 (STL_min)', type: 'number' },
+  { key: 'CH mínima semestre 2', label: 'CH mínima semestre 2 (STL_min)', type: 'number' },
+  { key: 'CH excedente ano máxima', label: 'CH excedente máxima (TO_max)', type: 'number' },
+  { key: 'Desbalanceamento máximo', label: 'Desbalanceamento máximo (Δ_max)', type: 'number' },
+  { key: 'Repetição ano máxima', label: 'Repetição máxima por ano (DR_max)', type: 'number' },
 ];
 
 const DEFAULT_ROW: Partial<Professor> = {

@@ -63,13 +63,7 @@ export const OverviewPanel = memo(function OverviewPanel({
           key={`${breach.alias}-${breach.key}`} px="14px" py="9px" display="grid" gap="4px"
           fontSize={FONT_SIZE.sm} borderBottom="1px solid" borderColor="border"
         >
-          <Box display="flex" gap="7px" alignItems="baseline">
-            <chakra.span
-              fontSize={FONT_SIZE.xs} px="7px" py="2px" borderRadius="4px" bg="red.subtle" color="red.fg"
-              fontWeight="600" fontFamily="mono"
-            >
-              {breach.code}
-            </chakra.span>
+          <Box display="flex" gap="7px" alignItems="baseline" title={`Regra ${breach.code}`}>
             <b>{breach.alias}</b>
             <span>{breach.text}</span>
           </Box>
