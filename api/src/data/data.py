@@ -24,12 +24,14 @@ class Data:
         prof_pref: (id do professor, id da turma) -> preferência declarada.
         PDS_disc_ids: Ids das disciplinas PDS; vazio se não há nenhuma.
         excluded_categories: Categorias por trás de P_exc, normalizadas.
-
-    Raises:
-        DataValidationError: Os parâmetros derivados falham em V1-V5.
     """
 
     def __init__(self, loader: IDataLoader) -> None:
+        """Deriva índices e parâmetros e roda V1-V5.
+
+        Raises:
+            DataValidationError: Os parâmetros derivados falham em V1-V5.
+        """
         self._loader: IDataLoader = loader
 
         self.discs: pd.DataFrame = self._loader.discs
@@ -89,11 +91,10 @@ class Data:
         self.preassigned: dict[int, int] = {
             int(class_id): self.prof_to_id[str(prof_alias)]
             for class_id, prof_alias in zip(
-                loader.classes.index, 
+                loader.classes.index,
                 loader.classes[Constants.CLASS_PREASSIGNED]
             )
             if not is_empty_optional(prof_alias)
-            and str(prof_alias) in self.prof_to_id
         }
 
         self.prof_pref: dict[tuple[int, int], int] = {
@@ -178,7 +179,7 @@ class Data:
             loader.profs[Constants.PROF_MAX_DR]
             .astype(int)
             .to_dict()
-        )  
+        )
 
         # P^exc – professores de categoria excluída dos objetivos na execução
         self.excluded_categories: frozenset[str] = loader.excluded_categories
@@ -215,7 +216,7 @@ class Data:
         # E_pd ∈ {0, 1} – 1 se o professor p é elegível para a disciplina d
         self.E_pd: dict[tuple[int, int], int] = {
             (
-                self.prof_to_id[str(prof_alias)], 
+                self.prof_to_id[str(prof_alias)],
                 self.disc_to_id[str(disc_alias)]
             ): int(val)
             for prof_alias, row in loader.eligibility.iterrows()
@@ -360,7 +361,7 @@ class Data:
 
         total_min_ATL: int = sum(self.ATL_min_p.values())
         total_disc_h: int = sum(
-            self.H_d[self.d_c[class_id]] 
+            self.H_d[self.d_c[class_id]]
             for class_id in loader.classes.index
         )
 
@@ -374,26 +375,29 @@ class Data:
             problems.append(Problem(
                 code=Code.V1,
                 problem=(
-                    f"A carga horária mínima anual de todos os professores "
-                    f"({total_min_ATL} h) excede a carga horária total das turmas "
-                    f"({total_disc_h} h), de modo que a demanda é insuficiente."
+                    f"A carga horária mínima anual somada dos professores ({total_min_ATL} h) "
+                    f"passa da carga horária total das turmas ({total_disc_h} h): não há "
+                    "turmas suficientes para cumprir os mínimos."
                 ),
                 fix="Reduza as cargas horárias mínimas por semestre ou ofereça mais turmas.",
                 targets=totals_targets,
             ))
 
         # (V2) o total de horas não pode exceder soma(ATL_min) + soma(TO_max).
-        total_max_TO: int = sum(self.TO_max_p.values())
+        # Professor inativo no ano não recebe turma, então seu TO_max não conta.
+        total_max_TO: int = sum(
+            max_TO for prof_id, max_TO in self.TO_max_p.items()
+            if any(self.A_ps[prof_id, semester] for semester in self.semesters)
+        )
         abs_max_TL = total_min_ATL + total_max_TO
         if total_disc_h > abs_max_TL:
             problems.append(Problem(
                 code=Code.V2,
                 problem=(
-                    f"A carga horária total das turmas ({total_disc_h} h) excede a "
-                    f"capacidade máxima dos professores ({abs_max_TL} h, calculada como "
-                    f"carga horária mínima anual total [{total_min_ATL} h] + carga horária "
-                    f"excedente máxima total [{total_max_TO} h]), de modo que a demanda é "
-                    f"excessiva."
+                    f"A carga horária total das turmas ({total_disc_h} h) passa do máximo "
+                    f"que os professores podem assumir ({abs_max_TL} h: {total_min_ATL} h de "
+                    f"carga horária mínima mais {total_max_TO} h de carga horária excedente "
+                    "máxima)."
                 ),
                 fix="Aumente a carga horária excedente máxima ou ofereça menos turmas.",
                 targets=totals_targets,
@@ -500,32 +504,38 @@ class Data:
                     targets=(prof_target,),
                 ))
 
-            # (V5) por semestre ativo, STL_min - DELTA_max não pode exceder as
-            # horas disponíveis.
+            # (V5) R5 deixa um semestre passar do outro em no máximo DELTA_max:
+            # a carga anual não passa de 2 * (horas de um semestre) + DELTA_max.
+            # Só vale para quem está ativo nos dois; o resto fica com V4.
+            if load_in_inactive_semester or min_ATL > total_possible_ATL:
+                continue
+            if not all(self.A_ps.get((prof_id, semester), 0) for semester in self.semesters):
+                continue
+            possible_STL: dict[int, int] = {
+                semester: weighted_H(classes_by_semester[semester], prof_id)
+                for semester in self.semesters
+            }
+            scarce: int = min(possible_STL, key=lambda semester: possible_STL[semester])
             max_DELTA: int = self.DELTA_max_p[prof_id]
-            for semester, class_ids in classes_by_semester.items():
-                if not self.A_ps.get((prof_id, semester), 0):
-                    continue
-
-                total_possible_STL = weighted_H(class_ids, prof_id)
-                min_STL: int = self.STL_min_ps[prof_id, semester]
-                difference: int = min_STL - max_DELTA
-                if difference > total_possible_STL:
-                    problems.append(Problem(
-                        code=Code.V5,
-                        problem=(
-                            f"Para o professor '{prof_alias}' no semestre {semester}, o "
-                            f"limite exigido ({difference} h, calculado como carga horária "
-                            f"mínima do semestre [{min_STL} h] - desbalanceamento máximo "
-                            f"[{max_DELTA} h]) excede a carga horária das turmas "
-                            f"disponíveis a ele naquele semestre ({total_possible_STL} h)."
-                        ),
-                        fix=(
-                            f"Reduza a carga horária mínima do professor no semestre "
-                            f"{semester} ou aumente seu desbalanceamento máximo."
-                        ),
-                        targets=(prof_target,),
-                    ))
+            reachable_ATL: int = 2 * possible_STL[scarce] + max_DELTA
+            if min_ATL > reachable_ATL:
+                problems.append(Problem(
+                    code=Code.V5,
+                    problem=(
+                        f"O professor '{prof_alias}' tem carga horária mínima anual de "
+                        f"{min_ATL} h, mas só pode assumir {reachable_ATL} h: no semestre "
+                        f"{scarce} há só {possible_STL[scarce]} h de turmas para as quais ele "
+                        f"é elegível, e o desbalanceamento máximo de {max_DELTA} h deixa o "
+                        f"outro semestre chegar a no máximo "
+                        f"{possible_STL[scarce] + max_DELTA} h."
+                    ),
+                    fix=(
+                        "Reduza as cargas horárias mínimas por semestre do professor, aumente "
+                        "seu desbalanceamento máximo ou amplie sua elegibilidade no semestre "
+                        f"{scarce}."
+                    ),
+                    targets=(prof_target,),
+                ))
 
         if problems:
             raise DataValidationError(problems)

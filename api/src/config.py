@@ -50,15 +50,12 @@ class SolverDefaults:
     max_PDS: int = 2
     # Substitutos, voluntários e externos ficam fora dos objetivos.
     excluded_categories: tuple[str, ...] = ("S", "V", "E")
-    # O tempo que a última etapa não usa se perde, então as etapas de
-    # equilíbrio recebem pouco.
     max_time_obj1: float = 150.0
     max_time_obj2: float = 30.0
     max_time_obj3: float = 150.0
     max_time_obj4: float = 30.0
     solver_debug_mode: bool = False
     no_time_limit: bool = False
-    # Sem folga: cada etapa mantém exatamente o valor das anteriores.
     relax_obj1: float = 1.0
     relax_obj2: float = 1.0
     relax_obj3: int = 0

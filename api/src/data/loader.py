@@ -1,7 +1,7 @@
 """Leitura e validação das cinco planilhas de entrada."""
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 import pandas as pd
 
@@ -71,6 +71,7 @@ class DataLoader:
         validator = DataValidator(self)
         validator.validate_structure()
         self._rename_columns_by_position()
+        self._normalize_numeric_aliases()
         validator.validate()
 
         self._clean_data(
@@ -95,8 +96,16 @@ class DataLoader:
         "eligibility" e, opcional, "viable_solution".
 
         Args:
-            default_max_TO: Limite para o professor com a célula em branco;
-                idem para DELTA e DR.
+            data_dir: Diretório com os CSVs.
+            default_max_TO: Carga horária excedente máxima do professor com a
+                célula em branco.
+            default_max_DELTA: Desbalanceamento máximo do professor com a
+                célula em branco.
+            default_max_DR: Repetição máxima de disciplina do professor com a
+                célula em branco.
+            default_max_PDS: Limite de turmas de PDS por semestre.
+            excluded_categories: Categorias fora dos objetivos; caixa e
+                espaços nas pontas não importam.
 
         Raises:
             FileNotFoundError: Falta uma das cinco planilhas obrigatórias.
@@ -151,6 +160,23 @@ class DataLoader:
         self.classes.columns = class_columns
 
         self.prefs.columns = list(Constants.PREF_COLUMN_LABELS)
+
+    def _normalize_numeric_aliases(self) -> None:
+        """Reescreve 123.0 como "123" nas colunas que citam um professor.
+
+        Uma coluna de aliases numéricos com uma célula vazia vira float no
+        pandas, e "123.0" não casaria com o alias "123" de Professores.
+        """
+        def as_alias(value: Any) -> Any:
+            if isinstance(value, float) and value.is_integer():
+                return str(int(value))
+            return value
+
+        for frame, column in (
+            (self.classes, Constants.CLASS_PREASSIGNED),
+            (self.prefs, Constants.PREF_PROF),
+        ):
+            frame[column] = frame[column].map(as_alias)
 
     def _clean_data(
         self,

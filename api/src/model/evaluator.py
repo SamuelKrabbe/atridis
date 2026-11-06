@@ -15,15 +15,21 @@ from src.utils.problems import Code, Problem
 
 
 def failure_reason(exc: PDTFModelError) -> str:
-    """Motivo da falha: o primeiro problema e quantos mais houver."""
+    """Motivo da falha: o primeiro problema e quantos mais houver.
+
+    A user_message de um DataValidationError já é a lista inteira dos
+    problemas, então fica de fora.
+    """
     if not exc.problems:
         return exc.user_message
     problem: Problem = exc.problems[0]
     first: str = " ".join(part for part in (problem.problem, problem.where, problem.fix) if part)
+    if not isinstance(exc, DataValidationError):
+        first = f"{exc.user_message} {first}"
     rest: int = len(exc.problems) - 1
     if rest == 0:
-        return f"{exc.user_message} {first}"
-    return f"{exc.user_message} {first} E mais {rest} problema(s)."
+        return first
+    return f"{first} E mais {rest} problema(s)."
 
 
 class SolutionEvaluator:
@@ -33,13 +39,11 @@ class SolutionEvaluator:
     com os de uma solução gerada.
     """
 
-    # Uma coluna e uma barra por solução; acima de quatro, a UI fica ilegível.
     MAX_COMPARED_SOLUTIONS: int = 4
 
     def __init__(self, data: Data, logger: ExecutionLogger) -> None:
         self.data: Data = data
         self.logger: ExecutionLogger = logger
-        self.final_status: str = "Ainda não avaliada"
         self.last_eval_model: PDTFModel | None = None
 
     def evaluate_solution(self, solution: pd.DataFrame) -> dict[str, Any]:
@@ -54,8 +58,9 @@ class SolutionEvaluator:
         Raises:
             ModelInfeasibleError: A solução viola uma regra rígida ou o modelo
                 a rejeita.
-            DataValidationError: Uma linha cita algo que não existe na
-                instância, ou nenhum professor entra nos objetivos.
+            DataValidationError: Uma linha é ilegível, cita algo que não
+                existe na instância ou repete uma turma (A1/A2), ou nenhum
+                professor entra nos objetivos.
         """
         start_time = time.perf_counter()
         self.logger.header("Evaluating External Solution")
@@ -64,6 +69,8 @@ class SolutionEvaluator:
         eval_model.build()
 
         violations: list[Problem] = SolutionChecker(self.data).check(solution)
+        if any(problem.code in (Code.A1, Code.A2) for problem in violations):
+            raise DataValidationError(violations)
         if violations:
             raise ModelInfeasibleError(
                 f"The submitted solution violates {len(violations)} hard constraint(s).",
@@ -121,20 +128,19 @@ class SolutionEvaluator:
 
         self.logger.log("Propagating constraints and calculating objective values...")
         status: CpSolverStatus = eval_model.solver.solve(eval_model.model)
-        self.final_status = eval_model.solver.status_name(status)
+        final_status: str = eval_model.solver.status_name(status)
 
         if status not in (OPTIMAL, FEASIBLE):
             msg = (
-                f"Evaluation failed with status {self.final_status}: the solution "
+                f"Evaluation failed with status {final_status}: the solution "
                 "violates constraints."
             )
             self.logger.log(msg, level="ERROR")
             # O checker não achou nada, então não há regra certa a culpar.
             raise ModelInfeasibleError(msg, user_message=(
-                f"A solução passou na verificação regra a regra (R1–R7 e pré-atribuições), "
-                f"mas o modelo não a aceitou (status {self.final_status}). Isso indica uma "
-                "divergência entre o verificador e o modelo, não um erro no arquivo: "
-                "guarde a solução e os dados de entrada e informe o problema."
+                "A solução passou em todas as verificações, mas o otimizador não conseguiu "
+                "avaliá-la. Isso é um erro do Atridis, não do arquivo: guarde a solução e as "
+                "planilhas de entrada e informe o problema."
             ))
 
         eval_model.solved_successfully = True
@@ -156,7 +162,7 @@ class SolutionEvaluator:
             "result_obj_2": format_objective("2", obj2_val),
             "result_obj_3": format_objective("3", obj3_val),
             "result_obj_4": format_objective("4", obj4_val),
-            "final_status": self.final_status,
+            "final_status": final_status,
             "total_execution_time": round(time.perf_counter() - start_time, 2),
             "solver_total_time": round(solver.wall_time, 2)
         }
@@ -166,11 +172,11 @@ class SolutionEvaluator:
         for i in range(1, 5):
             metrics[f"max_time_obj_{i}"] = 0.0
             metrics[f"time_obj_{i}"] = 0.0
-            metrics[f"status_obj_{i}"] = self.final_status
+            metrics[f"status_obj_{i}"] = final_status
             metrics[f"stage_result_obj_{i}"] = metrics[f"result_obj_{i}"]
-            eval_model.stage_statuses[str(i)] = self.final_status
+            eval_model.stage_statuses[str(i)] = final_status
 
-        eval_model.final_status = self.final_status
+        eval_model.final_status = final_status
 
         self.logger.header("Evaluation Complete")
         self.logger.log(f"Global Satisfaction (Obj 1)   : {metrics['result_obj_1']}")
@@ -217,7 +223,7 @@ class SolutionEvaluator:
 
         self.logger.header(f"Benchmarking {len(solutions)} Solutions")
         global_records: list[dict[str, Any]] = []
-        
+
         prof_dfs: list[pd.DataFrame | pd.Series] = []
 
         for name, df_sol in solutions.items():
@@ -237,7 +243,7 @@ class SolutionEvaluator:
 
                 reporter = SolutionReporter(eval_model, staged=False)
                 df_profs: pd.DataFrame = reporter.get_profs_results_df()
-                
+
                 # Os gráficos de distribuição agrupam e filtram por estas
                 # colunas: não remova nenhuma.
                 df_profs_subset: pd.DataFrame | pd.Series = df_profs[[

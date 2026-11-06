@@ -24,7 +24,7 @@ def small_data() -> Data:
     """
     return make_data(
         profs=[
-            professor("A", min_load=(4, 0), max_TO=6, max_DELTA=3, max_DR=1),
+            professor("A", min_load=(4, 0), max_TO=6, max_DELTA=4, max_DR=1),
             professor("B", category="S", min_load=(4, 0)),
             professor("C", active=(1, 0)),
         ],
@@ -59,7 +59,7 @@ def test_professors_carry_their_resolved_bounds() -> None:
     assert profs["A"]["category"] == "Q"
     assert profs["A"]["min_load"] == [4, 0]
     assert profs["A"]["max_overload"] == 6
-    assert profs["A"]["max_imbalance"] == 3
+    assert profs["A"]["max_imbalance"] == 4
     assert profs["A"]["max_repetition"] == 1
     assert profs["C"]["active"] == [True, False]
 

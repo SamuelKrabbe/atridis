@@ -63,7 +63,13 @@ conta disciplinas em todo `P_otm`, não por professor.
 
 Cada etapa tem seu orçamento de tempo e repassa o que sobrar às seguintes; uma execução dura no
 máximo a soma dos quatro orçamentos, salvo com `no_time_limit`, em que cada etapa roda até
-provar a otimalidade.
+provar a otimalidade. Toda etapa recebe ao menos 1 s, mesmo sem tempo sobrando, então uma
+execução que esgota o orçamento cedo pode passar da soma em até 3 s.
+
+Uma etapa depois da primeira que termina sem solução própria (o tempo acabou, ou foi pulada ou
+interrompida antes de achar uma) fica como pulada e mantém a melhor solução até agora; a
+execução segue para a próxima etapa, ou termina se foi interrompida. Na primeira etapa não há
+solução a manter, e a execução falha.
 
 | Etapa | Orçamento padrão | Fator de relaxação | Padrão |
 | ----- | ---------------- | ------------------ | ------ |

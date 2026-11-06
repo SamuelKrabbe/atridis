@@ -127,7 +127,7 @@ def test_the_global_results_open_with_the_default_limits() -> None:
         "Carga horária excedente máxima (TO)", "Desbalanceamento máximo (Δ)",
         "Repetição máxima de disciplina por ano (DR)",
         "Repetição máxima de turmas de PDS por semestre (PDS)",
-        "Fator de relaxação obj 1 [%]",
+        "Folga obj 1 [%]",
     ]
     assert list(table["Valor"][:4]) == [100, 8, 2, 2]
 

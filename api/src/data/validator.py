@@ -15,9 +15,8 @@ if TYPE_CHECKING:
 
 
 CATEGORY_BLANK_FIX: str = (
-    "Preencha o código de categoria do professor. NA, N/A, NULL, None e as demais "
-    "grafias que o pandas lê como vazio contam como célula em branco, então nenhuma "
-    "delas pode ser um código."
+    "Preencha o código de categoria do professor. NA, N/A, NULL, None e grafias "
+    "parecidas são lidas como célula vazia."
 )
 
 
@@ -153,22 +152,8 @@ class DataValidator:
                     return False
             return False
 
-        def is_valid_numeric(val: Any) -> bool:
-            if pd.isna(val):
-                return False
-            if isinstance(val, (int, float, np.number)):
-                return True
-            if isinstance(val, str):
-                try:
-                    float(val)
-                    return True
-                except ValueError:
-                    return False
-            return False
-
-        # (planilha, frame, colunas obrigatórias, colunas inteiras, colunas
-        # numéricas)
-        schema_rules: list[tuple[Sheet, pd.DataFrame, list[str], list[str], list[str]]] = [
+        # (planilha, frame, colunas obrigatórias, colunas inteiras)
+        schema_rules: list[tuple[Sheet, pd.DataFrame, list[str], list[str]]] = [
             (
                 Sheet.PROFESSORS,
                 self.loader.profs,
@@ -178,21 +163,18 @@ class DataValidator:
                 [Constants.PROF_MAX_DR, Constants.PROF_MAX_TO, Constants.PROF_MAX_DELTA]
                 + [f"{Constants.PROF_ACTIVE} {sem}" for sem in self.loader.semesters]
                 + [f"{Constants.PROF_MIN_TL} {sem}" for sem in self.loader.semesters],
-                []
             ),
             (
                 Sheet.DISCIPLINES,
                 self.loader.discs,
                 [Constants.DISC_NAME, Constants.DISC_ALIAS, Constants.DISC_H],
                 [Constants.DISC_H],
-                []
             ),
             (
                 Sheet.CLASSES,
                 self.loader.classes,
                 [Constants.CLASS_SEM, Constants.CLASS_DISC, Constants.CLASS_NUM],
                 [Constants.CLASS_SEM, Constants.CLASS_NUM],
-                []
             ),
             (
                 Sheet.PREFERENCES,
@@ -200,7 +182,6 @@ class DataValidator:
                 [Constants.PREF_PROF, Constants.PREF_SEM, Constants.PREF_DISC,
                  Constants.PREF_CLASS_NUM],
                 [Constants.PREF_SEM, Constants.PREF_CLASS_NUM, Constants.PREF_VALUE],
-                []
             )
         ]
 
@@ -208,14 +189,12 @@ class DataValidator:
         df: pd.DataFrame
         req_cols: list[str]
         int_cols: list[str]
-        float_cols: list[str]
-        for sheet, df, req_cols, int_cols, float_cols in schema_rules:
+        for sheet, df, req_cols, int_cols in schema_rules:
             for col in df.columns:
                 is_req: bool = col in req_cols
                 is_int: bool = col in int_cols
-                is_float: bool = col in float_cols
 
-                if not (is_req or is_int or is_float):
+                if not (is_req or is_int):
                     continue
 
                 idx: int
@@ -245,13 +224,6 @@ class DataValidator:
                                 f"O valor '{val}' na coluna '{col}' não é um número inteiro."
                             ),
                             fix="Substitua-o por um número inteiro.",
-                            targets=(target,),
-                        ))
-                    elif is_float and not is_valid_numeric(val):
-                        self.problems.append(Problem(
-                            code=Code.S4,
-                            problem=f"O valor '{val}' na coluna '{col}' não é um número.",
-                            fix="Substitua-o por um número.",
                             targets=(target,),
                         ))
 
@@ -301,6 +273,15 @@ class DataValidator:
                 "aplicar o padrão.",
             ),
         ]
+        listed_semesters: str = " ou ".join(str(semester) for semester in semesters)
+        for sheet, df, col in (
+            (Sheet.CLASSES, self.loader.classes, Constants.CLASS_SEM),
+            (Sheet.PREFERENCES, self.loader.prefs, Constants.PREF_SEM),
+        ):
+            range_rules.append((
+                sheet, df, col, min(semesters), max(semesters),
+                f"Use o semestre {listed_semesters}.",
+            ))
         for semester in semesters:
             range_rules.append((
                 Sheet.PROFESSORS, self.loader.profs, f"{Constants.PROF_ACTIVE} {semester}",
@@ -354,8 +335,8 @@ class DataValidator:
                     code=Code.S4,
                     problem=f"A categoria '{val}' é grafada como uma célula vazia.",
                     fix=(
-                        "Escolha outro código. NA, N/A, NULL, None e as demais grafias que "
-                        "o pandas lê como vazio não podem nomear uma categoria."
+                        "Escolha outro código. NA, N/A, NULL, None e grafias parecidas são "
+                        "lidas como célula vazia."
                     ),
                     targets=(target,),
                 ))
@@ -450,7 +431,7 @@ class DataValidator:
             return None
         try:
             return int(float(str(val).strip()))
-        except ValueError:
+        except (ValueError, OverflowError):
             return None
 
     def _validate_referential_integrity(self) -> None:

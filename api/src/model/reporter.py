@@ -22,7 +22,7 @@ class SolutionReporter:
 
     Args:
         staged: False para uma avaliação, que resolve uma vez com tudo fixo e
-            não tem status de etapa, fatores de relaxação nem gaps.
+            não tem status de etapa, folgas nem gaps.
     """
 
     def __init__(self, model: PDTFModel, *, staged: bool = True) -> None:
@@ -120,7 +120,7 @@ class SolutionReporter:
         return pd.DataFrame(report_data)
 
     def get_global_result_metrics_df(self) -> pd.DataFrame:
-        """Limites padrão, fatores de relaxação, status, gaps e valores.
+        """Limites padrão, folgas, status, gaps e valores.
 
         Sem etapas, só os limites padrão e os quatro valores finais.
         """
@@ -149,8 +149,8 @@ class SolutionReporter:
             return pd.DataFrame({"Métrica": names, "Valor": values})
 
         names += [
-            "Fator de relaxação obj 1 [%]", "Fator de relaxação obj 2 [%]",
-            "Fator de relaxação obj 3", "Status (geral)"
+            "Folga obj 1 [%]", "Folga obj 2 [%]",
+            "Folga obj 3 [disciplinas]", "Status (geral)"
         ]
         values += [
             metrics.get("relax_obj1"), metrics.get("relax_obj2"),
@@ -171,8 +171,6 @@ class SolutionReporter:
             names.append(f"Limite obj {key} ({label})")
             values.append(metrics.get(f"bound_obj_{key}"))
 
-        # FEASIBLE só diz que a otimalidade não foi provada; o gap diz o quanto
-        # falta.
         for key, label in labels.items():
             names.append(f"Gap absoluto obj {key} ({label})")
             values.append(metrics.get(f"abs_gap_obj_{key}"))
@@ -216,7 +214,7 @@ class SolutionReporter:
         for prof_id in data.profs.index:
             prof_alias: str = data.id_to_prof[prof_id]
             total_ATL: int = data.ATL_min_p[prof_id]
-            
+
             m: PDTFModel = self.model
             in_STL_1 = (prof_id, 1) in m.STL_ps
             in_STL_2 = (prof_id, 2) in m.STL_ps
@@ -281,14 +279,14 @@ class SolutionReporter:
                 if is_assigned:
                     class_num, disc_id, semester = data.id_to_class[class_id]
                     pref: int | None = data.prof_pref.get((prof_id, class_id))
-                    
+
                     results.append({
-                        "Professor": prof_alias, 
+                        "Professor": prof_alias,
                         "Semestre": semester,
-                        "Disciplina": data.id_to_disc[disc_id], 
+                        "Disciplina": data.id_to_disc[disc_id],
                         "Turma": class_num,
                         "Carga horária da disciplina (H_d)": data.H_d[disc_id],
-                        "Peso da turma (W_cp)": data.W_cp[class_id, prof_id], 
+                        "Peso da turma (W_cp)": data.W_cp[class_id, prof_id],
                         "Preferência": str(int(pref)) if pref is not None else None,
                     })
         df: pd.DataFrame = pd.DataFrame(results)

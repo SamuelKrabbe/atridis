@@ -109,11 +109,17 @@ def test_an_imbalance_beyond_one_disciplines_hours_is_still_blamed_on_R5() -> No
     Se Δ fosse limitado pelas horas da disciplina, e não das turmas, o próprio
     diagnóstico ficaria inviável, sem limite a acusar.
     """
+    # Sem carga mínima, A passa em V5; R1 é que o obriga a assumir as três.
+    # B só existe para P_otm não ficar vazio.
     data = make_data(
-        profs=[professor("A", min_load=(4, 0), max_DELTA=0, max_DR=3)],
-        discs=[discipline("DA", hours=4)],
-        classes=[klass("DA", semester=1, number=n) for n in (1, 2, 3)],
-        eligibility={"A": ["DA"]},
+        profs=[
+            professor("A", min_load=(0, 0), max_DELTA=0, max_DR=3),
+            professor("B", min_load=(4, 0)),
+        ],
+        discs=[discipline("DA", hours=4), discipline("DB", hours=4)],
+        classes=[klass("DA", semester=1, number=n) for n in (1, 2, 3)]
+        + [klass("DB", semester=1)],
+        eligibility={"A": ["DA"], "B": ["DB"]},
     )
     model = PDTFModel(data, ExecutionLogger())
     model.build()

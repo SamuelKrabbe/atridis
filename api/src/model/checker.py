@@ -183,8 +183,8 @@ class SolutionChecker:
             if ATL_p < data.ATL_min_p[prof_id]:
                 problems.append(Problem(
                     code=Code.R3,
-                    problem=f"Professor '{prof_name}': ATL={ATL_p}, abaixo do mínimo de "
-                            f"{data.ATL_min_p[prof_id]}.",
+                    problem=f"Professor '{prof_name}': carga horária anual de {ATL_p} h, "
+                            f"abaixo da mínima de {data.ATL_min_p[prof_id]} h.",
                     targets=(data.prof_target(prof_id),),
                 ))
 
@@ -192,8 +192,8 @@ class SolutionChecker:
             if TO_p > data.TO_max_p[prof_id]:
                 problems.append(Problem(
                     code=Code.R4,
-                    problem=f"Professor '{prof_name}': excedente TO={TO_p}, acima do limite "
-                            f"de {data.TO_max_p[prof_id]}.",
+                    problem=f"Professor '{prof_name}': carga horária excedente de {TO_p} h, "
+                            f"acima do limite de {data.TO_max_p[prof_id]} h.",
                     targets=(data.prof_target(prof_id),),
                 ))
 
@@ -202,8 +202,9 @@ class SolutionChecker:
                 if DELTA_p > data.DELTA_max_p[prof_id]:
                     problems.append(Problem(
                         code=Code.R5,
-                        problem=f"Professor '{prof_name}': desbalanceamento Δ={DELTA_p}, "
-                                f"acima do limite de {data.DELTA_max_p[prof_id]}.",
+                        problem=f"Professor '{prof_name}': desbalanceamento de {DELTA_p} h "
+                                f"entre os semestres, acima do limite de "
+                                f"{data.DELTA_max_p[prof_id]} h.",
                         targets=(data.prof_target(prof_id),),
                     ))
 

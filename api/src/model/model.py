@@ -177,7 +177,7 @@ class PDTFModel:
     CONTROL_POLL_SECONDS: float = 0.25
     STAGE_COUNT: int = 4
     # Uma célula de tempo vazia pareceria medição ausente.
-    NO_LIMIT_LABEL: str = "No limit"
+    NO_LIMIT_LABEL: str = "Sem limite"
 
     def __init__(
         self, data: Data, logger: ExecutionLogger, fixed: Mapping[int, int] | None = None
@@ -405,12 +405,26 @@ class PDTFModel:
             stage_time: Segundos dados à etapa; infinito sem limite de tempo.
 
         Raises:
+            ModelInfeasibleError: A etapa provou o modelo inviável; traz os
+                limites em conflito como problemas. Vale mesmo com um comando
+                pendente.
             ModelStateError: Execução interrompida, busca parada sem limite de
                 tempo ou status inesperado.
             SolverTimeLimitError: A etapa foi pulada ou esgotou o tempo.
-            ModelInfeasibleError: A etapa provou o modelo inviável; traz os
-                limites em conflito como problemas.
         """
+        if status == INFEASIBLE:
+            diagnosis, violations = self._diagnose_infeasibility()
+            msg = f"Stage {stage.key} failed: Model is INFEASIBLE."
+            self.logger.log(
+                msg + "".join(f"\n  - {v.message}" for v in violations), level="ERROR"
+            )
+            raise ModelInfeasibleError(
+                msg, problems=violations,
+                user_message=self._infeasible_message(
+                    stage, diagnosis, violations, pinned=bool(self.fixed)
+                ),
+            )
+
         if command == "ABORT":
             msg = f"Run aborted during stage {stage.key} before any solution was found."
             self.logger.log(msg, level="ERROR")
@@ -425,19 +439,6 @@ class PDTFModel:
             raise SolverTimeLimitError(msg, user_message=(
                 f"A etapa {stage.key} foi pulada antes de encontrar qualquer solução."
             ))
-
-        if status == INFEASIBLE:
-            diagnosis, violations = self._diagnose_infeasibility()
-            msg = f"Stage {stage.key} failed: Model is INFEASIBLE."
-            self.logger.log(
-                msg + "".join(f"\n  - {v.message}" for v in violations), level="ERROR"
-            )
-            raise ModelInfeasibleError(
-                msg, problems=violations,
-                user_message=self._infeasible_message(
-                    stage, diagnosis, violations, pinned=bool(self.fixed)
-                ),
-            )
 
         if status == UNKNOWN:
             # Sem limite de tempo, um 408 mandaria aumentar um tempo que não há.
@@ -476,9 +477,9 @@ class PDTFModel:
                 descarta tudo.
 
         Raises:
-            ModelStateError: `settings` não tem STAGE_COUNT etapas, a execução
-                foi interrompida antes de qualquer solução ou uma etapa
-                terminou com status inesperado.
+            ModelStateError: build() não rodou, `settings` não tem
+                STAGE_COUNT etapas, a execução foi interrompida antes de
+                qualquer solução ou uma etapa terminou com status inesperado.
             ModelInfeasibleError: Uma etapa provou o modelo inviável; traz os
                 limites em conflito como problemas.
             SolverTimeLimitError: Uma etapa esgotou o tempo sem solução.
@@ -486,6 +487,15 @@ class PDTFModel:
         model: CpModel = self.model
         solver: CpSolver = self.solver
         control = control or NullControl()
+
+        if not self.P_otm:
+            raise ModelStateError(
+                "solve() was called before build().",
+                user_message=(
+                    "O otimizador foi chamado antes de o modelo ser montado. Isso é um erro "
+                    "do Atridis, não das planilhas: informe o problema."
+                ),
+            )
 
         if len(settings.stages) != self.STAGE_COUNT:
             raise ModelStateError(
@@ -600,10 +610,27 @@ class PDTFModel:
             )
             # wall_time do CP-SAT conta também o tempo em pausa.
             self.solver_total_time += max(0.0, solver.wall_time - self._paused_in_search)
-            stage_status: str = solver.status_name(status)
+            unsolved: bool = status == UNKNOWN and self.incumbent is not None
+            stage_status: str = "SKIPPED" if unsolved else solver.status_name(status)
             self.stage_statuses[stage.key] = stage_status
             self.metrics[f"status_obj_{stage.key}"] = stage_status
             control.stage_finished(stage.key, stage_status, self._elapsed())
+
+            if unsolved:
+                self._restore_incumbent()
+                if command == "ABORT":
+                    self._mark_remaining_skipped(stages, stage_index + 1)
+                    self.logger.log(
+                        f"Run aborted during stage {stage.key} before it found a solution.",
+                        level="WARN",
+                    )
+                    aborted = True
+                    break
+                self.logger.log(
+                    f"Stage {stage.key} ended without a solution; keeping the previous one.",
+                    level="WARN",
+                )
+                continue
 
             if status not in (OPTIMAL, FEASIBLE):
                 self._raise_for_stage_status(stage, status, command, stage_time)
@@ -653,8 +680,6 @@ class PDTFModel:
                 stage.key, final_value
             )
 
-        # Basta uma etapa FEASIBLE para a execução toda ser FEASIBLE. ABORTED
-        # ainda tem solução válida; só faltaram etapas.
         self.final_status = (
             "ABORTED" if aborted
             else solver.status_name(OPTIMAL)
@@ -685,6 +710,35 @@ class PDTFModel:
     # “Pedi e se vos dará. Buscai e achareis. Batei e vos será aberto. Porque
     # todo aquele que pede, recebe. Quem busca, acha. A quem bate, se abrirá.”
     # Mt 7,7-8
+
+    def _restore_incumbent(self) -> None:
+        """Devolve ao solver a melhor solução até agora.
+
+        Uma etapa que termina UNKNOWN deixa o solver sem solução, e
+        solver.value() passa a devolver lixo em vez de levantar. Resolve uma
+        cópia do modelo com todo x_cp fixado; a cópia mantém os índices, então
+        as variáveis do modelo leem a resposta dela.
+
+        Raises:
+            ModelStateError: A cópia não aceitou a melhor solução até agora.
+        """
+        chosen: set[tuple[int, int]] = set(self.incumbent or ())
+        replay: CpModel = self.model.clone()
+        for pair, variable in self.x_cp.items():
+            replay.add(
+                replay.get_bool_var_from_proto_index(variable.index) == int(pair in chosen)
+            )
+        status: CpSolverStatus = self.solver.solve(replay)
+        if status not in (OPTIMAL, FEASIBLE):
+            status_name: str = self.solver.status_name(status)
+            raise ModelStateError(
+                f"Restoring the best solution so far ended with status {status_name}.",
+                user_message=(
+                    "O otimizador não conseguiu recuperar a melhor solução até agora "
+                    f"(status {status_name}). Isso é um erro do Atridis, não das "
+                    "planilhas: informe o problema."
+                ),
+            )
 
     def _add_current_solution_as_hint(self) -> None:
         """Passa a solução atual como ponto de partida da próxima etapa."""
@@ -928,14 +982,13 @@ class PDTFModel:
         self.P_otm = [prof_id for prof_id in data.profs.index if prof_id in data.P_otm]
         # Com P_otm vazio, o CP-SAT trata W_min e N_max como inviáveis.
         if not self.P_otm:
-            excluded: str = ", ".join(sorted(data.excluded_categories)) or "none"
+            excluded: str = ", ".join(sorted(data.excluded_categories)) or "nenhuma"
             raise DataValidationError([Problem(
                 code=Code.S9,
                 problem=(
-                    "Nenhum professor participa das funções objetivo: cada um deles ou não "
-                    "tem nenhuma turma garantida, por não ter carga horária mínima anual nem "
-                    "turma pré-atribuída, ou pertence a uma categoria deixada de fora das "
-                    f"funções objetivo (excluídas: {excluded})."
+                    "Nenhum professor entra nos objetivos da otimização: para entrar, é "
+                    "preciso ter carga horária mínima ou turma pré-atribuída e não pertencer "
+                    f"a uma categoria excluída ({excluded})."
                 ),
                 fix=(
                     "Defina uma carga horária mínima por semestre para ao menos um professor "
@@ -998,9 +1051,7 @@ class PDTFModel:
 
             # Professor inativo nos dois semestres não tem N_p.
             if any(data.A_ps[prof_id, semester] for semester in data.semesters):
-                # y_pd = 1 se p leciona turma de d que não é pré-atribuída.
-                # Contar pré-atribuídas deixaria um piso fixo definir N_max, e
-                # o objetivo 4 não melhoraria os demais.
+                # y_pd ignora turmas pré-atribuídas.
                 for disc_id in data.discs.index:
                     self.y_pd[prof_id, disc_id] = model.new_bool_var(
                         f"y_pd[{prof_id}, {disc_id}]"
