@@ -6,8 +6,8 @@ import { useEffect, useState, type JSX } from 'react';
 import { Tooltip } from '@/components/ui/tooltip';
 import { LiveObjectiveLadder } from '@/components/results/ObjectiveLadder';
 import { objectiveAt, objectiveColor } from '@/utils/progressBar';
-import type { SolvePause, SolveProgress } from '@/types/solver';
-import type { SolveCommand } from '@/utils/solveJob';
+import type { Content, SolvePause, SolveProgress } from '@/types/solver';
+import { formatCountdown, type SolveCommand } from '@/utils/solveJob';
 
 /** Lado do quadrado mais o espaçamento, em px */
 const SQUARE_PITCH = 18;
@@ -98,21 +98,41 @@ function Bar({ progress, elapsed }: { progress: SolveProgress; elapsed: number }
   );
 }
 
-/** Avisos de uma execução pausada, do mais ao menos urgente */
-function pauseNotices(pause: SolvePause): string[] {
-  const slot: string = pause.waiting_slot
-    ? 'Aguardando uma vaga livre do otimizador para continuar.'
-    : pause.slot_released
-      ? 'A vaga do otimizador foi liberada: continuar pode esperar outra execução terminar.'
-      : 'Após 2 min em pausa, a vaga do otimizador é liberada e continuar pode esperar outra '
-        + 'execução terminar.';
-  return [
-    slot,
-    'Mantenha esta aba aberta: sem ela, a execução termina com a melhor solução em até 3 min. '
-      + 'Após 30 min em pausa, ela também termina.',
-    'Ao encerrar, a busca ainda pode registrar uma solução um pouco melhor que a exibida.',
-  ];
+/** Segundos até a pausa encerrar a execução */
+function useSecondsLeft(pause: SolvePause): number {
+  const [now, setNow] = useState<number>(() => performance.now());
+  const [from, setFrom] = useState<{ pause: SolvePause; at: number }>(
+    () => ({ pause, at: performance.now() })
+  );
+
+  if (from.pause !== pause) setFrom({ pause, at: now });
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(performance.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  return pause.seconds_left - (now - from.at) / 1000;
 }
+
+function PauseNotice({ pause }: { pause: SolvePause }): JSX.Element {
+  const secondsLeft: number = useSecondsLeft(pause);
+  return (
+    <Box mt={3} px={3} py={2} borderRadius="md" bg="bg.subtle" borderWidth="1px"
+      borderColor="border">
+      <Text fontSize="sm" fontWeight="600" mb={1}>Otimização pausada</Text>
+      <Text fontSize="sm" color="fg.muted">
+        {pause.waiting_slot
+          ? 'Outras otimizações estão usando o otimizador; esta continua assim que ele ficar '
+            + 'livre. Se isso não acontecer, ela encerra com a melhor solução em '
+          : 'Continue a busca ou encerre com a melhor solução encontrada. Sem resposta, ela '
+            + 'encerra sozinha em '}
+        <Text as="span" fontFamily="mono">{formatCountdown(secondsLeft)}</Text>.
+      </Text>
+    </Box>
+  );
+}
+
 
 interface SolveProgressBarProps {
   /** `null` enquanto a execução espera na fila por uma vaga do otimizador */
@@ -124,6 +144,8 @@ interface SolveProgressBarProps {
   onResume?: () => void;
   /** Estado da pausa; `null` ou ausente enquanto a execução roda */
   pause?: SolvePause | null;
+  /** Resultados globais da melhor solução da pausa, que dão o valor final de cada etapa */
+  best?: Content | null;
   pendingCommand: SolveCommand | null;
 }
 
@@ -134,6 +156,7 @@ export function SolveProgressBar({
   onPause,
   onResume,
   pause = null,
+  best = null,
   pendingCommand,
 }: SolveProgressBarProps): JSX.Element {
   const paused: boolean = pause !== null;
@@ -160,7 +183,7 @@ export function SolveProgressBar({
       ) : (
         <>
           <Box maxH="46vh" overflowY="auto" mb={3}>
-            <LiveObjectiveLadder progress={progress} paused={paused} />
+            <LiveObjectiveLadder progress={progress} paused={paused} best={best} />
           </Box>
 
           <HStack gap={2} mb={2} flexWrap="wrap">
@@ -185,15 +208,7 @@ export function SolveProgressBar({
 
           <Bar progress={progress} elapsed={elapsed} />
 
-          {pause && (
-            <Box mt={3} px={3} py={2} borderRadius="md" bg="bg.subtle" borderWidth="1px"
-              borderColor="border">
-              <Text fontSize="sm" fontWeight="600" mb={1}>Otimização pausada</Text>
-              {pauseNotices(pause).map(notice => (
-                <Text key={notice} fontSize="sm" color="fg.muted">{notice}</Text>
-              ))}
-            </Box>
-          )}
+          {pause && <PauseNotice pause={pause} />}
 
           <HStack
             mt={3}

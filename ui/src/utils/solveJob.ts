@@ -52,3 +52,10 @@ export function failedJob(status: SolveJobStatusResponse): {
     problems: status.problems?.length ? asProblems(status.problems) : null,
   };
 }
+
+/** Segundos restantes como "mm:ss" */
+export function formatCountdown(seconds: number): string {
+  const whole: number = Math.max(0, Math.ceil(seconds));
+  const minutes: string = String(Math.floor(whole / 60)).padStart(2, '0');
+  return `${minutes}:${String(whole % 60).padStart(2, '0')}`;
+}

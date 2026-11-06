@@ -364,8 +364,7 @@ export function SolverSetupPage({
       // redesenharia os gráficos uma vez por segundo.
       setPaused((prev) => {
         if (!pause) return null;
-        if (prev && prev.pause.slot_released === pause.slot_released
-          && prev.pause.waiting_slot === pause.waiting_slot) return prev;
+        if (prev) return { ...prev, pause };
         return { pause, snapshot: data.data ?? null, error: data.error ?? null };
       });
 
@@ -631,6 +630,7 @@ export function SolverSetupPage({
           onPause={() => void sendCommand('pause')}
           onResume={() => void sendCommand('resume')}
           pause={paused?.pause ?? null}
+          best={paused?.snapshot?.reports.global_results ?? null}
           pendingCommand={pending}
         />
       ) : (

@@ -81,7 +81,7 @@ export const ResultPanel = memo(function ResultPanel({
   // o que leva quase um segundo em máquina lenta.
   const reports = useMemo(() => (
     <>
-      {isSuccess && (
+      {isSuccess && !isPaused && (
         <ObjectiveLadder
           globalResults={result.reports.global_results}
           statuses={result.objective_statuses ?? {}}
@@ -128,7 +128,7 @@ export const ResultPanel = memo(function ResultPanel({
         </Box>
       )}
     </>
-  ), [result, isSuccess, chartSources]);
+  ), [result, isSuccess, isPaused, chartSources]);
 
   return (
     <Card.Root 

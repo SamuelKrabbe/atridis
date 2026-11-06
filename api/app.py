@@ -120,7 +120,7 @@ job_admission = JobAdmission(SOLVER_SLOTS + MAX_QUEUED_JOBS)
 JOB_TTL_SECONDS = 3600
 
 # Pausada além disto, a execução devolve a vaga e continuar exige outra.
-PAUSED_SLOT_SECONDS = 120
+PAUSED_SLOT_SECONDS = 180
 # Pausada além disto, a execução termina com a melhor solução; senão, uma aba
 # aberta e esquecida seguraria a admissão por tempo indefinido.
 PAUSED_MAX_SECONDS = 1800
@@ -450,10 +450,18 @@ def supervise_solve(
         next_check: float = 0.0
 
         def write_paused() -> None:
+            assert paused_since is not None
+            ends_at: float = time.time() + PAUSED_MAX_SECONDS - (
+                time.monotonic() - paused_since
+            )
             write_job(
                 job_id, "PAUSED", snapshot,
                 error=snapshot_error,
-                pause={"slot_released": not slot.held, "waiting_slot": waiting_slot},
+                pause={
+                    "slot_released": not slot.held,
+                    "waiting_slot": waiting_slot,
+                    "ends_at": ends_at,
+                },
             )
 
         def send_command(command: str) -> None:
@@ -745,9 +753,9 @@ async def get_solve_status(job_id: str) -> dict[str, Any]:
 
     `progress` é null enquanto a execução está na fila. Pausada (PAUSED),
     `data` traz os relatórios da melhor solução até agora, no formato de
-    /evaluate, e `pause` diz se a vaga do otimizador foi devolvida. Cada
-    consulta renova o prazo de acompanhamento. 404 se a execução não existe ou
-    expirou.
+    /evaluate, e `pause` diz se a vaga do otimizador foi devolvida e quantos
+    segundos faltam para a pausa encerrar a execução. Cada consulta renova o
+    prazo de acompanhamento. 404 se a execução não existe ou expirou.
     """
     raw_job = redis_client.get(job_key(job_id))
     if not raw_job:
@@ -758,6 +766,9 @@ async def get_solve_status(job_id: str) -> dict[str, Any]:
     if record.get("status") in LIVE_STATUSES:
         renew_watch(redis_client, job_id)
     record["progress"] = read_progress(redis_client, job_id)
+    pause: dict[str, Any] | None = record.get("pause")
+    if pause is not None:
+        pause["seconds_left"] = max(0.0, pause.pop("ends_at") - time.time())
     return record
 
 

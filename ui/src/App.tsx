@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import '@/index.css';
 import { DataProvider } from '@/DataContext';
+import { useConfirmLeave } from '@/hooks/useConfirmLeave';
 import { useData } from '@/hooks/useData';
 import { watchSolve } from '@/api/client';
 import { AboutDialog } from '@/components/AboutDialog';
@@ -49,22 +50,30 @@ interface JumpRequest {
   location: ErrorLocation;
 }
 
+/** A execução da página do otimizador ainda em andamento, se houver */
+function storedSolveJobId(): string | null {
+  // usePersistentState grava JSON; um id ativo é uma string.
+  let jobId: unknown;
+  try {
+    jobId = JSON.parse(sessionStorage.getItem('solver_job_id') ?? 'null');
+  } catch {
+    return null;
+  }
+  return typeof jobId === 'string' ? jobId : null;
+}
+
 /**
  * Mantém a execução viva enquanto outra aba está aberta: `SolverSetupPage` para
  * de consultar ao desmontar, e a API interrompe uma execução sem
  * acompanhamento.
  */
 function useSolveLease(): void {
+  useConfirmLeave(() => storedSolveJobId() !== null);
+
   useEffect(() => {
     const renew = (): void => {
-      // usePersistentState grava JSON; um id ativo é uma string.
-      let jobId: unknown;
-      try {
-        jobId = JSON.parse(sessionStorage.getItem('solver_job_id') ?? 'null');
-      } catch {
-        return;
-      }
-      if (typeof jobId === 'string') void watchSolve(jobId);
+      const jobId = storedSolveJobId();
+      if (jobId !== null) void watchSolve(jobId);
     };
 
     const timer = window.setInterval(renew, SOLVE_LEASE_MS);

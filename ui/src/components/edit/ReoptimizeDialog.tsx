@@ -5,6 +5,7 @@ import { ProblemBanner } from '@/components/ProblemBanner';
 import { SolveProgressBar } from '@/components/SolveProgress';
 import { NewFigure, Note, Overline } from '@/components/edit/primitives';
 import { FONT_SIZE } from '@/components/edit/style';
+import { useConfirmLeave } from '@/hooks/useConfirmLeave';
 import type { ReoptimizationControls } from '@/hooks/useReoptimization';
 import type { ErrorLocation } from '@/utils/errorLocation';
 import { pendingCommand } from '@/utils/solveJob';
@@ -142,6 +143,7 @@ export function ReoptimizeDialog({
 }: ReoptimizeDialogProps): JSX.Element {
   const { state, command, cancel, dismiss } = reoptimization;
   const running = state.phase === 'running';
+  useConfirmLeave(() => running);
   const conflicts = state.phase === 'failed' ? conflictingPins(model, state.problems, pins) : [];
 
   return (

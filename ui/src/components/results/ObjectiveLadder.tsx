@@ -31,7 +31,10 @@ interface Stage {
   relGap: number | null;
   /** Valor alcançado na etapa deste objetivo */
   stageValue: number | null;
-  /** Valor final, depois das etapas seguintes; `null` durante a execução */
+  /**
+   * Valor final, depois das etapas seguintes; `null` enquanto roda e, na pausa, o da melhor
+   * solução até então
+   */
   final: number | null;
   /** Soluções encontradas; `null` se a execução não informou */
   solutions: number | null;
@@ -55,16 +58,21 @@ function pct(value: number | null): string {
   return `${formatDecimal(Number(value.toFixed(digits)))}%`;
 }
 
+function metricsOf(globalResults: Content): Record<string, string> {
+  const metrics: Record<string, string> = {};
+  parseCSV(toCSVString(globalResults)).forEach(row => {
+    metrics[row['Métrica']] = row['Valor'];
+  });
+  return metrics;
+}
+
 /** Escada de uma execução terminada, lida da tabela de Resultados globais */
 function stagesFromReport(
   globalResults: Content,
   statuses: Record<string, string>,
   solutions: Record<string, number>,
 ): Stage[] {
-  const metrics: Record<string, string> = {};
-  parseCSV(toCSVString(globalResults)).forEach(row => {
-    metrics[row['Métrica']] = row['Valor'];
-  });
+  const metrics = metricsOf(globalResults);
 
   return OBJECTIVES.map(({ key, label, sense }) => ({
     key,
@@ -80,8 +88,16 @@ function stagesFromReport(
   }));
 }
 
-/** Escada de uma execução em andamento, conforme o último envio do servidor */
-function stagesFromProgress(progress: SolveProgress, paused: boolean): Stage[] {
+/**
+ * Escada de uma execução em andamento, conforme o último envio do servidor. Com `best`, os
+ * Resultados globais da melhor solução de uma execução pausada, o valor final é o dela.
+ */
+function stagesFromProgress(
+  progress: SolveProgress,
+  paused: boolean,
+  best: Content | null,
+): Stage[] {
+  const metrics = best ? metricsOf(best) : {};
   return progress.stages.map((stage, index) => ({
     key: stage.key,
     label: stage.label,
@@ -91,8 +107,8 @@ function stagesFromProgress(progress: SolveProgress, paused: boolean): Stage[] {
     absGap: stage.abs_gap,
     relGap: stage.rel_gap,
     stageValue: stage.stage_value,
-    // As etapas seguintes ainda podem mudá-lo; só se sabe no fim.
-    final: null,
+    // Rodando, as etapas seguintes ainda podem mudá-lo; só se sabe no fim.
+    final: num(metrics[`Valor final obj ${stage.key} (${stage.label})`]),
     solutions: stage.solutions,
   }));
 }
@@ -197,9 +213,10 @@ interface LadderProps {
   stages: Stage[];
   /** Resumo curto ao lado do título, ex.: "3 de 4 com otimalidade provada" */
   summary: string;
+  finalLabel?: string;
 }
 
-function Ladder({ stages, summary }: LadderProps): JSX.Element {
+function Ladder({ stages, summary, finalLabel = 'Valor final' }: LadderProps): JSX.Element {
   return (
     <Box borderWidth="1px" borderColor="border" borderRadius="md" bg="bg.subtle" overflow="hidden">
       <HStack
@@ -230,7 +247,7 @@ function Ladder({ stages, summary }: LadderProps): JSX.Element {
               <HeaderCell width="110px" align="end">Limite</HeaderCell>
               <HeaderCell width="150px" align="end">Gap</HeaderCell>
               <HeaderCell width="130px" align="end">Valor da etapa</HeaderCell>
-              <HeaderCell width="130px" align="end">Valor final</HeaderCell>
+              <HeaderCell width="130px" align="end">{finalLabel}</HeaderCell>
             </Table.Row>
           </Table.Header>
           <Table.Body>
@@ -305,15 +322,18 @@ export function ObjectiveLadder({
 }
 
 /** A mesma escada durante a execução, para pular uma etapa cujo gap estagnou */
-export function LiveObjectiveLadder({ progress, paused = false }: {
+export function LiveObjectiveLadder({ progress, paused = false, best = null }: {
   progress: SolveProgress;
   paused?: boolean;
+  /** Resultados globais da melhor solução até agora, enquanto pausada */
+  best?: Content | null;
 }): JSX.Element {
-  const stages = stagesFromProgress(progress, paused);
+  const stages = stagesFromProgress(progress, paused, best);
   return (
     <Ladder
       stages={stages}
       summary={`objetivo ${progress.stage_index + 1} de ${stages.length} ${paused ? 'pausado' : 'em execução'}`}
+      finalLabel={paused ? 'Valor atual' : 'Valor final'}
     />
   );
 }

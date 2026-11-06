@@ -207,7 +207,12 @@ def test_a_paused_run_reports_its_best_solution_and_stops_the_clock(
 
     assert paused["data"]["solution"]["content"].count("\n") > 1
     assert set(paused["data"]["reports"]) >= {"global_results", "professors_results"}
-    assert paused["pause"] == {"slot_released": False, "waiting_slot": False}
+    assert {k: v for k, v in paused["pause"].items() if k != "ends_at"} == {
+        "slot_released": False, "waiting_slot": False,
+    }
+    status: dict[str, Any] = asyncio.run(api.get_solve_status(job_id))
+    assert "ends_at" not in status["pause"]
+    assert 0 < status["pause"]["seconds_left"] <= api.PAUSED_MAX_SECONDS
     elapsed: float = progress(stub_redis, job_id)["elapsed"]  # type: ignore[index]
     time.sleep(1.5)
     assert progress(stub_redis, job_id)["elapsed"] == elapsed  # type: ignore[index]

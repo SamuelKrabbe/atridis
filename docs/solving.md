@@ -79,10 +79,16 @@ tempo ativo e chama `stop_search()` ao fim do orçamento da etapa.
 
 `pause` traz o estado da pausa:
 
-| Campo | Quando é `true` |
-| ----- | --------------- |
-| `slot_released` | a execução ficou pausada mais de 2 min e devolveu a vaga |
+| Campo | Significado |
+| ----- | ----------- |
+| `slot_released` | a execução ficou pausada mais de 3 min e devolveu a vaga |
 | `waiting_slot` | o cliente pediu para continuar e a execução espera uma vaga livre |
+| `seconds_left` | segundos até o limite de 30 min encerrar a execução, no momento da consulta |
+
+O registro no Redis guarda `ends_at`, em relógio de parede; `/solve/status` o troca por
+`seconds_left`, e a UI faz a contagem regressiva a partir dele. Enquanto há uma execução em
+andamento, em qualquer aba da página ou no diálogo de reotimização, a UI pede confirmação antes
+de fechar ou recarregar a aba do navegador.
 
 Uma interrupção, inclusive a do prazo de acompanhamento vencido, continua a execução pausada sem
 precisar de vaga, e ela termina `COMPLETED` com status `ABORTED` e a melhor solução. Depois de

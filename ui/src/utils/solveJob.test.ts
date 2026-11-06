@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SolveProgress } from '@/types/solver';
-import { failedJob, pendingCommand } from '@/utils/solveJob';
+import { failedJob, formatCountdown, pendingCommand } from '@/utils/solveJob';
 
 const ON_STAGE_2 = { stage_key: '2' } as SolveProgress;
 
@@ -31,7 +31,7 @@ describe('pendingCommand', () => {
 
   it('drops a resume once the job waits for a solver slot', () => {
     const resume = { command: 'resume', stageKey: '2' } as const;
-    const waiting = { slot_released: true, waiting_slot: true };
+    const waiting = { slot_released: true, waiting_slot: true, seconds_left: 1800 };
     expect(pendingCommand(resume, ON_STAGE_2, 'PAUSED', waiting)).toBeNull();
   });
 
@@ -55,5 +55,15 @@ describe('failedJob', () => {
     const { message, problems } = failedJob({ status: 'FAILED', error: 'Inviável.', problems: core });
     expect(message).toBe('Inviável.');
     expect(problems).toEqual(core);
+  });
+});
+
+describe('formatCountdown', () => {
+  it('rounds up so the clock reads 00:00 only once time is up', () => {
+    expect(formatCountdown(1800)).toBe('30:00');
+    expect(formatCountdown(1661.2)).toBe('27:42');
+    expect(formatCountdown(0.4)).toBe('00:01');
+    expect(formatCountdown(0)).toBe('00:00');
+    expect(formatCountdown(-3)).toBe('00:00');
   });
 });

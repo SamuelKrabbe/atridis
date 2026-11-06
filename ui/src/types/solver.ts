@@ -33,10 +33,12 @@ export type SolveJobStatus = 'PENDING' | 'RUNNING' | 'PAUSED' | 'COMPLETED' | 'F
 
 /** Estado de uma execução pausada */
 export interface SolvePause {
-  /** A pausa passou de 2 min e a execução devolveu a vaga do otimizador */
+  /** A pausa passou de 3 min e a execução devolveu a vaga do otimizador */
   slot_released: boolean;
   /** Continuar foi pedido e a execução espera uma vaga livre */
   waiting_slot: boolean;
+  /** Segundos até a pausa encerrar a execução com a melhor solução, no momento da consulta */
+  seconds_left: number;
 }
 
 /** Uma etapa lexicográfica, como a execução em andamento a reporta */
