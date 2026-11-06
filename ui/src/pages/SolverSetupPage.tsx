@@ -15,7 +15,7 @@ import { Play, RotateCcw, Settings } from 'lucide-react';
 import { useData } from '@/hooks/useData';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { useStableCallback } from '@/hooks/useStableCallback';
-import { clearStoredOutcome, useRunOutcome } from '@/hooks/useRunOutcome';
+import { useRunOutcome } from '@/hooks/useRunOutcome';
 import { useDatasetReadiness } from '@/hooks/useDatasetReadiness';
 import {
   commandSolve, isJobGone, payloadFingerprint, serializeDataset, submitSolve,
@@ -249,26 +249,19 @@ const CATEGORY_LIST = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 const SOLVE_JOB_KEY = 'solver_job_id';
 const SOLVE_META_KEY = 'solver_run_meta';
 
-/**
- * Entrega ao sessionStorage uma execução aceita depois de a página desmontar, no formato dos
- * estados persistentes: ao voltar, a página a retoma e o App mantém seu prazo de acompanhamento.
- */
-function adoptOrphanedRun(meta: RunMeta): void {
-  try {
-    clearStoredOutcome('solver');
-    sessionStorage.setItem(SOLVE_META_KEY, JSON.stringify(meta));
-    sessionStorage.setItem(SOLVE_JOB_KEY, JSON.stringify(meta.jobId));
-  } catch (error: unknown) {
-    console.error(`Error keeping solve job ${meta.jobId} after the page unmounted:`, error);
-    toaster.create({
-      title: 'Não foi possível acompanhar a execução',
-      description: 'A execução começou, mas o navegador não guardou seu identificador. '
-        + 'Ela termina sozinha em alguns minutos; execute o otimizador novamente.',
-      type: 'error',
-      duration: 8000,
-      closable: true,
-    });
-  }
+/** Interrompe uma execução aceita depois de a página desmontar */
+function interruptOrphanedRun(jobId: string): void {
+  commandSolve(jobId, 'abort').catch((error: unknown) => {
+    console.error(`Error interrupting solve job ${jobId} after the page unmounted:`, error);
+  });
+  toaster.create({
+    title: 'A execução foi interrompida',
+    description: 'A página foi trocada antes de a execução começar. Volte e execute o '
+      + 'otimizador novamente.',
+    type: 'warning',
+    duration: 8000,
+    closable: true,
+  });
 }
 
 const COMMAND_FAILED: Record<SolveCommand, string> = {
@@ -475,16 +468,16 @@ export function SolverSetupPage({
       // Um envio recusado (fila cheia, rede) mantém o resultado e o rascunho: nada vai
       // substituí-los.
       const submitted = await submitSolve(payload, stages, noTimeLimit);
+      // A página remontada não leria um job guardado agora: ele rodaria sem ninguém o ver.
+      if (!mounted.current) {
+        interruptOrphanedRun(submitted.job_id);
+        return;
+      }
       if (runMeta) discardDraft(runMeta.jobId);
       rememberSnapshot('solve', submitted.job_id, { payload, stages, noTimeLimit });
       const meta: RunMeta = {
         jobId: submitted.job_id, fingerprint: payloadFingerprint(payload), stages, noTimeLimit,
       };
-      // Trocar de aba durante o envio desmonta a página: os setters abaixo seriam perdidos.
-      if (!mounted.current) {
-        adoptOrphanedRun(meta);
-        return;
-      }
       reset();
       setEditorOpen(false);
       setRunMeta(meta);
@@ -523,7 +516,7 @@ export function SolverSetupPage({
 
     const numbers: number[] = [
       maxTeachingOverload, maxImbalance, maxDisciplineRepetition, maxPdsRepetition,
-      obj1Relaxation, obj2Relaxation, obj3Relaxation, ...stageTimes,
+      obj1Relaxation, obj2Relaxation, obj3Relaxation, ...(noTimeLimit ? [] : stageTimes),
     ];
     if (!numbers.every(isFilled)) {
       toaster.create({

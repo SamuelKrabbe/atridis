@@ -8,25 +8,6 @@ function scrollBehavior(): ScrollBehavior {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 }
 
-function outcomeKeys(prefix: string): Record<string, string> {
-  return {
-    result: `${prefix}_result`,
-    error: `${prefix}_error`,
-    problems: `${prefix}_val_errors`,
-    scrolled: `${prefix}_scrolled_res`,
-    notifiedFail: `${prefix}_notified_fail`,
-  };
-}
-
-/** Apaga do sessionStorage o resultado e a falha de `prefix`, para quando a página está desmontada */
-export function clearStoredOutcome(prefix: string): void {
-  try {
-    Object.values(outcomeKeys(prefix)).forEach(key => sessionStorage.removeItem(key));
-  } catch (error: unknown) {
-    console.error(`Error clearing the stored outcome "${prefix}":`, error);
-  }
-}
-
 export interface RunOutcome<T> {
   result: T | null;
   error: string | null;
@@ -51,15 +32,17 @@ export interface RunOutcome<T> {
  * o resultado não pode se perder.
  */
 export function useRunOutcome<T>(prefix: string): RunOutcome<T> {
-  const keys = outcomeKeys(prefix);
-  const [result, setResult] = usePersistentState<T | null>(keys.result, null);
-  const [error, setError] = usePersistentState<string | null>(keys.error, null);
-  const [problems, setProblems] = usePersistentState<ApiProblem[] | null>(keys.problems, null);
+  const [result, setResult] = usePersistentState<T | null>(`${prefix}_result`, null);
+  const [error, setError] = usePersistentState<string | null>(`${prefix}_error`, null);
+  const [problems, setProblems] = usePersistentState<ApiProblem[] | null>(
+    `${prefix}_val_errors`,
+    null,
+  );
 
   // Sem isso, cada troca de aba rolaria de novo até um resultado já visto.
-  const [scrolled, setScrolled] = usePersistentState<boolean>(keys.scrolled, false);
+  const [scrolled, setScrolled] = usePersistentState<boolean>(`${prefix}_scrolled_res`, false);
   const [notifiedFail, setNotifiedFail] = usePersistentState<boolean>(
-    keys.notifiedFail,
+    `${prefix}_notified_fail`,
     false,
   );
 

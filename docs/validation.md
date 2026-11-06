@@ -158,6 +158,6 @@ corpo, com `errors` vazio; as demais respondem `{"detail": "<texto em pt-BR>"}`:
 | 404 | caminho inexistente, ou `job_id` desconhecido ou malformado |
 | 405 | método não aceito pelo caminho |
 | 413 | upload acima de 10 MB; o nginx limita a requisição inteira ao mesmo valor |
-| 422 | parâmetro de query fora da faixa (orçamento 0 ou acima de 86 400 s, fator de relaxação acima de 1, `inf`); a resposta nomeia cada campo pelo rótulo da UI |
+| 422 | parâmetro de query fora da faixa (orçamento 0 ou acima de 86 400 s, fator de relaxação acima de 1, `inf`); a resposta nomeia cada campo pelo rótulo da UI; arquivo ausente no upload |
 | 429 | fila de execuções cheia |
 | 503 | `/health` não alcança o Redis |

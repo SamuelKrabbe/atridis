@@ -324,6 +324,7 @@ SETTING_LABELS: dict[str, str] = {
     "excluded_categories": "Categorias excluídas da otimização",
 }
 INVALID_SETTING = "Um valor da configuração do otimizador é inválido ou está faltando."
+MISSING_FILE = "A requisição não trouxe todos os arquivos necessários. Envie-os novamente."
 
 # A mensagem do 422 do FastAPI é em inglês; o cliente recebe só os rótulos dos
 # campos inválidos.
@@ -336,7 +337,8 @@ async def request_validation_error_handler(
         label: str | None = SETTING_LABELS.get(str(error["loc"][-1])) if error.get("loc") else None
         if label is not None and label not in labels:
             labels.append(label)
-    message: str = INVALID_SETTING
+    in_body: bool = any(error.get("loc", ("",))[0] == "body" for error in exc.errors())
+    message: str = MISSING_FILE if in_body and not labels else INVALID_SETTING
     if len(labels) == 1:
         message = f"Valor inválido ou ausente na configuração do otimizador: {labels[0]}."
     elif labels:

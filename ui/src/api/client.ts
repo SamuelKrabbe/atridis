@@ -188,7 +188,8 @@ export async function submitSolve(
   const params: URLSearchParams = new URLSearchParams(payload.bounds);
   params.set('no_time_limit', String(noTimeLimit));
   stages.forEach((stage, index) => {
-    params.set(`max_time_obj${index + 1}`, String(stage.time));
+    // Sem limite de tempo os campos ficam desabilitados e podem estar vazios.
+    if (!noTimeLimit) params.set(`max_time_obj${index + 1}`, String(stage.time));
     // Sem etapa seguinte, a última não tem fator de relaxação.
     if (index < stages.length - 1) {
       params.set(`relax_obj${index + 1}`, String(stage.relaxation));

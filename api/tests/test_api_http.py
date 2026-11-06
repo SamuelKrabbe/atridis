@@ -264,11 +264,11 @@ def test_two_bad_settings_are_both_named() -> None:
     )
 
 
-def test_a_field_the_ui_does_not_name_falls_back_to_a_generic_message() -> None:
+def test_a_missing_upload_is_reported_as_a_missing_file() -> None:
     code, _, body = call("POST", "/evaluate")
 
     assert code == 422
-    assert body["detail"] == {"message": api.INVALID_SETTING, "errors": []}
+    assert body["detail"] == {"message": api.MISSING_FILE, "errors": []}
 
 
 class FlakyRedis(ScanningStubRedis):
