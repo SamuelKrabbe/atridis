@@ -66,6 +66,22 @@ warn()    { echo -e "${YELLOW}${BOLD}⚠${RESET} $*"; }
 error()   { echo -e "${RED}${BOLD}✗${RESET} $*"; exit 1; }
 dim()     { echo -e "${SUBTEXT}$*${RESET}"; }
 
+# Sem terminal interativo a resposta é não, então nada se instala sem alguém
+# aceitar.
+confirm() {
+  [[ -t 0 ]] || return 1
+  local answer
+  read -rp "$(echo -e "${LAVENDER}${BOLD}❯${RESET} $1 ${SUBTEXT}[y/N]${RESET}: ")" answer
+  [[ "$answer" =~ ^[yY] ]]
+}
+
+confirm_install() {
+  local what="$1" pm="$2" how="sudo $2"
+  [[ "$pm" == brew ]] && how="brew"
+  [[ -n "$pm" ]] || error "No supported package manager found (looked for apt-get, dnf, yum, zypper, pacman, apk, brew). Please install ${what} manually."
+  confirm "Install ${what} with ${how}?" || error "${what} not installed. Install Docker or Podman, then run ${RUNNER} again."
+}
+
 box() {
   local text="$1" color="${2:-$MAUVE}"
   local line=""
@@ -120,7 +136,8 @@ has_compose_v2() {
 
 install_docker() {
   local pm; pm="$(pkg_manager)"
-  info "Installing Docker via ${pm:-<none detected>}..."
+  confirm_install Docker "$pm"
+  info "Installing Docker via ${pm}..."
 
   case "$pm" in
     apt)
@@ -150,9 +167,6 @@ install_docker() {
       brew install --cask docker || return 1
       warn "Docker Desktop installed. Launch it once from Applications to finish setup, then re-run ./run.sh."
       ;;
-    *)
-      error "No supported package manager found (looked for apt-get, dnf, yum, zypper, pacman, apk, brew). Please install Docker manually."
-      ;;
   esac
 
   if command -v systemctl &>/dev/null; then
@@ -167,7 +181,8 @@ install_docker() {
 
 install_podman() {
   local pm; pm="$(pkg_manager)"
-  info "Installing Podman via ${pm:-<none detected>}..."
+  confirm_install Podman "$pm"
+  info "Installing Podman via ${pm}..."
 
   case "$pm" in
     apt)
@@ -196,25 +211,20 @@ install_podman() {
       podman machine inspect &>/dev/null || podman machine init
       podman machine start
       ;;
-    *)
-      error "No supported package manager found (looked for apt-get, dnf, yum, zypper, pacman, apk, brew). Please install Docker or Podman manually."
-      ;;
   esac
 }
 
 # Pergunta Docker ou Podman sempre que há escolha real (ambos instalados, ou
-# nenhum); sem terminal interativo (ex.: CI), assume Podman.
+# nenhum); sem terminal interativo (ex.: CI), usa Podman se houver os dois e
+# nunca instala.
 detect_runtime() {
   local has_podman=0 has_docker=0
   command -v podman &>/dev/null && has_podman=1
   command -v docker &>/dev/null && has_docker=1
 
   if (( ! has_podman && ! has_docker )); then
-    if [[ -t 0 ]]; then
-      prompt_runtime_choice "No container runtime found — choose one to install"
-    else
-      SELECTED_RUNTIME="podman"
-    fi
+    [[ -t 0 ]] || error "No container runtime found. Install Docker or Podman, then run ${RUNNER} again."
+    prompt_runtime_choice "No container runtime found — choose one to install"
 
     if [[ "$SELECTED_RUNTIME" == "docker" ]]; then
       install_docker || error "Automatic installation failed. Please install Docker manually."
@@ -248,7 +258,9 @@ detect_runtime() {
     elif command -v podman-compose &>/dev/null; then
       COMPOSE_CMD="podman-compose"
     else
-      warn "podman-compose is missing. Attempting to install it..."
+      warn "podman-compose is missing."
+      confirm "Install it with pip3 install --user podman-compose?" \
+        || error "podman-compose not installed. Install it, then run ${RUNNER} again."
       pip3 install --user podman-compose &>/dev/null
       if command -v podman-compose &>/dev/null; then
         COMPOSE_CMD="podman-compose"
@@ -275,18 +287,17 @@ check_daemon() {
   fi
 
   if [[ "$RUNTIME" == "docker" ]]; then
-    warn "Docker daemon is not running. Attempting to start it..."
-    if command -v systemctl &>/dev/null; then
+    warn "Docker daemon is not running."
+    if command -v systemctl &>/dev/null && confirm "Start it, and at every boot, with sudo systemctl enable --now docker?"; then
       sudo systemctl enable --now docker &>/dev/null
     fi
     if ! $RUNTIME info &>/dev/null && ! groups | grep -qw docker; then
-      local current_user answer
+      local current_user
       current_user="${USER:-$(id -un)}"
       [[ -t 0 ]] || error "Docker needs $current_user in the 'docker' group. Run 'sudo usermod -aG docker $current_user', log out and back in, then run ${RUNNER} again."
       # Quem está no grupo docker tem acesso equivalente a root: a decisão é do usuário
       warn "Docker needs $current_user in the 'docker' group, which grants root-level access to this machine."
-      read -rp "$(echo -e "${LAVENDER}${BOLD}❯${RESET} Add $current_user to the group now? ${SUBTEXT}[y/N]${RESET}: ")" answer
-      [[ "$answer" =~ ^[yY] ]] || error "Not added. Run ${RUNNER} again once Docker works without sudo."
+      confirm "Add $current_user to the group now with sudo usermod?" || error "Not added. Run ${RUNNER} again once Docker works without sudo."
       sudo usermod -aG docker "$current_user"
       error "Group membership updated. Please log out/in (or run 'newgrp docker') and re-run ${RUNNER}."
     fi
@@ -298,18 +309,6 @@ check_daemon() {
   if ! $RUNTIME info &>/dev/null; then
     error "The $RUNTIME daemon is not running. Please start Docker Desktop or your container engine."
   fi
-}
-
-check_env() {
-  for dir in api ui; do
-    if [[ -d "$dir" ]]; then
-      if [[ ! -f "$dir/.env" && -f "$dir/example.env" ]]; then
-        warn "No .env found in $dir/. Auto-creating from example.env..."
-        cp "$dir/example.env" "$dir/.env"
-        success "Created $dir/.env"
-      fi
-    fi
-  done
 }
 
 ui_url() { echo "http://localhost:${UI_PORT}"; }
@@ -654,7 +653,6 @@ main() {
   detect_runtime
   echo -e "${SUBTEXT}runtime${RESET} ${BOLD}${TEAL}${RUNTIME}${RESET} ${SURFACE}·${RESET} ${SUBTEXT}compose${RESET} ${BOLD}${TEAL}${COMPOSE_CMD}${RESET}\n"
   check_daemon
-  check_env
   (( dev )) && info "Dev mode: using docker-compose.dev.yaml (hot-reload dev servers)"
 
   case "$action" in

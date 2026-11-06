@@ -12,8 +12,9 @@ satisfação com a atribuição e mantém baixo o número de disciplinas diferen
 ./run.sh help         # todos os comandos
 ```
 
-Funciona em Linux (apt, dnf, yum, zypper, pacman ou apk) e macOS (Homebrew). O script instala
-Docker ou Podman se faltar e pergunta qual usar se houver os dois.
+Funciona em Linux (apt, dnf, yum, zypper, pacman ou apk) e macOS (Homebrew). Se faltar Docker
+ou Podman, o script oferece instalar um e pede confirmação antes de rodar `sudo`; se houver os
+dois, pergunta qual usar.
 
 No navegador, carregue as cinco planilhas (ou use *Importar tudo*) e clique em *Executar
 otimizador*. O resultado pode ser exportado, comparado com outras soluções ou editado à mão e
