@@ -24,7 +24,8 @@ Um `job_id` fora do formato que `/solve` gera (um UUID canônico) responde `404`
 execução inexistente.
 
 `/evaluate`, `/compare` e `/edit/context` respondem na própria requisição, fora do event loop e
-sem passar pela fila. `/compare` serializa suas tabelas por `json_records` porque NaN não é
+sem passar pela fila. `/evaluate` e `/compare` também usam o CP-SAT, então só dois rodam ao mesmo
+tempo; os demais esperam. `/compare` serializa suas tabelas por `json_records` porque NaN não é
 JSON.
 
 ## Ciclo de vida de uma execução

@@ -30,6 +30,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse, JSONResponse
+from redis.backoff import ExponentialBackoff
+from redis.retry import Retry
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.api_deps import MAX_SETTING_INT, build_data, read_solution_csv, read_upload
@@ -71,13 +73,22 @@ origins: list[str] = [
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379")
 
 # O cliente é síncrono: com o Redis fora, o timeout curto devolve logo cada
-# thread presa numa chamada.
+# thread presa numa chamada. As novas tentativas cobrem uma reinicialização do
+# Redis, que de outro modo perderia a gravação do resultado.
 redis_client = redis.from_url(
-    REDIS_URL, decode_responses=True, socket_timeout=2.0, socket_connect_timeout=2.0
+    REDIS_URL,
+    decode_responses=True,
+    socket_timeout=2.0,
+    socket_connect_timeout=2.0,
+    retry=Retry(ExponentialBackoff(cap=1.0, base=0.2), retries=2),
 )
 
 SOLVER_SLOTS = 2
 solver_semaphore = threading.Semaphore(SOLVER_SLOTS)
+
+# /evaluate e /compare também resolvem com o CP-SAT, que usa todos os núcleos.
+EVALUATION_SLOTS = 2
+evaluation_semaphore = threading.Semaphore(EVALUATION_SLOTS)
 
 # Cada execução na fila ocupa uma thread do pool do Starlette, então a fila tem
 # teto e o excedente recebe 429.
@@ -415,7 +426,8 @@ def evaluate_solution_thread(
 ) -> dict[str, Any]:
     """Métricas, solução e relatórios da solução enviada."""
     evaluator: SolutionEvaluator = SolutionEvaluator(data, logger)
-    metrics: dict[str, Any] = evaluator.evaluate_solution(solution_df)
+    with evaluation_semaphore:
+        metrics: dict[str, Any] = evaluator.evaluate_solution(solution_df)
     assert evaluator.last_eval_model is not None
     reporter: SolutionReporter = SolutionReporter(
         evaluator.last_eval_model, staged=False
@@ -433,7 +445,8 @@ def compare_solutions_thread(
 ) -> dict[str, list[dict[str, Any]]]:
     """As tabelas da comparação, já em registros JSON."""
     evaluator: SolutionEvaluator = SolutionEvaluator(data, logger)
-    comparison: dict[str, pd.DataFrame] = evaluator.compare_solutions(solutions_dict)
+    with evaluation_semaphore:
+        comparison: dict[str, pd.DataFrame] = evaluator.compare_solutions(solutions_dict)
     return {
         table: json_records(comparison[table])
         for table in ("global_comparison", "professors_comparison")
