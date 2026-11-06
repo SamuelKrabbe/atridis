@@ -18,11 +18,12 @@ src/
 │   ├── checker.py    recalcula R1–R7 sobre uma solução externa
 │   ├── evaluator.py  pontua uma solução externa
 │   ├── reporter.py   as tabelas de saída
-│   └── control.py    pular e interromper, como callbacks do CP-SAT
+│   └── control.py    pular, interromper e pausar, consultados entre esperas da etapa
 ├── utils/            exceções, logging, Problem, exportação, parser da CLI
 ├── api_deps.py       uploads para um Data validado, comum aos endpoints
 ├── config.py         padrões dos dados e o SolveSettings por etapa
 ├── edit.py           o contexto do editor de solução e as turmas fixadas
+├── solve_process.py  o processo de otimização, que a API pausa com SIGSTOP
 └── solve_progress.py lado Redis de uma execução em andamento
 data/default/         planilhas do ano corrente, sincronizadas do Drive (scripts/sync_data.py)
 data/solutions/       o que a CLI grava

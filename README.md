@@ -22,9 +22,9 @@ reotimizado em torno das turmas fixadas.
 ## Como funciona
 
 ```text
-CSV sheets ──▶ DataLoader ──▶ Data ──▶ PDTFModel ──┬──▶ Reporter    output tables
-               S1–S8          V1–V5    4 stages    ├──▶ Checker     R1–R7 on an external solution
-                                                   └──▶ Evaluator   scores an external solution
+planilhas CSV ──▶ DataLoader ──▶ Data ──▶ PDTFModel ──┬──▶ Reporter    tabelas de saída
+(upload: S8)      S1–S7          V1–V5    4 etapas, S9 ├──▶ Checker     R1–R7 numa solução externa
+                                                      └──▶ Evaluator   pontua uma solução externa
 ```
 
 `Data` valida as planilhas e calcula os parâmetros do modelo, em especial `W_cp`, o peso de
@@ -37,7 +37,7 @@ ordem. Detalhes em [O modelo](docs/model.md).
 api/          FastAPI + OR-Tools, Python 3.13         api/README.md
 ui/           React 19 + TypeScript + Chakra UI 3     ui/README.md
 docs/         como o sistema funciona                 (índice abaixo)
-experimentos/ execuções dos experimentos do cap. 5    experimentos/README.md
+experimentos/ execuções dos experimentos do cap. 5    uma pasta por data, com README
 run.sh        constrói, sobe e para a stack (Docker ou Podman)
 ```
 
@@ -47,7 +47,7 @@ run.sh        constrói, sobe e para a stack (Docker ou Podman)
 | ---- | ---- |
 | [O modelo](docs/model.md) | regras R1–R7, objetivos, etapas e fatores de relaxação |
 | [Idioma](docs/language.md) | o que fica em pt-BR e o que fica em inglês; glossário |
-| [Resolução](docs/solving.md) | endpoints, ciclo de vida de uma execução, pular/interromper, edição de solução |
+| [Resolução](docs/solving.md) | endpoints, ciclo de vida de uma execução, pular, interromper, pausar e continuar, edição de solução |
 | [Validação e erros](docs/validation.md) | códigos de regra, o que cada camada verifica, como um erro chega à tela |
 | [Testes](docs/testing.md) | rodar os testes, adicionar um dataset, achar o teste de cada coisa |
 | [Desenvolvimento](docs/development.md) | rodar sem contêineres, deploy, regras de comentário |

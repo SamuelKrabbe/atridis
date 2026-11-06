@@ -10,7 +10,7 @@ Família `INPUT`: o dado é do usuário, então cada código aponta uma edição
 
 | Código | Falha quando |
 | ------ | ------------ |
-| S1 | número ou ordem de colunas errado |
+| S1 | número de colunas diferente do esperado |
 | S2 | cabeçalho de coluna de aptidão duplicado |
 | S3 | célula obrigatória vazia |
 | S4 | valor do tipo errado ou fora da faixa que o modelo supõe (disciplina de 0 hora, preferência acima de 10, flag de ativo diferente de 0 ou 1, teto de horas negativo ou fracionário), ou categoria de professor lida como vazia (`NA`, `NULL`, `None`…) ou com vírgula |
@@ -27,7 +27,7 @@ Família `AUDIT`: achados sobre uma solução pronta, que nenhuma edição isola
 | ------ | ------------ |
 | A1 | solução ou arquivo `fixed` ilegível, ou com uma linha que não se resolve |
 | A2 | turma repetida em uma solução ou arquivo `fixed` |
-| A3 | menos de duas soluções para comparar |
+| A3 | menos de duas ou mais de quatro soluções para comparar |
 | PRE | solução contradiz uma pré-atribuição, ou turma pré-atribuída fixada em outro professor |
 | FIX | turma fixada no editor faz parte do núcleo de inviabilidade |
 | R1–R7 | limites rígidos ([O modelo](model.md#regras)), checados por `SolutionChecker` ou nomeados pelo núcleo de inviabilidade; `R2` também recusa turma fixada em par com `W_cp = 0` |
@@ -147,7 +147,8 @@ mensagem derivada. Com `errors` vazio, a UI mostra só `message`.
 Uma execução roda em segundo plano, então sua falha não passa por handler: `run_solver_job`
 grava o `user_message` e os problemas no registro Redis da execução.
 
-Algumas recusas acontecem antes de qualquer exceção nossa, com o mesmo corpo e `errors` vazio:
+Algumas recusas acontecem antes de qualquer exceção nossa. O 422 de parâmetros tem o mesmo
+corpo, com `errors` vazio; as demais respondem `{"detail": "<texto em pt-BR>"}`:
 
 | Status | Quando |
 | ------ | ------ |

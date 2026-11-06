@@ -9,8 +9,8 @@ cliente consulta o resultado, pois a execução dura até esgotar seu orçamento
 | -------- | --- |
 | `POST /solve` | Enfileira uma execução; `202` com `job_id`. Um arquivo `fixed` opcional fixa turmas ([Edição de solução](#edição-de-solução)) |
 | `GET /solve/status/{job_id}` | Status, progresso ao vivo e, quando `COMPLETED`, o resultado |
-| `POST /solve/{job_id}/skip` | Encerra a etapa em andamento, mantendo sua melhor solução até agora |
-| `POST /solve/{job_id}/abort` | Encerra a execução, mantendo a solução que houver |
+| `POST /solve/{job_id}/skip` | Pula a etapa em andamento, mantendo sua melhor solução até agora |
+| `POST /solve/{job_id}/abort` | Interrompe a execução, mantendo a melhor solução até agora |
 | `POST /solve/{job_id}/pause` | Pausa a busca; o status passa a `PAUSED` com a melhor solução até agora |
 | `POST /solve/{job_id}/resume` | Continua uma execução pausada de onde ela parou |
 | `POST /solve/{job_id}/watch` | Renova o prazo de acompanhamento |
@@ -18,6 +18,7 @@ cliente consulta o resultado, pois a execução dura até esgotar seu orçamento
 | `POST /compare` | Compara de duas a quatro soluções enviadas |
 | `POST /edit/context` | O que o editor de solução precisa das planilhas enviadas |
 | `GET /health` | `200` se a API alcança o Redis, `503` se não |
+| `GET /docs` | Documentação interativa (Swagger) dos endpoints |
 
 `/evaluate`, `/compare` e `/edit/context` respondem na própria requisição, fora do event loop e
 sem passar pela fila. `/compare` serializa suas tabelas por `json_records` porque NaN não é
@@ -28,8 +29,9 @@ JSON.
 A execução espera a vaga numa thread fora do event loop e, com ela, resolve num processo
 próprio (`api/src/solve_process.py`), que a API pode parar com `SIGSTOP`. Só a API grava no
 Redis: o processo envia cada evento do `SolveControl` por um pipe, e a API os repete num
-`RedisSolveControl`. Há duas vagas do otimizador, pois cada execução ocupa uma CPU durante todo
-o orçamento, e uma fila de quatro (`JobAdmission`); com a fila cheia, `/solve` responde `429`.
+`RedisSolveControl`. Há duas vagas do otimizador, pois o CP-SAT usa todos os núcleos durante
+todo o orçamento, e uma fila de quatro (`JobAdmission`); com a fila cheia, `/solve` responde
+`429`.
 
 O Redis guarda cinco chaves por execução:
 
@@ -47,21 +49,22 @@ publicar, o que distingue uma execução na fila de uma em andamento.
 ### Prazo de acompanhamento
 
 A execução só continua enquanto algum cliente renova o prazo. Consultar o status renova (se a
-execução está `PENDING`, `RUNNING` ou `PAUSED`), assim como `POST /solve/{job_id}/watch`, que a UI chama
-a cada 30 s para que trocar de página não encerre a execução. Quando o prazo vence, a execução
-se interrompe e libera a vaga, mesmo se ainda estiver na fila. Sem isso, duas execuções
+execução está `PENDING`, `RUNNING` ou `PAUSED`), assim como `POST /solve/{job_id}/watch`, que a
+UI chama a cada 30 s para que trocar de página não encerre a execução. Quando o prazo vence, a
+execução se interrompe e libera a vaga, mesmo se ainda estiver na fila. Sem isso, duas execuções
 abandonadas sem limite de tempo ocupariam as vagas até provar otimalidade.
 
 ### Pular e interromper
 
-Os dois são cooperativos. `PDTFModel` roda cada etapa em uma thread e consulta a chave de
-controle enquanto espera, então o comando age no meio da busca. Pular vale só para a etapa
+Os dois são cooperativos. `PDTFModel` roda cada etapa em uma thread e consulta o
+`SolveControl` enquanto espera, então o comando age no meio da busca. Pular vale só para a etapa
 em que chegou; interromper vale pelo resto da execução, inclusive na fila. Os dois mantêm a
 melhor solução até agora; se ainda não há solução, a execução falha.
 
 `SolveControl` (`api/src/model/control.py`) é um `Protocol`, para manter o Redis fora do
-modelo. A API passa a implementação com Redis; a CLI usa `NullControl`, que nunca comanda. Os
-testes passam controles roteirizados para fazer um skip cair no momento escolhido.
+modelo. No processo de otimização ele é um `PipeSolveControl`, que recebe pelo pipe os comandos
+que a API lê do Redis; a CLI usa `NullControl`, que nunca comanda. Os testes passam controles
+roteirizados para fazer um skip cair no momento escolhido.
 
 ### Pausar e continuar
 
@@ -90,20 +93,20 @@ O registro no Redis guarda `ends_at`, em relógio de parede; `/solve/status` o t
 andamento, em qualquer aba da página ou no diálogo de reotimização, a UI pede confirmação antes
 de fechar ou recarregar a aba do navegador.
 
-Uma interrupção, inclusive a do prazo de acompanhamento vencido, continua a execução pausada sem
-precisar de vaga, e ela termina `COMPLETED` com status `ABORTED` e a melhor solução. Depois de
-30 min em pausa, contados do pedido para continuar quando ele espera vaga, a execução termina
-do mesmo modo. A admissão segue presa durante a pausa, então nunca há mais que seis processos
-de otimização.
+Interromper uma execução pausada, inclusive pelo prazo de acompanhamento vencido, a continua
+sem precisar de vaga, e ela termina `COMPLETED` com status `ABORTED` e a melhor solução. O
+limite de 30 min em pausa tem o mesmo efeito. Se a execução espera vaga para continuar, a
+contagem recomeça no pedido. A admissão segue presa durante a pausa, então nunca há mais que
+seis processos de otimização.
 
 ### Reinicializações
 
 Os registros sobrevivem ao processo que os criou. Na inicialização, `fail_stale_jobs` marca
 como `FAILED` todo registro `PENDING`, `RUNNING` ou `PAUSED`, para que o cliente de uma
 execução interrompida com o processo receba resposta. No Linux, o kernel encerra o processo de
-otimização junto com a API (`PR_SET_PDEATHSIG`), mesmo parado por `SIGSTOP`. Isso supõe um único processo da API (um segundo
-processo falharia as execuções vivas do primeiro), garantido por `--workers 1` em
-`api/Dockerfile`.
+otimização junto com a API (`PR_SET_PDEATHSIG`), mesmo parado por `SIGSTOP`. Isso supõe um
+único processo da API (um segundo processo falharia as execuções vivas do primeiro), garantido
+por `--workers 1` em `api/Dockerfile`.
 
 ## Edição de solução
 

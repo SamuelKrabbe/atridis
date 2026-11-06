@@ -118,5 +118,7 @@ O Vitest roda todo `*.test.ts` de `ui/src`, em Node sem DOM:
 * `utils/edit/draft.test.ts` — rascunho que não cabe mais na instância é descartado e
   reportado, rascunho antigo ainda carrega, o resumo é lido sem o rascunho;
 * `utils/edit/pins.test.ts` — um problema `FIX` encontra sua turma pela linha;
-* `utils/solveJob.test.ts` — qual comando está pendente e o que uma execução `FAILED` reporta;
-* `utils/chartExport.test.ts`, `utils/dataReadiness.test.ts`, `utils/histograms.test.ts`.
+* `utils/solveJob.test.ts` — qual comando está pendente, o que uma execução `FAILED` reporta e a
+  contagem regressiva da pausa;
+* `utils/chartExport.test.ts`, `utils/csv.test.ts`, `utils/dataReadiness.test.ts`,
+  `utils/evaluation.test.ts`, `utils/exportAll.test.ts`, `utils/histograms.test.ts`.

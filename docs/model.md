@@ -62,7 +62,15 @@ relaxado pelo seu **fator de relaxação**. A relaxação do objetivo 3 incide s
 conta disciplinas em todo `P_otm`, não por professor.
 
 Cada etapa tem seu orçamento de tempo e repassa o que sobrar às seguintes; uma execução dura no
-máximo a soma dos quatro orçamentos.
+máximo a soma dos quatro orçamentos, salvo com `no_time_limit`, em que cada etapa roda até
+provar a otimalidade.
+
+| Etapa | Orçamento padrão | Fator de relaxação | Padrão |
+| ----- | ---------------- | ------------------ | ------ |
+| 1 | 150 s | fração do ótimo que as etapas seguintes devem manter, em [0, 1] | 1 |
+| 2 | 30 s | idem | 1 |
+| 3 | 150 s | disciplinas a mais que as etapas seguintes podem somar, inteiro ≥ 0 | 0 |
+| 4 | 30 s | sem fator: é a última etapa | — |
 
 `solve()` recebe orçamentos e fatores em um `SolveSettings` (`api/src/config.py`). Flags da CLI
 e parâmetros de query de `/solve` são planos (`max_time_obj1`, `relax_obj1`…);

@@ -35,7 +35,7 @@ para os prefixos da comparação por solução (`Peso [nome]`), que `histograms.
 Um conceito, um termo. A monografia é a autoridade; procure nela antes de inventar um termo.
 
 | Conceito | pt-BR | Nota |
-|---|---|---|
+| ---- | ---- | ---- |
 | teaching load, per semester | carga horária atribuída por semestre | o relatório mostra `(STL_p1)`, `(STL_p2)` |
 | minimum teaching load | carga horária mínima | o título do grupo mostra `(STL_min)` |
 | annual average load | carga horária atribuída — média | valor anual dividido por 2 |
@@ -60,17 +60,18 @@ Um conceito, um termo. A monografia é a autoridade; procure nela antes de inven
 | run / job | execução | `job_id` e as chaves `job:*` continuam em inglês |
 | queue | fila | |
 | abort | interromper, interrupção | |
+| pause / resume | pausar / continuar | nunca "retomar" em texto de usuário |
 | watch lease | prazo de acompanhamento | `job:{id}:watch` |
 | incumbent / best so far | melhor solução até agora | |
 | bound | limite | |
 | gap | gap | fica em inglês, como na monografia |
 | relaxation factor | fator de relaxação | nunca "relaxamento" nem "afrouxar" |
-| slack | folga | o quanto uma etapa pode ceder, `1 - fator` |
+| slack | folga | o quanto uma etapa pode ceder: `1 - fator` nas etapas 1 e 2, disciplinas a mais na 3 |
 | sheet | planilha | |
 | tab | aba | |
 | record / row | registro | |
 | bulk import | Importar tudo | o botão do cabeçalho e seu diálogo |
-| solver status | ótima, viável, inviável, avaliada, interrompida, pulada, pendente, em execução | só exibição; os valores continuam em inglês |
+| solver status | ótima, viável, inviável, avaliada, interrompida, pausada, pulada, pendente, em execução | só exibição; os valores continuam em inglês |
 
 Um símbolo do modelo exibido em um rótulo fica exatamente como está, nunca traduzido nem
 renomeado (`TO_p` não vira `CHE_p`). Rótulos sem símbolo não ganham um.
