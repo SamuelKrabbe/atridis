@@ -351,13 +351,13 @@ def acquire_solver_slot(control: RedisSolveControl) -> bool:
     return True
 
 
-# “Jesus lhes disse: Em verdade, em verdade vos digo: se não comerdes a carne do
-# Filho do Homem, e não beberdes o Seu sangue, não tereis a vida em vós mesmos.
-# Quem come a minha carne e bebe o meu sangue tem a vida eterna; e eu o
+# “Então, Jesus lhes disse: Em verdade, em verdade vos digo: se não comerdes a
+# carne do Filho do Homem, e não beberdes o Seu sangue, não tereis a vida em vós
+# mesmos. Quem come a minha carne e bebe o meu sangue tem a vida eterna; e eu o
 # ressuscitarei no último dia. Pois a minha carne é verdadeiramente uma comida e
 # o meu sangue, verdadeiramente uma bebida. Quem come a minha carne e bebe o meu
 # sangue permanece em mim e eu nele.”
-# Jo 6,53-56
+# Jo 6,54-57
 
 class SolverSlot:
     """A vaga de uma execução: a pausa longa a devolve, a retomada a pede."""

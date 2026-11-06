@@ -130,8 +130,8 @@ class RedisSolveControl:
                 stage["rel_gap"] = values.rel_gap
 
     # “Disse-lhe Jesus: Eu sou a Ressurreição e a Vida. Aquele que crê em mim,
-    # ainda que esteja morto, viverá. E todo aquele que vive e crê em mim jamais
-    # morrerá. Crês nisto?”
+    # ainda que esteja morto, viverá. E todo aquele que vive e crê em mim,
+    # jamais morrerá. Crês nisso?”
     # Jo 11,25-26
 
     def heartbeat(self, elapsed: float) -> None:

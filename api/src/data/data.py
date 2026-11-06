@@ -291,7 +291,7 @@ class Data:
     # “Permanecei em mim e eu permanecerei em vós. O ramo não pode dar fruto por
     # si mesmo, se não permanecer na videira. Assim também vós: não podeis
     # tampouco dar fruto, se não permanecerdes em mim. Eu sou a Videira; vós, os
-    # ramos. Quem permanece em mim e eu nele, esse dá muito fruto; porque sem
+    # ramos. Quem permanecer em mim e eu nele, esse dá muito fruto; porque sem
     # mim nada podeis fazer.”
     # Jo 15,4-5
 

@@ -148,10 +148,10 @@ def fixed_assignments(data: Data, frame: pd.DataFrame) -> dict[int, int]:
         )
 
     # “Desde então, muitos dos Seus discípulos se retiraram e já não andavam com
-    # Ele. Então Jesus perguntou aos Doze: Quereis vós também retirar-vos?
+    # Ele. Então, Jesus perguntou aos Doze: Quereis vós também retirar-vos?
     # Respondeu-Lhe Simão Pedro: Senhor, a quem iríamos nós? Tu tens as palavras
-    # da vida eterna. E nós cremos e sabemos que Tu és o Santo de Deus.”
-    # Jo 6,66-69
+    # da vida eterna. E nós cremos e sabemos que Tu és o Santo de Deus!”
+    # Jo 6,67-70
 
     for idx, row in frame.iterrows():
         line: int = Data.csv_line(idx)

@@ -177,7 +177,7 @@ type StageRowProps = {
 // comer. Eu sou o Pão vivo que desceu do céu. Quem comer deste pão viverá
 // eternamente. E o pão, que eu hei de dar, é a minha carne para a salvação do
 // mundo.”
-// Jo 6,48-51
+// Jo 6,48-52
 
 function StageRow({
   label, sense, time, onTimeChange, timeDisabled, relaxation,

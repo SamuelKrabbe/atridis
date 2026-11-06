@@ -51,11 +51,13 @@ const defaultPreferences: Preference[] = [];
 const defaultEligibility: EligibilityMatrix = {};
 
 // “Disse-lhes Jesus: E vós quem dizeis que eu sou? Simão Pedro respondeu: Tu és
-// o Cristo, o Filho de Deus vivo! Jesus então lhe disse: Feliz és, Simão, filho
-// de Jonas, porque não foi a carne nem o sangue que te revelou isto, mas meu
-// Pai que está nos céus. E eu te declaro: tu és Pedro, e sobre esta pedra
-// edificarei a minha Igreja; as portas do inferno não prevalecerão contra ela.”
-// Mt 16,15-18
+// o Cristo, o Filho de Deus vivo! Jesus, então, lhe disse: Feliz és, Simão,
+// filho de Jonas, porque não foi a carne nem o sangue que te revelou isto, mas
+// meu Pai que está nos céus. E eu te declaro: tu és Pedro, e sobre esta pedra
+// edificarei a minha Igreja; as portas do inferno não prevalecerão contra ela.
+// Eu te darei as chaves do Reino dos Céus: tudo o que ligares na terra será
+// ligado nos céus, e tudo o que desligares na terra será desligado nos céus.”
+// Mt 16,15-19
 
 export function DataProvider({ children }: { children: ReactNode }) {
   // Avisa uma única vez: a gravação é repetida a cada mudança.

@@ -683,7 +683,7 @@ class PDTFModel:
         self.logger.log(f"Total execution time : {total_duration:.2f}s")
 
     # “Pedi e se vos dará. Buscai e achareis. Batei e vos será aberto. Porque
-    # todo aquele que pede, recebe. Quem busca, acha. A quem bate, abrir-se-á.”
+    # todo aquele que pede, recebe. Quem busca, acha. A quem bate, se abrirá.”
     # Mt 7,7-8
 
     def _add_current_solution_as_hint(self) -> None:
