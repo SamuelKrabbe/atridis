@@ -25,10 +25,10 @@ src/
 ├── edit.py           o contexto do editor de solução e as turmas fixadas
 ├── solve_process.py  o processo de otimização, que a API pausa com SIGSTOP
 └── solve_progress.py lado Redis de uma execução em andamento
-data/default/         planilhas do ano corrente, sincronizadas do Drive (scripts/sync_data.py)
+data/default/         planilhas do ano corrente
 data/solutions/       o que a CLI grava
 data/tests/           datasets da suíte; ver docs/testing.md
-scripts/              sync com o Drive, gerador de datasets de teste
+scripts/              gerador de datasets de teste
 tests/                suíte pytest
 ```
 
@@ -46,8 +46,10 @@ ruff check .                            # 100 colunas para código, 80 para come
 mypy src app.py main.py
 ```
 
-`--root-path /api` é o prefixo que o proxy do Vite remove; sem ele o Swagger quebra. Copie
-`example.env` para `.env` para sobrescrever `ALLOWED_ORIGINS` ou `REDIS_URL`.
+`--root-path /api` é o prefixo que o proxy do Vite remove; sem ele o Swagger quebra. A API lê
+duas variáveis de ambiente: `REDIS_URL` (padrão `redis://localhost:6379`) e `ALLOWED_ORIGINS`,
+as origens de outro domínio aceitas pelo CORS, separadas por vírgula. Nenhum arquivo `.env` é
+lido.
 
 Nomes de coluna dos relatórios são chaves que a UI indexa pela string exata: renomeie os dois
 lados no mesmo commit ([Idioma](../docs/language.md)).

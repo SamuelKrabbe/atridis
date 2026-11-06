@@ -92,8 +92,6 @@ temp/
 *.bcf
 *.run.xml
 
-api/scripts/**/credentials.json
-
 ui/stats.html
 
 # Notas de projeto, planos e scripts de figuras locais

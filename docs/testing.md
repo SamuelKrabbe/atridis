@@ -25,8 +25,7 @@ adiciona um caso de teste**:
 `malformed_*` de S1, S3, S4 e S5 são `data/default` com uma alteração cada, gerados por
 `python -m scripts.build_test_datasets` (em `api/`). Rode-o de novo após importar dados novos;
 ele para se a importação mudou algum valor que uma alteração substitui. Os `invalid_*` e
-`malformed_S6_preference_unknown_class` são escritos à mão. A sincronização com o Drive nunca
-escreve em `data/tests`. S2, S7, S8 e S9 não têm dataset; testes unitários os cobrem.
+`malformed_S6_preference_unknown_class` são escritos à mão. S2, S7, S8 e S9 não têm dataset; testes unitários os cobrem.
 
 ## Testes unitários
 
