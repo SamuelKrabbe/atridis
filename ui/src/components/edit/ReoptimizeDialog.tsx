@@ -124,7 +124,7 @@ function Proposal({
 interface ReoptimizeDialogProps {
   model: EditModel;
   reoptimization: ReoptimizationControls;
-  /** Atribuição Editada de onde a execução partiu */
+  /** Atribuição editada de onde a execução partiu */
   assign: string[];
   pins: ReadonlySet<number>;
   current: { stats: StatsByProfessor; objectives: Objectives };

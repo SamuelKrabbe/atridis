@@ -19,7 +19,11 @@ export function useEditorEvaluation(
   return useStableCallback((assign: string[]): Promise<EvaluationResponse> => {
     const csv = solutionCsv(model, assign);
     const cached = cache.current.get(csv);
-    if (cached) return cached;
+    if (cached) {
+      cache.current.delete(csv);
+      cache.current.set(csv, cached);
+      return cached;
+    }
     const file = new File([csv], 'solucao.csv', { type: 'text/csv' });
     const pending = evaluateSolution(payload, file);
     cache.current.set(csv, pending);

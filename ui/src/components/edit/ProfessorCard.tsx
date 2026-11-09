@@ -75,8 +75,6 @@ interface ProfessorCardProps {
   stats: ProfStats;
   /** O professor após a troca em hover; `null` se ela não o afeta */
   preview: ProfStats | null;
-  /** `true` na versão Editada: chips mostram fixações e mudanças, e as turmas podem ser movidas */
-  editing: boolean;
   original: string[];
   selected: number | null;
   pins: ReadonlySet<number>;
@@ -87,7 +85,7 @@ interface ProfessorCardProps {
 
 /** Carga, números e turmas de um professor, com acesso ao que mais ele pode assumir */
 export const ProfessorCard = memo(function ProfessorCard({
-  model, professor, stats, preview, editing, original, selected, pins, onPick, onClose, onTake,
+  model, professor, stats, preview, original, selected, pins, onPick, onClose, onTake,
 }: ProfessorCardProps): JSX.Element {
   const idle = idleAllYear(professor, stats);
   const changedPreview = preview && preview.total !== stats.total ? preview : null;
@@ -170,8 +168,8 @@ export const ProfessorCard = memo(function ProfessorCard({
                       cls={model.classes[id]}
                       professor={professor}
                       selected={selected === id}
-                      pinned={editing && pins.has(id)}
-                      changed={editing && original[id] !== professor.alias}
+                      pinned={pins.has(id)}
+                      changed={original[id] !== professor.alias}
                       onPick={onPick}
                     />
                   ))}
@@ -182,7 +180,7 @@ export const ProfessorCard = memo(function ProfessorCard({
           })}
         </>
       )}
-      {editing && !idle && (
+      {!idle && (
         <ToolButton
           variant="plain" size="xs" h="auto" px={0} justifyContent="flex-start" color="brand.fg"
           fontWeight="550" _hover={{ textDecoration: 'underline' }}

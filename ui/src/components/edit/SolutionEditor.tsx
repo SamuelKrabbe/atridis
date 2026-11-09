@@ -1,8 +1,4 @@
-/**
- * "Editar solução": tela cheia para ajustar à mão uma solução pronta e reotimizar o resto.
- * Painéis e linhas são `memo`izados: `allStats` precisa manter a identidade do objeto de todo
- * professor que uma mudança não tocou.
- */
+/** "Editar solução": tela cheia para ajustar à mão uma solução pronta e reotimizar o resto */
 import {
   useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type ReactNode,
 } from 'react';
@@ -12,6 +8,8 @@ import { fetchEditContext, validationProblems } from '@/api/client';
 import { EditorWorkspace } from '@/components/edit/EditorWorkspace';
 import { Snackbar } from '@/components/edit/Snackbar';
 import { useSnackbar } from '@/hooks/useSnackbar';
+import { useStableCallback } from '@/hooks/useStableCallback';
+import { CLOSE_MS } from '@/components/edit/style';
 import { ProblemBanner } from '@/components/ProblemBanner';
 import { describeException } from '@/utils/apiError';
 import { checkConsistency } from '@/utils/edit/consistency';
@@ -31,8 +29,8 @@ function tabbables(frame: HTMLElement): HTMLElement[] {
   );
 }
 
-/** Quadro em tela cheia que contém todo o estado do editor */
-function EditorFrame({ children }: { children: ReactNode }): JSX.Element {
+/** Quadro em tela cheia do editor: diálogo modal com o próprio laço de foco */
+function EditorFrame({ closing, children }: { closing: boolean; children: ReactNode }): JSX.Element {
   const frame = useRef<HTMLDivElement>(null);
 
   // O foco do teclado entra e volta ao botão que abriu o editor.
@@ -69,8 +67,11 @@ function EditorFrame({ children }: { children: ReactNode }): JSX.Element {
       onKeyDown={trapTab}
       position="fixed" inset={0} zIndex={200} bg="bg.subtle" color="fg" display="grid"
       gridTemplateRows="auto minmax(0, 1fr)" outline="none" overscrollBehavior="contain"
-      fontVariantNumeric="tabular-nums" animation="edit-fade-in 140ms ease-out"
+      fontVariantNumeric="tabular-nums" pointerEvents={closing ? 'none' : undefined}
+      animation={closing ? `edit-fade-out ${CLOSE_MS}ms ease-in forwards` : 'edit-fade-in 140ms ease-out'}
       css={{
+        // `visibility: hidden` não para uma animação infinita.
+        '& [inert] .edit-spinner': { animationPlayState: 'paused' },
         '@media (prefers-reduced-motion: reduce)': {
           // O spinner continua girando: parado, parece que a página travou.
           '&, & *:not(.edit-spinner)': { animation: 'none !important', transition: 'none !important' },
@@ -190,16 +191,27 @@ export function SolutionEditor({
     }
   }, [load, painted, solution, globalResults, professorResults]);
 
+  // Ir a uma planilha fecha na hora: desmontado depois, o quadro devolveria o foco ao botão
+  // que o abriu, tirando-o da célula apontada.
   const leaveFor = (location: ErrorLocation): void => {
     onClose();
     onGoTo(location);
   };
 
+  const [closing, setClosing] = useState<boolean>(false);
+  const close = (): void => setClosing(true);
+  const finishClose = useStableCallback(onClose);
+  useEffect(() => {
+    if (!closing) return;
+    const timer = window.setTimeout(finishClose, CLOSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [closing, finishClose]);
+
   return (
-    <EditorFrame>
-      {(load.status === 'loading' || (load.status === 'ready' && !prepared)) && <Opening onClose={onClose} />}
+    <EditorFrame closing={closing}>
+      {(load.status === 'loading' || (load.status === 'ready' && !prepared)) && <Opening onClose={close} />}
       {load.status === 'failed' && (
-        <Notice onClose={onClose}>
+        <Notice onClose={close}>
           <ProblemBanner
             title="Não foi possível abrir a edição"
             error={load.message}
@@ -209,7 +221,7 @@ export function SolutionEditor({
         </Notice>
       )}
       {prepared?.error && (
-        <Notice onClose={onClose}>
+        <Notice onClose={close}>
           <ProblemBanner title="Não foi possível abrir a edição" error={prepared.error} />
         </Notice>
       )}
@@ -222,8 +234,8 @@ export function SolutionEditor({
           snapshot={snapshot}
           discrepancies={prepared.discrepancies}
           notify={snackbar.show}
-          onClose={onClose}
-          onGoTo={onGoTo}
+          onClose={close}
+          onGoTo={leaveFor}
         />
       )}
       <Snackbar message={snackbar.message} onHide={snackbar.hide} />

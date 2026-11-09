@@ -14,7 +14,6 @@ interface CandidateButtonProps {
   issues?: ReactNode;
   /** Troca pré-visualizada enquanto o botão tem hover ou foco */
   move: Move;
-  disabled?: boolean;
   onPreview: (move: Move | null) => void;
   onApply: (move: Move) => void;
 }
@@ -24,28 +23,27 @@ interface CandidateButtonProps {
  * e, durante hover ou foco, nos cards.
  */
 export function CandidateButton({
-  head, apply, facts, issues, move, disabled = false, onPreview, onApply,
+  head, apply, facts, issues, move, onPreview, onApply,
 }: CandidateButtonProps): JSX.Element {
   return (
     <chakra.button
       type="button"
       display="grid" gap="3px" w="100%" textAlign="left" px="14px" py="8px"
-      borderLeft="3px solid transparent" fontSize={FONT_SIZE.sm} aria-disabled={disabled || undefined}
+      borderLeft="3px solid transparent" fontSize={FONT_SIZE.sm}
       css={{
-        '&[aria-disabled]': { opacity: 0.6, cursor: 'not-allowed' },
         '& .apply': { opacity: 0 },
-        '&:hover:not([aria-disabled]), &:focus-visible': {
+        '&:hover, &:focus-visible': {
           background: 'var(--chakra-colors-brand-subtle)',
           borderLeftColor: 'var(--chakra-colors-brand-solid)',
         },
-        '&:hover:not([aria-disabled]) .apply, &:focus-visible .apply': { opacity: 1 },
+        '&:hover .apply, &:focus-visible .apply': { opacity: 1 },
       }}
       _focusVisible={{ ...FOCUS_RING, outline: 'none' }}
-      onMouseEnter={() => { if (!disabled) onPreview(move); }}
+      onMouseEnter={() => onPreview(move)}
       onMouseLeave={() => onPreview(null)}
-      onFocus={() => { if (!disabled) onPreview(move); }}
+      onFocus={() => onPreview(move)}
       onBlur={() => onPreview(null)}
-      onClick={() => { if (!disabled) onApply(move); }}
+      onClick={() => onApply(move)}
     >
       <chakra.span display="flex" gap="8px" alignItems="baseline">
         {head}

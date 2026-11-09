@@ -94,7 +94,7 @@ export const ResultPanel = memo(function ResultPanel({
         storageKey="solve_charts" exportRef={charts} />}
 
       {isSuccess ? (
-        <Tabs.Root defaultValue="solution" variant="enclosed" size="sm">
+        <Tabs.Root defaultValue="solution" variant="enclosed" size="sm" lazyMount>
           <Tabs.List bg="bg.subtle" p={1} borderRadius="md" border="1px solid" borderColor="border">
             {RESULT_TABS.map(t => (
               <Tabs.Trigger 

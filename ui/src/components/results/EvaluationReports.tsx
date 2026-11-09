@@ -40,7 +40,7 @@ export function EvaluationReports({ result, chartsKey, chartsRef }: EvaluationRe
       />
 
       {sheets.length > 0 ? (
-        <Tabs.Root defaultValue={sheets[0].key} variant="enclosed" size="sm">
+        <Tabs.Root defaultValue={sheets[0].key} variant="enclosed" size="sm" lazyMount>
           <Tabs.List bg="bg.subtle" p={1} borderRadius="md" border="1px solid" borderColor="border">
             {sheets.map((t) => (
               <Tabs.Trigger

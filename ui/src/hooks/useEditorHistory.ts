@@ -32,7 +32,6 @@ export interface EditorHistory {
  */
 export function useEditorHistory(
   model: EditModel, original: string[], jobId: string, notify: (message: SnackbarMessage) => void,
-  editing: boolean,
 ): EditorHistory {
   // Lido uma só vez: ler apaga um rascunho inválido, e uma segunda leitura não o reportaria.
   const [draftRead] = useState(
@@ -63,10 +62,8 @@ export function useEditorHistory(
 
   // Atualizado após cada renderização: o Desfazer de um aviso antigo precisa do histórico atual.
   const latest = useRef<History>(history);
-  const latestEditing = useRef<boolean>(editing);
   useEffect(() => {
     latest.current = history;
-    latestEditing.current = editing;
   });
 
   const draftWarned = useRef<boolean>(false);
@@ -90,10 +87,6 @@ export function useEditorHistory(
       action: {
         label: 'Desfazer',
         onClick: () => {
-          if (!latestEditing.current) {
-            notify({ text: 'Volte para a versão Editada para desfazer.' });
-            return;
-          }
           if (!isLastOp(latest.current, op)) {
             notify({ text: 'Esta alteração não é mais a última. Use Desfazer na barra superior.' });
             return;

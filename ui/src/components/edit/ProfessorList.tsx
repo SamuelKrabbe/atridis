@@ -134,8 +134,6 @@ interface ProfessorListProps {
   stats: StatsByProfessor;
   assign: string[];
   original: string[];
-  /** `true` na versão Editada, a única em que algo pode estar "alterado" */
-  editing: boolean;
   focus: string[];
   filter: ProfessorFilter;
   query: string;
@@ -148,7 +146,7 @@ interface ProfessorListProps {
 
 /** Todos os professores, com busca por professor ou turma e filtro do que pede atenção */
 export const ProfessorList = memo(function ProfessorList({
-  model, stats, assign, original, editing, focus, filter, query, onFilter, onQuery, onFocus, onAdd,
+  model, stats, assign, original, focus, filter, query, onFilter, onQuery, onFocus, onAdd,
   onPickClass,
 }: ProfessorListProps): JSX.Element {
   const touched = useMemo(() => touchedAliases(assign, original), [assign, original]);
@@ -227,7 +225,7 @@ export const ProfessorList = memo(function ProfessorList({
           professor={p}
           stats={stats.get(p.alias)!}
           open={focus.includes(p.alias)}
-          changed={editing && touched.has(p.alias)}
+          changed={touched.has(p.alias)}
           onFocus={onFocus}
           onAdd={onAdd}
         />

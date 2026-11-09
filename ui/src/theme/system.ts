@@ -51,6 +51,23 @@ const customConfig = defineConfig({
     },
     keyframes: {
       'edit-fade-in': { from: { opacity: 0 }, to: { opacity: 1 } },
+      'edit-fade-out': { from: { opacity: 1 }, to: { opacity: 0 } },
+      'edit-axis-in-forward': {
+        from: { opacity: 0, transform: 'translateX(30px)' }, '30%': { opacity: 0 },
+        to: { opacity: 1, transform: 'none' },
+      },
+      'edit-axis-in-backward': {
+        from: { opacity: 0, transform: 'translateX(-30px)' }, '30%': { opacity: 0 },
+        to: { opacity: 1, transform: 'none' },
+      },
+      'edit-axis-out-forward': {
+        from: { opacity: 1, transform: 'none', visibility: 'visible' }, '30%': { opacity: 0 },
+        to: { opacity: 0, transform: 'translateX(-30px)', visibility: 'hidden' },
+      },
+      'edit-axis-out-backward': {
+        from: { opacity: 1, transform: 'none', visibility: 'visible' }, '30%': { opacity: 0 },
+        to: { opacity: 0, transform: 'translateX(30px)', visibility: 'hidden' },
+      },
       'edit-rise-in': {
         from: { opacity: 0, transform: 'translateY(12px) scale(0.98)' },
         to: { opacity: 1, transform: 'none' },

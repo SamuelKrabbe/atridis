@@ -8,7 +8,7 @@ const PANES_KEY = 'atridis-editar-paineis';
 
 /** Largura mínima e máxima dos painéis laterais do editor, em px */
 export const PANE_LIMITS = { left: [240, 480], right: [280, 600] } as const;
-const PANE_DEFAULTS = { left: 350, right: 360 } as const;
+const PANE_DEFAULTS = { left: 377, right: 360 } as const;
 
 export type PaneSide = keyof typeof PANE_LIMITS;
 type PaneWidths = Partial<Record<PaneSide, number>>;

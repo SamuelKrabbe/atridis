@@ -1,11 +1,11 @@
 import {
-  useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type JSX, type ReactNode,
+  useDeferredValue, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type JSX, type ReactNode,
 } from 'react';
 import { Box } from '@chakra-ui/react';
 import { ClassPanel } from '@/components/edit/ClassPanel';
 import { ConsistencyBanner } from '@/components/edit/ConsistencyBanner';
 import { EditorResults } from '@/components/edit/EditorResults';
-import { EditorTopBar, type EditorView } from '@/components/edit/EditorTopBar';
+import { EditorTopBar } from '@/components/edit/EditorTopBar';
 import { FocusPane, type ScrollRequest } from '@/components/edit/FocusPane';
 import { HomePrompt, OverviewPanel } from '@/components/edit/OverviewPanel';
 import { PaneResizer } from '@/components/edit/PaneResizer';
@@ -28,6 +28,7 @@ import { changedIds, type Move } from '@/utils/edit/history';
 import type { EditModel } from '@/utils/edit/model';
 import type { ProfessorFilter } from '@/utils/edit/search';
 import { solutionCsv } from '@/utils/edit/solution';
+import { EDITOR_TABS, tabIds, type EditorTab } from '@/utils/edit/tabs';
 import type { SolveSnapshot } from '@/utils/edit/snapshot';
 import { allStats, objectives, totalProblems } from '@/utils/edit/stats';
 import type { ErrorLocation } from '@/utils/errorLocation';
@@ -69,6 +70,20 @@ const SIDE_PANE = {
 } as const;
 const SIDE_CONTENT = { [STACKED]: { width: 'auto', height: 'auto', overflow: 'visible' } } as const;
 
+/** Sentido da última troca de aba */
+type Axis = 'forward' | 'backward';
+
+/**
+ * Edição e Resultados dividem a mesma célula da grade e ficam montados: a aba oculta guarda
+ * a rolagem e o estado. Só a visibilidade e o `inert` mudam.
+ */
+function paneMotion(shown: boolean, axis: Axis | null): { visibility: 'visible' | 'hidden'; animation?: string } {
+  return {
+    visibility: shown ? 'visible' : 'hidden',
+    animation: axis ? `edit-axis-${shown ? 'in' : 'out'}-${axis} ${MOTION.axis}` : undefined,
+  };
+}
+
 /** Conteúdo do painel lateral, já resolvido a partir de `Panel` */
 type SideView = { kind: 'class'; cls: number } | { kind: 'take'; alias: string } | { kind: 'overview' };
 
@@ -87,6 +102,7 @@ interface WorkspaceProps {
   discrepancies: Discrepancy[];
   notify: (message: SnackbarMessage) => void;
   onClose: () => void;
+  /** Sai do editor e vai à planilha que um problema aponta */
   onGoTo: (location: ErrorLocation) => void;
 }
 
@@ -106,11 +122,9 @@ export function EditorWorkspace({
     }
   }, [discrepancies]);
 
-  const [view, setView] = useState<EditorView>('edit');
-  const editing = view === 'edit';
   const {
     history, commit, undo, redo, revert, restoreAll, acceptProposal, togglePin,
-  } = useEditorHistory(model, original, jobId, notify, editing);
+  } = useEditorHistory(model, original, jobId, notify);
   const originalStats = useMemo(() => allStats(model, original), [model, original]);
   const originalObjectives = useMemo(() => objectives(model, originalStats), [model, originalStats]);
   // Os números de cada atribuição reaproveitam os da anterior: só os professores afetados
@@ -124,9 +138,7 @@ export function EditorWorkspace({
     setLastEdit({ assign: history.assign, stats: editStats });
   }
   const editObjectives = useMemo(() => objectives(model, editStats), [model, editStats]);
-  const shownAssign = editing ? history.assign : original;
-  const shownStats = editing ? editStats : originalStats;
-  const shownViolations = totalProblems(shownStats);
+  const violations = totalProblems(editStats);
 
   const [focus, setFocus] = useState<string[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
@@ -155,12 +167,12 @@ export function EditorWorkspace({
   // Pré-visualização em baixa prioridade: clique e rolagem nunca esperam por ela.
   const shownHover = useDeferredValue(hover);
   const preview = useMemo(() => {
-    if (!shownHover || !editing) return null;
+    if (!shownHover) return null;
     const assign = history.assign.slice();
     assign[shownHover.cls] = shownHover.to;
     const stats = allStats(model, assign, editStats);
     return { stats, objectives: objectives(model, stats) };
-  }, [shownHover, editing, history.assign, model, editStats]);
+  }, [shownHover, history.assign, model, editStats]);
 
   const reoptimization = useReoptimization(model, snapshot);
 
@@ -197,18 +209,11 @@ export function EditorWorkspace({
     commit({ label: `${c.label} (S${c.semester}): ${from} → ${to}`, changes: [{ cls, from, to }] });
   });
 
-  const switchView = useStableCallback((next: EditorView): void => {
-    setView(next);
-    clearPreview();
-    // O painel de assumir só existe em Editada; aberto, ele reapareceria ao voltar para ela.
-    if (next !== 'edit' && panel === 'take') setPanel('none');
-  });
-
   const pickClass = useStableCallback((cls: number): void => {
     clearPreview();
     setSelected(cls);
     setPanel('class');
-    openFirst(shownAssign[cls]);
+    openFirst(history.assign[cls]);
   });
   const focusProfessor = useStableCallback((alias: string): void => {
     if (focus.includes(alias)) {
@@ -244,32 +249,51 @@ export function EditorWorkspace({
   });
 
   const evaluate = useEditorEvaluation(model, snapshot.payload);
-  const [resultsOpen, setResultsOpen] = useState<boolean>(false);
   const charts = useRef<ChartsExporter | null>(null);
-  const openResults = useStableCallback((): void => setResultsOpen(true));
-  const problemsFromResults = useStableCallback((): void => {
-    setResultsOpen(false);
+  const tabIdBase = useId();
+  const [tab, setTab] = useState<EditorTab>('edit');
+  // `null` até a primeira troca, para nada animar ao abrir.
+  const [axis, setAxis] = useState<Axis | null>(null);
+  const results = useRef<HTMLDivElement>(null);
+  const switchTab = useStableCallback((next: EditorTab): void => {
+    if (next === tab) return;
+    const order = (value: EditorTab): number => EDITOR_TABS.findIndex(option => option.value === value);
+    // A aba que sai fica inerte, e o foco cairia no <body>, fora do laço do Tab.
+    if (workspace.current?.contains(document.activeElement) || results.current?.contains(document.activeElement)) {
+      document.getElementById(tabIds(tabIdBase, next).tab)?.focus();
+    }
+    clearPreview();
+    setAxis(order(next) > order(tab) ? 'forward' : 'backward');
+    setTab(next);
+  });
+  const prefetchTab = useStableCallback((next: EditorTab): void => {
+    // A resposta fica no cache da avaliação; uma falha volta ao abrir a aba.
+    if (next === 'results' && violations === 0) void evaluate(history.assign);
+  });
+  const showProblems = useStableCallback((): void => {
+    switchTab('edit');
     showOverview();
   });
+  // A prop muda a cada renderização do pai; estável, não re-renderiza os resultados ocultos.
+  const goTo = useStableCallback(onGoTo);
 
   // Uma solução com violações não passa na avaliação: o pacote leva só a solução.
   const collectExport = async (format: ExportFormat): Promise<ZipEntry[]> => {
-    const suffix = editing ? 'edited' : 'original';
     if (isChartFormat(format)) {
-      // Os gráficos só existem desenhados, e só a janela de resultados os desenha.
-      setResultsOpen(true);
-      await evaluate(shownAssign);
+      // Os gráficos só existem desenhados, e só a aba Resultados os desenha.
+      switchTab('results');
+      await evaluate(history.assign);
       return collectCharts(charts, format);
     }
-    if (shownViolations === 0) return evaluationEntries(await evaluate(shownAssign), format, suffix);
-    const csv = solutionCsv(model, shownAssign);
+    if (violations === 0) return evaluationEntries(await evaluate(history.assign), format, 'edited');
+    const csv = solutionCsv(model, history.assign);
     toaster.create({
       title: 'Exportada só a solução',
-      description: `Ela viola ${countLabel(shownViolations, 'restrição', 'restrições')} (R3–R7); planilhas `
+      description: `Ela viola ${countLabel(violations, 'restrição', 'restrições')} (R3–R7); planilhas `
         + 'de resultados só existem para uma solução sem violações.',
       type: 'warning', duration: 8000, closable: true,
     });
-    return [sheetEntry(format === 'csv' ? csv : toJSONString(csv), `solution_${suffix}`, format)];
+    return [sheetEntry(format === 'csv' ? csv : toJSONString(csv), 'solution_edited', format)];
   };
 
   const accept = useStableCallback((changes: Move[]): void => {
@@ -277,16 +301,11 @@ export function EditorWorkspace({
     reoptimization.dismiss();
   });
 
-  const leaveFor = useStableCallback((location: ErrorLocation): void => {
-    onClose();
-    onGoTo(location);
-  });
-
   useEditorShortcuts({
-    enabled: reoptimization.state.phase === 'idle' && !resultsOpen,
-    undo: () => { if (editing) undo(); },
-    redo: () => { if (editing) redo(); },
-    escape: () => { if (panel !== 'none') closeSupport(); },
+    enabled: reoptimization.state.phase === 'idle',
+    undo,
+    redo,
+    escape: () => { if (tab === 'edit' && panel !== 'none') closeSupport(); },
   });
 
   const { widths, resize, reset } = usePaneWidths();
@@ -304,7 +323,7 @@ export function EditorWorkspace({
 
   let side: SideView | null = null;
   if (panel === 'class' && selected !== null) side = { kind: 'class', cls: selected };
-  else if (panel === 'take' && takeFor && editing) side = { kind: 'take', alias: takeFor };
+  else if (panel === 'take' && takeFor) side = { kind: 'take', alias: takeFor };
   else if (panel === 'overview' && focus.length) side = { kind: 'overview' };
   const sideOpen = side !== null;
 
@@ -320,6 +339,7 @@ export function EditorWorkspace({
   }
   useEffect(() => {
     if (!sliding) return;
+    // Com folga: soltar o conteúdo exatamente em MOTION_MS o apaga um quadro antes do fim.
     const timer = window.setTimeout(() => setSliding(false), MOTION_MS + 50);
     return () => window.clearTimeout(timer);
   }, [sliding, wasOpen]);
@@ -329,8 +349,8 @@ export function EditorWorkspace({
   if (shownSide?.kind === 'class') {
     support = (
       <ClassPanel
-        model={model} cls={shownSide.cls} assign={shownAssign} stats={shownStats} original={original}
-        editing={editing} pinned={pinned.has(shownSide.cls)}
+        model={model} cls={shownSide.cls} assign={history.assign} stats={editStats} original={original}
+        pinned={pinned.has(shownSide.cls)}
         onPin={togglePin} onRevert={revert} onClose={closeSupport}
         onPreview={previewMove} onMove={move}
       />
@@ -345,7 +365,7 @@ export function EditorWorkspace({
   } else if (shownSide?.kind === 'overview') {
     support = (
       <OverviewPanel
-        model={model} stats={shownStats} assign={shownAssign} original={original} editing={editing}
+        model={model} stats={editStats} assign={history.assign} original={original}
         sub="Clique numa turma para ver quem pode assumi-la, com o efeito de cada troca."
         onFocus={focusProfessor} onTake={takeOver} onRevert={revert} onRestoreAll={restoreAll}
         onClose={closeSupport}
@@ -353,8 +373,7 @@ export function EditorWorkspace({
     );
   }
 
-  const homeHasNews = shownViolations > 0
-    || (editing && changedIds(shownAssign, original).length > 0);
+  const homeHasNews = violations > 0 || changedIds(history.assign, original).length > 0;
 
   const warn = discrepancies.length > 0 && !acknowledged;
   return (
@@ -368,18 +387,17 @@ export function EditorWorkspace({
         />
       )}
       <EditorTopBar
-        view={view} onView={switchView} changes={changedIds(history.assign, original).length}
         canUndo={history.past.length > 0} canRedo={history.future.length > 0}
         onUndo={undo} onRedo={redo} pins={history.pins.length}
-        canReoptimize={editing && history.pins.length > 0 && reoptimization.state.phase === 'idle'}
+        canReoptimize={history.pins.length > 0 && reoptimization.state.phase === 'idle'}
         onReoptimize={reoptimize}
-        onResults={openResults}
+        tab={tab} onTab={switchTab} onPrefetch={prefetchTab} tabIdBase={tabIdBase}
         exportMenu={
           <ExportAllMenu
-            groups={resultExportGroups(shownViolations > 0
+            groups={resultExportGroups(violations > 0
               ? 'Só existem para uma solução sem violações (R3–R7).'
               : undefined)}
-            archiveName={`solucao_${editing ? 'editada' : 'original'}`}
+            archiveName="solucao_editada"
             collect={collectExport}
             buttonProps={{
               size: 'sm', h: '30px', px: '11px', fontSize: FONT_SIZE.sm, colorPalette: 'brand', variant: 'solid',
@@ -387,92 +405,101 @@ export function EditorWorkspace({
           />
         }
         onClose={onClose}
-        objectives={editing ? editObjectives : originalObjectives} original={originalObjectives}
-        preview={preview?.objectives ?? null} problems={shownViolations}
-        onProblems={showOverview}
+        objectives={editObjectives} original={originalObjectives}
+        preview={preview?.objectives ?? null} problems={violations}
+        onProblems={showProblems}
       />
-      <Box
-        ref={workspace} minH={0} display="grid" gridTemplateColumns="1fr" overflow="auto"
-        style={{
-          '--left': `${widths.left}px`,
-          '--right-gutter': sideOpen ? `${GUTTER}px` : '0px',
-          '--right': sideOpen ? `${widths.right}px` : '0px',
-          '--side-width': `${widths.right}px`,
-        } as CSSProperties}
-        data-slide={sliding ? (sideOpen ? 'in' : 'out') : undefined}
-        css={WORKSPACE_GRID}
-      >
-        <ProfessorList
-          model={model} stats={shownStats} assign={shownAssign} original={original} editing={editing}
-          focus={focus} filter={filter} query={query} onFilter={setFilter} onQuery={setQuery}
-          onFocus={focusProfessor} onAdd={addProfessor} onPickClass={pickClass}
-        />
-        <PaneResizer
-          side="left" width={widths.left} min={PANE_LIMITS.left[0]} max={PANE_LIMITS.left[1]}
-          onResize={resizeLeft} onReset={resetLeft}
-          label="Redimensionar lista de professores"
-        />
-        {focus.length ? (
-          <FocusPane
-            model={model} focus={focus} stats={shownStats} preview={preview?.stats ?? null}
-            editing={editing} original={original} selected={selected} pins={pinned}
-            scrollRequest={scrollRequest} onPick={pickClass}
-            onClose={closeCard} onCloseAll={closeAllCards} onTake={takeOver}
+      <Box minH={0} display="grid" gridTemplateColumns="minmax(0, 1fr)" overflow="hidden">
+        <Box
+          ref={workspace} gridArea="1 / 1" minH={0} display="grid" gridTemplateColumns="1fr" overflow="auto"
+          role="tabpanel" id={tabIds(tabIdBase, 'edit').panel} aria-labelledby={tabIds(tabIdBase, 'edit').tab}
+          inert={tab !== 'edit'} {...paneMotion(tab === 'edit', axis)}
+          style={{
+            '--left': `${widths.left}px`,
+            '--right-gutter': sideOpen ? `${GUTTER}px` : '0px',
+            '--right': sideOpen ? `${widths.right}px` : '0px',
+            '--side-width': `${widths.right}px`,
+          } as CSSProperties}
+          data-slide={sliding ? (sideOpen ? 'in' : 'out') : undefined}
+          css={WORKSPACE_GRID}
+        >
+          <ProfessorList
+            model={model} stats={editStats} assign={history.assign} original={original}
+            focus={focus} filter={filter} query={query} onFilter={setFilter} onQuery={setQuery}
+            onFocus={focusProfessor} onAdd={addProfessor} onPickClass={pickClass}
           />
-        ) : (
-          <Box
-            as="section" aria-label="Visão geral" minH={0} overflow="auto"
-            css={{ [STACKED]: { overflow: 'visible' } }}
-          >
-            {homeHasNews ? (
-              <Box
-                maxW="720px" mx="auto" my="14px" bg="bg.panel" border="1px solid" borderColor="border"
-                borderRadius="lg" overflow="clip" animation="edit-fade-in 140ms ease-out"
-                css={{ [STACKED]: { my: 0, borderRadius: 0, borderInline: 'none' } }}
-              >
-                <OverviewPanel
-                  model={model} stats={shownStats} assign={shownAssign} original={original} editing={editing}
-                  sub="Escolha um professor na lista, ou busque uma turma. Use + para comparar lado a lado."
-                  onFocus={focusProfessor} onTake={takeOver} onRevert={revert} onRestoreAll={restoreAll}
-                  omitEmpty
-                />
-              </Box>
-            ) : (
-              <HomePrompt />
-            )}
-          </Box>
-        )}
-        {/* Fechado, continua montado com largura zero para poder deslizar; `inert` o tira do
-            alcance do teclado. */}
-        <Box display="contents" inert={!sideOpen}>
           <PaneResizer
-            side="right" width={widths.right} min={PANE_LIMITS.right[0]} max={PANE_LIMITS.right[1]}
-            onResize={resizeRight} onReset={resetRight}
-            label="Redimensionar painel de apoio"
+            side="left" width={widths.left} min={PANE_LIMITS.left[0]} max={PANE_LIMITS.left[1]}
+            onResize={resizeLeft} onReset={resetLeft}
+            label="Redimensionar lista de professores"
           />
-          <Box
-            ref={aside} as="aside" aria-label="Painel de apoio" bg="bg.panel" minH={0} overflow="hidden"
-            display="flex" justifyContent="flex-end" data-empty={sideOpen ? undefined : ''} css={SIDE_PANE}
-          >
-            {/* Largura total desde o primeiro quadro, presa à direita: a trilha que abre o
-                revela pela borda em vez de refazer o layout a cada quadro. */}
-            <Box flexShrink={0} w="var(--side-width)" h="100%" overflow="auto" css={SIDE_CONTENT}>
-              {shownSide && (
-                <Box key={sideKey(shownSide)} animation="edit-fade-in 140ms ease-out">{support}</Box>
+          {focus.length ? (
+            <FocusPane
+              model={model} focus={focus} stats={editStats} preview={preview?.stats ?? null}
+              original={original} selected={selected} pins={pinned}
+              scrollRequest={scrollRequest} onPick={pickClass}
+              onClose={closeCard} onCloseAll={closeAllCards} onTake={takeOver}
+            />
+          ) : (
+            <Box
+              as="section" aria-label="Visão geral" minH={0} overflow="auto"
+              css={{ [STACKED]: { overflow: 'visible' } }}
+            >
+              {homeHasNews ? (
+                <Box
+                  maxW="720px" mx="auto" my="14px" bg="bg.panel" border="1px solid" borderColor="border"
+                  borderRadius="lg" overflow="clip" animation="edit-fade-in 140ms ease-out"
+                  css={{ [STACKED]: { my: 0, borderRadius: 0, borderInline: 'none' } }}
+                >
+                  <OverviewPanel
+                    model={model} stats={editStats} assign={history.assign} original={original}
+                    sub="Escolha um professor na lista, ou busque uma turma. Use + para comparar lado a lado."
+                    onFocus={focusProfessor} onTake={takeOver} onRevert={revert} onRestoreAll={restoreAll}
+                    omitEmpty
+                  />
+                </Box>
+              ) : (
+                <HomePrompt />
               )}
             </Box>
+          )}
+          {/* Fechado, continua montado com largura zero para poder deslizar; `inert` o tira do
+              alcance do teclado. */}
+          <Box display="contents" inert={!sideOpen}>
+            <PaneResizer
+              side="right" width={widths.right} min={PANE_LIMITS.right[0]} max={PANE_LIMITS.right[1]}
+              onResize={resizeRight} onReset={resetRight}
+              label="Redimensionar painel de apoio"
+            />
+            <Box
+              ref={aside} as="aside" aria-label="Painel de apoio" bg="bg.panel" minH={0} overflow="hidden"
+              display="flex" justifyContent="flex-end" data-empty={sideOpen ? undefined : ''} css={SIDE_PANE}
+            >
+              {/* Largura total desde o primeiro quadro, presa à direita: a trilha que abre o
+                  revela pela borda em vez de refazer o layout a cada quadro. */}
+              <Box flexShrink={0} w="var(--side-width)" h="100%" overflow="auto" css={SIDE_CONTENT}>
+                {shownSide && (
+                  <Box key={sideKey(shownSide)} animation="edit-fade-in 140ms ease-out">{support}</Box>
+                )}
+              </Box>
+            </Box>
           </Box>
+        </Box>
+        <Box
+          ref={results} gridArea="1 / 1" minH={0} overflow="auto" role="tabpanel" id={tabIds(tabIdBase, 'results').panel}
+          aria-labelledby={tabIds(tabIdBase, 'results').tab} inert={tab !== 'results'}
+          {...paneMotion(tab === 'results', axis)}
+        >
+          <EditorResults
+            active={tab === 'results'} assign={history.assign} problems={violations}
+            evaluate={evaluate} onProblems={showProblems} onGoTo={goTo} chartsRef={charts}
+          />
         </Box>
       </Box>
       <ReoptimizeDialog
         model={model} reoptimization={reoptimization} assign={history.assign} pins={pinned}
         current={current} onAccept={accept}
-        onUnpin={togglePin} onGoTo={leaveFor}
-      />
-      <EditorResults
-        open={resultsOpen} view={view} assign={shownAssign} problems={shownViolations}
-        evaluate={evaluate} onProblems={problemsFromResults} onClose={() => setResultsOpen(false)}
-        onGoTo={leaveFor} chartsRef={charts}
+        onUnpin={togglePin} onGoTo={goTo}
       />
     </Box>
   );

@@ -15,12 +15,11 @@ import { ROUNDING, differs, nTerms, type StatsByProfessor } from '@/utils/edit/s
 const DIGITS = ROUNDING.decimals;
 
 function CandidateRow({
-  candidate, cls, holder, editing, onPreview, onMove,
+  candidate, cls, holder, onPreview, onMove,
 }: {
   candidate: Candidate;
   cls: number;
   holder: string;
-  editing: boolean;
   onPreview: (move: Move | null) => void;
   onMove: (move: Move) => void;
 }): JSX.Element {
@@ -44,7 +43,6 @@ function CandidateRow({
       facts={facts}
       issues={<IssueChips problems={fresh} />}
       move={{ cls, from: holder, to: alias }}
-      disabled={!editing}
       onPreview={onPreview}
       onApply={onMove}
     />
@@ -54,11 +52,10 @@ function CandidateRow({
 interface ClassPanelProps {
   model: EditModel;
   cls: number;
-  /** Da versão exibida: o professor de cada turma */
+  /** O professor de cada turma */
   assign: string[];
   stats: StatsByProfessor;
   original: string[];
-  editing: boolean;
   pinned: boolean;
   onPin: (cls: number) => void;
   onRevert: (cls: number) => void;
@@ -69,11 +66,11 @@ interface ClassPanelProps {
 
 /** Quem pode assumir uma turma e o efeito de cada troca nos dois professores e nos problemas */
 export const ClassPanel = memo(function ClassPanel({
-  model, cls, assign, stats, original, editing, pinned, onPin, onRevert, onClose, onPreview, onMove,
+  model, cls, assign, stats, original, pinned, onPin, onRevert, onClose, onPreview, onMove,
 }: ClassPanelProps): JSX.Element {
   const c = model.classes[cls];
   const holder = assign[cls];
-  const moved = editing && holder !== original[cls];
+  const moved = holder !== original[cls];
 
   const candidates = useMemo(
     () => (c.preassigned ? [] : candidatesFor(model, assign, stats, cls)),
@@ -82,8 +79,8 @@ export const ClassPanel = memo(function ClassPanel({
   const clean = candidates.filter(x => !x.fresh.length);
   const warned = candidates.filter(x => x.fresh.length);
   const giver = useMemo(
-    () => (editing && candidates.length ? giverOutcome(model, assign, stats, cls) : null),
-    [editing, candidates.length, model, assign, stats, cls],
+    () => (candidates.length ? giverOutcome(model, assign, stats, cls) : null),
+    [candidates.length, model, assign, stats, cls],
   );
 
   const heading = useRef<HTMLHeadingElement>(null);
@@ -93,8 +90,7 @@ export const ClassPanel = memo(function ClassPanel({
   };
   const row = (candidate: Candidate): JSX.Element => (
     <CandidateRow
-      key={candidate.alias} candidate={candidate} cls={cls} holder={holder} editing={editing}
-      onPreview={onPreview} onMove={apply}
+      key={candidate.alias} candidate={candidate} cls={cls} holder={holder} onPreview={onPreview} onMove={apply}
     />
   );
 
@@ -110,7 +106,7 @@ export const ClassPanel = memo(function ClassPanel({
         </Sub>
         <Box display="flex" gap="8px" mt="6px" flexWrap="wrap">
           {/* W_cp já prende a turma pré-atribuída ao professor; fixá-la não muda nada. */}
-          {editing && (!c.preassigned || pinned) && (
+          {(!c.preassigned || pinned) && (
             <ToolButton onClick={() => onPin(cls)}>
               <Pin /> {pinned ? 'Desafixar' : 'Fixar ao reotimizar'}
             </ToolButton>
@@ -131,11 +127,6 @@ export const ClassPanel = memo(function ClassPanel({
         </Note>
       ) : (
         <>
-          {!editing && (
-            <Box px="14px" py="8px" bg="yellow.subtle" fontSize={FONT_SIZE.sm} borderBottom="1px solid" borderColor="border">
-              Vendo a original. Volte para Editada para alterar.
-            </Box>
-          )}
           {candidates.length ? (
             <>
               <Box px="14px" pt="14px" fontSize={FONT_SIZE.md} fontWeight="600">Para quem passar {c.label}?</Box>

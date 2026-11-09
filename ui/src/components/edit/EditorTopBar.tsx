@@ -1,25 +1,78 @@
-import type { JSX, ReactNode } from 'react';
+import { useRef, type JSX, type KeyboardEvent, type ReactNode } from 'react';
 import { Box, Heading, IconButton, chakra } from '@chakra-ui/react';
-import { AlertTriangle, BarChart3, Check, ChevronRight, Redo2, RefreshCw, Undo2, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronRight, Redo2, RefreshCw, Undo2, X } from 'lucide-react';
 import { ToolButton } from '@/components/edit/primitives';
-import { FOCUS_RING, FONT_SIZE } from '@/components/edit/style';
+import { FOCUS_RING, FONT_SIZE, MOTION } from '@/components/edit/style';
 import { countLabel, fmt } from '@/utils/edit/format';
 import { OBJECTIVES, differs, objectiveDelta, type Objectives } from '@/utils/edit/stats';
+import { EDITOR_TABS, tabIds, type EditorTab } from '@/utils/edit/tabs';
 
-/** Atribuição exibida: a do otimizador ou a editada */
-export type EditorView = 'original' | 'edit';
+/** Abas Edição/Resultados com cara de botão segmentado, o realce deslizando até a escolhida */
+function TabSwitch({ tab, idBase, onTab, onPrefetch }: {
+  tab: EditorTab;
+  idBase: string;
+  onTab: (tab: EditorTab) => void;
+  onPrefetch: (tab: EditorTab) => void;
+}): JSX.Element {
+  const list = useRef<HTMLDivElement>(null);
+  const index = EDITOR_TABS.findIndex(option => option.value === tab);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    const tabs = Array.from(list.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? []);
+    const from = Math.max(0, tabs.indexOf(event.target as HTMLElement));
+    const last = EDITOR_TABS.length - 1;
+    const next = {
+      ArrowLeft: from === 0 ? last : from - 1,
+      ArrowRight: from === last ? 0 : from + 1,
+      Home: 0,
+      End: last,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    onTab(EDITOR_TABS[next].value);
+    tabs[next]?.focus();
+  };
+
+  return (
+    <Box
+      ref={list} role="tablist" aria-label="Tela do editor" position="relative" display="inline-grid"
+      gridTemplateColumns={`repeat(${EDITOR_TABS.length}, 1fr)`} h="30px" border="1px solid" borderColor="border"
+      borderRadius="full" overflow="hidden" fontSize={FONT_SIZE.sm} onKeyDown={onKeyDown}
+    >
+      <Box
+        aria-hidden position="absolute" insetY={0} left={0} w={`${100 / EDITOR_TABS.length}%`}
+        bg="brand.subtle" pointerEvents="none" transform={`translateX(${index * 100}%)`}
+        transition={`transform ${MOTION.move}`}
+      />
+      {EDITOR_TABS.map(({ value, label }) => {
+        const ids = tabIds(idBase, value);
+        const selected = value === tab;
+        return (
+          <chakra.button
+            key={value} type="button" role="tab" id={ids.tab} aria-controls={ids.panel}
+            aria-selected={selected} tabIndex={selected ? 0 : -1} position="relative" px="14px"
+            whiteSpace="nowrap" color={selected ? 'fg' : 'fg.muted'} fontWeight={selected ? '600' : undefined}
+            transition={`color ${MOTION.move}`} _hover={{ color: 'fg' }}
+            _focusVisible={{ ...FOCUS_RING, outlineOffset: '-2px', borderRadius: 'full' }} onClick={() => onTab(value)}
+            onPointerEnter={() => onPrefetch(value)}
+          >
+            {label}
+          </chakra.button>
+        );
+      })}
+    </Box>
+  );
+}
 
 interface ObjectiveProps {
   label: string;
-  /** Valor na versão exibida, na original e com a troca em hover; `null` se não há */
+  /** Valor na solução editada, na original e com a troca em hover; `null` se não há */
   value: number | null;
   original: number | null;
   preview: number | null;
   /** Sentido em que o objetivo melhora */
   better: 'up' | 'down';
   digits: number;
-  /** Mostra a variação desde a original; só faz sentido na versão Editada */
-  showDelta: boolean;
 }
 
 /**
@@ -27,9 +80,9 @@ interface ObjectiveProps {
  * variação e a pré-visualização só aparecem se mudam o valor arredondado.
  */
 function Objective({
-  label, value, original, preview, better, digits, showDelta,
+  label, value, original, preview, better, digits,
 }: ObjectiveProps): JSX.Element {
-  const change = showDelta ? objectiveDelta(value, original, digits, better) : null;
+  const change = objectiveDelta(value, original, digits, better);
   const moved = preview !== null && differs(preview, value, digits);
   return (
     <Box as="span" display="inline-flex" gap="6px" alignItems="baseline" title={`Original: ${fmt(original, digits)}`}>
@@ -46,23 +99,23 @@ function Objective({
 }
 
 interface EditorTopBarProps {
-  view: EditorView;
-  onView: (view: EditorView) => void;
-  changes: number;
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
   pins: number;
-  /** `true` se há turma fixada e a versão Editada está exibida */
+  /** `true` se há turma fixada e nenhuma reotimização em curso */
   canReoptimize: boolean;
   onReoptimize: () => void;
-  /** Abre planilhas e gráficos da versão exibida */
-  onResults: () => void;
-  /** Menu "Exportar tudo" da versão exibida */
+  tab: EditorTab;
+  onTab: (tab: EditorTab) => void;
+  /** O ponteiro chegou a uma aba; dá para adiantar o que ela vai pedir */
+  onPrefetch: (tab: EditorTab) => void;
+  /** Prefixo dos ids das abas e dos painéis */
+  tabIdBase: string;
   exportMenu: ReactNode;
   onClose: () => void;
-  /** Da versão exibida; `original` é a do otimizador */
+  /** Da solução editada; `original` é a do otimizador */
   objectives: Objectives;
   original: Objectives;
   preview: Objectives | null;
@@ -70,13 +123,11 @@ interface EditorTopBarProps {
   onProblems: () => void;
 }
 
-/** Barra do topo: versão, desfazer/refazer, ações, os quatro objetivos e os problemas */
+/** Barra do topo: desfazer/refazer, as abas, as ações, os quatro objetivos e os problemas */
 export function EditorTopBar({
-  view, onView, changes, canUndo, canRedo, onUndo, onRedo, pins, canReoptimize, onReoptimize,
-  onResults, exportMenu, onClose, objectives, original, preview, problems, onProblems,
+  canUndo, canRedo, onUndo, onRedo, pins, canReoptimize, onReoptimize,
+  tab, onTab, onPrefetch, tabIdBase, exportMenu, onClose, objectives, original, preview, problems, onProblems,
 }: EditorTopBarProps): JSX.Element {
-  const editing = view === 'edit';
-
   return (
     <Box
       as="header" bg="bg.panel" borderBottom="1px solid" borderColor="border" display="grid" gap="6px"
@@ -90,47 +141,25 @@ export function EditorTopBar({
           <X />
         </IconButton>
         <Heading as="h1" fontSize={FONT_SIZE.lg} fontWeight="650" letterSpacing="-0.01em">Editar solução</Heading>
-        <Box
-          display="inline-flex" border="1px solid" borderColor="border" borderRadius="6px"
-          overflow="hidden" fontSize={FONT_SIZE.sm} role="group" aria-label="Versão"
-        >
-          {([['original', 'Original'], ['edit', `Editada${changes ? ` · ${changes}` : ''}`]] as const).map(
-            ([value, label]) => (
-              <chakra.button
-                key={value} type="button" px="11px" py="5px" aria-pressed={view === value}
-                color={view === value ? 'fg' : 'fg.muted'}
-                bg={view === value ? 'brand.subtle' : undefined}
-                fontWeight={view === value ? '600' : undefined}
-                _focusVisible={FOCUS_RING} onClick={() => onView(value)}
-              >
-                {label}
-              </chakra.button>
-            ),
-          )}
-        </Box>
+        <TabSwitch tab={tab} idBase={tabIdBase} onTab={onTab} onPrefetch={onPrefetch} />
         <IconButton
           size="sm" variant="ghost" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"
-          disabled={!editing || !canUndo} onClick={onUndo}
+          disabled={!canUndo} onClick={onUndo}
         >
           <Undo2 />
         </IconButton>
         <IconButton
           size="sm" variant="ghost" title="Refazer (Ctrl+Shift+Z ou Ctrl+Y)" aria-label="Refazer"
-          disabled={!editing || !canRedo} onClick={onRedo}
+          disabled={!canRedo} onClick={onRedo}
         >
           <Redo2 />
         </IconButton>
         <Box flex={1} />
         <ToolButton
           disabled={!canReoptimize} onClick={onReoptimize}
-          title={editing
-            ? pins ? undefined : 'Altere ou fixe turmas para reotimizar o resto.'
-            : 'Volte para a versão Editada para reotimizar'}
+          title={pins ? undefined : 'Altere ou fixe turmas para reotimizar o resto.'}
         >
           <RefreshCw /> Reotimizar o resto{pins ? ` (${countLabel(pins, 'fixada', 'fixadas')})` : ''}
-        </ToolButton>
-        <ToolButton onClick={onResults}>
-          <BarChart3 /> Resultados
         </ToolButton>
         {exportMenu}
       </Box>
@@ -138,7 +167,7 @@ export function EditorTopBar({
         {OBJECTIVES.map(({ key, label, better, digits }) => (
           <Objective
             key={key} label={label} value={objectives[key]} original={original[key]}
-            preview={preview ? preview[key] : null} better={better} digits={digits} showDelta={editing}
+            preview={preview ? preview[key] : null} better={better} digits={digits}
           />
         ))}
         <Box flex={1} />

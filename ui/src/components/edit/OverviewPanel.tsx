@@ -11,20 +11,16 @@ import type { StatsByProfessor } from '@/utils/edit/stats';
 
 interface OverviewPanelProps {
   model: EditModel;
-  /** Da versão exibida */
   stats: StatsByProfessor;
   assign: string[];
   original: string[];
-  editing: boolean;
   onFocus: (alias: string) => void;
   onTake: (alias: string) => void;
   onRevert: (cls: number) => void;
   onRestoreAll: () => void;
-  /** Linha sob o título */
   sub: string;
-  /** Só no painel lateral: fecha o painel */
+  /** Só no painel lateral */
   onClose?: () => void;
-  /** Esconde grupos vazios */
   omitEmpty?: boolean;
 }
 
@@ -38,7 +34,7 @@ const LINK_PROPS = {
  * lateral aberto pela contagem de problemas.
  */
 export const OverviewPanel = memo(function OverviewPanel({
-  model, stats, assign, original, editing, onFocus, onTake, onRevert, onRestoreAll, sub, onClose,
+  model, stats, assign, original, onFocus, onTake, onRevert, onRestoreAll, sub, onClose,
   omitEmpty = false,
 }: OverviewPanelProps): JSX.Element {
   const breaches = model.professors.flatMap(
@@ -67,7 +63,7 @@ export const OverviewPanel = memo(function OverviewPanel({
             <b>{breach.alias}</b>
             <span>{breach.text}</span>
           </Box>
-          {breach.code === 'R3' && editing ? (
+          {breach.code === 'R3' ? (
             <ToolButton {...LINK_PROPS} justifyContent="flex-start" onClick={() => onTake(breach.alias)}>
               <ArrowRight /> Ver turmas que pode assumir
             </ToolButton>
@@ -80,7 +76,7 @@ export const OverviewPanel = memo(function OverviewPanel({
       ))}
       {!breaches.length && !omitEmpty && <Note>Nenhuma restrição violada.</Note>}
 
-      {editing && (changed.length > 0 || !omitEmpty) && (
+      {(changed.length > 0 || !omitEmpty) && (
         <>
           <GroupLabel label="Alterações em relação à original" count={changed.length} />
           {changed.map(id => {
