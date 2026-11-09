@@ -25,12 +25,14 @@ adiciona um caso de teste**:
 `malformed_*` de S1, S3, S4 e S5 são `data/default` com uma alteração cada, gerados por
 `python -m scripts.build_test_datasets` (em `api/`). Rode-o de novo após importar dados novos;
 ele para se a importação mudou algum valor que uma alteração substitui. Os `invalid_*` e
-`malformed_S6_preference_unknown_class` são escritos à mão. S2, S7, S8 e S9 não têm dataset; testes unitários os cobrem.
+`malformed_S6_preference_unknown_class` são escritos à mão. S2, S7, S8 e S9 não têm dataset;
+testes unitários os cobrem.
 
 ## Testes unitários
 
 As instâncias vêm das fábricas de `tests/builders.py`, importadas explicitamente;
-`tests/conftest.py` só zera, antes de cada teste, as vagas do otimizador e das avaliações, a admissão e a varredura de `app.py`. Os nomes dos testes descrevem os casos.
+`tests/conftest.py` só zera, antes de cada teste, as vagas do otimizador e das avaliações, a
+admissão e a varredura de `app.py`. Os nomes dos testes descrevem os casos.
 
 ### O modelo
 
@@ -124,12 +126,28 @@ As instâncias vêm das fábricas de `tests/builders.py`, importadas explicitame
 
 O Vitest roda todo `*.test.ts` de `ui/src`, em Node sem DOM:
 
+* `utils/edit/stats.test.ts` — os quatro objetivos arredondados como os relatórios mostram,
+  cada regra violada contada uma vez, e `allStats` reaproveitando o objeto do professor que a
+  mudança não tocou;
+* `utils/edit/candidates.test.ts` — quem pode assumir uma turma (ninguém, se pré-atribuída),
+  a ordem por peso e por aumento de `N_p`, e as turmas que um professor pode receber;
+* `utils/edit/consistency.test.ts` — a checagem ao abrir o editor: nenhum achado quando os
+  números batem, e o professor e a coluna nomeados quando divergem;
 * `utils/edit/history.test.ts` — desfazer e refazer; desfazer um movimento nunca solta uma
   turma fixada antes;
 * `utils/edit/draft.test.ts` — rascunho que não cabe mais na instância é descartado e
   reportado, rascunho antigo ainda carrega, o resumo é lido sem o rascunho;
 * `utils/edit/pins.test.ts` — um problema `FIX` encontra sua turma pela linha;
+* `utils/edit/solution.test.ts` — o CSV de solução que o editor escreve é lido de volta; turma
+  repetida, sem professor ou com professor desconhecido é recusada;
 * `utils/solveJob.test.ts` — qual comando está pendente, o que uma execução `FAILED` reporta e a
   contagem regressiva da pausa;
+* `utils/apiError.test.ts` — toda resposta não-OK vira texto em pt-BR sem nome de parâmetro
+  nem de campo do Pydantic;
+* `utils/eligibility.test.ts` — o CSV de aptidão escrito e lido de volta, com aspas e zeros à
+  esquerda preservados;
+* `utils/importFiles.test.ts` — "Importar tudo" reconhece a planilha pelo nome do arquivo e
+  recusa nome ambíguo;
 * `utils/chartExport.test.ts`, `utils/csv.test.ts`, `utils/dataReadiness.test.ts`,
-  `utils/evaluation.test.ts`, `utils/exportAll.test.ts`, `utils/histograms.test.ts`.
+  `utils/evaluation.test.ts`, `utils/exportAll.test.ts`, `utils/histograms.test.ts`,
+  `utils/numberFormat.test.ts`.

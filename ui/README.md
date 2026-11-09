@@ -43,11 +43,12 @@ barra entre as consultas e envia pular/interromper por `commandSolve`.
 "Editar solução", em uma execução concluída ou numa solução avaliada, abre
 `components/edit/SolutionEditor.tsx`, que busca o contexto (`POST /edit/context`, em cache pelo
 fingerprint dos dados), monta o `EditModel` e abre o `EditorWorkspace`. Este guarda o estado e
-os painéis; a atribuição fica num `History`, salvo no sessionStorage pelo job id a cada
-mudança. "Reotimizar o resto" (`useReoptimization`) reenvia os dados da solução original a
-`/solve` com as turmas fixadas e entrega o resultado ao `ReoptimizeDialog` como proposta;
-aceitá-la vira uma única `Op`, que se desfaz. O lado da API está em
-[Edição de solução](../docs/solving.md#edição-de-solução).
+os painéis em duas abas, "Edição" e "Resultados" (`utils/edit/tabs.ts`), as duas sempre
+montadas; a atribuição fica num `History`, salvo no sessionStorage pelo job id a cada mudança.
+"Reotimizar o resto" (`hooks/useReoptimization.ts`) reenvia o snapshot da execução a `/solve`
+com as turmas fixadas no CSV `fixed`, consulta pelo mesmo `useSolveJobPolling` e entrega o
+resultado ao `ReoptimizeDialog` como proposta; aceitá-la vira uma única `Op`, que se desfaz. O
+lado da API está em [Edição de solução](../docs/solving.md#edição-de-solução).
 
 O editor não chama a API para pontuar um movimento: `utils/edit/` recalcula tudo no navegador
 a partir do contexto. `stats.ts` faz cargas, `W_p`, a célula `N + PRE + PDS`, R3–R7 e os
@@ -67,14 +68,14 @@ Mudar uma regra, limite ou objetivo exige três edições no mesmo commit: o oti
 `utils/edit/` e `reference()` em `test_edit_formulas.py`. Arredonde com `roundHalfEven`
 (`format.ts`), igual ao `round` do Python; `Math.round` e `toFixed` divergem dos relatórios.
 
-"Resultados" e "Exportar tudo" são a exceção: enviam a versão exibida a `/evaluate`
-(`hooks/useEditorEvaluation.ts`, uma vez por atribuição) e mostram as tabelas que a aba de
-avaliação mostraria. Uma versão com violações R3–R7 não passa na avaliação, e o pacote leva só
-a solução.
+A aba "Resultados" e "Exportar tudo" são a exceção: enviam a solução em edição a `/evaluate`
+(`hooks/useEditorEvaluation.ts`, uma vez por atribuição, com cache) e mostram as tabelas que a
+aba de avaliação mostraria. Uma solução com violações R3–R7 não passa na avaliação, e o pacote
+leva só a solução.
 
 Cada tela de resultados tem um só "Exportar tudo", no cabeçalho, com planilhas e gráficos em
 grupos (`utils/exportAll.ts`). Gráficos só existem desenhados: o menu espera o Recharts
-desenhá-los (`collectCharts`), e no editor abre antes a janela de resultados. As barras não
+desenhá-los (`collectCharts`), e no editor troca antes para a aba "Resultados". As barras não
 animam, senão o arquivo sairia com elas pela metade.
 
 O editor usa os dados que a execução recebeu, mesmo que as planilhas tenham mudado depois. No
@@ -93,10 +94,6 @@ rascunho. Chaves de armazenamento:
 | `edit_draft_summary_<jobId>` | `sessionStorage` | resumo do rascunho para a página de configuração |
 | `atridis-editar-paineis` | `localStorage` | larguras dos painéis |
 
-"Reotimizar o resto" (`hooks/useReoptimization.ts`) reenvia o snapshot com as turmas fixadas
-no CSV `fixed` e consulta pelo mesmo `useSolveJobPolling`. O resultado aparece como proposta
-(`ReoptimizeDialog`); aceitá-la aplica todas as mudanças como um único passo desfazível.
-
 O editor redesenha a cada candidato sob o cursor. Quebrar uma destas regras deixa ele lento,
 sem falhar nenhum teste:
 
@@ -104,7 +101,9 @@ sem falhar nenhum teste:
   linhas são `memo`izados nesses objetos;
 * todo handler passado a um painel é estável (`useStableCallback`), senão o `memo` não serve;
 * linhas de listas longas (`ProfessorList`) são elementos simples estilizados por um bloco
-  `css`, sem props de estilo do Chakra.
+  `css`, sem props de estilo do Chakra;
+* trocar de aba não re-renderiza os relatórios de `EditorResults` (centenas de ms): o elemento
+  é memoizado e a mesma resposta em cache mantém o mesmo objeto, senão a transição pula.
 
 Avisos informativos vão ao `Snackbar` do editor, um por vez; erros e alertas usam o toaster do
 app.

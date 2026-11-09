@@ -52,12 +52,13 @@ publicar, o que distingue uma execução na fila de uma em andamento.
 
 ### Prazo de acompanhamento
 
-A execução só continua enquanto algum cliente renova o prazo. Consultar o status renova, assim como
-`POST /solve/{job_id}/watch`, que a UI chama a cada 30 s para que trocar de página não encerre a
-execução. Os dois só renovam uma execução `PENDING`, `RUNNING` ou `PAUSED`, pois renovar após o
-fim recriaria a chave que a execução já apagou; `/watch` numa execução terminada responde `409`. Quando o prazo vence, a
-execução se interrompe e libera a vaga, mesmo se ainda estiver na fila. Sem isso, duas execuções
-abandonadas sem limite de tempo ocupariam as vagas até provar otimalidade.
+A execução só continua enquanto algum cliente renova o prazo. Consultar o status renova, assim
+como `POST /solve/{job_id}/watch`, que a UI chama a cada 30 s para que trocar de página não
+encerre a execução. Os dois só renovam uma execução `PENDING`, `RUNNING` ou `PAUSED`, pois
+renovar após o fim recriaria a chave que a execução já apagou; `/watch` numa execução terminada
+responde `409`. Quando o prazo vence, a execução se interrompe e libera a vaga, mesmo se ainda
+estiver na fila. Sem isso, duas execuções abandonadas sem limite de tempo ocupariam as vagas até
+provar otimalidade.
 
 ### Pular e interromper
 
@@ -101,10 +102,11 @@ de fechar ou recarregar a aba do navegador.
 
 Pular uma execução pausada vale para a etapa em que ela continuar: o processo parado não lê o
 pipe, então a API guarda o pedido e o envia depois do `SIGCONT`. Interromper uma execução
-pausada, inclusive pelo prazo de acompanhamento vencido, a continua sem precisar de vaga, e ela termina `COMPLETED` com status `ABORTED` e a melhor solução. O
-limite de 30 min em pausa tem o mesmo efeito. Se a execução espera vaga para continuar, a
-contagem recomeça no pedido. A admissão segue presa durante a pausa, então nunca há mais que
-seis processos de otimização.
+pausada, inclusive pelo prazo de acompanhamento vencido, a continua sem precisar de vaga, e ela
+termina `COMPLETED` com status `ABORTED` e a melhor solução. O limite de 30 min em pausa tem o
+mesmo efeito. Se a execução espera vaga para continuar, a contagem recomeça no pedido. A
+admissão segue presa durante a pausa, então nunca há mais que seis processos de otimização
+(duas vagas e quatro na fila).
 
 ### Reinicializações
 
@@ -115,9 +117,8 @@ varredura se repete a cada 10 s até ele voltar, e `/solve` a faz antes de grava
 para que ela nunca marque uma execução do próprio processo. No Linux, o kernel encerra o
 processo de otimização junto com a API (`PR_SET_PDEATHSIG`), mesmo parado por `SIGSTOP`. O
 sinal dispara quando sai a thread que criou o processo, então `SolveProcess` é criado na thread
-que o acompanha até o fim. Isso supõe um
-único processo da API (um segundo processo falharia as execuções vivas do primeiro), garantido
-por `--workers 1` em `api/Dockerfile`.
+que o acompanha até o fim. Isso supõe um único processo da API (um segundo processo falharia as
+execuções vivas do primeiro), garantido por `--workers 1` em `api/Dockerfile`.
 
 ## Edição de solução
 

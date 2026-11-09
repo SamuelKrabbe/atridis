@@ -7,12 +7,15 @@
 ./run.sh dev up       # Vite e os fontes montados, para hot reload
 ./run.sh status       # o que está rodando e se a interface responde
 ./run.sh logs api     # acompanha os logs de um serviço
+./run.sh restart      # reconstrói e sobe de novo
 ./run.sh down         # para e remove os contêineres
+./run.sh clean        # para e apaga imagens e volumes do projeto
 ./run.sh help         # todos os comandos e opções
 ```
 
-A saída de build e dos servidores vai para `atridis-run-<uid>.log` no diretório temporário;
-`-v` mostra no terminal.
+`dev` pode preceder qualquer comando (`./run.sh dev down`). A saída de build e dos servidores
+vai para `atridis-run-<uid>.log` no diretório temporário; `-v` mostra no terminal e `-d` deixa
+os contêineres em segundo plano.
 
 São três serviços: `redis` (guarda as execuções de `/solve`), `api` e `ui`. Só `ui` publica
 porta no host: `:8000` (`docker-compose.yaml`) ou `:8080` (`docker-compose.dev.yaml`). O nginx

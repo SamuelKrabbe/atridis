@@ -20,6 +20,8 @@ No navegador, carregue as cinco planilhas (ou use *Importar tudo*) e clique em *
 otimizador*. O resultado pode ser exportado, comparado com outras soluções ou editado à mão e
 reotimizado em torno das turmas fixadas.
 
+Vai desenvolver? Comece por [Primeiros passos](docs/primeiros-passos.md).
+
 ## Como funciona
 
 ```text
@@ -46,6 +48,7 @@ run.sh        constrói, sobe e para a stack (Docker ou Podman)
 
 | Leia | Para |
 | ---- | ---- |
+| [Primeiros passos](docs/primeiros-passos.md) | entrar no projeto: rodar, mapa das pastas, por onde começar cada tarefa |
 | [O modelo](docs/model.md) | regras R1–R7, objetivos, etapas e fatores de relaxação |
 | [Idioma](docs/language.md) | o que fica em pt-BR e o que fica em inglês; glossário |
 | [Resolução](docs/solving.md) | endpoints, ciclo de vida de uma execução, pular, interromper, pausar e continuar, edição de solução |
