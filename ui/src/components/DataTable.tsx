@@ -333,7 +333,7 @@ export function DataTable<T extends Record<string, unknown>>({
   // Só as linhas visíveis são montadas: Preferências tem centenas de linhas e travaria a
   // troca de aba. O React Compiler pula este componente porque os getters leem medições ao
   // vivo; nada daqui chega a um filho memoizado, então não há outro efeito.
-  // eslint-disable-next-line react-hooks/incompatible-library -- see above
+  // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
     count: filtered.length,
     getScrollElement: () => scrollRef.current,

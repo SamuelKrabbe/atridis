@@ -75,8 +75,7 @@ class Constants:
     # ignora e N_p não conta.
     PDS_DISC_ALIASES: tuple[str, ...] = ("PDS1", "PDS2")
 
-    # Ordem do CSV. Servem ao rename do DataLoader e à mensagem de contagem
-    # de colunas do DataValidator: o layout mostrado é o mesmo que se lê.
+    # Ordem do CSV; o rename do DataLoader e a mensagem S1 leem a mesma tupla.
     DISC_COLUMN_LABELS: tuple[str, ...] = (DISC_NAME, DISC_ALIAS, DISC_H)
 
     # Não usadas pelo otimizador, mas põem CLASS_PREASSIGNED na posição 5.

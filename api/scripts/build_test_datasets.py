@@ -1,4 +1,4 @@
-"""Reconstrói os conjuntos de teste derivados de data/default
+"""Reconstrói os conjuntos de teste derivados de data/default.
 
 Rode `python -m scripts.build_test_datasets` a partir de api/. Cada conjunto é
 data/default com uma alteração, gravado em data/tests/<name>/; o nome diz a

@@ -190,7 +190,6 @@ export interface Objectives {
 /** Um objetivo como as telas o listam */
 export interface ObjectiveSpec {
   key: keyof Objectives;
-  /** Rótulo na tela */
   label: string;
   better: 'up' | 'down';
   digits: number;

@@ -61,7 +61,8 @@ export function ColorModeProvider({ children }: { children: ReactNode }): JSX.El
     root.classList.toggle('dark', resolved === 'dark');
     root.classList.toggle('light', resolved === 'light');
     root.style.colorScheme = resolved;
-    // As duas meta tags com media recebem a cor do cabeçalho: o tema escolhido vence o do sistema na barra do navegador.
+    // As duas meta tags com media recebem a cor do cabeçalho: o tema escolhido vence o do
+    // sistema na barra do navegador.
     document.querySelectorAll('meta[name="theme-color"]').forEach(meta => {
       meta.setAttribute('content', PALETTES[resolved].bgSubtle);
     });

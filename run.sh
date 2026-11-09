@@ -2,7 +2,6 @@
 
 set -uo pipefail
 
-# O compose, api/ e ui/ são buscados a partir da raiz do repositório
 cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 
 RESET=$'\033[0m'
@@ -300,7 +299,6 @@ check_daemon() {
       local current_user
       current_user="${USER:-$(id -un)}"
       [[ -t 0 ]] || error "Docker needs $current_user in the 'docker' group. Run 'sudo usermod -aG docker $current_user', log out and back in, then run ${RUNNER} again."
-      # Quem está no grupo docker tem acesso equivalente a root: a decisão é do usuário
       warn "Docker needs $current_user in the 'docker' group, which grants root-level access to this machine."
       confirm "Add $current_user to the group now with sudo usermod?" || error "Not added. Run ${RUNNER} again once Docker works without sudo."
       sudo usermod -aG docker "$current_user"

@@ -3,8 +3,6 @@ import { Box, Spinner } from '@chakra-ui/react';
 import type { ChartSource } from '@/components/results/DistributionCharts';
 import type { ChartsExporter } from '@/utils/chartExport';
 
-// Carregado sob demanda: o Recharts é a dependência mais pesada e só é usado depois de uma
-// execução.
 const DistributionCharts = lazy(() =>
   import('@/components/results/DistributionCharts')
     .then(module => ({ default: module.DistributionCharts }))

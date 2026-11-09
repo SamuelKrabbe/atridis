@@ -71,7 +71,6 @@ def _parse_csv(
             targets=targets,
         )]) from exc
     except pd.errors.ParserError as exc:
-        # A mensagem do pandas é em inglês e cheia de detalhes internos.
         raise DataValidationError([Problem(
             code=code,
             problem=f"{which} não é um CSV válido.",
@@ -178,6 +177,4 @@ async def build_data(
         )
         return Data(loader)
 
-    # Leitura e validação são pesadas: fora do laço de eventos, as consultas de
-    # status continuam respondendo.
     return await asyncio.to_thread(load)

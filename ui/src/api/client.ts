@@ -132,7 +132,7 @@ function toPayload(source: DatasetSource): DatasetPayload {
  * dados. Não é criptográfico: detecta tabelas defasadas, não adulteração.
  */
 export function payloadFingerprint(payload: DatasetPayload): string {
-  // cyrb53: duas faixas de 32 bits misturadas em 53.
+  // cyrb53
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
   const feed = (text: string): void => {
@@ -190,7 +190,6 @@ export async function submitSolve(
   stages.forEach((stage, index) => {
     // Sem limite de tempo os campos ficam desabilitados e podem estar vazios.
     if (!noTimeLimit) params.set(`max_time_obj${index + 1}`, String(stage.time));
-    // Sem etapa seguinte, a última não tem fator de relaxação.
     if (index < stages.length - 1) {
       params.set(`relax_obj${index + 1}`, String(stage.relaxation));
     }

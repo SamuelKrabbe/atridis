@@ -74,7 +74,6 @@ class RedisSolveControl:
 
     def run_started(self, total_budget: float, stages: list[StagePlan]) -> None:
         self._record["total_budget"] = total_budget
-        # Valor, limite e gaps ficam null até a primeira solução da etapa.
         self._record["stages"] = [
             {
                 "key": stage.key, "label": stage.label, "status": "PENDING",

@@ -270,7 +270,6 @@ class Data:
                         weight = Constants.WEIGHT_ZERO
 
                 elif pref > 0:
-                    # Nunca abaixo do peso da regra 4
                     weight = max(pref, Constants.WEIGHT_MIN_PREF)
 
                 else:

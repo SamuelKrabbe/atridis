@@ -53,7 +53,6 @@ def relative_gap(abs_gap: float | None, bound: float | None) -> float | None:
     if abs_gap is None or bound is None:
         return None
     if bound == 0.0:
-        # Com limite zero, qualquer distância restante conta como 100%.
         return 0.0 if abs_gap == 0.0 else 100.0
     return round(abs(abs_gap) / abs(bound) * 100, 2)
 
@@ -846,8 +845,6 @@ class PDTFModel:
                 class_id,
             )
 
-        # A célula do professor sobrepõe o padrão; qualquer um pode estar em
-        # vigor.
         def raise_limit(column: str, symbol: str) -> str:
             return (
                 f"Aumente a coluna '{column}' deste professor na planilha Professores, ou o "
@@ -955,8 +952,8 @@ class PDTFModel:
         diag_solver.parameters.max_time_in_seconds = 10.0
         diagnosis: CpSolverStatus = diag_solver.solve(diag_model)
         if diagnosis != INFEASIBLE:
-            # O conflito está fora deste modelo (a restrição de uma etapa
-            # anterior, por exemplo) ou o tempo acabou: melhor não culpar nada.
+            # O conflito está fora deste modelo (numa etapa anterior, por
+            # exemplo) ou o tempo acabou: não há núcleo a apontar.
             return diagnosis, []
 
         core = diag_solver.sufficient_assumptions_for_infeasibility()

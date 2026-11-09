@@ -3,7 +3,6 @@ export interface TickLabel {
   text: string;
   /** Posição da marca a partir da borda esquerda da barra, em px */
   x: number;
-  /** Lado da marca em que fica o texto */
   side: 'before' | 'after';
 }
 

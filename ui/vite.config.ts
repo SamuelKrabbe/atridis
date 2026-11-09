@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import path from 'path'
 
-// Opcional: grava stats.html e abre um navegador, ruído inútil no build do Docker
+// ANALYZE=true grava stats.html e abre um navegador ao fim do build, que o Docker não tem
 const analyze = process.env.ANALYZE === 'true'
 
 export default defineConfig({
@@ -30,7 +30,6 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('node_modules/@chakra-ui')) return 'chakra';
           if (id.includes('node_modules/react-dom')) return 'react';
-          // Só os painéis de resultado usam gráficos, e eles carregam sob demanda
           if (id.includes('node_modules/recharts')) return 'charts';
           if (id.includes('node_modules/d3-')) return 'charts';
           if (id.includes('node_modules/victory-vendor')) return 'charts';

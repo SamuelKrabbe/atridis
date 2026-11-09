@@ -36,7 +36,6 @@ class DataValidationError(PDTFModelError):
     TAG: str = "[DATA ERROR]"
 
     def __init__(self, items: Sequence[Problem | str]) -> None:
-        # Uma str solta não tem regra por trás: vira GEN.
         problems: list[Problem] = [
             item if isinstance(item, Problem) else Problem(code=Code.GEN, problem=item)
             for item in items
@@ -46,7 +45,7 @@ class DataValidationError(PDTFModelError):
         super().__init__(joined, problems, user_message=joined)
 
 class ModelStateError(PDTFModelError):
-    """Falha ao montar variáveis e restrições."""
+    """Estado do modelo ou da execução que impede a operação pedida."""
     TAG: str = "[MODEL ERROR]"
 
 class ModelInfeasibleError(PDTFModelError):

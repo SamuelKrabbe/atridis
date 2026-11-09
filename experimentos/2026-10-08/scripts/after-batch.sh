@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Ao fim do lote, gera as tabelas e a comparação das melhores de cada duração,
-# para a figura não depender de alguém escolher as execuções à mão.
+# Ao fim do lote, gera as tabelas e a comparação das melhores de cada duração.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"

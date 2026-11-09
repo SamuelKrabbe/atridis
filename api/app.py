@@ -66,16 +66,13 @@ logging.basicConfig(
 )
 log: logging.Logger = logging.getLogger("atridis_api")
 
-# Vazio se não definido: atrás do nginx a UI é de mesma origem e dispensa CORS.
 origins: list[str] = [
     origin.strip() for origin in os.getenv("ALLOWED_ORIGINS", "").split(",") if origin.strip()
 ]
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379")
 
-# O cliente é síncrono: com o Redis fora, o timeout curto devolve logo cada
-# thread presa numa chamada. As novas tentativas cobrem uma reinicialização do
-# Redis; só a conexão recusada ou perdida repete, pois um timeout pode vir de um
-# GETDEL que já rodou.
+# Só a conexão recusada ou perdida repete: um timeout pode vir de um GETDEL que
+# já rodou.
 redis_client = redis.from_url(
     REDIS_URL,
     decode_responses=True,
@@ -89,9 +86,8 @@ redis_client = redis.from_url(
 SOLVER_SLOTS = 2
 solver_semaphore = threading.Semaphore(SOLVER_SLOTS)
 
-# /evaluate e /compare também resolvem com o CP-SAT, que usa todos os núcleos.
-# Esperam no event loop: uma espera numa thread tomaria o pool do to_thread que
-# /solve e /edit/context também usam.
+# As avaliações esperam no event loop: uma espera numa thread tomaria o pool do
+# to_thread que /solve e /edit/context também usam.
 EVALUATION_SLOTS = 2
 evaluation_semaphore = asyncio.Semaphore(EVALUATION_SLOTS)
 
@@ -134,11 +130,9 @@ JOB_TTL_SECONDS = 3600
 
 # Pausada além disto, a execução devolve a vaga e continuar exige outra.
 PAUSED_SLOT_SECONDS = 180
-# Pausada além disto, a execução termina com a melhor solução; senão, uma aba
-# aberta e esquecida seguraria a admissão por tempo indefinido.
+# Pausada além disto, a execução termina com a melhor solução.
 PAUSED_MAX_SECONDS = 1800
 
-# Estados em que a execução ainda pode mudar; os demais são finais.
 LIVE_STATUSES = ("PENDING", "RUNNING", "PAUSED")
 
 JOB_NOT_FOUND = "Execução não encontrada: ela não existe ou expirou."
@@ -165,7 +159,8 @@ def fail_stale_jobs() -> int:
     """
     marked: int = 0
     for key in redis_client.scan_iter(match="job:*"):
-        # Chaves de progresso, controle e acompanhamento têm um segundo ':'.
+        # As chaves de progresso, controle, acompanhamento e pausa têm um
+        # segundo ':'.
         if key.count(":") != 1:
             continue
         raw: Any = redis_client.get(key)
@@ -342,12 +337,11 @@ SETTING_LABELS: dict[str, str] = {
 INVALID_SETTING = "Um valor da configuração do otimizador é inválido ou está faltando."
 MISSING_FILE = "A requisição não trouxe todos os arquivos necessários. Envie-os novamente."
 
-# A mensagem do 422 do FastAPI é em inglês; o cliente recebe só os rótulos dos
-# campos inválidos.
 @app.exception_handler(RequestValidationError)
 async def request_validation_error_handler(
     request: Request, exc: RequestValidationError
 ) -> JSONResponse:
+    """Reescreve o 422 do FastAPI em pt-BR, nomeando só os campos inválidos."""
     labels: list[str] = []
     for error in exc.errors():
         label: str | None = SETTING_LABELS.get(str(error["loc"][-1])) if error.get("loc") else None
@@ -393,25 +387,26 @@ def framework_refusal(exc: StarletteHTTPException) -> str:
         exc.status_code, f"O servidor recusou a requisição (status {exc.status_code})."
     )
 
-# Só o código desta API levanta o HTTPException do FastAPI, já com o texto em
-# pt-BR; o FastAPI e o Starlette levantam o do Starlette, com texto em inglês.
 @app.exception_handler(StarletteHTTPException)
 async def http_exception_handler(
     request: Request, exc: StarletteHTTPException
 ) -> JSONResponse:
+    """Traduz as recusas do framework; as desta API já vêm em pt-BR.
+
+    Só esta API levanta o HTTPException do FastAPI; o FastAPI e o Starlette
+    levantam o do Starlette, com texto em inglês.
+    """
     detail: Any = exc.detail if isinstance(exc, HTTPException) else framework_refusal(exc)
     return JSONResponse(
         status_code=exc.status_code, content={"detail": detail}, headers=exc.headers
     )
 
-# 500 sem detalhes: nada interno chega ao cliente.
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """500 sem detalhes: nada interno chega ao cliente."""
     log.exception(f"Unexpected error handling {request.method} {request.url.path}")
     return JSONResponse(status_code=500, content={"detail": "Erro interno do servidor."})
 
-
-# Rodam fora do laço de eventos, pois o CP-SAT bloqueia.
 
 def evaluate_assignment_thread(
     data: Data,
@@ -724,9 +719,8 @@ def run_solver_job(
         slot.held = True
 
         try:
-            # Uma interrupção pode chegar logo após o acquire. Fica dentro do
-            # try porque `command()` pode levantar e a vaga precisa ser
-            # liberada.
+            # Uma interrupção pode chegar logo após o acquire; `command()` pode
+            # levantar, e a vaga precisa ser liberada.
             if control.command() == "ABORT":
                 raise ModelStateError(
                     "Run aborted before it started.", user_message=NOT_STARTED

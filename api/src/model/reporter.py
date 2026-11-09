@@ -131,8 +131,7 @@ class SolutionReporter:
             "3": "Fragmentação global", "4": "Equilíbrio da fragmentação"
         }
 
-        # Registra a configuração da execução; a célula do professor na
-        # planilha, se preenchida, prevalece sobre estes padrões.
+        # Padrões da execução; a célula do professor, se preenchida, prevalece.
         names: list[str] = [
             "Carga horária excedente máxima (TO)", "Desbalanceamento máximo (Δ)",
             "Repetição máxima de disciplina por ano (DR)",
@@ -161,8 +160,6 @@ class SolutionReporter:
             names.append(f"Status obj {key} ({label})")
             values.append(metrics.get(f"status_obj_{key}"))
 
-        # A diferença até o valor final é o que a folga cedeu às etapas
-        # seguintes.
         for key, label in labels.items():
             names.append(f"Valor da etapa obj {key} ({label})")
             values.append(metrics.get(f"stage_result_obj_{key}"))

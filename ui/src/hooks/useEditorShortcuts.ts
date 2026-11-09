@@ -6,7 +6,6 @@ interface Shortcuts {
   enabled: boolean;
   undo: () => void;
   redo: () => void;
-  /** Escape: fecha o painel lateral */
   escape: () => void;
 }
 
