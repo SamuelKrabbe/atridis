@@ -45,7 +45,7 @@ export function ImportBar<T>({
 
   return (
     <Box
-      bg="bg.subtle"
+      bg="bg.panel"
       border="1px solid"
       borderColor="border"
       borderRadius="md"

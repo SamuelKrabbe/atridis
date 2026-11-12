@@ -36,7 +36,7 @@ const PEOPLE: Person[] = [
     name: 'Samuel de Oliveira Krabbe',
     initialsOf: 'Samuel Krabbe',
     role: 'Autor',
-    email: 'samuel.krabbe@ufms.br',
+    email: 'krabbe.samuel@gmail.com',
   },
   {
     name: 'Profa. Dra. Nahri Balesdent Moreano',
@@ -124,7 +124,7 @@ export function AboutDialog(): JSX.Element {
                     ))}
                   </Stack>
                   <Text fontSize="xs" color="fg.muted" mt={3}>
-                    Otimizados com o resolvedor CP-SAT, da biblioteca Google OR-Tools.
+                    Otimizados pelo CP-SAT, otimizador da biblioteca Google OR-Tools.
                   </Text>
                 </Box>
 

@@ -216,7 +216,7 @@ interface LadderProps {
 
 function Ladder({ stages, summary, finalLabel = 'Valor final' }: LadderProps): JSX.Element {
   return (
-    <Box borderWidth="1px" borderColor="border" borderRadius="md" bg="bg.subtle" overflow="hidden">
+    <Box borderWidth="1px" borderColor="border" borderRadius="md" bg="bg.panel" overflow="hidden">
       <HStack
         justify="space-between"
         px={4}

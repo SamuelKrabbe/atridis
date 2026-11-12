@@ -27,7 +27,7 @@ export function DistributionChartsPanel({
   return (
     <Suspense
       fallback={
-        <Box py={10} textAlign="center" bg="bg.subtle" borderRadius="lg" border="1px solid" borderColor="border">
+        <Box py={10} textAlign="center" bg="bg.panel" borderRadius="lg" border="1px solid" borderColor="border">
           <Spinner size="sm" color="fg.muted" />
         </Box>
       }

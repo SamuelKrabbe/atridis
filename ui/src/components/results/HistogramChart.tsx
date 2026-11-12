@@ -243,6 +243,7 @@ export function HistogramChart({
 
     const exportCaption = {
       title: `${title} — ${axisLabel}`,
+      description: caption,
       color: ink,
       mutedColor: inkMuted,
       legend: exportLegend,

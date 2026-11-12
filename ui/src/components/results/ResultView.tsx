@@ -28,7 +28,7 @@ export function ResultView({ content, filenameBase, status }: ResultViewProps): 
 
   return (
     <VStack align="stretch" gap={3.5}>
-      <HStack justify="space-between" wrap="wrap" gap={3} bg="bg.subtle" px={3} py={2} borderRadius="md" border="1px solid" borderColor="border">
+      <HStack justify="space-between" wrap="wrap" gap={3} bg="bg.panel" px={3} py={2} borderRadius="md" border="1px solid" borderColor="border">
         <HStack gap={2} color="fg.muted">
           <Icon as={Layers} boxSize={3.5} />
           <Text fontSize="xs" fontWeight="500">

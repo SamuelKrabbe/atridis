@@ -115,7 +115,7 @@ function useSecondsLeft(pause: SolvePause): number {
 function PauseNotice({ pause }: { pause: SolvePause }): JSX.Element {
   const secondsLeft: number = useSecondsLeft(pause);
   return (
-    <Box mt={3} px={3} py={2} borderRadius="md" bg="bg.subtle" borderWidth="1px"
+    <Box mt={3} px={3} py={2} borderRadius="md" bg="bg.panel" borderWidth="1px"
       borderColor="border">
       <Text fontSize="sm" fontWeight="600" mb={1} role="status">Otimização pausada</Text>
       <Text fontSize="sm" color="fg.muted">

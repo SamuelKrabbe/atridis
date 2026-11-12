@@ -1,6 +1,6 @@
 /**
- * Salva um gráfico como imagem. Título e legenda são HTML na tela, então são
- * redesenhados dentro do SVG que o Recharts gerou.
+ * Salva um gráfico como imagem. Título, descrição e legenda são HTML na tela,
+ * então são redesenhados dentro do SVG que o Recharts gerou.
  */
 
 import type { RefObject } from 'react';
@@ -49,13 +49,14 @@ const PNG_SCALE = 2;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const TITLE_HEIGHT = 30;
+const DESCRIPTION_LINE_HEIGHT = 16;
 const LEGEND_HEIGHT = 22;
 const LEGEND_SWATCH = 9;
 const LEGEND_SWATCH_GAP = 5;
 const LEGEND_GAP = 16;
-const LEGEND_MARGIN = 8;
-/** Largura média de um caractere da legenda, para quebrar as entradas em linhas */
-const LEGEND_CHAR_WIDTH = 6;
+const CAPTION_MARGIN = 8;
+/** Largura média de um caractere em 11 px, para quebrar legenda e descrição em linhas */
+const CAPTION_CHAR_WIDTH = 6;
 
 export interface ChartLegendEntry {
   name: string;
@@ -68,6 +69,8 @@ export interface ChartLegendEntry {
 /** O que um gráfico salvo leva além do desenho */
 export interface ChartCaption {
   title: string;
+  /** O que o gráfico mostra, como o texto sob o título na tela */
+  description: string;
   /** Explícita: as cores de texto da página não vão junto com o SVG */
   color: string;
   mutedColor: string;
@@ -106,17 +109,17 @@ export interface LegendSlot extends ChartLegendEntry {
  */
 export function layoutLegend(entries: ChartLegendEntry[], width: number): LegendSlot[] {
   const labelStart = LEGEND_SWATCH + LEGEND_SWATCH_GAP;
-  const available = width - 2 * LEGEND_MARGIN - labelStart;
-  const maxChars = Math.max(1, Math.floor(available / LEGEND_CHAR_WIDTH));
+  const available = width - 2 * CAPTION_MARGIN - labelStart;
+  const maxChars = Math.max(1, Math.floor(available / CAPTION_CHAR_WIDTH));
 
   const slots: LegendSlot[] = [];
-  let x = LEGEND_MARGIN;
+  let x = CAPTION_MARGIN;
   let row = 0;
   for (const { name, color, startsRow } of entries) {
     const fitted = shortenSeriesName(name, maxChars);
-    const entryWidth = labelStart + fitted.length * LEGEND_CHAR_WIDTH;
-    if (x > LEGEND_MARGIN && (startsRow || x + entryWidth > width - LEGEND_MARGIN)) {
-      x = LEGEND_MARGIN;
+    const entryWidth = labelStart + fitted.length * CAPTION_CHAR_WIDTH;
+    if (x > CAPTION_MARGIN && (startsRow || x + entryWidth > width - CAPTION_MARGIN)) {
+      x = CAPTION_MARGIN;
       row += 1;
     }
     slots.push({ name: fitted, color, x, row });
@@ -143,13 +146,40 @@ function buildLegend(slots: LegendSlot[], mutedColor: string, firstBaseline: num
   return group;
 }
 
-function legendSlots(caption: ChartCaption, width: number): LegendSlot[] {
-  return caption.legend.length > 1 ? layoutLegend(caption.legend, width) : [];
+/**
+ * Quebra `content` entre palavras em linhas que cabem em `width`, porque texto
+ * SVG não quebra linha. Uma palavra maior que a linha ocupa uma linha inteira.
+ */
+export function wrapText(content: string, width: number): string[] {
+  const maxChars = Math.max(1, Math.floor((width - 2 * CAPTION_MARGIN) / CAPTION_CHAR_WIDTH));
+  const lines: string[] = [];
+  let line = '';
+  for (const word of content.split(/\s+/).filter(Boolean)) {
+    if (line && line.length + 1 + word.length > maxChars) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line ? `${line} ${word}` : word;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
 }
 
-function bandHeight(slots: LegendSlot[]): number {
-  const rows = slots.length ? slots[slots.length - 1].row + 1 : 0;
-  return TITLE_HEIGHT + rows * LEGEND_HEIGHT;
+interface CaptionLayout {
+  descriptionLines: string[];
+  slots: LegendSlot[];
+  legendTop: number;
+  /** Altura da faixa acima do gráfico: título, descrição e legenda */
+  band: number;
+}
+
+function layoutCaption(caption: ChartCaption, width: number): CaptionLayout {
+  const descriptionLines = wrapText(caption.description, width);
+  const slots = caption.legend.length > 1 ? layoutLegend(caption.legend, width) : [];
+  const legendRows = slots.length ? slots[slots.length - 1].row + 1 : 0;
+  const legendTop = TITLE_HEIGHT + descriptionLines.length * DESCRIPTION_LINE_HEIGHT;
+  return { descriptionLines, slots, legendTop, band: legendTop + legendRows * LEGEND_HEIGHT };
 }
 
 function serialize(
@@ -162,8 +192,7 @@ function serialize(
   const clone = svg.cloneNode(true) as SVGSVGElement;
   clone.setAttribute('xmlns', SVG_NS);
 
-  const slots = legendSlots(caption, width);
-  const band = bandHeight(slots);
+  const { descriptionLines, slots, legendTop, band } = layoutCaption(caption, width);
 
   const body = document.createElementNS(SVG_NS, 'g');
   body.setAttribute('transform', `translate(0, ${band})`);
@@ -176,8 +205,12 @@ function serialize(
   rect.setAttribute('height', '100%');
   rect.setAttribute('fill', background);
 
-  clone.append(rect, text(caption.title, 8, 20, caption.color, 14, '600'));
-  if (slots.length) clone.append(buildLegend(slots, caption.mutedColor, TITLE_HEIGHT + 14));
+  clone.append(rect, text(caption.title, CAPTION_MARGIN, 20, caption.color, 14, '600'));
+  descriptionLines.forEach((line, idx) => {
+    const baseline = TITLE_HEIGHT + 6 + idx * DESCRIPTION_LINE_HEIGHT;
+    clone.append(text(line, CAPTION_MARGIN, baseline, caption.mutedColor, 11, '400'));
+  });
+  if (slots.length) clone.append(buildLegend(slots, caption.mutedColor, legendTop + 14));
   clone.append(body);
 
   clone.setAttribute('width', String(width));
@@ -199,7 +232,7 @@ export function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-/** O gráfico como SVG, com título e legenda redesenhados como no PNG */
+/** O gráfico como SVG, com título, descrição e legenda redesenhados como no PNG */
 export function chartSVGBlob(
   svg: SVGSVGElement,
   background: string,
@@ -218,7 +251,7 @@ export async function chartPNGBlob(
 ): Promise<Blob> {
   const box = svg.getBoundingClientRect();
   const width = box.width;
-  const height = box.height + bandHeight(legendSlots(caption, width));
+  const height = box.height + layoutCaption(caption, width).band;
   const source = serialize(svg, background, caption, box.width, box.height);
   const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}`;
 

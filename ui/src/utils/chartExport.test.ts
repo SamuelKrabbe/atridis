@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { collectCharts, layoutLegend, type ChartsExporter } from '@/utils/chartExport';
+import {
+  collectCharts, layoutLegend, wrapText, type ChartsExporter,
+} from '@/utils/chartExport';
 
 const entry = (name: string) => ({ name, color: '#000000' });
 
@@ -27,6 +29,29 @@ describe('layoutLegend', () => {
     const [slot] = layoutLegend([entry('x'.repeat(200))], 300);
     expect(slot.name).toContain('…');
     expect(slot.name.length * 6).toBeLessThan(300);
+  });
+});
+
+describe('wrapText', () => {
+  it('keeps a short text on one line', () => {
+    expect(wrapText('Número de professores.', 640)).toEqual(['Número de professores.']);
+  });
+
+  it('breaks between words so every line fits the width', () => {
+    const content = 'Número de professores que lecionam cada quantidade de disciplinas '
+      + 'distintas, contando as pré-atribuídas e PDS.';
+    const lines = wrapText(content, 300);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.join(' ')).toBe(content);
+    for (const line of lines) expect(line.length * 6).toBeLessThanOrEqual(300 - 16);
+  });
+
+  it('gives a word longer than the line a line of its own', () => {
+    expect(wrapText(`a ${'x'.repeat(100)} b`, 200)).toEqual(['a', 'x'.repeat(100), 'b']);
+  });
+
+  it('draws nothing for an empty text', () => {
+    expect(wrapText('  ', 640)).toEqual([]);
   });
 });
 

@@ -73,7 +73,7 @@ function ClassLabel({ children, mb = 2 }: { children: ReactNode; mb?: number }):
 
 function Panel({ children }: { children: ReactNode }): JSX.Element {
   return (
-    <Box bg="bg.subtle" border="1px solid" borderColor="border" borderRadius="md" px={4} mb={6}>
+    <Box bg="bg.panel" border="1px solid" borderColor="border" borderRadius="md" px={4} mb={6}>
       {children}
     </Box>
   );

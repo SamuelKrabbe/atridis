@@ -119,7 +119,7 @@ export function EligibilityPage({ goto = null }: { goto?: EligibilityGotoRequest
     <PageShell title="Matriz de elegibilidade">
       <HStack
         gap={3} px={3} py={2}
-        bg="bg.subtle" border="1px solid" borderColor="border"
+        bg="bg.panel" border="1px solid" borderColor="border"
         borderRadius="md" mb={4} flexWrap="wrap"
       >
         <Text fontSize="xs" color="fg.muted" fontFamily="mono" flexShrink={0}>eligibility.csv</Text>
