@@ -35,7 +35,7 @@ export function DisciplinesPage({ goto }: DataPageProps) {
   const { disciplines, setDisciplines } = useData();
 
   return (
-    <PageShell title="Disciplinas">
+    <PageShell title="Disciplinas" fill>
       <ImportBar<Discipline>
         onImport={rows => setDisciplines(rows)}
         columns={DISCIPLINE_COLUMNS}

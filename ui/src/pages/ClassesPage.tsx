@@ -66,9 +66,7 @@ export function ClassesPage({ goto }: DataPageProps) {
   };
 
   return (
-    <PageShell 
-      title="Turmas"
-    >
+    <PageShell title="Turmas" fill>
       <ImportBar<Class>
         onImport={rows => setClasses(rows)}
         columns={CLASS_COLUMNS}

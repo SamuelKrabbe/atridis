@@ -69,9 +69,7 @@ export function ProfessorsPage({ goto }: DataPageProps) {
   );
 
   return (
-    <PageShell 
-    title="Professores"
-    >
+    <PageShell title="Professores" fill>
       <ImportBar<Professor>
         onImport={rows => setProfessors(rows)}
         columns={PROFESSOR_COLUMNS}

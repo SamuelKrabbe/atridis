@@ -57,9 +57,7 @@ export function PreferencesPage({ goto }: DataPageProps) {
   ];
 
   return (
-    <PageShell 
-      title="Preferências"
-    >
+    <PageShell title="Preferências" fill>
       <ImportBar<Preference>
         onImport={rows => setPreferences(rows)}
         columns={PREFERENCE_COLUMNS}

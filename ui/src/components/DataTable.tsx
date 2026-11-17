@@ -226,7 +226,7 @@ export function DataTable<T extends Record<string, unknown>>({
   formFields,
   defaultNewRow = {},
   emptyMessage = 'Nenhum dado. Importe um CSV ou adicione um registro.',
-  maxHeight = '550px',
+  maxHeight,
   goto = null,
 }: DataTableProps<T>): JSX.Element {
   const [search, setSearch] = useState<string>('');
@@ -413,6 +413,10 @@ export function DataTable<T extends Record<string, unknown>>({
       boxShadow="sm"
       overflow="hidden"
       width="100%"
+      flex="1"
+      minH={0}
+      display="flex"
+      flexDir="column"
     >
       <HStack
         justify="space-between"
@@ -546,7 +550,7 @@ export function DataTable<T extends Record<string, unknown>>({
       )}
 
       {/* Contêiner de rolagem nos dois eixos: o virtualizador mede por ele. */}
-      <Box overflow="auto" maxH={maxHeight} ref={scrollRef}>
+      <Box overflow="auto" flex="1" minH="240px" maxH={maxHeight} ref={scrollRef}>
         {/* Layout fixo: o automático mede as colunas pelas linhas montadas, que a
             virtualização troca ao rolar, e as colunas pulariam. */}
         <Table.Root size="sm" tableLayout="fixed" minW={TABLE_MIN_WIDTH}>
