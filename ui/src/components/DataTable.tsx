@@ -400,8 +400,7 @@ export function DataTable<T extends Record<string, unknown>>({
       boxShadow="sm"
       overflow="hidden"
       width="100%"
-      flex="1"
-      minH={0}
+      flex="1 0 auto"
       display="flex"
       flexDir="column"
     >
@@ -536,7 +535,9 @@ export function DataTable<T extends Record<string, unknown>>({
         </Box>
       )}
 
-      <Box overflow="auto" flex="1" minH="240px" maxH={maxHeight} ref={scrollRef}>
+      {/* Base em px: `0%` sob um pai de altura automática vale `content`, e a
+          tabela inteira entraria na altura mínima do cartão. */}
+      <Box overflow="auto" flex="1 1 0px" minH="240px" maxH={maxHeight} ref={scrollRef}>
         {/* Layout fixo: o automático mede as colunas pelas linhas montadas, que a
             virtualização troca ao rolar, e as colunas pulariam. */}
         <Table.Root size="sm" tableLayout="fixed" minW={TABLE_MIN_WIDTH}>

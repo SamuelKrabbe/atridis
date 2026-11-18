@@ -10,7 +10,7 @@ interface PageShellProps {
 
 export function PageShell({ title, children, actions, fill = false }: PageShellProps): JSX.Element {
   return (
-    <Box p={6} maxW="1800px" {...(fill && { h: '100%', display: 'flex', flexDir: 'column' })}>
+    <Box p={6} maxW="1800px" {...(fill && { minH: '100%', display: 'flex', flexDir: 'column' })}>
       <HStack justify="space-between" align="flex-start" mb={4} flexWrap="wrap" gap={4}>
         <Box>
           <Heading size="xl" className="font-serif" letterSpacing="-0.03em">
@@ -24,7 +24,7 @@ export function PageShell({ title, children, actions, fill = false }: PageShellP
 
       <Separator mb={6} />
 
-      <Box {...(fill && { flex: '1', minH: 0, display: 'flex', flexDir: 'column' })}>
+      <Box {...(fill && { flex: '1', display: 'flex', flexDir: 'column' })}>
         {children}
       </Box>
     </Box>

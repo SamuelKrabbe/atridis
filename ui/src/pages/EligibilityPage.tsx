@@ -116,7 +116,7 @@ export function EligibilityPage({ goto = null }: { goto?: EligibilityGotoRequest
   }, [goto]);
 
   return (
-    <PageShell title="Matriz de elegibilidade">
+    <PageShell title="Matriz de elegibilidade" fill>
       <HStack
         gap={3} px={3} py={2}
         bg="bg.panel" border="1px solid" borderColor="border"
@@ -144,7 +144,9 @@ export function EligibilityPage({ goto = null }: { goto?: EligibilityGotoRequest
           overflow="hidden"
           display="flex"
           flexDirection="column"
-          maxHeight="calc(100vh - 250px)"
+          // Base em px pelo mesmo motivo do contêiner de rolagem do DataTable.
+          flex="1 1 0px"
+          minHeight="240px"
         >
           <Box 
             className="matrix-wrap" 
