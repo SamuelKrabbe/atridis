@@ -43,10 +43,6 @@ function useDrawnElapsed(progress: SolveProgress | null, frozen: boolean): numbe
   return Math.max(drawn, progress.elapsed);
 }
 
-/**
- * Quantos quadrados cabem na largura medida: tela larga ganha mais quadrados, não
- * quadrados maiores.
- */
 function useSquareCount(): [(node: HTMLDivElement | null) => void, number] {
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState<number>(0);
@@ -74,8 +70,6 @@ function Bar({ progress, elapsed }: { progress: SolveProgress; elapsed: number }
       {Array.from({ length: count }, (_, index) => {
         // Ponto médio: nenhum quadrado fica meio preenchido nem dividido entre dois objetivos.
         const at = (index + 0.5) * perSquare;
-        // Sem limite de tempo todo quadrado fica preenchido: a onda mostra que o otimizador
-        // está vivo, não quanto falta.
         const filled = unlimited || at <= elapsed;
         const objective = unlimited ? progress.stage_index : objectiveAt(endings, at);
 

@@ -43,7 +43,7 @@ def run(client: StubRedis, job_id: str, data: Data) -> dict[str, Any]:
 
 
 def unbuildable() -> Data:
-    """Todo professor em categoria excluída, o que falha em S9."""
+    """Monta dados que falham em S9: todo professor em categoria excluída."""
     return make_data(
         profs=[professor("A", category="S", min_load=(4, 0))],
         discs=[discipline("DA", hours=4)],

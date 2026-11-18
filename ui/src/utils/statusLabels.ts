@@ -1,4 +1,4 @@
-/** Só rótulos: os valores de status ficam em inglês porque o código roteia por eles */
+// Só rótulos: os valores de status ficam em inglês porque o código roteia por eles.
 const STATUS_LABELS: Record<string, string> = {
   OPTIMAL: 'ótima',
   FEASIBLE: 'viável',

@@ -19,7 +19,6 @@ const FILTERS: { value: ProfessorFilter; label: string }[] = [
   { value: 'changed', label: 'Alterados' },
 ];
 
-/** Fator de folga da mini barra sobre o maior valor entre carga e limite */
 const MINI_HEADROOM = 1.1;
 
 function MiniBar({ professor, stats }: { professor: ModelProfessor; stats: ProfStats }): JSX.Element {
@@ -144,7 +143,6 @@ interface ProfessorListProps {
   onPickClass: (cls: number) => void;
 }
 
-/** Todos os professores, com busca por professor ou turma e filtro do que pede atenção */
 export const ProfessorList = memo(function ProfessorList({
   model, stats, assign, original, focus, filter, query, onFilter, onQuery, onFocus, onAdd,
   onPickClass,

@@ -24,7 +24,7 @@ log() { echo "$(date -Is) $*" | tee -a "$LOG"; }
 
 load1() { cut -d' ' -f1 /proc/loadavg; }
 
-# O CP-SAT usa todas as threads: máquina ocupada distorce a execução que a divide.
+# O CP-SAT usa todas as threads: dividir a máquina distorce a execução.
 wait_for_idle() {
   local waited=0
   while awk -v l="$(load1)" 'BEGIN { exit !(l > 2.0) }'; do

@@ -11,7 +11,10 @@ from tests.builders import discipline, klass, make_data, professor
 
 
 def solved_model() -> PDTFModel:
-    """PRE tem duas disciplinas pré-atribuídas e precisa de mais duas turmas."""
+    """Resolve a instância dos testes de N_p.
+
+    PRE tem duas disciplinas pré-atribuídas e precisa de mais duas turmas.
+    """
     profs = [
         professor("PRE", min_load=(8, 8)),
         professor("A", min_load=(8, 8)),
@@ -59,7 +62,6 @@ def test_the_maximum_follows_the_professors_still_open_to_improvement() -> None:
 
 
 def test_pds_classes_add_nothing_to_a_professors_count() -> None:
-    """PDS já é limitada por R6, e a formulação a deixa fora de N_p."""
     profs = [professor("A", min_load=(8, 8))]
     discs = [discipline(alias, hours=4) for alias in ("PDS1", "PDS2", "DA")]
     classes = [

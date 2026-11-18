@@ -1,5 +1,6 @@
-"""Testes do SolutionChecker: cada teste viola uma regra R1-R7 e confere o
-código. Uma regra que passe batido faz a comparação avaliar solução inválida.
+"""Testes do SolutionChecker, um por violação das regras R1-R7.
+
+Uma regra que passe batido faz a comparação avaliar solução inválida.
 """
 from collections.abc import Iterable, Sequence
 from typing import Any
@@ -13,8 +14,7 @@ from tests.builders import discipline, klass, make_data, professor
 
 
 def solution(rows: Iterable[Sequence[Any]]) -> pd.DataFrame:
-    """Colunas por posição, como nos uploads: semestre, disciplina, turma,
-    professor."""
+    """Monta uma solução por posição: semestre, disciplina, turma, professor."""
     return pd.DataFrame(list(rows), columns=pd.Index(range(4)))
 
 

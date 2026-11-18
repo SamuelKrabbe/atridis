@@ -10,7 +10,6 @@ import type { EditModel, ModelClass, ModelProfessor } from '@/utils/edit/model';
 
 const DIGITS = ROUNDING.decimals;
 
-/** Valor de uma métrica com a troca em hover, quando muda o que é exibido */
 function Preview({ children }: { children: string }): JSX.Element {
   return <chakra.span color="brand.fg" fontWeight="650"> → {children}</chakra.span>;
 }
@@ -83,7 +82,6 @@ interface ProfessorCardProps {
   onTake: (alias: string) => void;
 }
 
-/** Carga, números e turmas de um professor, com acesso ao que mais ele pode assumir */
 export const ProfessorCard = memo(function ProfessorCard({
   model, professor, stats, preview, original, selected, pins, onPick, onClose, onTake,
 }: ProfessorCardProps): JSX.Element {

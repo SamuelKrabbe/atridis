@@ -6,7 +6,7 @@ import pandas as pd
 
 
 def normalize_category(value: Any) -> str:
-    """Forma comparável da categoria: sem espaços nas pontas, em maiúsculas.
+    """Retorna a categoria sem espaços nas pontas e em maiúsculas.
 
     Planilha e categorias excluídas passam por aqui, então "s " e "S" batem.
     """
@@ -14,7 +14,7 @@ def normalize_category(value: Any) -> str:
 
 
 def is_empty_optional(value: Any) -> bool:
-    """True se a célula opcional está vazia.
+    """Indica se a célula opcional está vazia.
 
     DataLoader preenche vazios com 0, que o pandas pode reler como 0.0;
     os dois contam como vazio, assim como NaN e espaços.
@@ -93,7 +93,7 @@ class Constants:
 
     @staticmethod
     def prof_column_labels(semesters: Sequence[int]) -> list[str]:
-        """Professores: o par ativo/CH mínima se repete por semestre."""
+        """Retorna as colunas de Professores na ordem do CSV."""
         return [
             Constants.PROF_NAME,
             Constants.PROF_ALIAS,
@@ -105,8 +105,6 @@ class Constants:
             Constants.PROF_MAX_DR,
         ]
 
-    # Solução enviada: lida por posição (parse_solution_row), nunca pelo
-    # cabeçalho.
     SOLUTION_SEM_IDX: int = 0
     SOLUTION_DISC_IDX: int = 1
     SOLUTION_CLASS_NUM_IDX: int = 2

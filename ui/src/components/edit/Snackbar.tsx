@@ -6,7 +6,6 @@ import type { ShownMessage } from '@/hooks/useSnackbar';
 
 const DURATION_MS = 6000;
 
-/** Aviso no rodapé, centralizado, em cores invertidas */
 export function Snackbar({ message, onHide }: { message: ShownMessage | null; onHide: () => void }): JSX.Element {
   // A região live fica sempre montada, senão leitores de tela perdem o aviso. A `key` faz
   // cada aviso começar sem pausa e com temporizador novo.

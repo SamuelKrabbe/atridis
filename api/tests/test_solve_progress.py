@@ -22,7 +22,7 @@ PLAN: list[StagePlan] = [
 
 
 class StubRedis:
-    """Os comandos Redis que `src.solve_progress` usa, sobre um dict."""
+    """Imita, sobre um dict, os comandos Redis que `src.solve_progress` usa."""
 
     def __init__(self) -> None:
         self.store: dict[str, str] = {}
@@ -123,7 +123,6 @@ def test_solutions_and_heartbeats_are_published() -> None:
 
 
 def test_an_objectives_value_and_gap_reach_its_own_row() -> None:
-    """O que a UI lê para mostrar o gap de cada etapa durante a execução."""
     client = StubRedis()
     control = RedisSolveControl("job-1", client, ttl_seconds=3600)
     control.run_started(40.0, PLAN)
@@ -138,7 +137,6 @@ def test_an_objectives_value_and_gap_reach_its_own_row() -> None:
     assert stages[0]["bound"] == 470.91
     assert stages[0]["abs_gap"] == 31.46
     assert stages[0]["rel_gap"] == 6.68
-    # A etapa que ainda não rodou não tem o que mostrar.
     assert stages[1]["stage_value"] is None
     assert stages[1]["bound"] is None
 
@@ -160,8 +158,10 @@ def test_an_objective_without_a_proven_bound_reports_its_value_alone() -> None:
 
 
 def test_heartbeats_inside_the_same_second_are_not_republished() -> None:
-    """O watchdog pulsa quatro vezes por segundo e a barra interpola entre
-    publicações."""
+    """O watchdog pulsa quatro vezes por segundo.
+
+    A barra interpola entre publicações, então uma por segundo basta.
+    """
     client = StubRedis()
     control = RedisSolveControl("job-1", client, ttl_seconds=3600)
     control.run_started(40.0, PLAN)
@@ -175,8 +175,7 @@ def test_heartbeats_inside_the_same_second_are_not_republished() -> None:
 
 
 def test_a_publish_renews_the_job_records_ttl() -> None:
-    """Sem isso, uma execução mais longa que o TTL perderia o próprio
-    registro."""
+    """Sem isso, execução mais longa que o TTL perderia o próprio registro."""
     client = StubRedis()
     client.setex(job_key("job-1"), 3600, "{}")
     client.ttls[job_key("job-1")] = 12
@@ -214,8 +213,7 @@ def test_a_skip_is_consumed_once_and_an_abort_sticks() -> None:
 
 
 def test_a_run_nobody_waits_on_any_more_aborts_itself() -> None:
-    """Sem isso, uma execução sem limite de tempo ocuparia a vaga do otimizador
-    sem ninguém acompanhando."""
+    """Sem isso, execução sem limite de tempo prenderia a vaga para sempre."""
     client = StubRedis()
     control = RedisSolveControl("job-1", client, ttl_seconds=3600)
     renew_watch(client, "job-1")

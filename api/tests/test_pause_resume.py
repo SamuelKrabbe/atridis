@@ -186,7 +186,7 @@ def stage_one_status(client: ScanningStubRedis, job_id: str) -> str:
 def running_job(
     stub_redis: ScanningStubRedis, default_data: Data
 ) -> Iterator[tuple[str, threading.Thread]]:
-    """Uma execução com solução na etapa 1, ainda buscando."""
+    """Inicia uma execução e a entrega já com solução na etapa 1, buscando."""
     job_id: str = str(uuid.uuid4())
     renew_watch(stub_redis, job_id)
     worker = threading.Thread(

@@ -1,4 +1,3 @@
-/** Uma cor por objetivo, na ordem da execução */
 const OBJECTIVE_COLORS: string[] = [
   'hsl(217, 72%, 52%)',
   'hsl(38, 92%, 50%)',

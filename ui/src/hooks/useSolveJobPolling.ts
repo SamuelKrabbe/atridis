@@ -4,18 +4,15 @@ import type { SolveJobStatusResponse } from '@/types/solver';
 
 const POLL_MS = 1000;
 
-/**
- * Falhas seguidas toleradas antes de desistir. Uma requisição perdida ou um
- * proxy reiniciando não podem encerrar uma execução saudável.
- */
+// Uma requisição perdida ou um proxy reiniciando não podem encerrar uma execução saudável.
 const MAX_FAILED_POLLS = 5;
 
 /**
- * Consulta um job a cada segundo até `jobId` virar null. Consultar também
+ * Consulta uma execução a cada segundo até `jobId` virar null. Consultar também
  * renova o prazo de acompanhamento da execução.
  *
  * `onError` roda após `MAX_FAILED_POLLS` falhas seguidas, ou na hora se o servidor
- * já não conhece o job (404): repetir não o traria de volta. Zerar `jobId` em
+ * já não conhece a execução (404): repetir não a traria de volta. Zerar `jobId` em
  * um callback encerra a consulta; nenhum callback roda depois disso nem após
  * desmontar.
  */
@@ -24,7 +21,7 @@ export function useSolveJobPolling(
   onStatus: (status: SolveJobStatusResponse) => void,
   onError: (error: unknown) => void,
 ): void {
-  // O efeito reinicia só com o job, nunca com a identidade de um callback.
+  // O efeito reinicia só com a execução, nunca com a identidade de um callback.
   const handlers = useRef({ onStatus, onError });
   useEffect(() => {
     handlers.current = { onStatus, onError };

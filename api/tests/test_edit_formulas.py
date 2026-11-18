@@ -42,7 +42,7 @@ Violation = tuple[str, str, Hashable]
 
 
 def reference(ctx: dict[str, Any], assignment: dict[int, str]) -> dict[str, Any]:
-    """O que o editor mostra para uma atribuição, só a partir do contexto.
+    """Recalcula o que o editor mostra para uma atribuição, só com o contexto.
 
     Args:
         ctx: Saída de edit_context(), como o navegador a recebe
@@ -132,7 +132,7 @@ def reference(ctx: dict[str, Any], assignment: dict[int, str]) -> dict[str, Any]
 
 
 def n_cell(n: int, pre: int, pds: bool) -> str:
-    """A contagem de disciplinas como a UI a escreve: "3", "3 + 1 + PDS"."""
+    """Escreve a contagem de disciplinas como a UI: "3", "3 + 1 + PDS"."""
     return " + ".join([str(n), *([str(pre)] if pre else []), *(["PDS"] if pds else [])])
 
 
@@ -148,7 +148,7 @@ def check_equal(what: str, python: Any, ref: Any) -> None:
 
 
 def small_data() -> Data:
-    """Todo tipo de professor e turma que as fórmulas do editor distinguem.
+    """Monta cada caso de professor e turma que as fórmulas do editor tratam.
 
     A e B têm limites apertados (excedente 4; A também desbalanceamento 4), B
     dá no máximo uma turma por disciplina, C tem as turmas pré-atribuídas de
@@ -250,7 +250,7 @@ def assignment_of(frame: pd.DataFrame) -> dict[int, str]:
 
 
 def frame_of(assignment: dict[int, str]) -> pd.DataFrame:
-    """O inverso de assignment_of(), como um upload é lido."""
+    """Inverte assignment_of(), no formato em que um upload é lido."""
     classes: list[dict[str, Any]] = context()["classes"]
     return pd.DataFrame(
         [
@@ -314,7 +314,7 @@ def test_the_solvers_own_solution_reads_the_same_in_the_editor() -> None:
 
 
 def alias_of(data: Data, problem: Problem) -> str:
-    """Alias do professor que o problema aponta, pela linha em Professores."""
+    """Acha o professor que o problema aponta pela linha em Professores."""
     line_to_alias: dict[int, str] = {
         Data.csv_line(i): data.id_to_prof[i] for i in data.profs.index
     }
@@ -324,7 +324,7 @@ def alias_of(data: Data, problem: Problem) -> str:
 
 
 def checker_violations(data: Data, problems: list[Problem]) -> Counter[Violation]:
-    """Os problemas do Checker no formato das violações de reference()."""
+    """Põe os problemas do Checker no formato das violações de reference()."""
     for problem in problems:
         assert problem.code.name in RULES, f"unexpected {problem.code.name}: {problem.problem}"
     return Counter(
@@ -333,7 +333,7 @@ def checker_violations(data: Data, problems: list[Problem]) -> Counter[Violation
 
 
 def detail(problem: Problem) -> Hashable:
-    """O semestre de um R6 ou a disciplina de um R7, lidos do texto."""
+    """Lê do texto o semestre de um R6 ou a disciplina de um R7."""
     if problem.code.name == "R6":
         found = re.search(r"semestre (\d+)", problem.problem)
     elif problem.code.name == "R7":
@@ -348,9 +348,7 @@ def detail(problem: Problem) -> Hashable:
 
 
 def perturbations() -> list[dict[int, str]]:
-    """Cada troca isolada de uma turma para outro professor com W_cp > 0, mais
-    150 cadeias de duas a quatro trocas com semente fixa.
-    """
+    """Gera as trocas isoladas para professores com W_cp > 0 e cadeias delas."""
     base: dict[int, str] = solver_assignment()
     classes: list[dict[str, Any]] = context()["classes"]
     moves: list[tuple[int, str]] = [
@@ -396,7 +394,6 @@ def test_the_objectives_of_a_legal_edit_are_the_evaluators() -> None:
         if not violations_of(reference(context(), a))
     ]
     assert legal, "no perturbation is legal, so the evaluator is never compared"
-    # Muitas trocas dão os mesmos números; avalia só uma de cada resultado.
     distinct: dict[str, dict[int, str]] = {}
     for assignment in legal:
         ref = reference(context(), assignment)

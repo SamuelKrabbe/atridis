@@ -35,7 +35,7 @@ SETTINGS = build_solve_settings(
 
 
 def pins(rows: Iterable[Sequence[Any]]) -> pd.DataFrame:
-    """Semestre, Disciplina, Turma, Professor atribuído, lidos por posição"""
+    """Monta fixações por posição: semestre, disciplina, turma, professor."""
     return pd.DataFrame(list(rows), columns=pd.Index(range(4)))
 
 

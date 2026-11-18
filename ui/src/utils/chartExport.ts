@@ -55,7 +55,7 @@ const LEGEND_SWATCH = 9;
 const LEGEND_SWATCH_GAP = 5;
 const LEGEND_GAP = 16;
 const CAPTION_MARGIN = 8;
-/** Largura média de um caractere em 11 px, para quebrar legenda e descrição em linhas */
+// Largura média de um caractere em 11 px, para quebrar legenda e descrição em linhas.
 const CAPTION_CHAR_WIDTH = 6;
 
 export interface ChartLegendEntry {

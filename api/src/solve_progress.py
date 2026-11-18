@@ -1,7 +1,7 @@
 """Progresso e comandos de uma execução, guardados no Redis.
 
-O progresso tem chave própria: no registro da execução, a thread do otimizador
-e quem grava COMPLETED reescreveriam o mesmo valor, e uma escrita se perderia.
+O progresso tem chave própria: cada mudança de status reescreve o registro
+inteiro da execução e apagaria o progresso.
 """
 import copy
 import json
@@ -137,7 +137,7 @@ class RedisSolveControl:
         self._publish()
 
     def progress(self) -> dict[str, Any]:
-        """Cópia do registro, inclusive o tempo que o heartbeat não publicou."""
+        """Copia o registro, inclusive o tempo que o heartbeat não publicou."""
         return copy.deepcopy(self._record)
 
     def command(self) -> str | None:

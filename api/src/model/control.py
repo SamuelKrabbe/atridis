@@ -1,7 +1,6 @@
 """Recebe o progresso de uma execução e devolve comandos a ela.
 
-É um Protocol para o modelo não depender de Redis: a API publica no registro
-da execução; a CLI e os testes usam NullControl.
+A API publica no registro da execução; a CLI e os testes usam NullControl.
 """
 from dataclasses import dataclass
 from typing import Protocol

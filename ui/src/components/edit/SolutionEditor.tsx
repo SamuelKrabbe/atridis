@@ -29,11 +29,9 @@ function tabbables(frame: HTMLElement): HTMLElement[] {
   );
 }
 
-/** Quadro em tela cheia do editor: diálogo modal com o próprio laço de foco */
 function EditorFrame({ closing, children }: { closing: boolean; children: ReactNode }): JSX.Element {
   const frame = useRef<HTMLDivElement>(null);
 
-  // O foco do teclado entra e volta ao botão que abriu o editor.
   useEffect(() => {
     const opener = document.activeElement;
     frame.current?.focus();
@@ -83,7 +81,6 @@ function EditorFrame({ closing, children }: { closing: boolean; children: ReactN
   );
 }
 
-/** Exibido até o workspace montar, o que demora um pouco em máquina lenta */
 function Opening({ onClose }: { onClose: () => void }): JSX.Element {
   return (
     <Box gridRow="1 / -1" display="grid" placeItems="center" p={6}>
@@ -128,7 +125,6 @@ interface SolutionEditorProps {
   onGoTo: (location: ErrorLocation) => void;
 }
 
-/** Overlay do editor: carrega a instância e a passa ao workspace */
 export function SolutionEditor({
   jobId, solution, globalResults, professorResults, snapshot, fingerprint, onClose, onGoTo,
 }: SolutionEditorProps): JSX.Element {

@@ -21,7 +21,7 @@ function crc32(bytes: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-/** Hora e data MS-DOS, o único timestamp que cabe em um cabeçalho ZIP */
+// Hora e data MS-DOS, o único timestamp que cabe em um cabeçalho ZIP.
 function dosDateTime(date: Date): { time: number; date: number } {
   return {
     time: (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2),

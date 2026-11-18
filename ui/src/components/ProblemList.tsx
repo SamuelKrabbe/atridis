@@ -56,7 +56,6 @@ function JumpButtons({
   );
 }
 
-/** Código da regra, o erro, a correção e um botão de salto para cada local */
 export function ProblemList({
   problems,
   onGoTo,

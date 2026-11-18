@@ -52,7 +52,7 @@ interface JumpRequest {
   location: ErrorLocation;
 }
 
-/** A execução da página do otimizador ainda em andamento, se houver */
+// A execução guardada pela página do otimizador, que pode já ter terminado.
 function storedSolveJobId(): string | null {
   // usePersistentState grava JSON; um id ativo é uma string.
   let jobId: unknown;
@@ -64,11 +64,8 @@ function storedSolveJobId(): string | null {
   return typeof jobId === 'string' ? jobId : null;
 }
 
-/**
- * Mantém a execução viva enquanto outra aba está aberta: `SolverSetupPage` para
- * de consultar ao desmontar, e a API interrompe uma execução sem
- * acompanhamento.
- */
+// Mantém a execução viva enquanto outra aba está aberta: `SolverSetupPage` para de
+// consultar ao desmontar, e a API interrompe uma execução sem acompanhamento.
 function useSolveLease(): void {
   // O id fica guardado depois do fim, para a página do otimizador buscar o resultado ao voltar.
   const finishedJobId = useRef<string | null>(null);
@@ -310,7 +307,6 @@ function Inner(): JSX.Element {
           <Box mt="auto" pt={4} px={2}>
             <Separator mb={3} />
             <Text fontSize="xs" color="fg.subtle" mb={0.5}>Desenvolvido por</Text>
-            {/* Quebra entre os nomes, nunca dentro de um */}
             <Text fontSize="xs" color="fg.muted" lineHeight="1.6">
               <chakra.span whiteSpace="nowrap">Samuel Krabbe</chakra.span>
               {' e '}

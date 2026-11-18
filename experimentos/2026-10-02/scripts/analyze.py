@@ -28,9 +28,9 @@ LONG_IDS = ["A2", "L1"]
 OUTLINE_SHORTS = ["S01", "S02", "S03"]
 OUTLINE_LONG = "L1"
 ROUND1_DIR = ROOT.parent / "2026-10-01" / "runs"
-# Execuções dela a 50/10/50/10 sem folga, a mesma configuração de SHORT_IDS
+# Da rodada 1, a 50/10/50/10 sem folga: a mesma configuração de SHORT_IDS
 ROUND1_SHORT_IDS = ["A1"] + [f"S{i:02d}" for i in range(1, 11)]
-# E a 150/30/150/30, duração que esta rodada não rodou
+# Da rodada 1, a 150/30/150/30: duração que esta rodada não rodou
 ROUND1_MID_IDS = ["A2", "L1", "L2", "L3"]
 
 
@@ -40,6 +40,7 @@ def metric_table(content: str) -> dict[str, str]:
 
 
 def load_run(run_dir: Path) -> dict | None:
+    """Lê uma execução; None se ela não terminou com COMPLETED."""
     status_path = run_dir / "status.json"
     if not status_path.exists():
         return None
@@ -71,7 +72,7 @@ def load_run(run_dir: Path) -> dict | None:
 
 
 def lex_key(values: list[float]) -> tuple[float, ...]:
-    """Chave de ordenação em que a melhor solução lexicográfica é a maior."""
+    """Monta a chave em que a melhor solução lexicográfica é a maior."""
     return tuple(v if sense == "max" else -v for v, (_, sense) in zip(values, OBJECTIVES))
 
 
@@ -80,6 +81,7 @@ def finals(run: dict) -> list[float]:
 
 
 def num(value: float, places: int = 2) -> str:
+    """Formata com vírgula decimal e sem zeros à direita."""
     text = f"{value:.{places}f}".rstrip("0").rstrip(".") if places else f"{value:.0f}"
     return text.replace(".", ",")
 
@@ -134,6 +136,7 @@ def instance_stats() -> list[list[str]]:
 
 
 def describe_values(values: list[float]) -> list[str]:
+    """Retorna média, desvio padrão, mínimo e máximo, já formatados."""
     sd = statistics.stdev(values) if len(values) > 1 else 0.0
     return [num(statistics.mean(values)), num(sd), num(min(values)), num(max(values))]
 
@@ -143,7 +146,7 @@ def describe(runs: list[dict], k: int) -> list[str]:
 
 
 def mann_whitney_exact(low: list[float], high: list[float]) -> tuple[int, float]:
-    """Teste de Mann–Whitney exato, unilateral: `high` tende a ficar acima.
+    """Testa por Mann–Whitney exato, unilateral, se `high` fica acima de `low`.
 
     Returns:
         U (pares em que o valor de `high` vence, empate vale meio) e p

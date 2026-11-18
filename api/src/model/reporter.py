@@ -30,7 +30,7 @@ class SolutionReporter:
         self.staged: bool = staged
 
     def solution(self) -> dict[str, Any]:
-        """A atribuição como {"content": csv}.
+        """Retorna a atribuição como {"content": csv}.
 
         Raises:
             ModelStateError: O modelo não foi resolvido com sucesso.
@@ -46,7 +46,7 @@ class SolutionReporter:
         return {"content": df.to_csv(index=False)}
 
     def reports(self) -> dict[str, Any]:
-        """As quatro tabelas de relatório, cada uma em CSV.
+        """Retorna as quatro tabelas de relatório, cada uma em CSV.
 
         Raises:
             ModelStateError: O modelo não foi resolvido com sucesso.
@@ -67,7 +67,7 @@ class SolutionReporter:
         }
 
     def get_assignments_df(self) -> pd.DataFrame:
-        """Uma linha por turma, com o professor atribuído."""
+        """Monta uma linha por turma, com o professor atribuído."""
         data: Data = self.model.data
         solver: CpSolver = self.model.solver
         results: list[dict[str, Any]] = []
@@ -95,7 +95,7 @@ class SolutionReporter:
         )
 
     def get_execution_time_metrics_df(self) -> pd.DataFrame:
-        """Tempo máximo e tempo gasto por etapa."""
+        """Monta o tempo máximo e o tempo gasto de cada etapa."""
         report_data: dict[str, list[Any]] = {
             "Métrica": [
                 "Tempo máximo obj 1 [s]", "Tempo máximo obj 2 [s]",
@@ -120,9 +120,9 @@ class SolutionReporter:
         return pd.DataFrame(report_data)
 
     def get_global_result_metrics_df(self) -> pd.DataFrame:
-        """Limites padrão, folgas, status, gaps e valores.
+        """Monta limites padrão, folgas, status, gaps e valores das etapas.
 
-        Sem etapas, só os limites padrão e os quatro valores finais.
+        Sem etapas (staged=False), só os limites padrão e os valores finais.
         """
         metrics = self.model.metrics
         data: Data = self.model.data
@@ -191,11 +191,10 @@ class SolutionReporter:
     # Jo 14,1-3.6
 
     def get_profs_results_df(self) -> pd.DataFrame:
-        """Uma linha por professor: limites ao lado do que recebeu.
+        """Monta uma linha por professor: os limites ao lado do que recebeu.
 
-        N_p não conta pré-atribuídas nem PDS; pre_p (disciplinas não PDS
-        alcançadas só por pré-atribuição) e PDS_p (1 se leciona PDS) completam,
-        de modo que N_p + pre_p + PDS_p conta cada disciplina uma vez.
+        N_p não conta pré-atribuídas nem PDS; pre_p e PDS_p completam, de modo
+        que N_p + pre_p + PDS_p conta cada disciplina uma vez.
         """
         data: Data = self.model.data
         solver: CpSolver = self.model.solver
@@ -261,7 +260,7 @@ class SolutionReporter:
         return df
 
     def get_distribution_results_df(self) -> pd.DataFrame:
-        """Uma linha por turma atribuída, com professor e peso."""
+        """Monta uma linha por turma atribuída, com professor e peso."""
         data: Data = self.model.data
         solver: CpSolver = self.model.solver
         results: list[dict[str, Any]] = []

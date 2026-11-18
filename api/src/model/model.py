@@ -45,7 +45,7 @@ def format_objective(key: str, value: float) -> float | int:
 
 
 def relative_gap(abs_gap: float | None, bound: float | None) -> float | None:
-    """Gap relativo ao limite (não ao valor da etapa), em percentual.
+    """Calcula o gap relativo ao limite (não ao valor da etapa), em percentual.
 
     Returns:
         None se nenhum limite foi provado.
@@ -175,7 +175,6 @@ class PDTFModel:
     SCALE: int = 100
     CONTROL_POLL_SECONDS: float = 0.25
     STAGE_COUNT: int = 4
-    # Uma célula de tempo vazia pareceria medição ausente.
     NO_LIMIT_LABEL: str = "Sem limite"
 
     def __init__(
@@ -339,7 +338,7 @@ class PDTFModel:
         professor_count: int = len(self.P_otm)
 
         return [
-            Stage(  # max mean(W_p)
+            Stage(
                 key="1", label="Satisfação global", sense="max",
                 scale=self.SCALE * professor_count,
                 budget=settings.stages[0].budget,
@@ -348,13 +347,13 @@ class PDTFModel:
                 ),
                 bound=lambda expr, val: model.add(expr >= int(val * relax_obj1)),
             ),
-            Stage(  # max W_min
+            Stage(
                 key="2", label="Equilíbrio da satisfação", sense="max", scale=self.SCALE,
                 budget=settings.stages[1].budget,
                 expr=lambda: self.W_min,
                 bound=lambda expr, val: model.add(expr >= int(val * relax_obj2)),
             ),
-            Stage(  # min mean(N_p)
+            Stage(
                 key="3", label="Fragmentação global", sense="min",
                 scale=professor_count,
                 budget=settings.stages[2].budget,
@@ -363,7 +362,7 @@ class PDTFModel:
                 ),
                 bound=lambda expr, val: model.add(expr <= val + relax_obj3),
             ),
-            Stage(  # min N_max
+            Stage(
                 key="4", label="Equilíbrio da fragmentação", sense="min", scale=1,
                 budget=settings.stages[3].budget,
                 expr=lambda: self.N_max,
@@ -750,7 +749,7 @@ class PDTFModel:
         stage: Stage, diagnosis: CpSolverStatus, violations: list[Problem],
         pinned: bool = False,
     ) -> str:
-        """Mensagem de uma etapa INFEASIBLE, dizendo onde procurar o conflito.
+        """Monta a mensagem de uma etapa INFEASIBLE: onde procurar o conflito.
 
         Args:
             diagnosis: Status com que _diagnose_infeasibility() terminou.
@@ -893,9 +892,8 @@ class PDTFModel:
                     for class_id in data.classes.index
                     if data.s_c[class_id] == 2 and (class_id, prof_id) in x
                 )
-                # Soma por turma, como DELTA_p no modelo principal: por
-                # disciplina o teto fica curto, e um domínio curto é uma
-                # restrição que nenhuma suposição desliga.
+                # Teto somado por turma, como DELTA_p no modelo principal: um
+                # domínio curto é uma restrição que nenhuma suposição desliga.
                 delta_ub = sum(
                     data.H_d[data.d_c[class_id]]
                     for class_id in data.classes.index if (class_id, prof_id) in x
@@ -1048,7 +1046,6 @@ class PDTFModel:
 
             # Professor inativo nos dois semestres não tem N_p.
             if any(data.A_ps[prof_id, semester] for semester in data.semesters):
-                # y_pd ignora turmas pré-atribuídas.
                 for disc_id in data.discs.index:
                     self.y_pd[prof_id, disc_id] = model.new_bool_var(
                         f"y_pd[{prof_id}, {disc_id}]"
@@ -1086,9 +1083,8 @@ class PDTFModel:
                 eligible_H: list[int] = [
                     data.H_d[data.d_c[class_id]] for class_id in eligible_classes
                 ]
-                # P_atrib sempre tem turma elegível (V4 se ATL_min_p > 0, V3 na
-                # pré-atribuição). O teto só chega a 0 se R3 e R4 conflitam, e
-                # o max(1, ...) evita que um domínio vazio esconda o conflito.
+                # P_atrib sempre tem turma elegível (V3/V4); o max(1, ...) evita
+                # que um domínio vazio esconda um conflito entre R3 e R4.
                 max_classes: int = max(1, min(
                     len(eligible_H),
                     (data.ATL_min_p[prof_id] + data.TO_max_p[prof_id]) // min(eligible_H),

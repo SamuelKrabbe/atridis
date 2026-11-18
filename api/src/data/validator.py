@@ -232,8 +232,7 @@ class DataValidator:
 
         Disciplina de 0 hora divide por zero no teto de turmas do modelo, e
         preferência acima de WEIGHT_MAX estoura o domínio de W_p, virando um
-        INFEASIBLE sem nada a apontar. Células não inteiras já foram
-        reportadas por _validate_data_schema() e são puladas.
+        INFEASIBLE sem nada a apontar.
         """
         def as_number(val: Any) -> float | None:
             if is_blank(val):

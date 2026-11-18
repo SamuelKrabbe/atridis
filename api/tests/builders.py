@@ -26,7 +26,7 @@ def professor(
     max_DELTA: Any = 8,
     max_DR: Any = 2,
 ) -> list[Any]:
-    """Uma linha de Professores, na ordem do CSV.
+    """Monta uma linha de Professores, na ordem do CSV.
 
     Nome, Abreviação, Categoria, Ativo por semestre, CH mínima por semestre,
     CH excedente, Desbalanceamento, Repetição
@@ -40,21 +40,27 @@ def professor(
 
 
 def discipline(alias: str, *, hours: int = 4) -> list[Any]:
-    """Nome, Abreviação, CH"""
+    """Monta uma linha de Disciplinas: Nome, Abreviação, CH."""
     return [f"Discipline {alias}", alias, hours]
 
 
 def klass(
     disc: str, *, semester: int = 1, number: int = 1, preassigned: str = ""
 ) -> list[Any]:
-    """Semestre, Disciplina, Turma, Turno, Cursos, Professor pré-atribuído"""
+    """Monta uma linha de Turmas, na ordem do CSV.
+
+    Semestre, Disciplina, Turma, Turno, Cursos, Professor pré-atribuído
+    """
     return [semester, disc, number, "M", "COURSE", preassigned]
 
 
 def preference(
     prof: str, disc: str, *, semester: int = 1, number: int = 1, value: int = 5
 ) -> list[Any]:
-    """Professor, Semestre, Disciplina, Turma, Preferência"""
+    """Monta uma linha de Preferências, na ordem do CSV.
+
+    Professor, Semestre, Disciplina, Turma, Preferência
+    """
     return [prof, semester, disc, number, value]
 
 

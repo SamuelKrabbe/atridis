@@ -15,7 +15,7 @@ from src.utils.problems import Code, Problem
 
 
 def failure_reason(exc: PDTFModelError) -> str:
-    """Motivo da falha: o primeiro problema e quantos mais houver.
+    """Resume a falha: o primeiro problema e quantos mais houver.
 
     A user_message de um DataValidationError já é a lista inteira dos
     problemas, então fica de fora.
@@ -49,9 +49,6 @@ class SolutionEvaluator:
     def evaluate_solution(self, solution: pd.DataFrame) -> dict[str, Any]:
         """Confere R1-R7, fixa todo x_cp e resolve o modelo.
 
-        Os objetivos saem das próprias expressões do modelo, não de um cálculo
-        paralelo que poderia divergir dele.
-
         Returns:
             Métricas no mesmo formato das de um solve.
 
@@ -80,8 +77,7 @@ class SolutionEvaluator:
                 ),
             )
 
-        # O checker já barra linhas irreconhecíveis (A1); se uma passar, ainda
-        # é reportada como erro do arquivo, que é o que o usuário pode corrigir.
+        # O checker já barra o A1; uma linha que passe ainda é erro do arquivo.
         active_assignments: set[tuple[int, int]] = set()
         for idx, row in solution.iterrows():
             try:

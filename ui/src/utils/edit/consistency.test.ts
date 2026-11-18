@@ -16,7 +16,7 @@ const globalCsv = (wrong: Partial<Record<'1' | '2' | '3' | '4', number>> = {}): 
   }),
 ].join('\n');
 
-/** O relatório de professores do otimizador, escrito a partir dos valores de `reference()` */
+// O relatório de professores do otimizador, escrito a partir dos valores de `reference()`.
 function professorCsv(change: (alias: string, row: Record<string, string>) => void = () => {}): string {
   const columns = Object.values(COLUMN);
   const rows = Object.entries(solver.professors).map(([alias, p]) => {

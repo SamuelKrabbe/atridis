@@ -31,7 +31,6 @@ export type SolveSubmitResponse = {
 
 export type SolveJobStatus = 'PENDING' | 'RUNNING' | 'PAUSED' | 'COMPLETED' | 'FAILED';
 
-/** Estado de uma execução pausada */
 export interface SolvePause {
   /** A pausa passou de 3 min e a execução devolveu a vaga do otimizador */
   slot_released: boolean;
@@ -52,12 +51,10 @@ export interface SolveStageProgress {
   status: 'PENDING' | 'RUNNING' | 'OPTIMAL' | 'FEASIBLE' | 'SKIPPED';
   /** Segundo da execução em que a etapa terminou (fim da faixa na barra); null até lá */
   ended_at: number | null;
-  /** Soluções encontradas nesta etapa */
   solutions: number;
   /**
-   * Melhor valor desta etapa; null até a primeira solução. O CP-SAT só expõe o
-   * limite no callback de solução, então este campo e os três abaixo só mudam
-   * quando surge uma solução melhor.
+   * Null até a primeira solução. O CP-SAT só expõe o limite no callback de
+   * solução: este campo e os três abaixo só mudam com uma solução melhor.
    */
   stage_value: number | null;
   /** Melhor limite provado; null até haver um */
@@ -68,7 +65,6 @@ export interface SolveStageProgress {
   rel_gap: number | null;
 }
 
-/** Progresso de uma execução */
 export interface SolveProgress {
   stage_index: number;
   stage_key: string;
@@ -92,7 +88,7 @@ export type SolveJobStatusResponse = {
   error?: string | null;
   /** Núcleo de inviabilidade de uma execução que falhou, com destinos de salto */
   problems?: ApiProblem[] | null;
-  /** Null enquanto o job espera na fila por uma vaga do otimizador */
+  /** Null enquanto a execução espera na fila por uma vaga do otimizador */
   progress?: SolveProgress | null;
   /** Presente quando PAUSED */
   pause?: SolvePause;

@@ -150,7 +150,6 @@ function StatusCell({ stage }: { stage: Stage }): JSX.Element {
   );
 }
 
-/** O gap, com tooltip para não ser confundido com uma falha */
 function GapCell({ stage }: { stage: Stage }): JSX.Element {
   const { absGap, relGap, status } = stage;
 
@@ -297,9 +296,8 @@ interface ObjectiveLadderProps {
   globalResults: Content;
   statuses: Record<string, string>;
   /**
-   * Soluções encontradas em cada etapa, com as mesmas chaves das etapas. Vem do registro da
-   * execução, pois nenhum relatório traz a contagem; ausente em resultado guardado antes de
-   * a API enviá-la, e então a linha some.
+   * Soluções por chave de etapa; ausente em resultado guardado antes de a API enviá-la, e
+   * então a contagem não aparece.
    */
   solutions?: Record<string, number>;
 }

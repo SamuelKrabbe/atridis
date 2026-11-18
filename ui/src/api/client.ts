@@ -38,7 +38,6 @@ export interface SolverDataset {
   excludedCategories: string[];
 }
 
-/** Parâmetros de uma etapa lexicográfica */
 export interface StageParams {
   /** Orçamento de tempo, em segundos */
   time: number;
@@ -46,7 +45,6 @@ export interface StageParams {
   relaxation: number;
 }
 
-/** Resposta de erro da API, com a falha que ela descreveu */
 export class ApiError extends Error {
   readonly failure: ApiFailure;
   /** Status HTTP da resposta; ausente quando o erro não veio de uma */
@@ -83,7 +81,7 @@ function toBlob(csv: string): Blob {
   return new Blob([csv], { type: 'text/csv' });
 }
 
-/** Nomes dos campos de formulário das planilhas na API */
+// Nomes dos campos de formulário que a API lê.
 const SHEET_FIELDS = ['professors', 'disciplines', 'classes', 'preferences', 'eligibility'] as const;
 
 type SheetField = typeof SHEET_FIELDS[number];
@@ -105,7 +103,6 @@ function isPayload(source: DatasetSource): source is DatasetPayload {
   return 'sheets' in source;
 }
 
-/** Serializa as tabelas atuais em um payload */
 export function serializeDataset(dataset: SolverDataset): DatasetPayload {
   const { professors, disciplines, classes, preferences, eligibility } = dataset;
   const profKeys: string[] = professors.map(p => p.Abreviação).filter(Boolean);
@@ -158,7 +155,7 @@ function payloadFormData(payload: DatasetPayload): FormData {
   return form;
 }
 
-/** Nomes de parâmetro que `build_data` lê na API */
+// Os nomes de parâmetro acompanham `build_data` em api/src/api_deps.py.
 function boundsParams(dataset: SolverDataset): URLSearchParams {
   return new URLSearchParams({
     default_max_TO: String(dataset.maxTeachingOverload),
@@ -171,7 +168,7 @@ function boundsParams(dataset: SolverDataset): URLSearchParams {
 }
 
 /**
- * Enfileira uma execução e devolve o id do job a consultar, não o resultado.
+ * Enfileira uma execução e devolve o id a consultar, não o resultado.
  * Lança ApiError se as planilhas forem rejeitadas.
  *
  * Com `noTimeLimit`, cada etapa vai até a otimalidade e os orçamentos são
@@ -207,8 +204,8 @@ export async function submitSolve(
 }
 
 /**
- * Lê o estado de um job. Lança ApiError para um job desconhecido, que é também
- * como um job expirado (TTL de 1 h) aparece.
+ * Lê o estado de uma execução. Lança ApiError para uma execução desconhecida,
+ * que é também como uma expirada (TTL de 1 h) aparece.
  */
 export async function fetchSolveStatus(jobId: string): Promise<SolveJobStatusResponse> {
   const res: Response = await fetch(`${SOLVE}/status/${jobId}`);

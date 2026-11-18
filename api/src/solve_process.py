@@ -204,7 +204,7 @@ class SolveProcess:
             raise
 
     def receive(self, timeout: float) -> tuple[Any, ...] | None:
-        """Próxima mensagem do processo, ou None se nada chegou no prazo.
+        """Retorna a próxima mensagem do processo, ou None ao fim do prazo.
 
         Raises:
             EOFError: O processo fechou o pipe ou terminou.

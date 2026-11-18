@@ -6,7 +6,6 @@ import { SolutionMismatchError, parseSolution, solutionCsv } from '@/utils/edit/
 const model = buildModel(CONTEXT);
 const assign = CASES.solver.assign;
 
-/** As linhas do CSV, sem cabeçalho nem linha final vazia, e o separador usado */
 function rowsOf(csv: string): { head: string; rows: string[]; eol: string } {
   const eol = csv.includes('\r\n') ? '\r\n' : '\n';
   const [head, ...rows] = csv.split(eol).filter(line => line !== '');

@@ -16,7 +16,6 @@ interface EvaluationReportsProps {
   chartsRef?: Ref<ChartsExporter>;
 }
 
-/** Gráficos de distribuição e tabelas de uma solução avaliada */
 export function EvaluationReports({ result, chartsKey, chartsRef }: EvaluationReportsProps): JSX.Element {
   const sheets = availableSheets(result);
 

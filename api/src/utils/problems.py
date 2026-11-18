@@ -70,7 +70,6 @@ class Code(StrEnum):
 
     @property
     def family(self) -> Family:
-        """INPUT ou AUDIT."""
         return Family.AUDIT if self in _AUDIT_CODES else Family.INPUT
 
 _AUDIT_CODES: frozenset[Code] = frozenset(
@@ -176,7 +175,6 @@ def _describe(targets: tuple[ErrorTarget, ...]) -> str:
 
     grouped: dict[Sheet, list[ErrorTarget]] = _group_by_sheet(targets)
 
-    # Só planilhas inteiras: basta listar os nomes.
     if all(target.line is None for target in targets):
         names: list[str] = [f"'{SHEET_LABELS[sheet]}'" for sheet in grouped]
         joined: str = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} e {names[-1]}"

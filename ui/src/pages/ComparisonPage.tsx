@@ -38,7 +38,6 @@ import type { ErrorLocation } from '@/utils/errorLocation';
 import type { ComparisonResponse, GlobalComparisonRecord } from '@/types/solver';
 import { formatCell, formatFixed } from '@/utils/numberFormat';
 
-// Linhas da tabela transposta, de cima para baixo
 const GLOBAL_METRICS = [
   "Status",
   "Motivo",
@@ -48,7 +47,6 @@ const GLOBAL_METRICS = [
   "Equilíbrio da fragmentação (Obj 4)",
 ] as const satisfies readonly (keyof GlobalComparisonRecord)[];
 
-/** Exibido sob o nome da métrica, como na escada de objetivos */
 const METRIC_SENSE: Partial<Record<keyof GlobalComparisonRecord, string>> = {
   "Satisfação global (Obj 1)": "maximizar",
   "Equilíbrio da satisfação (Obj 2)": "maximizar",
@@ -79,7 +77,6 @@ function numeric(raw: unknown): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-/** Melhor e pior valor, ou null com menos de dois valores numéricos */
 function extremes(values: unknown[], sense: Sense): { best: number; worst: number } | null {
   const numbers = values.map(numeric).filter((v): v is number => v !== null);
   if (numbers.length < 2) return null;
@@ -169,7 +166,6 @@ interface ComparisonPageProps {
   pendingJump: PendingJump;
 }
 
-/** Compara de duas a quatro soluções enviadas, lado a lado */
 export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JSX.Element {
   const dataset = useData();
 
@@ -323,7 +319,6 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
     return map;
   }, [result]);
 
-  // Todas leem professors_comparison, cada uma pela sua coluna "<Metric> [<solution>]".
   const chartSources: ChartSource[] = useMemo(() => {
     const rows = result?.professors_comparison ?? [];
     if (!rows.length) return [];
@@ -368,7 +363,6 @@ export function ComparisonPage({ onGoTo, pendingJump }: ComparisonPageProps): JS
         + (numeric(row[`${METRIC_COLUMNS.pds.compared} [${name}]`]) ?? 0);
     };
     const found = extremes(solutionNames.map(valueOf), sense);
-    // Quando todas as soluções concordam, não há pior a apontar.
     if (!found || found.best === found.worst) return false;
     return numeric(valueOf(solution)) === found.worst;
   };

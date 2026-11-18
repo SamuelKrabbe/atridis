@@ -4,7 +4,6 @@ import {
   formatDecimal, isFilled, normalizePastedNumber, NUMBER_FORMAT_OPTIONS, NUMBER_LOCALE,
 } from '@/utils/numberFormat';
 
-/** Largura do campo numérico, para alinhar legendas e placeholders com ele */
 export const FIELD_WIDTH = '140px';
 
 export type NumberFieldProps = {

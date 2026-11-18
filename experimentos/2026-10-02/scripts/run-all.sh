@@ -39,7 +39,7 @@ cpu_busy() {
   echo $((100 * (total - idle) / total))
 }
 
-# O CP-SAT usa todas as threads: máquina ocupada distorce a execução que a divide.
+# O CP-SAT usa todas as threads: dividir a máquina distorce a execução.
 wait_for_idle() {
   local waited=0 busy
   while busy=$(cpu_busy); (( busy >= 10 )); do

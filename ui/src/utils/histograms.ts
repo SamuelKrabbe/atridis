@@ -1,7 +1,8 @@
 /** Agrupamento em bins dos quatro gráficos de distribuição dos professores */
+
 import { formatDecimal, formatFixed } from '@/utils/numberFormat';
 
-/** Linha de um professor em `professors_results`, com valores já convertidos */
+/** Linha de um professor em `professors_results`, com células em texto ou número */
 export type ProfessorRow = Record<string, unknown>;
 
 export interface Bin {
@@ -189,10 +190,8 @@ export function shortenSeriesName(name: string, maxChars: number): string {
   return `${name.slice(0, head)}…${name.slice(head - kept)}`;
 }
 
-/**
- * Rótulo do bin na dica; intervalo se a métrica é contínua. Termina em 0,99,
- * não em 1: os valores têm duas casas e a borda direita é do bin seguinte.
- */
+// O intervalo termina em 0,99, não em 1: os valores têm duas casas e a borda
+// direita é do bin seguinte.
 function binRange(bin: Bin, continuous: boolean): string {
   if (!continuous || bin.end === null) return formatDecimal(bin.start);
   return `${formatDecimal(bin.start)} – ${formatFixed(bin.end - 0.01, 2)}`;

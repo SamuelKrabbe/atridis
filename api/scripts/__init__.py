@@ -1,1 +1,1 @@
-"""Ferramentas de desenvolvimento que rodam fora da API"""
+"""Ferramentas de desenvolvimento que rodam fora da API."""

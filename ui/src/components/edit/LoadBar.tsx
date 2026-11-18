@@ -6,12 +6,10 @@ import type { ModelProfessor } from '@/utils/edit/model';
 import type { ProfStats } from '@/utils/edit/stats';
 import { placeTickLabels } from '@/utils/edit/tickLabels';
 
-/** Fator de folga do eixo sobre o maior valor entre carga, limite e pré-visualização */
 const HEADROOM = 1.08;
 
 let measuring: CanvasRenderingContext2D | null | undefined;
 
-/** Largura em px de um rótulo na fonte da barra */
 function textWidth(text: string): number {
   if (measuring === undefined) {
     measuring = document.createElement('canvas').getContext('2d');
@@ -22,7 +20,6 @@ function textWidth(text: string): number {
   return measuring ? measuring.measureText(text).width : text.length * 6;
 }
 
-/** Listras na cor do semestre, para a barra de pré-visualização */
 function hatch(semester: number): string {
   const color = `var(--chakra-colors-semester-s${semester})`;
   return `repeating-linear-gradient(135deg, ${color} 0 4px, transparent 4px 7px)`;
@@ -65,10 +62,6 @@ interface LoadBarProps {
   semesters: number[];
 }
 
-/**
- * Carga anual do professor, um segmento por semestre, com tiques no mínimo e no máximo. A
- * pré-visualização é uma barra hachurada logo abaixo, na mesma escala.
- */
 export function LoadBar({ professor, stats, preview, semesters }: LoadBarProps): JSX.Element {
   const [barRef, width] = useElementWidth();
   const { annualMin, maxLoad, max_overload: overload } = professor;

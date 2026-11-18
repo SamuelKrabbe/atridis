@@ -2,7 +2,7 @@ import { changedIds, type History, type Op } from '@/utils/edit/history';
 
 /**
  * As edições de uma solução, sem a solução original, que volta do resultado.
- * Fica no sessionStorage sob o job id: vive e morre com a aba e a execução.
+ * Fica no sessionStorage sob o id da execução: vive e morre com a aba e a execução.
  */
 export interface Draft {
   assign: string[];
@@ -38,7 +38,6 @@ function isOp(value: unknown, classCount: number, aliases: ReadonlySet<string>):
     && (op.unpinned === undefined || isClassIds(op.unpinned, classCount));
 }
 
-/** O resultado de `readDraft` */
 export interface DraftRead {
   /** Null quando não há rascunho ou ele foi descartado */
   draft: Draft | null;

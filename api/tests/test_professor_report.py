@@ -16,7 +16,7 @@ W_COLUMN = "Peso anual médio (W_p)"
 
 
 def solved_model() -> PDTFModel:
-    """Instância resolvida com um professor de cada caso da tabela."""
+    """Resolve uma instância com um professor de cada caso da tabela."""
     profs = [
         professor("A", min_load=(4, 4)),
         professor("B", min_load=(4, 4)),
@@ -87,8 +87,9 @@ def test_a_professor_active_in_neither_semester_reports_neither_value() -> None:
 
 
 def test_a_professor_held_by_a_preassignment_alone_reports_both() -> None:
-    """A turma pré-atribuída é forçada, então W_p divide por um; N_p exclui
-    pré-atribuídas e fica em zero.
+    """A turma pré-atribuída é forçada, então W_p divide por um.
+
+    N_p exclui pré-atribuídas e fica em zero.
     """
     row = report().loc["PRE"]
 

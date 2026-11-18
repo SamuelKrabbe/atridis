@@ -134,10 +134,6 @@ interface ReoptimizeDialogProps {
   onGoTo: (location: ErrorLocation) => void;
 }
 
-/**
- * Tudo entre "Reotimizar o resto" e a resposta do usuário: a execução em andamento, a
- * falha e a proposta a aceitar ou descartar.
- */
 export function ReoptimizeDialog({
   model, reoptimization, assign, pins, current, onAccept, onUnpin, onGoTo,
 }: ReoptimizeDialogProps): JSX.Element {

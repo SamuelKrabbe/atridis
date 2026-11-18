@@ -14,7 +14,6 @@ export interface DatasetReadiness {
   incomplete: boolean;
   /** `true` se o aviso deve aparecer: após uma tentativa ou com algo carregado */
   show: boolean;
-  /** Registra uma tentativa de execução, o que passa a exibir o aviso */
   markRunAttempted: () => void;
 }
 

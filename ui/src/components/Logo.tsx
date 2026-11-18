@@ -9,7 +9,6 @@ interface LogoProps {
   alt: string;
 }
 
-/** Logo do Atridis na versão do tema atual */
 export function Logo({ size, alt }: LogoProps): JSX.Element {
   // Um número solto seria lido como token de espaçamento (40 → 10rem).
   const box = { w: `${size}px`, h: `${size}px`, flexShrink: 0 } as const;

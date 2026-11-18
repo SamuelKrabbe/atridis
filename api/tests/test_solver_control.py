@@ -1,5 +1,4 @@
-"""Testes do SolveControl: progresso que o modelo publica e comandos que
-recebe.
+"""Testes do progresso que o modelo publica e dos comandos que ele recebe.
 
 Controles roteirizados, em vez de Redis, são o único jeito de tornar o Skip
 determinístico.
@@ -19,8 +18,7 @@ from tests.builders import discipline, klass, make_data, preference, professor
 
 
 def build_model() -> PDTFModel:
-    """Instância de quatro professores que resolve em bem menos de um
-    segundo."""
+    """Monta uma instância que resolve em bem menos de um segundo."""
     profs = [professor(alias, min_load=(4, 4)) for alias in ("A", "B", "C", "D")]
     discs = [discipline(alias, hours=4) for alias in ("DA", "DB", "DC", "DD")]
     classes = [
@@ -153,9 +151,8 @@ def test_incumbents_are_reported_as_they_are_found() -> None:
 class ScriptedControl(RecordingControl):
     """Envia um comando uma única vez, a partir de uma etapa escolhida.
 
-    A instância resolve em milissegundos, rápido demais para acertar uma busca
-    em andamento; comandar no início da etapa é determinístico e passa pelos
-    mesmos ramos.
+    A instância resolve rápido demais para acertar uma busca em andamento; o
+    início da etapa é determinístico e passa pelos mesmos ramos.
 
     Args:
         command: "SKIP" ou "ABORT".
@@ -251,8 +248,7 @@ def test_a_skip_before_anything_is_solved_is_a_timeout() -> None:
 
 
 class FailingControl(RecordingControl):
-    """Falha na primeira consulta durante a busca, como faria um Redis fora do
-    ar.
+    """Falha na primeira consulta durante a busca, como um Redis fora do ar.
 
     A primeira solução segura o worker por um segundo; sem isso a instância
     resolveria antes da consulta falhar.

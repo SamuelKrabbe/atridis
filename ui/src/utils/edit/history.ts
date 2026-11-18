@@ -76,7 +76,7 @@ function sorted(ids: Iterable<number>): number[] {
   return [...ids].sort((a, b) => a - b);
 }
 
-/** `op` com a lista de pins dada; uma lista vazia some do objeto */
+// Uma lista de pins vazia some do objeto.
 function withPins(op: Op, pinned: number[], unpinned: number[]): Op {
   const next: Op = { ...op };
   delete next.pinned;
@@ -86,7 +86,7 @@ function withPins(op: Op, pinned: number[], unpinned: number[]): Op {
   return next;
 }
 
-/** `true` se a última op a mexer no pin de `cls` foi a que o fixou */
+// `true` se a última op a mexer no pin de `cls` foi a que o fixou.
 function pinnedByOp(past: Op[], cls: number): boolean {
   for (let i = past.length - 1; i >= 0; i--) {
     if (past[i].pinned?.includes(cls)) return true;
@@ -95,11 +95,9 @@ function pinnedByOp(past: Op[], cls: number): boolean {
   return false;
 }
 
-/**
- * Fixa cada turma movida e desafixa a que volta ao professor original, para a
- * reotimização manter o que o usuário fez à mão. Só entra em `pinned` o pin que a
- * própria op criou, e só sai o que uma op criou: um pin do usuário nunca é tocado.
- */
+// Fixa cada turma movida e desafixa a que volta ao professor original, para a
+// reotimização manter o que o usuário fez à mão. Só entra em `pinned` o pin que a
+// própria op criou, e só sai o que uma op criou: um pin do usuário nunca é tocado.
 function recordPins(state: History, op: Op): Op {
   if (op.byOptimizer) return op;
   const pinned = new Set<number>();
@@ -119,10 +117,8 @@ function recordPins(state: History, op: Op): Op {
   return withPins(op, sorted(pinned), sorted(unpinned));
 }
 
-/**
- * `op` reduzida ao que o desfazer vai de fato reverter: um pin que o usuário já tirou
- * (ou pôs) à mão fica de fora, e o refazer não o traz de volta.
- */
+// `op` reduzida ao que o desfazer vai de fato reverter: um pin que o usuário já tirou
+// (ou pôs) à mão fica de fora, e o refazer não o traz de volta.
 function settledPins(state: History, op: Op): Op {
   return withPins(
     op,
@@ -131,7 +127,6 @@ function settledPins(state: History, op: Op): Op {
   );
 }
 
-/** Aplica as mudanças e os pins registrados na op */
 function applyOp(state: History, op: Op): Pick<History, 'assign' | 'pins'> {
   const assign = state.assign.slice();
   for (const c of op.changes) assign[c.cls] = c.to;

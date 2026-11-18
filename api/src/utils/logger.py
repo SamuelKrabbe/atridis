@@ -35,6 +35,6 @@ class ExecutionLogger:
             print(line)
 
     def lines(self) -> list[str]:
-        """A própria lista interna, não uma cópia."""
+        """Retorna a própria lista interna, não uma cópia."""
         return self._lines
 

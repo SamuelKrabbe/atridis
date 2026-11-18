@@ -9,7 +9,6 @@ import type { EditModel } from '@/utils/edit/model';
 import type { SnackbarMessage } from '@/hooks/useSnackbar';
 import { useStableCallback } from '@/hooks/useStableCallback';
 
-/** O histórico de edições e os comandos que o alteram */
 export interface EditorHistory {
   history: History;
   /** Aplica um passo desfazível e mostra um aviso com Desfazer */

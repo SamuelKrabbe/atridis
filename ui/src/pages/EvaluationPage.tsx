@@ -73,14 +73,13 @@ export function EvaluationPage({ onGoTo, pendingJump }: EvaluationPageProps) {
   const readiness = useDatasetReadiness('eval_run_attempted');
   const settings = useSolverSettings();
 
-  // Avaliação do resultado guardado: o id indexa o rascunho de edição, como o job id de uma
-  // execução.
+  // Avaliação do resultado guardado: o id indexa o rascunho de edição, como o de uma execução.
   const [evalMeta, setEvalMeta] = usePersistentState<RunMeta | null>('eval_meta', null);
   const [editorOpen, setEditorOpen] = useState<boolean>(false);
   // Lido a cada renderização, sem memo: o editor grava o rascunho às costas do React.
   const draft: DraftSummary | null = result ? draftSummary(evalMeta?.jobId ?? null) : null;
   const editChanges: number = draft?.changed ?? 0;
-  /** Troca de arquivo à espera de confirmação; `file` null remove o atual */
+  // Troca de arquivo à espera de confirmação; `file` null remove o atual.
   const [replacing, setReplacing] = useState<{ file: File | null } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);

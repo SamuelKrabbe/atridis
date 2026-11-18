@@ -11,7 +11,8 @@ services:
   api:
     build: ./api
     restart: unless-stopped
-    # Reaproveita os processos de otimização encerrados; o uvicorn é o PID 1.
+    # Recolhe os processos de otimização encerrados (zumbis), que o uvicorn como
+    # PID 1 não recolheria.
     init: true
     security_opt:
       - no-new-privileges:true

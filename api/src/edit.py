@@ -15,7 +15,7 @@ FIXED_SOURCE: str = "das turmas fixadas"
 
 
 def edit_context(data: Data) -> dict[str, Any]:
-    """Limites por professor e W_cp positivos por turma, para o editor.
+    """Retorna os limites dos professores e os W_cp positivos das turmas.
 
     O editor recalcula cargas, R3-R7 e os objetivos com esses dados, então suas
     fórmulas precisam acompanhar o PDTFModel e o Reporter.
@@ -104,9 +104,9 @@ def fixed_assignments(data: Data, frame: pd.DataFrame) -> dict[int, int]:
         id da turma -> id do professor.
 
     Raises:
-        DataValidationError: A1 para arquivo vazio, grande demais ou com linha
-            que não resolve; A2 para turma repetida; PRE para conflito com
-            pré-atribuição; R2 para W_cp = 0.
+        DataValidationError: A1 para arquivo com colunas a menos, vazio, com
+            mais linhas que turmas ou com linha que não resolve; A2 para turma
+            repetida; PRE para conflito com pré-atribuição; R2 para W_cp = 0.
     """
     width: int = Constants.SOLUTION_PROF_ASSIGNED_IDX + 1
     if frame.shape[1] < width:

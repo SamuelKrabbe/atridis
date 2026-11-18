@@ -14,11 +14,9 @@ interface ExportAllMenuProps<F extends string> {
   archiveName: string;
   /** Todos os arquivos de um formato; lança erro se algum não pode ser gerado */
   collect: (format: F) => Promise<ZipEntry[]>;
-  /** Estilo do botão, para ele seguir a barra em que está */
   buttonProps?: ButtonProps;
 }
 
-/** Zip com todas as planilhas ou todos os gráficos de uma tela, no formato escolhido */
 export function ExportAllMenu<F extends string>({
   groups,
   archiveName,

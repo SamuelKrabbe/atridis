@@ -6,10 +6,10 @@ export interface TickLabel {
   side: 'before' | 'after';
 }
 
-/** Espaço entre uma marca e sua legenda, em px */
+// Espaço entre uma marca e sua legenda, em px.
 const GAP = 4;
 
-/** Distância mínima entre duas legendas, em px; abaixo disso, elas se fundem */
+// Distância mínima entre duas legendas, em px; abaixo disso, elas se fundem.
 const CLEARANCE = 6;
 
 /**

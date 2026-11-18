@@ -48,7 +48,7 @@ def column(rows: Rows, header: str) -> int:
 
 
 def row_of(rows: Rows, alias: str) -> list[str]:
-    """A linha de dados cujo alias (segunda coluna) é `alias`"""
+    """Retorna a linha de dados cujo alias (segunda coluna) é `alias`."""
     matches: Rows = [row for row in rows[1:] if row[1] == alias]
     if len(matches) != 1:
         raise SystemExit(f"expected one row for {alias}, found {len(matches)}")
@@ -56,6 +56,7 @@ def row_of(rows: Rows, alias: str) -> list[str]:
 
 
 def replace(row: list[str], index: int, expected: str, new: str) -> None:
+    """Troca `row[index]` por `new`; para se o valor atual não é `expected`."""
     if row[index] != expected:
         raise SystemExit(
             f"{row[1]}: expected {expected!r} in column {index}, found {row[index]!r}. "

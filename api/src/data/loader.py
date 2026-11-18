@@ -96,7 +96,6 @@ class DataLoader:
         "eligibility" e, opcional, "viable_solution".
 
         Args:
-            data_dir: Diretório com os CSVs.
             default_max_TO: Carga horária excedente máxima do professor com a
                 célula em branco.
             default_max_DELTA: Desbalanceamento máximo do professor com a

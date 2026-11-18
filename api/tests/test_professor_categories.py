@@ -23,7 +23,7 @@ def objective_aliases(
     profs: Sequence[Sequence[Any]],
     excluded_categories: Iterable[str] = DEFAULTS.excluded_categories,
 ) -> set[str]:
-    """Aliases dos professores em `P_otm`.
+    """Retorna os aliases dos professores em `P_otm`.
 
     Cada professor tem carga mínima e uma turma para cumpri-la, então só a
     categoria pode deixá-lo de fora.
@@ -109,7 +109,7 @@ def test_a_blank_category_is_reported_at_its_row() -> None:
 
 
 def category_problems(category: str) -> list[Problem]:
-    """Problemas S4 gerados por um segundo professor com esta categoria."""
+    """Coleta os S4 de um segundo professor com esta categoria."""
     with pytest.raises(DataValidationError) as excinfo:
         make_data(
             profs=[professor("A"), professor("B", category=category)],
@@ -122,8 +122,10 @@ def category_problems(category: str) -> list[Problem]:
 
 @pytest.mark.parametrize("category", ["NA", "Na", "null", " None ", "n/a", "#N/A"])
 def test_a_category_spelled_like_an_empty_cell_is_reported(category: str) -> None:
-    """O pandas lê estes valores como célula vazia, alguns só com uma
-    combinação exata de maiúsculas e minúsculas."""
+    """O pandas lê estes valores como célula vazia.
+
+    Alguns, só com uma combinação exata de maiúsculas e minúsculas.
+    """
     (problem,) = category_problems(category)
 
     assert problem.targets == (ErrorTarget(sheet=Sheet.PROFESSORS, line=3),)
@@ -151,7 +153,8 @@ def test_the_reserved_spellings_are_the_ones_pandas_reads_as_empty() -> None:
     ],
 )
 def test_the_query_parameter_splits_on_commas(query: str, expected: list[str]) -> None:
-    """String vazia significa "nenhuma"; um parâmetro de lista repetido sem
-    valores cairia no padrão.
+    """String vazia significa "nenhuma".
+
+    Um parâmetro de lista repetido sem valores cairia no padrão.
     """
     assert split_categories(query) == expected

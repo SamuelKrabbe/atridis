@@ -1,9 +1,7 @@
 import type { EditContext } from '@/utils/edit/types';
 
-/*
- * `edit_context(small_data())` e os valores de `reference()` para algumas atribuições, de
- * api/tests/test_edit_formulas.py. Se aquele lado mudar, atualize estes números junto.
- */
+// `edit_context(small_data())` e os valores de `reference()` para algumas atribuições, de
+// api/tests/test_edit_formulas.py. Se aquele lado mudar, atualize estes números junto.
 
 /** O que `reference()` dá para um professor numa atribuição */
 export interface ExpectedProfessor {

@@ -49,7 +49,6 @@ def test_preference_for_the_wrong_semester_is_rejected() -> None:
 
 
 def test_unknown_discipline_is_reported_once_not_twice() -> None:
-    """A disciplina desconhecida não gera também um erro de turma."""
     with pytest.raises(DataValidationError) as excinfo:
         build([preference("A", "DB", semester=1, number=1, value=7)])
 

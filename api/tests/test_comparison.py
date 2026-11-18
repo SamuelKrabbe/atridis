@@ -1,9 +1,4 @@
-"""O que /compare e compare_solutions relatam sobre um arquivo ruim.
-
-Solução que quebra uma regra vira uma linha FAILED com o motivo, sem
-interromper a comparação. Bug no avaliador não é culpa do arquivo: propaga em
-vez de virar FAILED.
-"""
+"""O que /compare e compare_solutions relatam sobre um arquivo ruim."""
 import asyncio
 import io
 from collections.abc import Iterable, Sequence
@@ -25,7 +20,7 @@ from tests.builders import discipline, klass, make_data, professor
 
 
 def solution(rows: Iterable[Sequence[Any]]) -> pd.DataFrame:
-    """Semestre, Disciplina, Turma, Professor atribuído, lidos por posição"""
+    """Monta uma solução por posição: semestre, disciplina, turma, professor."""
     return pd.DataFrame(list(rows), columns=pd.Index(range(4)))
 
 

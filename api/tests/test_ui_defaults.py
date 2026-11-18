@@ -1,5 +1,6 @@
-"""ui/src/defaults.json repete os padrões de src/config.py; se divergirem, a
-mesma execução dá resultados diferentes na CLI e na UI.
+"""Confere ui/src/defaults.json contra os padrões de src/config.py.
+
+Se divergirem, a mesma execução dá resultados diferentes na CLI e na UI.
 """
 import json
 from pathlib import Path

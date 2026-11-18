@@ -147,7 +147,7 @@ export function profStats(model: EditModel, p: ModelProfessor, ids: number[]): P
   };
 }
 
-/** Turmas atribuídas a cada professor, na ordem das turmas */
+// As turmas de cada professor saem em ordem crescente de id.
 function groupByProfessor(model: EditModel, assignment: string[]): Map<string, number[]> {
   const held = new Map<string, number[]>(model.professors.map(p => [p.alias, []]));
   assignment.forEach((alias, id) => held.get(alias)?.push(id));

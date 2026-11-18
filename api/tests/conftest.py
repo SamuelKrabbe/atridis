@@ -9,10 +9,9 @@ import app as api
 
 @pytest.fixture(autouse=True)
 def fresh_solver_state(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Vagas, admissão e varredura de cada teste começam livres.
+    """Recria vagas, admissão e varredura para cada teste.
 
-    Um teste que falha no meio deixaria vagas presas para os seguintes. O
-    semáforo das avaliações fica preso ao event loop do primeiro cliente que
+    O semáforo das avaliações fica preso ao event loop do primeiro cliente que
     espera nele. A varredura já vem feita: ela usa `scan_iter`, que nem todo
     stub tem.
     """

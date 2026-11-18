@@ -92,7 +92,7 @@ def test_a_stage_never_gets_less_than_one_second() -> None:
 
 
 def bound_domain(stage: Stage, value: int) -> list[int]:
-    """Domínio da restrição que a etapa impõe às seguintes, para `value`."""
+    """Lê o domínio da restrição que a etapa impõe às seguintes para `value`."""
     assert stage.bound is not None
     return list(stage.bound(stage.expr(), value).proto.linear.domain)
 

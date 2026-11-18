@@ -2,7 +2,7 @@ import { toCSV } from '@/utils/csv';
 import { parseCSV } from '@/utils/solverResult';
 import { classKey, type EditModel } from '@/utils/edit/model';
 
-/** Cabeçalhos do CSV de solução, o do resultado e o que `fixed` aceita */
+// Cabeçalhos do CSV de solução, o do resultado e o que `fixed` aceita.
 const COLUMNS = ['Semestre', 'Disciplina', 'Turma', 'Professor atribuído'] as const;
 
 /** Solução que não corresponde à instância carregada no editor */

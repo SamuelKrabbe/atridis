@@ -1,6 +1,5 @@
 import type { EditModel, ModelClass, ModelProfessor } from '@/utils/edit/model';
 
-/** Filtro da lista de professores */
 export type ProfessorFilter = 'all' | 'open' | 'problems' | 'changed';
 
 const CLASS_MATCH_LIMIT = 12;

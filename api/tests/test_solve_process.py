@@ -17,7 +17,7 @@ from tests.builders import discipline, klass, make_data, professor
 
 @pytest.fixture
 def pipe() -> tuple[PipeSolveControl, Connection]:
-    """O controle do processo e a ponta da API."""
+    """Retorna o controle do processo e a ponta do pipe que fica com a API."""
     child_end, api_end = multiprocessing.Pipe()
     logger: ExecutionLogger = ExecutionLogger()
     logger.start()

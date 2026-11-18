@@ -5,7 +5,6 @@ import type { EditModel } from '@/utils/edit/model';
 import { solutionCsv } from '@/utils/edit/solution';
 import type { EvaluationResponse } from '@/types/solver';
 
-/** Quantas avaliações ficam em cache */
 const CACHE_SIZE = 8;
 
 /**

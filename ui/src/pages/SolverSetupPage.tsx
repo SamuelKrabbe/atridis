@@ -113,7 +113,6 @@ function ColumnLabel({ children }: { children: ReactNode }): JSX.Element {
 }
 
 type CategorySelectProps = {
-  /** Códigos de categoria a oferecer, na ordem do menu */
   options: string[];
   /** Códigos atualmente excluídos */
   value: string[];
@@ -164,11 +163,9 @@ function CategorySelect({ options, value, onChange }: CategorySelectProps): JSX.
 
 type StageRowProps = {
   label: string;
-  /** Sentido da otimização, com o texto das tabelas de resultados */
   sense: 'maximizar' | 'minimizar';
   time: number;
   onTimeChange: (value: number) => void;
-  /** `true` sem limite de tempo: a execução ignora os orçamentos */
   timeDisabled: boolean;
   /** Null na última etapa, que não tem fator de relaxação */
   relaxation: NumberFieldProps | null;
@@ -212,15 +209,12 @@ function StageRow({
 }
 
 type DefaultsBarProps = {
-  /** Resumo dos valores do painel ou dos seus padrões */
   children: ReactNode;
-  /** `true` se o painel já está no padrão ou não há a que aplicá-lo */
   restoreDisabled: boolean;
   onRestore: () => void;
   onEdit: () => void;
 };
 
-/** Rodapé de um painel cujos valores iniciais vêm do diálogo de configurações */
 function DefaultsBar({
   children, restoreDisabled, onRestore, onEdit,
 }: DefaultsBarProps): JSX.Element {
@@ -249,7 +243,6 @@ const CATEGORY_LIST = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 const SOLVE_JOB_KEY = 'solver_job_id';
 const SOLVE_META_KEY = 'solver_run_meta';
 
-/** Interrompe uma execução aceita depois de a página desmontar */
 function interruptOrphanedRun(jobId: string): void {
   commandSolve(jobId, 'abort').catch((error: unknown) => {
     console.error(`Error interrupting solve job ${jobId} after the page unmounted:`, error);
@@ -271,7 +264,6 @@ const COMMAND_FAILED: Record<SolveCommand, string> = {
   resume: 'Não foi possível continuar',
 };
 
-/** Uma execução pausada, como o registro PAUSED a reporta */
 interface PausedRun {
   pause: SolvePause;
   /** Melhor solução até agora; null se ainda não há uma ou se o relatório falhou */
@@ -318,7 +310,7 @@ export function SolverSetupPage({
   const [activeJobId, setActiveJobId] = usePersistentState<string | null>(SOLVE_JOB_KEY, null);
   const [progress, setProgress] = useState<SolveProgress | null>(null);
 
-  // Execução do resultado guardado: o job id indexa o rascunho de edição, e a impressão digital
+  // Execução do resultado guardado: o id indexa o rascunho de edição, e a impressão digital
   // diz se as tabelas atuais são as que ela usou.
   const [runMeta, setRunMeta] = usePersistentState<RunMeta | null>(SOLVE_META_KEY, null);
   const [editorOpen, setEditorOpen] = useState<boolean>(false);
@@ -333,7 +325,7 @@ export function SolverSetupPage({
   const [paused, setPaused] = useState<PausedRun | null>(null);
   const pending: SolveCommand | null = pendingCommand(issued, progress, jobStatus, paused?.pause);
 
-  // Um job id guardado indica execução em andamento: a página volta carregando.
+  // Um id guardado indica execução em andamento: a página volta carregando.
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       const stored = sessionStorage.getItem(SOLVE_JOB_KEY);
@@ -395,7 +387,7 @@ export function SolverSetupPage({
         failWith('O otimizador terminou, mas não devolveu a solução. Execute-o novamente.', null);
         endRun();
       } else if (data.status === 'FAILED') {
-        // Um job que falhou reporta pelo seu registro, não por erro HTTP.
+        // Uma execução que falhou reporta pelo seu registro, não por erro HTTP.
         const { message, problems: core } = failedJob(data);
         failWith(message, core);
         endRun();
@@ -414,9 +406,8 @@ export function SolverSetupPage({
     },
   );
 
-  // Rola até a barra, que fica no fim de um formulário mais alto que a janela. Armadilhas: um
-  // elemento sticky conta como visível e nunca rola, daí a âncora abaixo dele; e a barra cresce
-  // enquanto está na fila, então a rolagem espera o primeiro progresso.
+  // Um elemento sticky conta como visível e nunca rola, daí a âncora abaixo dele; e a barra
+  // cresce enquanto está na fila, então a rolagem até ela espera o primeiro progresso.
   const barIsLive: boolean = loading && progress !== null;
 
   const [runSpot, setRunSpot] = useState<HTMLDivElement | null>(null);
@@ -468,7 +459,7 @@ export function SolverSetupPage({
       // Um envio recusado (fila cheia, rede) mantém o resultado e o rascunho: nada vai
       // substituí-los.
       const submitted = await submitSolve(payload, stages, noTimeLimit);
-      // A página remontada não leria um job guardado agora: ele rodaria sem ninguém o ver.
+      // A página remontada não leria uma execução guardada agora: ela rodaria sem ninguém a ver.
       if (!mounted.current) {
         interruptOrphanedRun(submitted.job_id);
         return;
@@ -481,7 +472,7 @@ export function SolverSetupPage({
       reset();
       setEditorOpen(false);
       setRunMeta(meta);
-      // O carregamento continua: a consulta abaixo o controla até o job terminar.
+      // O carregamento continua: a consulta abaixo o controla até a execução terminar.
       setActiveJobId(submitted.job_id);
     } catch (e: unknown) {
       if (!mounted.current) {

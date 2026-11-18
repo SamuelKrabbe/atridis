@@ -1,8 +1,7 @@
-"""Testes no nível HTTP: o app ASGI inteiro, com roteamento, parser multipart
-e handlers de exceção.
+"""Testes HTTP do app ASGI inteiro, com roteamento, multipart e handlers.
 
-Chamam o app pelo protocolo ASGI, sem cliente HTTP, porque o TestClient
-exige o httpx, que não é dependência do projeto.
+Chamam o app direto pelo ASGI: o TestClient exige o httpx, que não é
+dependência do projeto.
 """
 import asyncio
 import json
@@ -66,7 +65,7 @@ async def send_request(
 
 
 def response(sent: list[dict[str, Any]]) -> tuple[int, dict[str, str], Any]:
-    """Status, cabeçalhos e corpo JSON do que o app enviou."""
+    """Extrai status, cabeçalhos e corpo JSON do que o app enviou."""
     start: dict[str, Any] = next(m for m in sent if m["type"] == "http.response.start")
     body: bytes = b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
     headers: dict[str, str] = {k.decode(): v.decode() for k, v in start["headers"]}
@@ -80,7 +79,7 @@ def call(method: str, path: str, **kwargs: Any) -> tuple[int, dict[str, str], An
 
 
 def multipart(parts: list[tuple[str, str, bytes]]) -> tuple[bytes, tuple[str, str]]:
-    """Corpo multipart de (campo, arquivo, conteúdo) e seu cabeçalho."""
+    """Monta o corpo multipart de (campo, arquivo, conteúdo) e seu cabeçalho."""
     boundary: str = "atridis-test-boundary"
     body: bytes = b"".join(
         (

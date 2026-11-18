@@ -151,7 +151,6 @@ function EdgeTick({
   );
 }
 
-/** Deixa o painel juntar todos os gráficos num download */
 export interface ChartExporter {
   /** As barras já estão na tela; antes disso o arquivo sairia vazio */
   drawn: () => boolean;

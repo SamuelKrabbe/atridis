@@ -33,9 +33,7 @@ def test_duplicate_discipline_alias_names_the_disciplines_row() -> None:
 
 
 def test_duplicate_professor_alias_does_not_stop_the_report() -> None:
-    """Alias de professor repetido duplica uma *linha* de elegibilidade, não
-    uma coluna: vai para o relatório junto com os demais problemas.
-    """
+    """Professor repetido duplica uma *linha* de elegibilidade, não coluna."""
     with pytest.raises(DataValidationError) as excinfo:
         make_data(
             profs=[professor("A"), professor("A")],
@@ -53,9 +51,9 @@ def test_duplicate_professor_alias_does_not_stop_the_report() -> None:
 
 
 def test_duplicate_alias_without_a_duplicate_column_reports_everything() -> None:
-    """A CLI lê o CSV de elegibilidade como está, então um alias repetido em
-    Disciplinas chega a validate() com a matriz bem formada; os demais
-    problemas continuam no relatório.
+    """Na CLI, o alias repetido chega a validate() com a matriz bem formada.
+
+    A CLI lê o CSV de elegibilidade como está, sem regenerar as colunas.
     """
     profs: pd.DataFrame = pd.DataFrame(
         [professor("A")], columns=pd.Index(range(6 + 2 * len(SEMESTERS)))

@@ -7,7 +7,6 @@ interface ConfirmDialogProps {
   children: ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
-  /** Botão de confirmar em vermelho, para ação que descarta trabalho */
   destructive?: boolean;
   onConfirm: () => void;
   onCancel: () => void;

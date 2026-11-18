@@ -136,8 +136,7 @@ def test_the_admission_counter_refuses_past_its_capacity() -> None:
 
 
 def test_releasing_an_admission_that_was_never_taken_is_harmless() -> None:
-    """run_solver_job sempre libera, mesmo chamado fora de /solve, como nos
-    testes."""
+    """run_solver_job sempre libera, mesmo fora de /solve, como nos testes."""
     admission = api.JobAdmission(1)
 
     admission.release()
@@ -241,8 +240,6 @@ def test_polling_a_live_job_renews_its_lease(stub_redis: ScanningStubRedis, stat
 def test_polling_a_finished_job_leaves_no_lease_behind(
     stub_redis: ScanningStubRedis, status: str
 ) -> None:
-    """O prazo de acompanhamento acaba com a execução; uma consulta tardia
-    não pode recriá-lo."""
     job_id: str = str(uuid.uuid4())
     stub_redis.setex(job_key(job_id), 3600, json.dumps({"status": status}))
 

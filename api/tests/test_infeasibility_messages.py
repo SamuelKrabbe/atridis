@@ -1,5 +1,7 @@
-"""Testes da mensagem de uma otimização INFEASIBLE: tipo de conflito e, para
-cada limite acusado, a edição que o corrige."""
+"""Testes da mensagem de uma otimização INFEASIBLE.
+
+Cobrem o tipo de conflito e, para cada limite acusado, a edição que o corrige.
+"""
 import pytest
 from ortools.sat.python.cp_model import FEASIBLE, INFEASIBLE, UNKNOWN, LinearExpr
 

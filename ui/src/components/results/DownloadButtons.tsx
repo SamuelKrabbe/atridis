@@ -7,7 +7,6 @@ interface DownloadButtonsProps {
   disabled?: boolean;
 }
 
-/** Par de botões CSV e JSON que exportam uma tabela de resultado */
 export function DownloadButtons({ onDownload, disabled = false }: DownloadButtonsProps): JSX.Element {
   return (
     <>

@@ -71,7 +71,7 @@ class SolutionChecker:
         """
         data: Data = self._data
         problems: list[Problem] = []
-        assignment: dict[int, int] = {}  # class_id -> prof_id
+        assignment: dict[int, int] = {}
 
         for idx, row in solution.iterrows():
             try:
@@ -104,9 +104,8 @@ class SolutionChecker:
                     targets=(data.class_target(class_id),),
                 ))
 
-        # (R2) W_cp zero tem três causas (Data._build_params): a pré-atribuição
-        # fica com o PRE abaixo; as outras duas apontam para planilhas
-        # diferentes.
+        # (R2) W_cp zero vem de pré-atribuição (coberta pelo PRE abaixo),
+        # professor inativo ou inelegível (Data._build_params).
         for class_id, prof_id in assignment.items():
             if data.W_cp.get((class_id, prof_id), 0) <= Constants.WEIGHT_ZERO:
                 if class_id in data.preassigned:

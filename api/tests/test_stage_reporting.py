@@ -62,8 +62,7 @@ def test_a_mean_over_professors_keeps_two_decimals() -> None:
 
 
 def test_an_unproved_bound_leaves_the_value_but_no_gap() -> None:
-    """O que a UI mostra durante a execução, antes de o CP-SAT provar um
-    limite."""
+    """Caso da UI durante a execução, antes de o CP-SAT provar um limite."""
     values = measure_stage("1", scale=100, raw_value=43945, raw_bound=math.inf)
 
     assert values.stage_value == 439.45
@@ -73,7 +72,7 @@ def test_an_unproved_bound_leaves_the_value_but_no_gap() -> None:
 
 
 def build_model() -> PDTFModel:
-    """Instância de quatro professores, ótima em menos de um segundo."""
+    """Monta uma instância que chega ao ótimo em menos de um segundo."""
     profs = [professor(alias, min_load=(4, 4)) for alias in ("A", "B", "C", "D")]
     discs = [discipline(alias, hours=4) for alias in ("DA", "DB", "DC", "DD")]
     classes = [
@@ -112,7 +111,6 @@ def test_every_stage_records_its_bound_and_both_gaps() -> None:
         assert model.metrics[f"bound_obj_{key}"] is not None
         assert model.metrics[f"abs_gap_obj_{key}"] is not None
         assert model.metrics[f"gap_obj_{key}"] is not None
-        # Instância pequena: toda etapa termina OPTIMAL, com gap zero.
         assert model.stage_statuses[key] == "OPTIMAL"
         assert model.metrics[f"abs_gap_obj_{key}"] == 0
         assert model.metrics[f"gap_obj_{key}"] == 0

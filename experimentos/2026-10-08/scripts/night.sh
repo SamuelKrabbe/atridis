@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Inicia o lote noturno: sobe os contêineres já construídos sem reconstruí-los,
-# para as execuções usarem as imagens testadas antes de o lote ser agendado, e
-# roda tudo com a suspensão bloqueada.
+# Inicia o lote noturno com a suspensão bloqueada, sobre os contêineres já
+# construídos: as execuções usam as imagens testadas antes do agendamento.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"

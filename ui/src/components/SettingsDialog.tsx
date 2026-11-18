@@ -237,7 +237,6 @@ function StageTimesPanel({ draft, setDraft }: StageTimesPanelProps): JSX.Element
   );
 }
 
-// Sem o ponto, Salvar ficaria desabilitado por um campo fora de vista.
 function TabLabel({ children, invalid }: { children: ReactNode; invalid: boolean }): JSX.Element {
   return (
     <HStack gap={1.5}>
@@ -386,7 +385,7 @@ interface SettingsDialogProps {
 
 /**
  * Engrenagem de configurações e seu diálogo: categorias de professores e tempo das etapas,
- * salvos neste navegador. Controlado, para cada página abri-lo na aba que lhe interessa.
+ * salvos neste navegador.
  */
 export function SettingsDialog({ openTab, onOpenTabChange }: SettingsDialogProps): JSX.Element {
   return (

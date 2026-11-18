@@ -228,7 +228,7 @@ async def sweep_stale_jobs_until_done() -> None:
 
 
 def redacted_url(url: str) -> str:
-    """A URL sem usuário, senha e query, que pode trazer `password=`."""
+    """Retorna a URL sem usuário, senha e query, que pode trazer `password=`."""
     parts = urlsplit(url)
     return urlunsplit(parts._replace(netloc=parts.netloc.rpartition("@")[2], query=""))
 
@@ -377,7 +377,7 @@ UNREADABLE_REQUEST = "Não foi possível ler os arquivos enviados. Envie-os nova
 
 
 def framework_refusal(exc: StarletteHTTPException) -> str:
-    """Texto em pt-BR para uma recusa do FastAPI ou do Starlette."""
+    """Retorna o texto em pt-BR para uma recusa do FastAPI ou do Starlette."""
     if exc.status_code == 400:
         for prefix, text in MULTIPART_REFUSALS:
             if str(exc.detail).startswith(prefix):
@@ -403,7 +403,7 @@ async def http_exception_handler(
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    """500 sem detalhes: nada interno chega ao cliente."""
+    """Responde 500 sem detalhes: nada interno chega ao cliente."""
     log.exception(f"Unexpected error handling {request.method} {request.url.path}")
     return JSONResponse(status_code=500, content={"detail": "Erro interno do servidor."})
 
@@ -424,7 +424,7 @@ def evaluate_solution_thread(
     logger: ExecutionLogger,
     solution_df: pd.DataFrame,
 ) -> dict[str, Any]:
-    """Métricas, solução e relatórios da solução enviada."""
+    """Avalia a solução enviada e retorna métricas, solução e relatórios."""
     evaluator: SolutionEvaluator = SolutionEvaluator(data, logger)
     metrics: dict[str, Any] = evaluator.evaluate_solution(solution_df)
     assert evaluator.last_eval_model is not None
@@ -442,7 +442,7 @@ def compare_solutions_thread(
     logger: ExecutionLogger,
     solutions_dict: dict[str, pd.DataFrame],
 ) -> dict[str, list[dict[str, Any]]]:
-    """As tabelas da comparação, já em registros JSON."""
+    """Compara as soluções e retorna as tabelas já em registros JSON."""
     evaluator: SolutionEvaluator = SolutionEvaluator(data, logger)
     comparison: dict[str, pd.DataFrame] = evaluator.compare_solutions(solutions_dict)
     return {
@@ -483,7 +483,7 @@ def acquire_solver_slot(control: RedisSolveControl) -> bool:
 # Jo 6,54-57
 
 class SolverSlot:
-    """A vaga de uma execução: a pausa longa a devolve, a retomada a pede."""
+    """A vaga de uma execução: devolvida na pausa longa, pedida ao continuar."""
 
     def __init__(self) -> None:
         self.held: bool = False
@@ -512,7 +512,7 @@ def paused_snapshot(
     log_lines: list[str],
     progress: dict[str, Any],
 ) -> dict[str, Any] | None:
-    """Relatórios da melhor solução até agora, no formato de uma COMPLETED.
+    """Monta os relatórios da melhor solução até agora, no formato COMPLETED.
 
     Args:
         log_lines: Registro da otimização até a pausa.
@@ -548,7 +548,7 @@ def supervise_solve(
     settings: SolveSettings,
     fixed: Mapping[int, int] | None,
 ) -> dict[str, Any]:
-    """Roda a otimização em outro processo e atende pausa, retomada e comandos.
+    """Roda a otimização em outro processo e atende os comandos e a pausa.
 
     Repete no Redis os eventos do processo. Um ABORT, inclusive o do prazo de
     acompanhamento vencido, continua o processo pausado para que ele termine
@@ -627,8 +627,8 @@ def supervise_solve(
                     paused_since = time.monotonic()
                     pause_sent = False
                     log.info(f"Job {job_id} paused.")
-                    # Retomada ou interrupção pedidas antes da pausa valer: o
-                    # relatório nunca seria visto.
+                    # Pedido de continuar ou interromper antes de a pausa
+                    # valer: o relatório nunca seria visto.
                     if abort_sent or not redis_client.exists(pause_key(job_id)):
                         resume()
                         continue
@@ -771,7 +771,7 @@ SWAGGER_UI = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.3"
 
 @app.get("/docs", include_in_schema=False)
 async def docs(request: Request) -> HTMLResponse:
-    """Swagger UI, com o OpenAPI sob o prefixo do proxy."""
+    """Serve o Swagger UI, com o OpenAPI sob o prefixo do proxy."""
     return get_swagger_ui_html(
         openapi_url=request.scope.get("root_path", "").rstrip("/") + "/openapi.json",
         title=f"{app.title} - Swagger UI",
@@ -897,7 +897,7 @@ def is_job_id(job_id: str) -> bool:
 
 
 def read_job(job_id: str) -> dict[str, Any]:
-    """O registro de uma execução.
+    """Lê o registro de uma execução.
 
     Raises:
         HTTPException: 404 se a execução não existe, expirou ou o id é
@@ -912,7 +912,7 @@ def read_job(job_id: str) -> dict[str, Any]:
 
 @app.get("/solve/status/{job_id}")
 def get_solve_status(job_id: str) -> dict[str, Any]:
-    """Status, progresso e, ao fim, o resultado de uma execução.
+    """Retorna o status, o progresso e, ao fim, o resultado de uma execução.
 
     `progress` é null enquanto a execução está na fila. Pausada (PAUSED),
     `data` traz os relatórios da melhor solução até agora, no formato de uma
@@ -936,7 +936,7 @@ FINISHED_JOB = "Esta execução já terminou e não aceita mais comandos."
 
 
 def live_job_status(job_id: str) -> str:
-    """Status de uma execução que ainda aceita comandos.
+    """Retorna o status de uma execução que ainda aceita comandos.
 
     Raises:
         HTTPException: 404 se a execução não existe ou expirou; 409 se já
@@ -1055,7 +1055,7 @@ async def evaluate(
 
 @app.post("/edit/context")
 async def get_edit_context(data: Data = Depends(build_data)) -> dict[str, Any]:
-    """Limites dos professores e pesos positivos das turmas, para o editor."""
+    """Retorna os limites dos professores e os pesos positivos das turmas."""
     log.info("/edit/context request received.")
     return await asyncio.to_thread(edit_context, data)
 

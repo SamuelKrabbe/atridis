@@ -28,7 +28,6 @@ export interface Column<T> {
   align?: 'left' | 'right';
 }
 
-/** Botão de ícone das ações da linha, oculto até a linha receber hover ou foco */
 function RowActionButton({
   label,
   icon,
@@ -96,23 +95,14 @@ const ROW_HEIGHT = 35.5;
 const LINE_COL_WIDTH = '72px';
 /** Cabe o botão de confirmar exclusão, que ocupa o lugar dos dois ícones */
 const ACTION_COL_WIDTH = '92px';
-/** Prazo para confirmar uma exclusão antes que ela seja cancelada */
 const CONFIRM_MS = 5000;
-/**
- * Abaixo desta largura a tabela rola na horizontal em vez de espremer as colunas.
- * Colunas sem largura declarada dividem o que sobra.
- */
 const TABLE_MIN_WIDTH = '900px';
 
-/**
- * Pedido de salto vindo de fora da tabela. Cada objeto novo dispara o salto, mesmo que a
- * linha seja a mesma.
- */
+/** Cada objeto novo dispara um salto, mesmo para a mesma linha. */
 export interface GotoRequest {
   line: number;
 }
 
-/** Deixa o App levar a tabela de uma página até uma linha */
 export interface DataPageProps {
   goto?: GotoRequest | null;
 }
@@ -201,7 +191,7 @@ interface DataTableProps<T extends Record<string, unknown>> {
   data: T[];
   onDelete: (index: number) => void;
   onAdd?: (row: T) => void;
-  /** Substitui a linha em `index`. Só funciona com `formFields`, que definem os campos. */
+  /** Só tem efeito junto com `formFields`. */
   onEdit?: (index: number, row: T) => void;
   columns: Column<T>[];
   renderCell?: (key: string, value: unknown, row: T) => ReactNode;
@@ -305,8 +295,6 @@ export function DataTable<T extends Record<string, unknown>>({
     window.clearTimeout(confirmTimer.current);
   }, []);
 
-  // Cada resultado guarda seu índice em `data`: procurá-lo a cada linha renderizada seria
-  // quadrático.
   const filtered: FilteredRow<T>[] = useMemo(() => {
     const needle: string = search.toLowerCase();
     const matches: FilteredRow<T>[] = [];
@@ -330,9 +318,8 @@ export function DataTable<T extends Record<string, unknown>>({
     }
   };
 
-  // Só as linhas visíveis são montadas: Preferências tem centenas de linhas e travaria a
-  // troca de aba. O React Compiler pula este componente porque os getters leem medições ao
-  // vivo; nada daqui chega a um filho memoizado, então não há outro efeito.
+  // O React Compiler pula este componente porque os getters leem medições ao vivo; nada
+  // daqui chega a um filho memoizado.
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
     count: filtered.length,
@@ -374,7 +361,7 @@ export function DataTable<T extends Record<string, unknown>>({
     }
 
     setLineError('');
-    // Limpa a busca antes, para a linha de destino estar renderizada.
+    // Uma linha filtrada pela busca não está renderizada e não há para onde rolar.
     if (search) {
       setSearch('');
       pendingLine.current = line;
@@ -549,7 +536,6 @@ export function DataTable<T extends Record<string, unknown>>({
         </Box>
       )}
 
-      {/* Contêiner de rolagem nos dois eixos: o virtualizador mede por ele. */}
       <Box overflow="auto" flex="1" minH="240px" maxH={maxHeight} ref={scrollRef}>
         {/* Layout fixo: o automático mede as colunas pelas linhas montadas, que a
             virtualização troca ao rolar, e as colunas pulariam. */}
@@ -675,8 +661,6 @@ export function DataTable<T extends Record<string, unknown>>({
               </Table.Row>
             ) : (
               <>
-              {/* Espaçadores no lugar das linhas não montadas, para a barra de rolagem
-                  refletir a tabela inteira. */}
               {padTop > 0 && <tr aria-hidden="true" style={{ height: padTop }} />}
               {virtualRows.map((virtualRow) => {
                 const { row, index } = filtered[virtualRow.index];

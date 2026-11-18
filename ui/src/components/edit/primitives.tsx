@@ -3,7 +3,6 @@ import { Box, Button, Text, chakra, type ButtonProps, type TextProps } from '@ch
 import { FONT_SIZE, semesterColor } from '@/components/edit/style';
 import type { Problem } from '@/utils/edit/stats';
 
-/** Legenda pequena em maiúsculas sobre um grupo */
 export function Overline({ children, ...rest }: TextProps): JSX.Element {
   return (
     <Text
@@ -15,7 +14,6 @@ export function Overline({ children, ...rest }: TextProps): JSX.Element {
   );
 }
 
-/** Chip discreto, como um semestre ou uma categoria de professor */
 export function Tag({ children }: { children: ReactNode }): JSX.Element {
   return (
     <Box
@@ -27,7 +25,6 @@ export function Tag({ children }: { children: ReactNode }): JSX.Element {
   );
 }
 
-/** Regra violada: o que dizem os números, com o código da regra no tooltip */
 export function IssueChip({ problem, who }: { problem: Problem; who?: string }): JSX.Element {
   return (
     <chakra.span
@@ -49,7 +46,6 @@ export function IssueChips({ problems, who }: { problems: Problem[]; who?: strin
   );
 }
 
-/** Parágrafo de ajuda ou de estado vazio */
 export function Note({ children }: { children: ReactNode }): JSX.Element {
   return (
     <Box p="14px" fontSize={FONT_SIZE.sm} color="fg.muted" lineHeight="1.5">
@@ -58,7 +54,6 @@ export function Note({ children }: { children: ReactNode }): JSX.Element {
   );
 }
 
-/** Amostra de semestre nas cores das barras de carga */
 export function Swatch({ semester }: { semester: number }): JSX.Element {
   return (
     <Box
@@ -72,7 +67,6 @@ export function ToolButton(props: ButtonProps): JSX.Element {
   return <Button size="sm" variant="outline" h="30px" px="11px" fontSize={FONT_SIZE.sm} {...props} />;
 }
 
-/** Cabeçalho fixo do painel de apoio */
 export function PanelHead({ title, headingRef, children }: {
   title: ReactNode;
   /** Para devolver o foco ao painel quando o botão que o tinha some */
@@ -95,12 +89,10 @@ export function PanelHead({ title, headingRef, children }: {
   );
 }
 
-/** Linha sob o título de um painel */
 export function Sub({ children }: { children: ReactNode }): JSX.Element {
   return <Text fontSize={FONT_SIZE.sm} color="fg.muted">{children}</Text>;
 }
 
-/** Título de grupo com o número de itens */
 export function GroupLabel({ label, count }: { label: string; count: number }): JSX.Element {
   return (
     <Overline display="flex" justifyContent="space-between" px="14px" pt="12px" pb="4px">
@@ -110,7 +102,6 @@ export function GroupLabel({ label, count }: { label: string; count: number }): 
   );
 }
 
-/** O valor novo de uma linha, destacado do antigo */
 export function NewFigure({ children }: { children: ReactNode }): JSX.Element {
   return <chakra.span color="fg">{children}</chakra.span>;
 }

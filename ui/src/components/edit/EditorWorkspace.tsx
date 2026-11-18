@@ -38,16 +38,10 @@ import { isChartFormat, resultExportGroups, type ExportFormat } from '@/utils/ex
 import { sheetEntry, toJSONString } from '@/utils/solverResult';
 import type { ZipEntry } from '@/utils/zip';
 
-/**
- * Tempo de hover num candidato antes da pré-visualização. Sem ele, passar o ponteiro pela
- * lista (ou rolá-la sob ele) recalcularia os cards a cada linha.
- */
+/** Sem esta espera, passar o ponteiro pela lista recalcularia os cards a cada linha. */
 const PREVIEW_DELAY_MS = 90;
 
-/**
- * O que o painel lateral mostra; 'none' o fecha. 'overview' exige um card aberto: sem card,
- * a visão inicial já mostra a visão geral.
- */
+// 'overview' só existe com um card aberto: sem card, a visão inicial já é a visão geral.
 type Panel = 'none' | 'overview' | 'class' | 'take';
 
 // Objetos estáticos: o Emotion cria uma regra por valor distinto e reestilizaria a página a
@@ -74,8 +68,8 @@ const SIDE_CONTENT = { [STACKED]: { width: 'auto', height: 'auto', overflow: 'vi
 type Axis = 'forward' | 'backward';
 
 /**
- * Edição e Resultados dividem a mesma célula da grade e ficam montados: a aba oculta guarda
- * a rolagem e o estado. Só a visibilidade e o `inert` mudam.
+ * As duas abas ficam montadas na mesma célula da grade, para a oculta guardar rolagem e
+ * estado.
  */
 function paneMotion(shown: boolean, axis: Axis | null): { visibility: 'visible' | 'hidden'; animation?: string } {
   return {
@@ -84,7 +78,6 @@ function paneMotion(shown: boolean, axis: Axis | null): { visibility: 'visible' 
   };
 }
 
-/** Conteúdo do painel lateral, já resolvido a partir de `Panel` */
 type SideView = { kind: 'class'; cls: number } | { kind: 'take'; alias: string } | { kind: 'overview' };
 
 /** Chave de remontagem: um assunto novo entra com fade-in em vez de trocar no lugar */
@@ -107,10 +100,8 @@ interface WorkspaceProps {
 }
 
 /**
- * Todo o estado do editor e o layout de três painéis. Os painéis são memoizados e todo
- * handler passado a eles é estável, então uma troca em hover re-renderiza só a barra do
- * topo e os cards afetados. Mantenha assim ao criar uma prop, ou o editor trava em máquinas
- * lentas.
+ * Os painéis são memoizados e todo handler passado a eles é estável: uma prop instável faz
+ * cada hover re-renderizar o editor inteiro.
  */
 export function EditorWorkspace({
   model, original, jobId, snapshot, discrepancies, notify, onClose, onGoTo,
@@ -164,7 +155,6 @@ export function EditorWorkspace({
     setHover(null);
   };
 
-  // Pré-visualização em baixa prioridade: clique e rolagem nunca esperam por ela.
   const shownHover = useDeferredValue(hover);
   const preview = useMemo(() => {
     if (!shownHover) return null;

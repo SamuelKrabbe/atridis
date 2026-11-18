@@ -7,7 +7,6 @@ import { countLabel, fmt } from '@/utils/edit/format';
 import { OBJECTIVES, differs, objectiveDelta, type Objectives } from '@/utils/edit/stats';
 import { EDITOR_TABS, tabIds, type EditorTab } from '@/utils/edit/tabs';
 
-/** Abas Edição/Resultados com cara de botão segmentado, o realce deslizando até a escolhida */
 function TabSwitch({ tab, idBase, onTab, onPrefetch }: {
   tab: EditorTab;
   idBase: string;
@@ -75,10 +74,7 @@ interface ObjectiveProps {
   digits: number;
 }
 
-/**
- * Um objetivo: o valor, a variação desde a original e o valor com a troca em hover. A
- * variação e a pré-visualização só aparecem se mudam o valor arredondado.
- */
+/** A variação e a pré-visualização só aparecem se mudam o valor arredondado. */
 function Objective({
   label, value, original, preview, better, digits,
 }: ObjectiveProps): JSX.Element {
@@ -123,7 +119,6 @@ interface EditorTopBarProps {
   onProblems: () => void;
 }
 
-/** Barra do topo: desfazer/refazer, as abas, as ações, os quatro objetivos e os problemas */
 export function EditorTopBar({
   canUndo, canRedo, onUndo, onRedo, pins, canReoptimize, onReoptimize,
   tab, onTab, onPrefetch, tabIdBase, exportMenu, onClose, objectives, original, preview, problems, onProblems,

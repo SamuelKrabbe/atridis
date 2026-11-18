@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+#
+# Constrói e sobe o Atridis (redis, api, ui) com Docker ou Podman Compose,
+# instalando o runtime se faltar.
 
 set -uo pipefail
 
@@ -50,9 +53,8 @@ INTERRUPTED=0
 BROWSER_DELAY="${BROWSER_DELAY:-5}"
 
 VERBOSE=0
-# Saída do build e dos contêineres, sobrescrita a cada up (-v a mostra no
-# terminal). Um arquivo por usuário: num /tmp compartilhado não dá para
-# truncar nem acrescentar ao log de outro.
+# Um arquivo por usuário: num /tmp compartilhado não dá para truncar nem
+# acrescentar ao log de outro.
 RUN_LOG="${TMPDIR:-/tmp}/atridis-run-${UID}.log"
 PROGRESS_PID=""
 
@@ -171,9 +173,8 @@ install_docker() {
   esac
 
   if command -v systemctl &>/dev/null; then
-    # Melhor esforço: habilitar o serviço pode falhar onde o PID 1 não é systemd
-    # (contêineres, WSL1, chroots) mesmo com o pacote instalado. O check_daemon()
-    # cuida de iniciar e diagnosticar o daemon depois.
+    # Falha onde o PID 1 não é systemd (contêineres, WSL1, chroots); o
+    # check_daemon() inicia e diagnostica o daemon depois.
     sudo systemctl enable --now docker &>/dev/null || true
   fi
 
@@ -285,6 +286,8 @@ detect_runtime() {
   fi
 }
 
+# Garante que o daemon responde; oferece iniciá-lo e pôr o usuário no grupo
+# docker. Sai com erro se não conseguir.
 check_daemon() {
   if $RUNTIME info &>/dev/null; then
     return
@@ -349,9 +352,8 @@ check_versions() {
 # entrarei em sua casa e cearemos, eu com ele e ele comigo.”
 # Ap 3,20
 
-# Sucesso se algo responde na porta TCP local. Usa o /dev/tcp do bash, sem
-# depender de outra ferramenta; recorre ao curl nos bash compilados sem
-# redirecionamento de rede.
+# Sucesso se algo responde na porta TCP local. Recorre ao curl nos bash
+# compilados sem /dev/tcp.
 port_open() {
   local port="$1"
   if (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null; then
@@ -380,9 +382,8 @@ port_owned_by_project() {
     --format "{{.Ports}}" 2>/dev/null | grep -q ":${1}->"
 }
 
-# O compose trata porta ocupada como um erro opaco de bind do rootlessport no
-# meio da saída e segue em frente; a checagem fica aqui para a mensagem poder
-# nomear a porta e quem a ocupa.
+# O compose reporta porta ocupada como um erro opaco de bind no meio da saída;
+# aqui a mensagem nomeia a porta e quem a ocupa.
 check_ports() {
   local port holder busy=0
   for port in "${REQUIRED_PORTS[@]}"; do
@@ -434,9 +435,8 @@ open_url() {
   fi
 }
 
-# Espera a interface responder, avisa e a abre. Roda em segundo plano: o
-# `compose up` em primeiro plano nunca retorna, então a espera tem de ser
-# paralela.
+# Espera a interface responder, avisa e a abre. Roda em segundo plano porque o
+# `compose up` em primeiro plano só retorna ao parar.
 wait_for_ui() {
   local hint="$1" url; url="$(ui_url)"
   local waited=0 settled=0
@@ -530,9 +530,14 @@ stop_progress() {
   printf '\r\033[K'
 }
 
-# Executa um passo, mostrando "doing" enquanto roda e "done" ao terminar bem.
-# Por padrão a saída vai para o log e o terminal mostra uma linha com os
-# segundos.
+# Executa um passo com uma linha de progresso; a saída vai para o log, ou para
+# o terminal com -v.
+# Arguments:
+#   $1: rótulo enquanto roda
+#   $2: rótulo ao terminar bem
+#   $@: o comando, a partir do terceiro argumento
+# Returns:
+#   O status do comando.
 run_step() {
   local doing="$1" finished="$2"
   shift 2
@@ -620,9 +625,8 @@ offer_start_at_boot() {
   fi
 }
 
-# O Ctrl+C também chega ao compose (mesmo grupo de processos do terminal), que
-# para os contêineres sozinho. Aqui só se silencia a saída e se remove o que
-# sobra, para o próximo `up` partir do zero.
+# O Ctrl+C também chega ao compose, que para os contêineres sozinho; aqui só se
+# silencia a saída e se remove o que sobra, para o próximo `up` partir do zero.
 on_interrupt() {
   INTERRUPTED=1
   trap - INT TERM
@@ -634,6 +638,7 @@ on_interrupt() {
   exit 130
 }
 
+# Constrói as imagens e sobe a pilha, em primeiro plano ou com -d/--detach.
 run() {
   local detach=0
   for arg in "$@"; do
@@ -642,10 +647,8 @@ run() {
     esac
   done
 
-  # Todo `up` faz build antes, então significa "subir o que acabou de ser
-  # construído". Sem isto o podman mantém o contêiner em execução e segue
-  # servindo o bundle antigo após uma mudança no código; o docker compose recria
-  # sozinho.
+  # Sem --force-recreate o podman mantém o contêiner em execução e segue
+  # servindo o bundle antigo depois do build.
   local up_opts=("--remove-orphans" "--force-recreate")
 
   (( VERBOSE )) || dim "Build and server output goes to ${RUN_LOG} (-v shows it here)."

@@ -7,7 +7,6 @@ import { FONT_SIZE, STACKED } from '@/components/edit/style';
 import type { EditModel } from '@/utils/edit/model';
 import type { StatsByProfessor } from '@/utils/edit/stats';
 
-/** Pede ao painel que role até um card */
 export interface ScrollRequest {
   alias: string;
   /** Cresce a cada pedido, para pedir o mesmo card de novo ainda rolar até ele */
@@ -30,7 +29,6 @@ interface FocusPaneProps {
   onTake: (alias: string) => void;
 }
 
-/** Cards dos professores abertos, lado a lado até onde a largura permite */
 export const FocusPane = memo(function FocusPane({
   model, focus, stats, preview, original, selected, pins, scrollRequest,
   onPick, onClose, onCloseAll, onTake,
@@ -43,7 +41,6 @@ export const FocusPane = memo(function FocusPane({
     return next && next !== stats.get(alias) ? next : null;
   };
 
-  // Com mais de uma linha de cards, o card pedido pode estar fora da tela.
   useEffect(() => {
     if (!scrollRequest) return;
     const card = pane.current?.querySelector(`[data-card="${CSS.escape(scrollRequest.alias)}"]`);

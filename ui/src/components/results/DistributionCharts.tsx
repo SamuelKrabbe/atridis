@@ -15,10 +15,8 @@ import {
 } from '@/utils/histograms';
 import { normalizeCategory } from '@/utils/professorCategories';
 
-/** Coluna com o alias do professor, lida pelo filtro de exclusão */
 const ALIAS_COLUMN = 'Professor';
 
-/** Coluna com a categoria do professor usada na execução */
 const CATEGORY_COLUMN = 'Categoria';
 
 export interface ChartSource {
@@ -41,7 +39,6 @@ interface DistributionChartsProps {
   exportRef?: Ref<ChartsExporter>;
 }
 
-/** As quatro distribuições de professores, lado a lado */
 export function DistributionCharts({
   sources,
   excludedCategories,

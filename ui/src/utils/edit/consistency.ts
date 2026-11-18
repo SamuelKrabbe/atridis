@@ -5,15 +5,9 @@ import REPORT from '@/utils/edit/reportColumns.json';
 import type { EditModel } from '@/utils/edit/model';
 import { OBJECTIVES, ROUNDING, allStats, objectives, type ProfStats } from '@/utils/edit/stats';
 
-/*
- * Guarda em tempo de execução: o editor recalcula cargas, W_p, N_p, os quatro
- * objetivos e R3–R7 em TypeScript, e uma cópia que divirja do Python mostraria
- * números que o otimizador nunca produziu. Aqui a solução do otimizador é
- * pontuada pelo editor e comparada com os relatórios dele.
- *
- * Contraparte no servidor: api/tests/test_edit_formulas.py. Se uma das duas
- * falhar, corrija ui/src/utils/edit/* e o lado Python juntos.
- */
+// O editor recalcula cargas, W_p, N_p, os objetivos e R3–R7 em TypeScript; aqui
+// ele pontua a solução do otimizador e a compara com os relatórios dele. A
+// contraparte é api/tests/test_edit_formulas.py: se uma falhar, corrija os dois lados.
 
 /** Um valor em que editor e otimizador discordam */
 export interface Discrepancy {
@@ -32,14 +26,13 @@ const COLUMN = REPORT.professorColumns;
 
 const ABSENT = 'ausente no relatório';
 
-/** Célula como número: null se vazia, NaN se ausente ou não numérica */
+// Null se vazia, NaN se ausente ou não numérica.
 function cellNumber(raw: string | undefined): number | null {
   if (raw === undefined) return Number.NaN;
   if (raw.trim() === '') return null;
   return Number(raw);
 }
 
-/** Registra divergência quando os valores diferem com `digits` casas decimais */
 function compare(
   found: Discrepancy[], what: string, editor: number | null, reported: string | undefined,
   digits: number,
@@ -56,7 +49,6 @@ function compare(
   });
 }
 
-/** As colunas do relatório de professores, calculadas pelo editor */
 function expectedRow(
   model: EditModel, alias: string, s: ProfStats,
 ): Record<Exclude<keyof typeof COLUMN, 'professor'>, [number | null, number]> {

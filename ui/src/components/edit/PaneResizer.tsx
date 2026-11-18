@@ -18,7 +18,6 @@ interface PaneResizerProps {
   label: string;
 }
 
-/** Divisória arrastável entre dois painéis: ponteiro, setas e duplo clique para restaurar */
 export function PaneResizer({
   side, width, min, max, onResize, onReset, label,
 }: PaneResizerProps): JSX.Element {

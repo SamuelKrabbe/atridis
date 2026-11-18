@@ -1,10 +1,9 @@
 import { formatFixed } from '@/utils/numberFormat';
 
 /**
- * Arredonda como o `round` do Python, que os relatórios usam. Ele opera sobre o
- * valor binário exato (2,675 vira 2,67), como `toFixed`; multiplicar antes por
- * 10^digits inventaria empates (1/40 viraria 0,02). Num empate exato, quando
- * value·2^(digits+1) é inteiro ímpar, o Python vai ao par e `toFixed` sobe.
+ * Arredonda como o `round` do Python, que os relatórios usam: sobre o valor
+ * binário exato (2,675 vira 2,67), como `toFixed`, mas um empate exato vai ao par.
+ * Multiplicar antes por 10^digits inventaria empates (1/40 viraria 0,02).
  */
 export function roundHalfEven(value: number, digits: number): number {
   const halves = value * 2 ** (digits + 1);

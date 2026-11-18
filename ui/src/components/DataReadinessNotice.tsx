@@ -9,7 +9,6 @@ type DataReadinessNoticeProps = {
   action: string;
 };
 
-/** Lista o que falta nos dados; não renderiza nada se não falta nada */
 export function DataReadinessNotice({
   issues,
   action,

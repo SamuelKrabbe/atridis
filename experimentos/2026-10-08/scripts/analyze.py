@@ -36,6 +36,11 @@ def metric_table(content: str) -> dict[str, str]:
 
 
 def load_run(run_dir: Path) -> dict | None:
+    """Lê uma execução; None se ela não terminou com COMPLETED.
+
+    Raises:
+        ValueError: As médias por professor divergem das do relatório.
+    """
     status_path = run_dir / "status.json"
     if not status_path.exists():
         return None
@@ -64,8 +69,7 @@ def load_run(run_dir: Path) -> dict | None:
         run[f"time{k}"] = float(times[f"Tempo de execução obj {k} [s]"])
         run[f"solutions{k}"] = (data.get("stage_solutions") or {}).get(str(k))
     # A classificação usa as médias de 2 casas do relatório, como a UI e a
-    # monografia; os valores por professor só as conferem. W_p é exato em
-    # P_atrib, e P_otm descarta as categorias excluídas.
+    # monografia; as por professor (W_p vazio fora de P_atrib) só as conferem.
     excluded = set(data.get("excluded_categories") or [])
     profs = csv.DictReader(io.StringIO(data["reports"]["professors_results"]))
     optimized = [
@@ -81,7 +85,7 @@ def load_run(run_dir: Path) -> dict | None:
 
 
 def lex_key(values: list[float]) -> tuple[float, ...]:
-    """Chave de ordenação em que a melhor solução lexicográfica é a maior."""
+    """Monta a chave em que a melhor solução lexicográfica é a maior."""
     return tuple(v if sense == "max" else -v for v, (_, sense) in zip(values, OBJECTIVES))
 
 
@@ -90,6 +94,7 @@ def finals(run: dict) -> list[float]:
 
 
 def num(value: float, places: int = 2) -> str:
+    """Formata com vírgula decimal e sem zeros à direita."""
     text = f"{value:.{places}f}".rstrip("0").rstrip(".") if places else f"{value:.0f}"
     return text.replace(".", ",")
 
@@ -144,6 +149,7 @@ def instance_stats() -> list[list[str]]:
 
 
 def describe_values(values: list[float]) -> list[str]:
+    """Retorna média, desvio padrão, mínimo e máximo, já formatados."""
     sd = statistics.stdev(values) if len(values) > 1 else 0.0
     return [num(statistics.mean(values)), num(sd), num(min(values)), num(max(values))]
 
@@ -153,13 +159,13 @@ def describe(runs: list[dict], k: int) -> list[str]:
 
 
 def lex_better(a: dict, b: dict) -> int:
-    """1 se a vence b na ordem lexicográfica, -1 se b vence a, 0 em empate"""
+    """Retorna 1 se a vence b lexicograficamente, -1 se perde, 0 se empata."""
     ka, kb = lex_key(finals(a)), lex_key(finals(b))
     return (ka > kb) - (ka < kb)
 
 
 def permutation_p(low: list[float], high: list[float]) -> float:
-    """Valor-p unilateral de que `high` tem a maior média, por permutação.
+    """Calcula por permutação o valor-p unilateral de `high` ter a maior média.
 
     A semente é fixa: as tabelas saem iguais a cada execução.
     """

@@ -123,8 +123,7 @@ def test_a_minimum_load_in_an_inactive_semester_is_rejected() -> None:
 
 
 def test_the_inactive_semester_load_is_not_also_an_annual_shortfall() -> None:
-    """ATL_min_p ainda soma esse semestre; o V4 anual repetiria o mesmo
-    erro."""
+    """ATL_min_p ainda soma esse semestre; o V4 anual repetiria o erro."""
     problems: list[Problem] = problems_of(
         profs=[professor("A", min_load=(4, 4), active=(1, 0))],
         classes=[klass("DA", semester=1, number=1)],

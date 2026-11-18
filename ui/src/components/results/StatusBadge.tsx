@@ -10,7 +10,6 @@ interface StatusBadgeProps {
   size: 'sm' | 'md';
 }
 
-/** Status de uma execução em maiúsculas, nos cabeçalhos de resultado e na comparação */
 export function StatusBadge({ status, colorPalette, variant, size }: StatusBadgeProps): JSX.Element {
   return (
     <Badge size={size} colorPalette={colorPalette} variant={variant} fontFamily="mono"
