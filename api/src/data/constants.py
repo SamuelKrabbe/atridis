@@ -105,6 +105,8 @@ class Constants:
             Constants.PROF_MAX_DR,
         ]
 
+    # Solução enviada: lida por posição (parse_solution_row), nunca pelo
+    # cabeçalho.
     SOLUTION_SEM_IDX: int = 0
     SOLUTION_DISC_IDX: int = 1
     SOLUTION_CLASS_NUM_IDX: int = 2

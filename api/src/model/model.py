@@ -175,6 +175,7 @@ class PDTFModel:
     SCALE: int = 100
     CONTROL_POLL_SECONDS: float = 0.25
     STAGE_COUNT: int = 4
+    # Uma célula de tempo vazia pareceria medição ausente.
     NO_LIMIT_LABEL: str = "Sem limite"
 
     def __init__(
